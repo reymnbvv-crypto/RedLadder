@@ -1,0 +1,7 @@
+{
+  "province":"安徽省","name":"鳳陽縣","district":"滁縣地區",
+  "observations":[
+    {"when":"1980-12-31","source":"https://github.com/cn/GB2260/blob/1173e8b57b1ac265f3c79099bfab8f1aea4811a1/mca/198012.tsv#L1091-L1097"},
+    {"when":"1991-12-31","source":"https://github.com/cn/GB2260/blob/1173e8b57b1ac265f3c79099bfab8f1aea4811a1/mca/199112.tsv#L1130-L1136"}
+  ]
+}

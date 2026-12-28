@@ -55,19 +55,24 @@ export function validateOffices(book:OfficeBook){
   const people=new Set(book.people.map(p=>p.id))
   const seats=new Map(book.seats.map(s=>[s.id,s]))
   if(people.size!==book.people.length||seats.size!==book.seats.length)throw Error('機關席位或人物編號重複')
+  function lookup(id:string){
+    const seat=seats.get(id)
+    if(!seat)throw Error('未知席位 '+id)
+    return seat
+  }
   const groups=new Map<string,Seat[]>()
   for(const seat of book.seats){
     const k=unit(seat)+'/'+seat.post
     groups.set(k,[...(groups.get(k)??[]),seat])
     if(seat.established&&seat.abolished&&seat.established>=seat.abolished)throw Error('席位設撤日期錯誤 '+seat.id)
     if(seat.powers?.length&&!seat.ruleSource)throw Error('權限缺乏依據 '+seat.id)
-    for(const id of seat.incompatible??[])seatOf(book,id)
+    for(const id of seat.incompatible??[])lookup(id)
     const path=new Set([seat.id])
     let parent=seat.reportsTo
     while(parent){
       if(path.has(parent))throw Error('上下級關係形成循環 '+parent)
       path.add(parent)
-      parent=seatOf(book,parent).reportsTo
+      parent=lookup(parent).reportsTo
     }
   }
   for(const list of groups.values()){
@@ -82,7 +87,7 @@ export function validateOffices(book:OfficeBook){
   for(const t of book.terms){
     if(ids.has(t.id))throw Error('任職編號重複 '+t.id)
     ids.add(t.id)
-    const seat=seatOf(book,t.seat)
+    const seat=lookup(t.seat)
     if(t.person!==null&&!people.has(t.person))throw Error('任職人物不存在 '+t.person)
     if(day(t.from)>=lastEnd(t.until))throw Error('任期起訖錯誤 '+t.id)
     if(!established(seat,day(t.from))||seat.abolished&&lastEnd(t.until)>seat.abolished)
@@ -92,7 +97,7 @@ export function validateOffices(book:OfficeBook){
       const others=seen.get(key)??[]
       for(const old of others){
         if(!overlaps(old,t))continue
-        const prior=seatOf(book,old.seat)
+        const prior=lookup(old.seat)
         const sameSlot=old.seat===t.seat&&(single(seat)||old.person===t.person)
         const incompatible=old.person===t.person&&(
           seat.incompatible?.includes(old.seat)||prior.incompatible?.includes(t.seat)||
@@ -106,7 +111,7 @@ export function validateOffices(book:OfficeBook){
     }
   }
   for(const [i,g] of book.grants.entries()){
-    const seat=seatOf(book,g.seat)
+    const seat=lookup(g.seat)
     if(!single(seat)||!people.has(g.person)||!established(seat,g.from)||g.from>=g.until||
         (seat.abolished&&g.until>seat.abolished)||!g.issuer||!g.powers.length||
         g.powers.some(p=>!seat.powers?.includes(p)))throw Error('代理授權無效 '+g.id)

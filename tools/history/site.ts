@@ -1,10 +1,17 @@
 import {readdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {approved,rebuild} from './library.ts'
+import {release} from './release.ts'
 
 const pack=rebuild(approved())
 const output=readFileSync('dist/archive/data.json','utf8')
 if(output!==JSON.stringify(pack)) throw Error('部署包重建不一致')
-const allowed=['index.html','archive/data.json','city-gate.webp','ridges.svg','seal.svg']
+const {world,manifest}=release(pack)
+for(const [file,contents] of Object.entries({world,manifest})){
+  const text=readFileSync('dist/archive/'+file+'.json','utf8')
+  if(text!==JSON.stringify(contents)||/pilot-07|demo-07|公開候選摘要|queue\.json/.test(text))
+    throw Error('世界資料內容不符 '+file)
+}
+const allowed=['index.html','archive/data.json','archive/world.json','archive/manifest.json','city-gate.webp','ridges.svg','seal.svg']
 for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
   if(allowed.includes(path)||path==='assets'||path==='archive')continue
   if(!/^assets\/[\w-]+\.(?:woff2?|js|css)$/.test(path))throw Error('未列入發布清單 '+path)

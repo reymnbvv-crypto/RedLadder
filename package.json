@@ -8,6 +8,7 @@
   },
   "scripts": {
     "data": "node tools/history/build.ts",
+    "benchmark": "node tools/history/benchmark.ts",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "dev": "npm run data && vite",
