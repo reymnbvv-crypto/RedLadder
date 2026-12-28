@@ -17,9 +17,23 @@ const place = z.strictObject({
   id, name: text, lon: z.number().min(-180).max(180), lat: z.number().min(-90).max(90),
 })
 const authority = z.strictObject({ ...dated, place: id, parent: text, note: text })
-const seat = z.strictObject({id, place: id, org: text, post: text, exclusive: z.boolean()})
+export const actions = ['收文','簽發','覆核','主持會議','推薦','審批','任命'] as const
+export type Action = typeof actions[number]
+const powers = z.array(z.enum(actions)).min(1).refine(a=>new Set(a).size===a.length)
+const interval = { from:z.iso.date(), until:z.iso.date() }
+const seat = z.strictObject({
+  id, place:id, org:text, post:text, exclusive:z.boolean(),
+  unit:id.optional(), slot:z.int().positive().optional(), capacity:z.int().positive().optional(),
+  grade:text.optional(), reportsTo:id.optional(), powers:powers.optional(),
+  established:z.iso.date().optional(), abolished:z.iso.date().optional(),
+  ruleSource:id.optional(), incompatible:z.array(id).optional(),
+})
+const vacancy = z.strictObject({ ...record, ...interval, seat:id, generatable:z.boolean() })
+const grant = z.strictObject({ ...record, ...interval, seat:id, person:id, powers, issuer:text })
 export const career = z.strictObject({
   ...dated, person: id, role: text, seat: id.optional(), detailSource: id.optional(),
+  personalGrade:text.optional(), duty:text.optional(),
+  effective:z.iso.date().optional(), relieved:z.iso.date().optional(),
   type: z.enum(['學習', '工作', '任職']),
 })
 const entry = z.strictObject({
@@ -33,11 +47,14 @@ const change = z.strictObject({ ...record, entry: id, day: z.iso.date() })
 export const tables = {
   sources: source, people: person, places: place, authorities: authority,
   seats: seat, careers: career, entries: entry, promotions: change,
+  vacancies: vacancy, grants: grant,
 }
 export type Table = keyof typeof tables
 export const keys = Object.keys(tables) as Table[]
 export type Archive = { [K in Table]: z.infer<(typeof tables)[K]>[] }
 export type Person = Archive['people'][number]
+export type Seat = Archive['seats'][number]
+export type Grant = Archive['grants'][number]
 export type Career = Archive['careers'][number]
 export type Entry = Archive['entries'][number]
 export type Pack = Archive & { version: string; format: 1 }

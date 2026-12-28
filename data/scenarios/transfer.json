@@ -1,0 +1,44 @@
+{
+  "people": [
+    {"id":"player","name":"玩家"},
+    {"id":"a","name":"林致遠"},
+    {"id":"b","name":"周明岳"},
+    {"id":"old","name":"陳啟川"},
+    {"id":"acting","name":"許文清"},
+    {"id":"deputy","name":"葉曼青"},
+    {"id":"fixed","name":"蘇景山"},
+    {"id":"prefect","name":"劉書平"},
+    {"id":"county","name":"杜文平"},
+    {"id":"prior","name":"程致中"}
+  ],
+  "seats": [
+    {"id":"mayor","unit":"fz","place":"fz","org":"福州市人民政府","post":"市長","grade":"正廳局級","powers":["收文","簽發","主持會議","覆核","審批"],"exclusive":true,"ruleSource":"demo-07","incompatible":["vice-1","vice-2","vice-3","chief"]},
+    {"id":"vice-1","unit":"fz","place":"fz","org":"福州市人民政府","post":"副市長","grade":"副廳局級","powers":["收文","審批"],"exclusive":false,"ruleSource":"demo-07","capacity":3,"slot":1,"reportsTo":"mayor"},
+    {"id":"vice-2","unit":"fz","place":"fz","org":"福州市人民政府","post":"副市長","grade":"副廳局級","powers":["收文","審批"],"exclusive":false,"ruleSource":"demo-07","capacity":3,"slot":2,"reportsTo":"mayor"},
+    {"id":"vice-3","unit":"fz","place":"fz","org":"福州市人民政府","post":"副市長","grade":"副廳局級","powers":["收文","審批"],"exclusive":false,"ruleSource":"demo-07","capacity":3,"slot":3,"reportsTo":"mayor"},
+    {"id":"flood","unit":"flood","place":"fz","org":"福州市防汛指揮部","post":"指揮長","grade":"專項兼任","powers":["主持會議","簽發"],"exclusive":true,"ruleSource":"demo-07"},
+    {"id":"sponsor","unit":"party","place":"fz","org":"中共福州市委","post":"書記","grade":"正廳局級","powers":["推薦","主持會議"],"exclusive":true,"ruleSource":"demo-07"},
+    {"id":"chief","unit":"mh","place":"mh","org":"閩侯縣人民政府","post":"縣長","grade":"正縣處級","powers":["收文","簽發","主持會議"],"exclusive":true,"ruleSource":"demo-07"},
+    {"id":"independent","unit":"sj","place":"sj","org":"石家莊市人民政府","post":"市長","grade":"正廳局級","powers":["收文","主持會議"],"exclusive":true,"ruleSource":"demo-07"},
+    {"id":"new","unit":"audit","place":"fz","org":"福州市審計局","post":"資料室主任","grade":"正科級","powers":["收文"],"exclusive":true,"ruleSource":"demo-07","established":"2003-06-09"},
+    {"id":"reserve","unit":"audit","place":"fz","org":"福州市審計局","post":"科員","grade":"科員","powers":["收文"],"exclusive":true,"ruleSource":"demo-07"},
+    {"id":"vote","unit":"formal","place":"fz","org":"福州市人民代表大會","post":"會議主持人","grade":"程序職務","powers":["任命","主持會議"],"exclusive":true,"ruleSource":"demo-07"},
+    {"id":"interim","unit":"standing","place":"fz","org":"福州市人大常委會","post":"會議主持人","grade":"程序職務","powers":["任命","主持會議"],"exclusive":true,"ruleSource":"demo-07"}
+  ],
+  "terms": [
+    {"id":"old-service","seat":"mayor","person":"old","from":"1998-04-12","until":"2008-03-01","personalGrade":"正廳局級","duty":"主持市政府工作","source":"demo-07"},
+    {"id":"vice-duty","seat":"vice-1","person":"acting","from":"2001-01-01","until":"2006-04-01","personalGrade":"副廳局級","duty":"常務、防汛","source":"demo-07"},
+    {"id":"vice-budget","seat":"vice-2","person":"deputy","from":"2002-09-01","until":"2006-04-01","personalGrade":"副廳局級","duty":"財政、民政","source":"demo-07"},
+    {"id":"flood-duty","seat":"flood","person":"acting","from":"2003-04-01","until":"2003-10-01","personalGrade":"副廳局級","duty":"防汛調度","source":"demo-07"},
+    {"id":"sponsor-term","seat":"sponsor","person":"player","from":"1992-01-01","until":"1996-09-01","personalGrade":"正廳局級","duty":"幹部推薦","source":"demo-07"},
+    {"id":"current-party","seat":"sponsor","person":"prefect","from":"1996-09-01","until":"2006-09-01","personalGrade":"正廳局級","duty":"幹部推薦","source":"demo-07"},
+    {"id":"player-service","seat":"chief","person":"player","from":"1984-03-10","until":"1988-03-10","personalGrade":"正縣處級","duty":"縣級主官","source":"demo-07"},
+    {"id":"regular-service","seat":"chief","person":"b","from":"1988-03-10","until":"1992-03-10","personalGrade":"正縣處級","duty":"縣級主官","source":"demo-07"},
+    {"id":"county-open","seat":"chief","person":null,"from":"1993-03-01","until":"1996-04-01","source":"demo-07"},
+    {"id":"other-service","seat":"independent","person":"prior","from":"1998-02-01","until":"2008-02-01","personalGrade":"正廳局級","source":"demo-07"},
+    {"id":"open","seat":"reserve","person":null,"from":"2003-01-01","until":"2006-10-01","source":"demo-07","generatable":true},
+    {"id":"elector","seat":"vote","person":"prefect","from":"2002-01-01","until":"2006-09-01","source":"demo-07"},
+    {"id":"elector-mid","seat":"interim","person":"prefect","from":"2002-01-01","until":"2006-09-01","source":"demo-07"}
+  ],
+  "grants": []
+}

@@ -24,7 +24,7 @@ export function Identity({data,preview}:{data:Archive;preview:(v:string)=>void})
       return <div key={key}><label>
         <input type="checkbox" disabled={!split} checked={!split||chosen.includes(key)}
           onChange={e=>check(e.target.checked?[...chosen,key]:chosen.filter(x=>x!==key))}/>
-        {'role' in r.value?r.value.start+' — '+r.value.end+' '+r.value.role:r.value.term+' 屆 '+r.value.rank+' 第 '+r.value.position+' 位'}
+        {'role' in r.value?r.value.start+' — '+r.value.end+' '+r.value.role:'issuer' in r.value?r.value.from+' 代理 '+r.value.seat:r.value.term+' 屆 '+r.value.rank+' 第 '+r.value.position+' 位'}
       </label></div>
     })}
     <button onClick={()=>{

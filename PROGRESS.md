@@ -7,6 +7,7 @@
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、第一次驗收案例、執行指令與本機裁決說明。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
+- `packages/domain/offices.ts` — 依時點查正式任職、分工、代理、明確空缺與兩人交集。史料與隔離測例使用同一套查詢。
 - `apps/preview/`、`packages/runtime/`、`public/` — 唯讀網頁、資料包校驗和城樓插畫。頁面路由使用網址片段。
 - `tests/browser/`、`playwright.config.ts` — 以獨立的本機審核資料及 /RedLadder/ 靜態版跑瀏覽器驗證。
 - `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證及 Pages 發布後核對提交版本。
@@ -31,6 +32,7 @@
 - 0.3～0.5 資料層已核兩組改隸、兩屆共 752 人次、3 筆遞補及 30 人早年試收。195 段原文主線分成 196 筆，缺月 110 筆，1 人缺早年來源。二手彙編仍須複核。
 - 0.5 公開驗收頁可查人、查任職與地圖、比對名冊及查原文。npm run build、npm run e2e 已驗證公開欄位、桌機與手機、斷網後查詢及本機審核。
 - 第二批已建立候選交接，測試全新工作區還原、重送去重、拒絕舊游標寫入和核定包隔離。
+- 0.6 職權層支援個別席次、兼任、相容性、設撤、授權起訖與原子交接。無實際授權資料的史料不推定權限。
 
 ## 進行中與待辦事項
 

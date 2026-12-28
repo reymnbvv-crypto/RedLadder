@@ -2,7 +2,7 @@ import type { Archive, Person } from '../../packages/domain/schema.ts'
 import type { Edit } from '../../tools/history/library.ts'
 
 export function linkedRows(data:Archive,id:string) {
-  return (['careers','entries'] as const).flatMap(table=>data[table]
+  return (['careers','entries','grants'] as const).flatMap(table=>data[table]
     .filter(r=>r.person===id).map(value=>({table,id:value.id,value})))
 }
 

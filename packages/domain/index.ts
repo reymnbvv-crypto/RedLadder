@@ -1,4 +1,5 @@
 import type { Archive, Career } from './schema.ts'
+import { archiveBook, officeAt } from './offices.ts'
 
 export const earliest = (value: string) => value.length === 4 ? value + '-01' : value
 export const latest = (value: string) => value.length === 4 ? value + '-12' : value
@@ -19,11 +20,36 @@ export function getCareer(data: Archive, person: string) {
 }
 
 export function getRoster(data: Archive, place: string, month: string) {
-  return data.seats.filter(s => s.place === place).sort((a,b)=>Number(b.exclusive)-Number(a.exclusive)).map(seat => {
-    const rows = data.careers.filter(c => c.seat === seat.id)
-    const current = rows.filter(c => stateAt(c, month) === '期間內')
-    const possible = rows.filter(c => stateAt(c, month) === '交接待考')
-    return { seat, current, possible, status: current.length ? '已記載' : possible.length ? '交接待考' : '姓名待查' }
+  const book=archiveBook(data)
+  const at=month.length===7?month+'-01':month
+  return data.seats.filter(s=>s.place===place).sort((a,b)=>Number(b.exclusive)-Number(a.exclusive)).map(seat=>{
+    const info=officeAt(book,seat.id,at)
+    const rows=data.careers.filter(c=>c.seat===seat.id)
+    const current=rows.filter(c=>info.current.some(t=>t.id===c.id))
+    const possible=rows.filter(c=>info.possible.some(t=>t.id===c.id))
+    return {...info,current,possible,status:current.length?'已記載':info.status}
+  })
+}
+
+// 玩家查詢只給已發生的履歷。查史料介面仍可讀完整時間軸。
+export function careerAsOf(data:Archive,person:string,at:string){
+  return getCareer(data,person).flatMap(c=>{
+    const month=at.slice(0,7)
+    if((c.effective??latest(c.start)+'-01')>at)return []
+    const past=c.relieved?at>=c.relieved:stateAt(c,month)==='已結束'
+    return [{id:c.id,role:c.role,seat:c.seat,start:c.effective??c.start,
+      end:past?c.relieved??c.end:null,source:c.source,type:c.type}]
+  })
+}
+
+export function sharedTerms(data:Archive,a:string,b:string,day:string){
+  if(a===b)return []
+  const groups=[{term:19,since:'2017-10-24'},{term:20,since:'2022-10-22'}]
+  return groups.filter(t=>day>=t.since).flatMap(({term})=>{
+    const entries=data.entries.filter(e=>e.term===term)
+    const left=entries.find(e=>e.person===a)
+    const right=entries.find(e=>e.person===b)
+    return left&&right?[{term,left,right}]:[]
   })
 }
 

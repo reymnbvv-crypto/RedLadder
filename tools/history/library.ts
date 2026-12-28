@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { keys, tables, type Archive, type Pack, type Table } from '../../packages/domain/schema.ts'
 import { earliest, latest } from '../../packages/domain/index.ts'
+import { archiveBook, validateOffices } from '../../packages/domain/offices.ts'
 
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 export function approved(dir = 'data/approved'): Archive {
@@ -47,7 +48,9 @@ export function applyChanges(data: Archive, edits: Edit[], replay = false) {
 }
 
 const links: Partial<Record<Table, Record<string,Table>>> = {
-  people: { source: 'sources' }, seats: { place: 'places' },
+  people: { source: 'sources' }, seats: { place: 'places', ruleSource: 'sources' },
+  vacancies: { source:'sources', seat:'seats' },
+  grants: { source:'sources', seat:'seats', person:'people' },
   authorities: { source: 'sources', place: 'places' },
   careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources' },
   entries: { source: 'sources', person: 'people' },
@@ -55,14 +58,13 @@ const links: Partial<Record<Table, Record<string,Table>>> = {
 }
 
 function check(data: Archive) {
-  const single = new Set(data.seats.filter(s => s.exclusive).map(s => s.id))
-  const spans = new Map<string, Archive['careers'] | Archive['authorities']>()
+  validateOffices(archiveBook(data))
+  const spans = new Map<string, Archive['authorities']>()
   for (const item of [...data.careers, ...data.authorities]) {
-    if (earliest(item.start) >= latest(item.end) && !(item.start === item.end && item.start.length === 4))
+    if (!('effective' in item&&item.effective&&item.relieved&&item.effective<item.relieved) && earliest(item.start) >= latest(item.end) && !(item.start === item.end && item.start.length === 4))
       throw Error('起訖錯誤 ' + item.id)
-    const group = 'place' in item ? 'place-' + item.place :
-      item.seat && single.has(item.seat) ? 'seat-' + item.seat : ''
-    if (!group) continue
+    if (!('place' in item)) continue
+    const group = item.place
     const others = spans.get(group) ?? []
     for (const other of others) {
       // 同一個交接年可共用一個界點，其他不明確的重疊須先複核。
@@ -70,7 +72,7 @@ function check(data: Archive) {
           earliest(item.start) < latest(other.end) && earliest(other.start) < latest(item.end))
         throw Error('任期或隸屬重疊 ' + other.id + ' / ' + item.id)
     }
-    spans.set(group, [...others, item] as typeof others)
+    spans.set(group, [...others, item])
   }
   for (const change of data.promotions) {
     if (data.entries.find(e => e.id === change.entry)?.rank !== '候補委員')
