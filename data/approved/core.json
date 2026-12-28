@@ -1,12 +1,13 @@
 {
   "sources": [
+    {"id":"cv-wk-hn","title":"王凱 · 履歷彙編","kind":"彙編","url":"https://github.com/HaipingXu/general-workflow-for-officials-biographical-database/blob/b2edc8e02722574a74b09e2f3ad30a01b63fa0f8/officials/河南/王凯_biography.txt","detail":"公開履歷彙編，依條目摘錄早年經歷。尚待原發布機關資料交叉查核。"},
     {"id":"xi","title":"習近平同志簡歷","kind":"簡歷","url":"https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20171025.md#L55","detail":"2017 年 10 月 25 日《新聞聯播》轉錄，履歷按年記載。"},
     {"id":"foot","title":"正定與福建工作經歷","kind":"報導","url":"https://github.com/yuekcc/cctv_news/blob/bf160a75034ca650236c2b4ca6ce1219b04c38e3/news/20220606.md#L77-L79","detail":"2022 年 6 月 6 日報導轉錄，補正定、赴福建的起訖月份。"},
     {"id":"term20","title":"第二十屆中央委員會當選名單","kind":"名單","url":"https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20221022.md#L31-L49","detail":"2022 年 10 月 22 日《新聞聯播》轉錄，含委員與候補委員。"}
   ],
   "people": [
     {"id":"xi","name":"習近平","original":"习近平","born":"1953-06","native":"陝西富平","source":"xi"},
-    {"id":"wk-hn","name":"王凱","original":"王凯","hint":"河南","source":"term20"},
+    {"id":"wk-hn","name":"王凱","original":"王凯","born":"1962-07","native":"河南洛陽","hint":"河南","source":"cv-wk-hn"},
     {"id":"wk-pla","name":"王凱","original":"王凯","hint":"解放軍","source":"term20"}
   ],
   "places": [

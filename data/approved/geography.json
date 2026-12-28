@@ -1,0 +1,25 @@
+{
+  "sources": [
+    {"id":"mca1984","title":"1984 年底行政區劃表","kind":"區劃","url":"https://github.com/cn/GB2260/blob/1173e8b57b1ac265f3c79099bfab8f1aea4811a1/mca/198412.tsv#L151","detail":"正定縣列在河北省石家莊地區。"},
+    {"id":"mca1986","title":"1986 年底行政區劃表","kind":"區劃","url":"https://github.com/cn/GB2260/blob/1173e8b57b1ac265f3c79099bfab8f1aea4811a1/mca/198612.tsv#L51","detail":"正定縣列在河北省石家莊市。不同版本的代碼有出入，暫不採碼。"},
+    {"id":"mca1996","title":"1996 年底行政區劃表","kind":"區劃","url":"https://github.com/cn/GB2260/blob/1173e8b57b1ac265f3c79099bfab8f1aea4811a1/mca/199612.tsv#L2478-L2484","detail":"四川省涪陵市下列豐都縣。舊涪陵市代碼待複核。"},
+    {"id":"mca1997","title":"1997 年底行政區劃表","kind":"區劃","url":"https://github.com/cn/GB2260/blob/1173e8b57b1ac265f3c79099bfab8f1aea4811a1/mca/199712.tsv#L2245-L2269","detail":"重慶市分列涪陵區與豐都縣。"},
+    {"id":"decision1986","title":"國函〔1986〕48 號轉錄","kind":"區劃","url":"https://github.com/yescallop/areacodes/blob/325ae56384fd00cb7debd1889e6118449d11e66b/diff/1985-1986.diff#L10-L39","detail":"正定縣改隸石家莊市。批准日不能代替交接日。"},
+    {"id":"decision1997","title":"直轄市決定及行政體制調整批覆轉錄","kind":"區劃","url":"https://github.com/yescallop/areacodes/blob/325ae56384fd00cb7debd1889e6118449d11e66b/diff/1996-1997.diff#L419-L444","detail":"3 月批准設直轄市，12 月批覆調整。實際交接時間待查。"},
+    {"id":"errata","title":"區劃代碼勘誤","kind":"區劃","url":"https://github.com/yescallop/areacodes/blob/325ae56384fd00cb7debd1889e6118449d11e66b/errata.md#L44-L57","detail":"正定、舊涪陵市的編碼另有勘誤。並列各版查核，保留歧異。"}
+  ],
+  "places": [
+    {"id":"fd","name":"豐都縣","lon":107.7,"lat":29.86}
+  ],
+  "authorities": [
+    {"id":"geo-zd1982-03","place":"zd","start":"1982-03","end":"1984-12","parent":"河北省石家莊地區","source":"mca1984","note":"推定 • 沿用 1984 年底記錄，早期逐月待核。"},
+    {"id":"geo-zd1984-12","place":"zd","start":"1984-12","end":"1985-01","parent":"河北省石家莊地區","source":"mca1984","note":"年度名錄可核對。"},
+    {"id":"geo-zd1985-01","place":"zd","start":"1985-01","end":"1986-01","parent":"河北省石家莊地區","source":"decision1986","note":"推定 • 依改隸批覆回溯，交接日待核。"},
+    {"id":"geo-zd1986-12","place":"zd","start":"1986-12","end":"1987-01","parent":"河北省石家莊市","source":"mca1986","note":"改隸後的年度名錄。"},
+    {"id":"geo-fd1996-12","place":"fd","start":"1996-12","end":"1997-01","parent":"四川省涪陵市","source":"mca1996","note":"原涪陵市下轄豐都縣。"},
+    {"id":"geo-fd1997-12","place":"fd","start":"1997-12","end":"1998-01","parent":"重慶市","source":"mca1997","note":"直轄市直接管理，與涪陵區分列。"},
+    {"id":"geo-xm1985-06","place":"xm","start":"1985-06","end":"1989-01","parent":"福建省","source":"xi","note":"依省市任職記載，僅示範履歷涵蓋時期。"},
+    {"id":"geo-nd1988-01","place":"nd","start":"1988-01","end":"1991-01","parent":"福建省","source":"xi","note":"採當時的地區名稱，僅示範履歷涵蓋時期。"},
+    {"id":"geo-fz1990-01","place":"fz","start":"1990-01","end":"1997-01","parent":"福建省","source":"xi","note":"依省市委任職記載，僅示範履歷涵蓋時期。"}
+  ]
+}

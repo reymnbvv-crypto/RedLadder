@@ -156,7 +156,7 @@
 | --- | --- | --- |
 | [十七屆](https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20071021.md#L68-L85) | 204 加 167 筆，兩筆人名含問號 | 總數相符仍須攔下缺字，待查其他版本，禁止猜字 |
 | [十八屆](https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20121114.md#L34-L49) | 兩段正文皆為 `nan`，另有[選舉人數報導轉錄](https://github.com/china-digital-times/data/blob/5d92171768eb23586b7a208248b3c699980225db/263009.json)可供估量 | 標記來源缺文並換來源，不能寫成該屆零人或清空舊資料 |
-| [十九屆](https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20171024.md#L37-L49) | 204 加 172 筆，王寧、鄧小剛各有兩人，分屬兩張名單 | 跨名單保留括註，不能憑同名判定一人兼有兩種資格 |
+| [十九屆](https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20171024.md#L37-L49) | 204 加 172 筆，兩位王寧分屬兩張名單，兩位鄧小剛同在候補名單第 97、159 位 | 跨名單保留括註，不能憑同名判定一人兼有兩種資格 |
 | [二十屆](https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20221022.md#L31-L49) | 205 加 171 筆，王凱（河南）與王凱（解放軍）同列委員。[次日全會](https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20221023.md#L31)出席人數為 203 加 168 | 兩位王凱各有編號，當選、在任、出席三種統計分開 |
 
 **一筆可以驗收的遞補。** [2024 年 7 月 18 日二十屆三中全會公報轉錄](https://github.com/yuekcc/cctv_news/blob/bf160a75034ca650236c2b4ca6ce1219b04c38e3/news/20240718.md#L120)記載丁向群、于立軍、于吉紅遞補為委員。比對上表二十屆候補名單，三人原列第 1、3、4 位。保留原序及當屆排序規則，依公報逐人結束候補資格、開始委員資格，不從缺席或排序猜測其他人的狀態。重跑同一公報，不能多出三人。若本局已分歧，先檢查這三人的本局資格與職缺，另存實際結果。

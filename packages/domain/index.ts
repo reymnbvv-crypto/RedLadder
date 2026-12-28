@@ -32,6 +32,8 @@ export function getJurisdiction(data: Archive, place: string, month: string) {
 }
 
 export function roll(data: Archive, term: number, day: string) {
+  if (term===19 && (day<'2017-10-24' || day>='2022-10-22')) return []
+  if (term===20 && day<'2022-10-22') return []
   const later = new Map(data.promotions.filter(p => p.day <= day).map(p => [p.entry, p]))
   return data.entries.filter(e => e.term === term).map(e => ({
     ...e, change: later.get(e.id), effective: later.has(e.id) ? '委員' as const : e.rank
