@@ -33,7 +33,7 @@ const grant = z.strictObject({ ...record, ...interval, seat:id, person:id, power
 export const career = z.strictObject({
   ...dated, person: id, role: text, seat: id.optional(), detailSource: id.optional(),
   personalGrade:text.optional(), duty:text.optional(),
-  effective:z.iso.date().optional(), relieved:z.iso.date().optional(),
+  effective:z.iso.date().optional(), relieved:z.iso.date().optional(), reliefSource:id.optional(),
   type: z.enum(['學習', '工作', '任職']),
 })
 const entry = z.strictObject({

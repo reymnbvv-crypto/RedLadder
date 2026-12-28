@@ -52,3 +52,22 @@ test('游標、識別碼、來源與公開欄位受檢查，同一進度只能�
   writeFileSync(name,readFileSync(name,'utf8').replace('缺文','缺字'))
   expect(read).toThrow(/前版/)
 })
+
+test('公開席位與代理候選須標同一來源，接續後只成為本機草稿',()=>{
+  const {root,data}=fresh()
+  const tasks=[{id:'slot',source:'xi',location:'L55',topic:'測試席位'}]
+  const plan={format:1,id:'seat-test',title:'測例',parser:'manual-1',tasks}
+  writeFileSync(root+'/collection/seat-test.json',JSON.stringify(plan))
+  const read=()=>batches(data,root).find(b=>b.plan.id===plan.id)!
+  const b=read()
+  const row={task:'slot',state:'candidate',batch:plan.id,previous:b.summary.previous,publishable:true}
+  const seat={...data.seats[0],ruleSource:'xi',powers:['收文']}
+  const grant={id:'sample',person:'wk-hn',seat:seat.id,source:'xi',issuer:'測例',powers:['收文'],
+    from:'1984-06-06',until:'1984-06-08'}
+  expect(()=>checkpoint(b,{...row,edits:[{table:'seats',value:{...seat,ruleSource:'foot'}}]})).toThrow(/來源不符/)
+  checkpoint(b,{...row,edits:[{table:'seats',value:seat},{table:'grants',value:grant}]})
+  const local=desk(root+'/approved',root+'/scratch')
+  expect(local.ingest(reviewLines(read()))).toBe(1)
+  expect(local.state().queue.drafts[0].edits).toHaveLength(2)
+  expect(local.state().data.grants).toHaveLength(0)
+})

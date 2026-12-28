@@ -10,4 +10,12 @@ button{background:white;border:1px solid #d8cfbe;padding:10px 15px;margin:4px 8p
 button[aria-current=true],button:enabled:hover{background:#882d26;color:white}
 [role=status],strong{color:#882d26}
 summary{cursor:pointer;margin:12px 0}
+.office-edit{background:#efe9de;padding:1px 14px;margin:12px 0}
+.office-edit summary{color:#6f2f25;font-weight:600}
+.office-edit .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:8px}
+.office-edit .fields label{display:flex;flex-direction:column;min-width:0}
+.office-edit .fields input,.office-edit select{font:inherit;min-width:0;padding:7px;background:white;border:1px solid #d8cfbe;margin:4px 0}
+.office-edit fieldset{border:1px solid #dacdb5;margin:14px 0}
+.office-edit fieldset label{margin:0 14px 0 0;white-space:nowrap}
+.office-edit p{font-size:14px;color:#6a563a;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:740px){section,article{display:block}header{flex-wrap:wrap}}

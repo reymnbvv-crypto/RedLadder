@@ -17,6 +17,11 @@ const edit = z.discriminatedUnion('table', [
   z.strictObject({ table: z.literal('entries'), value: tables.entries }),
   z.strictObject({ table: z.literal('promotions'), value: tables.promotions }),
   z.strictObject({ table: z.literal('authorities'), value: tables.authorities }),
+  z.strictObject({ table: z.literal('grants'), value: tables.grants }),
+  z.strictObject({ table: z.literal('vacancies'), value: tables.vacancies }),
+  z.strictObject({ table: z.literal('seats'), value: tables.seats }),
+  z.strictObject({ table: z.literal('events'), value: tables.events }),
+  z.strictObject({ table: z.literal('witnesses'), value: tables.witnesses }),
 ])
 const base = {
   publishable: z.literal(true), batch: id, task: id,
@@ -42,7 +47,7 @@ function validate(input:unknown, plan:Plan, next:Task|undefined, previous:string
   if(row.state==='candidate'){
     const seen=new Set<string>()
     for(const {table,value} of row.edits){
-      if (value.source!==next.source) throw Error('候選與任務來源不符')
+      if ((table==='seats'?value.ruleSource:value.source)!==next.source) throw Error('候選與任務來源不符')
       const key=table+'/'+value.id
       if(seen.has(key)) throw Error('同筆候選重複 '+key)
       seen.add(key)

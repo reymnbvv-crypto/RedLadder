@@ -53,7 +53,7 @@ const links: Partial<Record<Table, Record<string,Table>>> = {
   vacancies: { source:'sources', seat:'seats' },
   grants: { source:'sources', seat:'seats', person:'people' },
   authorities: { source: 'sources', place: 'places' },
-  careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources' },
+  careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources', reliefSource:'sources' },
   entries: { source: 'sources', person: 'people' },
   promotions: { source: 'sources', entry: 'entries' },
   events: { source:'sources', place:'places', career:'careers' },

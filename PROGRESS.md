@@ -13,7 +13,7 @@
 - `data/scenarios/`、`packages/runtime/{calendar,appointment,replay}.ts` — 獨立虛構劇本、程序與日內順序、兩局快轉及因果回查。
 - `tests/browser/`、`playwright.config.ts` — 以獨立的本機審核資料及 /RedLadder/ 靜態版跑瀏覽器驗證。
 - `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證及 Pages 發布後核對提交版本。
-- `apps/editor/`、`tools/history/review.ts` — 本機審核、匯入與修訂。npm run dev 後開啟 `/apps/editor/`。
+- `apps/editor/`、`tools/history/review.ts` — 本機審核、匯入與修訂，OfficeForm 與 offices 在草稿副本查核名額、代理、交接。npm run dev 後開啟 `/apps/editor/`。
 - `data/approved/`、`tools/history/` — 版本化事實檔與可重建的 SQLite 工作庫，產物留在本機。
 - `data/trial.json`、`packages/domain/report.ts` — 固定試收分母與時段抽核。`node tools/history/audit.ts` 可從本機原文摘段複核。
 - `tests/`、`package.json` — Node 24，執行 npm ci、npm run check、npm test、npm run data。
@@ -38,6 +38,8 @@
 - 0.6 職權層支援個別席次、兼任、相容性、設撤、授權起訖與原子交接。無實際授權資料的史料不推定權限。
 - 0.7 測試通過本人參選、十年前提拔、落選、未到任、等效履歷、關係種子隔離及交接失敗回退。票數與程序均為測例。
 - 第二批驗收頁接上 18 個日內事件、兩局比較、權限與人物交集、原因鏈和公文交接。網址可重現測例條件，不是 0.9 存檔。
+- 0.6～0.7 已實作。npm run handoff 可核對資料版及 pilot-07 接續點。本機編輯可合併同批職權與任免修改，交接保留原任職及離任的出處。
+- 第二批本機驗證通過 33 項 Vitest 和 11 項 Playwright。核定試點資料版 `85b41e61c979`，規則 0.7，包含 752 筆名冊與 16 個史料事件。
 
 ## 進行中與待辦事項
 
@@ -46,7 +48,7 @@
 3. 具體月份提案為 1978 年 12 月序章、1979 年 1 月與 1991 年 7 月正式開局。待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
 4. 逐項討論六個系統的首版範圍、半月節奏、退休與分批交接細節。補核特殊身分退休規則、各時期制度與地方改組日期。
    補定本局互動的隨機範圍、結盟線索及玩家可見程度。核查 1979 年地名、分年界線與授權，豐都舊上級的代碼、代管及交接時間仍待核。
-5. 第二批待補強本機職務編輯。可玩版完成前不開持續模式、不大規模採集、不接付費模型 API。
+5. 下一批 0.8～0.9 待討論正式建包、兩個開局、存讀檔、跨年和相容性。可玩版完成前不開持續模式、不大規模採集、不接付費模型 API。
 
 ## 活躍文件導航
 
