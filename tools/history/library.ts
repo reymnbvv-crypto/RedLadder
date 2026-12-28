@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { keys, tables, type Archive, type Pack, type Table } from '../../packages/domain/schema.ts'
 import { earliest, latest } from '../../packages/domain/index.ts'
+import { validateEvents } from '../../packages/domain/events.ts'
 import { archiveBook, validateOffices } from '../../packages/domain/offices.ts'
 
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -54,11 +55,14 @@ const links: Partial<Record<Table, Record<string,Table>>> = {
   authorities: { source: 'sources', place: 'places' },
   careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources' },
   entries: { source: 'sources', person: 'people' },
-  promotions: { source: 'sources', entry: 'entries' }
+  promotions: { source: 'sources', entry: 'entries' },
+  events: { source:'sources', place:'places', career:'careers' },
+  witnesses: { source:'sources', event:'events' }
 }
 
 function check(data: Archive) {
   validateOffices(archiveBook(data))
+  validateEvents(data)
   const spans = new Map<string, Archive['authorities']>()
   for (const item of [...data.careers, ...data.authorities]) {
     if (!('effective' in item&&item.effective&&item.relieved&&item.effective<item.relieved) && earliest(item.start) >= latest(item.end) && !(item.start === item.end && item.start.length === 4))

@@ -17,6 +17,8 @@
 | [本人參選換屆](https://reymnbvv-crypto.github.io/RedLadder/#replay/assume/direct.62.0.1.7) | 提名與決定機關按測例改變。沿原因回到參選事件。換人際種子不改決定。 |
 | [6 日先離任](https://reymnbvv-crypto.github.io/RedLadder/#team/leave) | 下一事件才授權許文清收文及主持會議，無權覆核。另查三個副市長席次、兼任、同機關與上下級。 |
 | [7 日當選](https://reymnbvv-crypto.github.io/RedLadder/#replay/decide) | 8 日接任，10 日公布並收新件。12 日新任覆核，原件簽署人仍是陳啟川。 |
+| [地方事件](https://reymnbvv-crypto.github.io/RedLadder/#map/zd/1984-12) | 透過上一次、下一次或選單切換 12 個地方節點。只有年份時用六月作為查閱視窗，任職起訖維持年精度。批覆與年底名錄分開。 |
+| [一中全會出席](https://reymnbvv-crypto.github.io/RedLadder/#roster/attendance) | 203 ＋ 168 是出席人數，當選名冊仍有 376 人次。遞補以公報為準。 |
 
 [已定案設計](DECISIONS.md)與[資料進度](DATA_PROGRESS.md)由主庫保留。執行 `npm run handoff` 查下一筆，`npm run handoff -- restore pilot-07` 還原公開候選至本機審核。可玩版完成後再評估大規模採集與持續模式。
 

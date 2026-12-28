@@ -1,15 +1,21 @@
 import {useState} from 'react'
 import { BookOpenCheck } from 'lucide-react'
 import { roll } from '../../packages/domain/index.ts'
+import {committeeEvents,eventSources} from '../../packages/domain/events.ts'
 import { db,person,termTitle,Filter,Badge,Head,Empty,PersonLink,SourceLink,matchesPerson } from './shared.tsx'
 
 export function Roster({initial,q0}:{initial:string;q0:string}){
   const [term,change]=useState(initial==='19'?19:20)
-  const [after,toggle]=useState(initial==='after')
+  const [stage,choose]=useState(initial==='after'?'遞補':initial==='attendance'?'出席':'當選')
+  const after=stage==='遞補'
+  const toggle=(v:boolean)=>choose(v?'遞補':'當選')
   const [filter,show]=useState(initial==='after'?'遞補':'全部')
   const [q,set]=useState(q0)
   const [page,go]=useState(0)
-  const day=term===19?'2017-10-24':after?'2024-07-18':'2022-10-22'
+  const events=committeeEvents(db).filter(e=>e.term===term)
+  const event=events.find(e=>e.kind===stage)!
+  const day=event.when
+  const attendance=events.find(e=>e.kind==='出席')
   const list=roll(db,term,day)
   const base=list.filter(e=>e.rank==='委員').length
   const rows=list.filter(e=>(filter==='全部'||(filter==='遞補'?!!e.change:filter===e.effective))&&matchesPerson(q,person(e.person)))
@@ -23,14 +29,15 @@ export function Roster({initial,q0}:{initial:string;q0:string}){
         <SourceLink id={'term'+term}/>
       </div>
       <div className="roll-summary"><span>原選委員 <b>{base}</b> 人</span><span>原選候補 <b>{list.length-base}</b> 人</span>
-        {term===20&&<span>次日全會出席 203 ＋ 168 人 <SourceLink id="attendance" small/></span>}</div>
+        {attendance&&<span>次日全會出席 {attendance.members} ＋ {attendance.alternates} 人 <SourceLink id={attendance.source} small/></span>}</div>
       {term===20&&<>
-        <div className="tabs switch-date">{[false,true].map(v=><button key={String(v)} aria-pressed={after===v}
-          onClick={()=>{toggle(v);go(0);show('全部')}}>{v?'2024.07.18 遞補後':'2022.10.22 大會當選'}</button>)}</div>
+        <div className="tabs switch-date">{events.map(e=><button key={e.id} aria-pressed={stage===e.kind}
+          onClick={()=>{choose(e.kind);go(0);show('全部')}}>{e.when.replaceAll('-','.')} {e.kind==='當選'?'大會當選':e.kind==='出席'?'一中全會出席':'遞補後'}</button>)}</div>
         <div className="notice"><BookOpenCheck size={18}/>
-          <span>{after?'已套用三筆遞補。':'可比較三中全會的三筆遞補。'}未收齊去職資料，總數僅計原始名單。</span>
+          <span>{stage==='出席'?'出席統計不改變當選資格。':after?'已套用三筆遞補。':'可比較三中全會的三筆遞補。'}未收齊去職資料，總數僅計原始名單。</span>
           <button className="text-button" onClick={()=>{toggle(true);show('遞補');set('');go(0)}}>只看三人</button>
-          <SourceLink id="plenum" small/></div>
+          {eventSources(db,event).map(id=><SourceLink key={id} id={id} small/>)}
+          {event.kind!=='遞補'&&<SourceLink id="plenum" small/>}</div>
       </>}
       <div className="panel-head toolbar"><div className="tabs">
         {['全部','委員','候補委員',...(after?['遞補']:[])].map(k=><button key={k} aria-pressed={filter===k}

@@ -42,12 +42,25 @@ const entry = z.strictObject({
   annotation: text.optional()
 })
 const change = z.strictObject({ ...record, entry: id, day: z.iso.date() })
+const milestone = {...record,title:text}
+const congress = {...milestone,when:z.iso.date(),term:z.union([z.literal(19),z.literal(20)])}
+const event = z.discriminatedUnion('kind',[
+  z.strictObject({...milestone,kind:z.literal('任職'),when:period,place:id,career:id}),
+  z.strictObject({...milestone,kind:z.literal('批准'),when:z.iso.date(),place:id}),
+  z.strictObject({...milestone,kind:z.literal('區劃快照'),when:period.refine(s=>s.length===7),place:id}),
+  z.strictObject({...congress,kind:z.literal('當選')}),
+  z.strictObject({...congress,kind:z.literal('出席'),members:z.int().nonnegative(),alternates:z.int().nonnegative()}),
+  z.strictObject({...congress,kind:z.literal('遞補')})
+])
+// 同一事件的轉載與其他佐證只新增連結，無任免或名冊效果。
+const witness=z.strictObject({...record,event:id})
 
 // 只有下列欄位可以進發布包。審核草稿與原始網頁另存。
 export const tables = {
   sources: source, people: person, places: place, authorities: authority,
   seats: seat, careers: career, entries: entry, promotions: change,
   vacancies: vacancy, grants: grant,
+  events: event, witnesses: witness,
 }
 export type Table = keyof typeof tables
 export const keys = Object.keys(tables) as Table[]

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, CalendarDays, MapPin, Landmark, Map, Link2, Compass, ArrowRight } from 'lucide-react'
 import { getJurisdiction, getRoster } from '../../packages/domain/index.ts'
+import {localEvents,eventSources,type LocalEvent} from '../../packages/domain/events.ts'
+import {archiveBook,resolveAuthority} from '../../packages/domain/offices.ts'
+import {actions,type Action} from '../../packages/domain/schema.ts'
 import { Head, db, place, date, Badge, SourceLink, More, PersonLink, Empty } from './shared.tsx'
 
 const examples:Record<string,string>={zd:'1984-12',fd:'1996-12',xm:'1987-06',nd:'1989-05',fz:'1991-07'}
@@ -103,16 +106,62 @@ function DotMap({where,month,onSelect}:{where:string;month:string;onSelect:(id:s
     <div className="map-key">{parent?.parent??'隸屬待查'}<Link2 size={16}/>{place(where).name}</div>
   </div>
 }
+function EventBar({events,index,month,choose}:{events:LocalEvent[];index:number;month:string;choose:(e:LocalEvent)=>void}){
+  const item=events[index]
+  const next=index<0?events.findIndex(e=>e.when.slice(0,7)>month):index+1
+  const prev=index<0?(next<0?events.length:next)-1:index-1
+  const career=item?.kind==='任職'?db.careers.find(c=>c.id===item.career):undefined
+  return <div className="event-bar">
+    <div className="event-controls">
+      <button disabled={!events[prev]} aria-label="上一次變動" onClick={()=>choose(events[prev])}><ChevronLeft size={17}/>上一次</button>
+      <select aria-label="地方事件時間軸" value={item?.id??''} onChange={e=>choose(events.find(row=>row.id===e.target.value)!)}>
+        {!item&&<option value="" disabled>選擇一筆地方事件</option>}
+        {events.map(e=><option key={e.id} value={e.id}>{e.when}　{e.title}</option>)}</select>
+      <button disabled={!events[next]} aria-label="下一次變動" onClick={()=>choose(events[next])}>下一次<ChevronRight size={17}/></button>
+    </div>
+    {item?<div className="event-info">
+      <Badge tone={item.kind==='批准'?'ochre':'jade'}>{item.kind}</Badge>
+      {career&&<PersonLink id={career.person}/>}
+      {item.when.length===4?'僅知年份。月份用來查詢，不代表交接月。':item.kind==='批准'?'批覆不代表當日已交接。':
+        item.kind==='區劃快照'?'年底名錄，實際交接日待查。':'依履歷月份查當時職務。'}
+      {eventSources(db,item).map(id=><SourceLink key={id} id={id} small/>)}
+    </div>:<p className="hint">本月未登記事件，可切換前後變動查閱史料。</p>}
+  </div>
+}
+
+function Powers({where,at}:{where:string;at:string}){
+  const [id,pick]=useState('')
+  const [what,set]=useState<Action>('收文')
+  const seats=db.seats.filter(s=>s.place===where)
+  if(!seats.length)return null
+  const seat=seats.find(s=>s.id===id)??seats[0]
+  const result=resolveAuthority(archiveBook(db),seat.id,at.length===7?at+'-01':at,what)
+  return <div className="evidence-power">
+    <select aria-label="史料席位" value={seat.id} onChange={e=>pick(e.target.value)}>
+      {seats.map(s=><option key={s.id} value={s.id}>{s.post}</option>)}</select>
+    <select aria-label="史料職權" value={what} onChange={e=>set(e.target.value as Action)}>
+      {actions.map(a=><option key={a}>{a}</option>)}</select>
+    {result.actor&&<PersonLink id={result.actor}/>}<Badge tone={result.actor?'jade':'ochre'}>{result.reason}</Badge>
+    {result.source&&<SourceLink id={result.source} small/>}
+  </div>
+}
+
 export function Places({id,initial}:{id:string;initial:string}){
   const [where,select]=useState(locations.includes(id)?id:'zd')
-  const [month,update]=useState(validMonth(initial)?initial:examples[where])
-  function move(k:string,m:string){
-    select(k); update(m)
-    history.replaceState(null,'','#map/'+k+'/'+m)
+  const [query,key]=initial.split('~')
+  const [month,update]=useState(validMonth(query)?query:examples[where])
+  const [selected,focus]=useState(key)
+  const events=localEvents(db)
+  const candidates=events.filter(e=>e.place===where&&month.startsWith(e.when.slice(0,7)))
+  const current=candidates.find(e=>e.id===selected)??candidates.at(-1)
+  const at=current?.kind==='批准'?current.when:month
+  function move(k:string,m:string,id=''){
+    select(k); update(m);focus(id)
+    history.replaceState(null,'','#map/'+k+'/'+m+(id?'~'+id:''))
   }
   const change=(k:string)=>move(k,examples[k])
   const set=(m:string)=>move(where,m)
-  const a=getJurisdiction(db,where,month)
+  const a=getJurisdiction(db,where,at)
   const comp=comparisons[where]
   return <>
     <Head title="歷史地圖" sub="選擇駐地與年月，比對地方隸屬和當期任職。"/>
@@ -120,11 +169,14 @@ export function Places({id,initial}:{id:string;initial:string}){
       <div className="panel-head"><div className="tabs">
         {locations.map(k=><button aria-pressed={where===k} key={k} onClick={()=>change(k)}>{place(k).name}</button>)}
       </div><Month value={month} set={set}/></div>
-      <div className="map-content"><DotMap where={where} month={month} onSelect={change}/>
+      <EventBar events={events} index={current?events.indexOf(current):-1} month={month}
+        choose={e=>move(e.place,e.when.length===4?e.when+'-06':e.when.slice(0,7),e.id)}/>
+      <div className="map-content"><DotMap where={where} month={at} onSelect={change}/>
         <div className="map-info"><div className="panel-head"><h2>{place(where).name}</h2><span>{date(month)}</span></div>
-          <Jurisdiction id={where} month={month}/>
+          <Jurisdiction id={where} month={at}/>
           <p className="hint">{a?.note??'此月隸屬尚待查證。可選取其他月份，或回到有記錄的時間。'}</p>
-          <Posts id={where} month={month}/>
+          <Posts id={where} month={at}/>
+          <Powers where={where} at={at}/>
           <button className="text-button" onClick={()=>set(examples[where])}>回到 {date(examples[where])}</button>
         </div>
       </div>

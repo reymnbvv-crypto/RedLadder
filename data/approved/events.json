@@ -1,0 +1,20 @@
+{
+  "events": [
+    {"id":"zhengding","kind":"任職","title":"到正定任副書記","when":"1982-03","place":"zd","career":"xi-03","source":"foot"},
+    {"id":"county","kind":"任職","title":"轉任正定縣委書記","when":"1983","place":"zd","career":"xi-04","source":"xi"},
+    {"id":"zd84","kind":"區劃快照","title":"正定隸屬石家莊地區","when":"1984-12","place":"zd","source":"mca1984"},
+    {"id":"xiamen","kind":"任職","title":"調赴廈門","when":"1985-06","place":"xm","career":"xi-05","source":"foot"},
+    {"id":"zd-decision","kind":"批准","title":"批准正定改隸","when":"1986-04-05","place":"zd","source":"decision1986"},
+    {"id":"zd86","kind":"區劃快照","title":"正定隸屬石家莊市","when":"1986-12","place":"zd","source":"mca1986"},
+    {"id":"ningde","kind":"任職","title":"轉任寧德地委書記","when":"1988","place":"nd","career":"xi-07","source":"xi"},
+    {"id":"fuzhou","kind":"任職","title":"轉任福州市委書記","when":"1990","place":"fz","career":"xi-08","source":"xi"},
+    {"id":"fd96","kind":"區劃快照","title":"豐都隸屬涪陵市","when":"1996-12","place":"fd","source":"mca1996"},
+    {"id":"chongqing","kind":"批准","title":"批准設重慶直轄市","when":"1997-03-14","place":"fd","source":"decision1997"},
+    {"id":"fd-decision","kind":"批准","title":"調整重慶行政體制","when":"1997-12-20","place":"fd","source":"decision1997"},
+    {"id":"fd97","kind":"區劃快照","title":"豐都由重慶直管","when":"1997-12","place":"fd","source":"mca1997"},
+    {"id":"elected19","kind":"當選","title":"十九屆大會當選","when":"2017-10-24","term":19,"source":"term19"},
+    {"id":"elected20","kind":"當選","title":"二十屆大會當選","when":"2022-10-22","term":20,"source":"term20"},
+    {"id":"attendance20","kind":"出席","title":"二十屆一中全會","when":"2022-10-23","term":20,"source":"attendance","members":203,"alternates":168},
+    {"id":"succession20","kind":"遞補","title":"三中全會公報","when":"2024-07-18","term":20,"source":"plenum"}
+  ]
+}

@@ -1,5 +1,6 @@
 import type { Archive, Career } from './schema.ts'
 import { archiveBook, officeAt } from './offices.ts'
+import { elections, electedTerm } from './events.ts'
 
 export const earliest = (value: string) => value.length === 4 ? value + '-01' : value
 export const latest = (value: string) => value.length === 4 ? value + '-12' : value
@@ -44,8 +45,7 @@ export function careerAsOf(data:Archive,person:string,at:string){
 
 export function sharedTerms(data:Archive,a:string,b:string,day:string){
   if(a===b)return []
-  const groups=[{term:19,since:'2017-10-24'},{term:20,since:'2022-10-22'}]
-  return groups.filter(t=>day>=t.since).flatMap(({term})=>{
+  return elections(data).filter(e=>day>=e.when).flatMap(({term})=>{
     const entries=data.entries.filter(e=>e.term===term)
     const left=entries.find(e=>e.person===a)
     const right=entries.find(e=>e.person===b)
@@ -53,13 +53,20 @@ export function sharedTerms(data:Archive,a:string,b:string,day:string){
   })
 }
 
-export function getJurisdiction(data: Archive, place: string, month: string) {
-  return data.authorities.find(a => a.place === place && stateAt(a, month) === '期間內')
+export function getJurisdiction(data: Archive, place: string, at: string) {
+  const month=at.slice(0,7)
+  const found=data.authorities.find(a => a.place === place && stateAt(a, month) === '期間內')
+  if(at.length===10&&found&&data.events.some(e=>e.kind==='區劃快照'&&e.place===place&&e.when===month&&e.source===found.source)){
+    // 年底名錄不能倒填到同月批准日。
+    const next=new Date(at)
+    next.setUTCDate(next.getUTCDate()+1)
+    if(next.toISOString().startsWith(month))return undefined
+  }
+  return found
 }
 
 export function roll(data: Archive, term: number, day: string) {
-  if (term===19 && (day<'2017-10-24' || day>='2022-10-22')) return []
-  if (term===20 && day<'2022-10-22') return []
+  if(electedTerm(data,day)!==term)return []
   const later = new Map(data.promotions.filter(p => p.day <= day).map(p => [p.entry, p]))
   return data.entries.filter(e => e.term === term).map(e => ({
     ...e, change: later.get(e.id), effective: later.has(e.id) ? '委員' as const : e.rank
