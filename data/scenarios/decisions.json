@@ -1,0 +1,26 @@
+{
+  "procedures": [
+    {"id":"case-by-election","seat":"mayor","vacancy":"屆中調離","method":"屆中補選","from":"1998-01-01","until":"2008-01-01","nominate":"sponsor","decide":"interim","requiredPost":"chief","years":3,"original":"b"},
+    {"id":"case-election","seat":"mayor","vacancy":"任期屆滿","method":"正式換屆","from":"1998-01-01","until":"2008-01-01","nominate":"sponsor","decide":"vote","requiredPost":"chief","years":3,"original":"b"}
+  ],
+  "events": [
+    {"id":"offer","day":"1993-03-10","title":"推薦人選","order":1,"needs":[]},
+    {"id":"approval","day":"1993-03-22","title":"審議推薦","order":2,"needs":["offer"]},
+    {"id":"serve","day":"1993-04-01","title":"縣長到任","order":3,"needs":["approval"]},
+    {"id":"credit","day":"1996-04-01","title":"地方任期屆滿","order":4,"needs":["serve"]},
+    {"id":"depart","day":"1996-09-01","title":"推薦人調任","order":5,"needs":[]},
+    {"id":"issue","day":"2003-06-05","title":"簽發防汛公文","order":6,"needs":[]},
+    {"id":"leave","day":"2003-06-06","title":"市長離任","order":7,"needs":[]},
+    {"id":"grant","day":"2003-06-06","title":"臨時授權","order":8,"needs":["leave"]},
+    {"id":"receipt","day":"2003-06-06","title":"接收補件","order":9,"needs":["grant"]},
+    {"id":"run","day":"2003-06-07","title":"參選意向","order":9,"needs":["leave"]},
+    {"id":"nominate","day":"2003-06-07","title":"查驗候選資格","order":10,"needs":["run"]},
+    {"id":"decide","day":"2003-06-07","title":"審議接任人選","order":11,"needs":["nominate"]},
+    {"id":"assume","day":"2003-06-08","title":"交接印信","order":12,"needs":["decide"]},
+    {"id":"parallel","day":"2003-06-09","title":"河北獨立任免","order":13,"needs":[]},
+    {"id":"notice","day":"2003-06-10","title":"公布任職消息","order":14,"needs":["assume"]},
+    {"id":"send","day":"2003-06-10","title":"新公文送達","order":15,"needs":["assume"]},
+    {"id":"review","day":"2003-06-12","title":"覆核防汛公文","order":16,"needs":["issue","assume"]},
+    {"id":"meeting","day":"2003-06-15","title":"防汛會議","order":17,"needs":["review"]}
+  ]
+}
