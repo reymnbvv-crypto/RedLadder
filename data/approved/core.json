@@ -1,0 +1,41 @@
+{
+  "sources": [
+    {"id":"xi","title":"習近平同志簡歷","kind":"簡歷","url":"https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20171025.md#L55","detail":"2017 年 10 月 25 日《新聞聯播》轉錄，履歷按年記載。"},
+    {"id":"foot","title":"正定與福建工作經歷","kind":"報導","url":"https://github.com/yuekcc/cctv_news/blob/bf160a75034ca650236c2b4ca6ce1219b04c38e3/news/20220606.md#L77-L79","detail":"2022 年 6 月 6 日報導轉錄，補正定、赴福建的起訖月份。"},
+    {"id":"term20","title":"第二十屆中央委員會當選名單","kind":"名單","url":"https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/20221022.md#L31-L49","detail":"2022 年 10 月 22 日《新聞聯播》轉錄，含委員與候補委員。"}
+  ],
+  "people": [
+    {"id":"xi","name":"習近平","original":"习近平","born":"1953-06","native":"陝西富平","source":"xi"},
+    {"id":"wk-hn","name":"王凱","original":"王凯","hint":"河南","source":"term20"},
+    {"id":"wk-pla","name":"王凱","original":"王凯","hint":"解放軍","source":"term20"}
+  ],
+  "places": [
+    {"id":"zd","name":"正定縣","lon":114.57,"lat":38.15},
+    {"id":"xm","name":"廈門市","lon":118.08,"lat":24.47},
+    {"id":"nd","name":"寧德地區","lon":119.52,"lat":26.66},
+    {"id":"fz","name":"福州市","lon":119.3,"lat":26.08}
+  ],
+  "seats": [
+    {"id":"zd-s","place":"zd","org":"中共正定縣委","post":"書記","exclusive":true},
+    {"id":"zd-d","place":"zd","org":"中共正定縣委","post":"副書記","exclusive":false},
+    {"id":"xm-d","place":"xm","org":"廈門市人民政府","post":"副市長","exclusive":false},
+    {"id":"xm-m","place":"xm","org":"中共廈門市委","post":"常委","exclusive":false},
+    {"id":"nd-s","place":"nd","org":"中共寧德地委","post":"書記","exclusive":true},
+    {"id":"fz-s","place":"fz","org":"中共福州市委","post":"書記","exclusive":true}
+  ],
+  "careers": [
+    {"id":"xi-00","person":"xi","type":"工作","role":"陝西延川梁家河大隊知青、黨支部書記","start":"1969","end":"1975","source":"xi"},
+    {"id":"xi-01","person":"xi","type":"學習","role":"清華大學化工系學習","start":"1975","end":"1979","source":"xi"},
+    {"id":"xi-02","person":"xi","type":"工作","role":"國務院辦公廳、中央軍委辦公廳秘書","start":"1979","end":"1982-03","source":"xi","detailSource":"foot"},
+    {"id":"xi-03","person":"xi","type":"任職","role":"河北省正定縣委副書記","seat":"zd-d","start":"1982-03","end":"1983","source":"xi","detailSource":"foot"},
+    {"id":"xi-04","person":"xi","type":"任職","role":"河北省正定縣委書記","seat":"zd-s","start":"1983","end":"1985-06","source":"xi","detailSource":"foot"},
+    {"id":"xi-05","person":"xi","type":"任職","role":"福建省廈門市副市長","seat":"xm-d","start":"1985-06","end":"1988","source":"xi","detailSource":"foot"},
+    {"id":"xi-06","person":"xi","type":"任職","role":"福建省廈門市委常委","seat":"xm-m","start":"1985-06","end":"1988","source":"xi","detailSource":"foot"},
+    {"id":"xi-07","person":"xi","type":"任職","role":"福建省寧德地委書記","seat":"nd-s","start":"1988","end":"1990","source":"xi"},
+    {"id":"xi-08","person":"xi","type":"任職","role":"福建省福州市委書記","seat":"fz-s","start":"1990","end":"1996","source":"xi"},
+    {"id":"xi-09","person":"xi","type":"任職","role":"福建省委常委","start":"1993","end":"1995","source":"xi"},
+    {"id":"xi-10","person":"xi","type":"任職","role":"福建省委副書記","start":"1995","end":"2002","source":"xi"},
+    {"id":"xi-11","person":"xi","type":"任職","role":"福建省代省長","start":"1999","end":"2000","source":"xi"},
+    {"id":"xi-12","person":"xi","type":"任職","role":"福建省省長","start":"2000","end":"2002","source":"xi"}
+  ]
+}

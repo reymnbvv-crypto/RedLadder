@@ -1,0 +1,83 @@
+import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { keys, tables, type Archive, type Pack, type Table } from '../../packages/domain/schema.ts'
+import { earliest, latest } from '../../packages/domain/index.ts'
+
+export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+export function approved(dir = 'data/approved'): Archive {
+  const records = Object.fromEntries(keys.map(k => [k, [] as unknown[]]))
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
+    const batch = JSON.parse(readFileSync(dir + '/' + file, 'utf8'))
+    for (const [k, rows] of Object.entries(batch)) {
+      if (!keys.includes(k as Table) || !Array.isArray(rows)) throw Error('未定義的資料表 ' + k)
+      records[k].push(...rows)
+    }
+  }
+  return records as Archive
+}
+
+const links: Partial<Record<Table, Record<string,Table>>> = {
+  people: { source: 'sources' }, seats: { place: 'places' },
+  authorities: { source: 'sources', place: 'places' },
+  careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources' },
+  entries: { source: 'sources', person: 'people' },
+  promotions: { source: 'sources', entry: 'entries' }
+}
+
+function check(data: Archive) {
+  const single = new Set(data.seats.filter(s => s.exclusive).map(s => s.id))
+  const spans = new Map<string, Archive['careers'] | Archive['authorities']>()
+  for (const item of [...data.careers, ...data.authorities]) {
+    if (earliest(item.start) >= latest(item.end) && !(item.start === item.end && item.start.length === 4))
+      throw Error('起訖錯誤 ' + item.id)
+    const group = 'place' in item ? 'place-' + item.place :
+      item.seat && single.has(item.seat) ? 'seat-' + item.seat : ''
+    if (!group) continue
+    const others = spans.get(group) ?? []
+    for (const other of others) {
+      // 同一個交接年可共用一個界點，其他不明確的重疊須先複核。
+      if (other.end !== item.start && item.end !== other.start &&
+          earliest(item.start) < latest(other.end) && earliest(other.start) < latest(item.end))
+        throw Error('任期或隸屬重疊 ' + other.id + ' / ' + item.id)
+    }
+    spans.set(group, [...others, item] as typeof others)
+  }
+  for (const change of data.promotions) {
+    if (data.entries.find(e => e.id === change.entry)?.rank !== '候補委員')
+      throw Error('遞補對象必須為候補委員 ' + change.entry)
+  }
+}
+
+// 所有表名與外鍵來自固定結構，值一律以參數傳入。
+export function rebuild(input: Archive, path = ':memory:'): Pack {
+  const db = new DatabaseSync(path)
+  try {
+    db.exec('PRAGMA foreign_keys=ON; BEGIN IMMEDIATE')
+    const rows: Record<string,unknown[]> = {}
+    for (const k of keys) {
+      const refs = Object.entries(links[k] ?? {})
+      const columns = refs.map(([f,target]) =>
+        `, "${f}" TEXT GENERATED ALWAYS AS (json_extract(body,'$.${f}')) STORED REFERENCES "${target}"(id)`).join('')
+      db.exec(`CREATE TABLE "${k}" (id TEXT PRIMARY KEY, body TEXT NOT NULL CHECK(json_valid(body)) ${columns}) STRICT`)
+      for (const [field] of refs) db.exec(`CREATE INDEX "${k}_${field}" ON "${k}"("${field}")`)
+      const insert = db.prepare(`INSERT INTO "${k}"(id,body) VALUES(?,?)`)
+      for (const candidate of input[k]) {
+        const row = tables[k].parse(candidate)
+        try { insert.run(row.id, JSON.stringify(row)) }
+        catch (err) { throw Error(k + '/' + row.id + ' ' + String(err)) }
+      }
+      rows[k] = db.prepare(`SELECT body FROM "${k}" ORDER BY id`).all().map(r => JSON.parse(String(r.body)))
+    }
+    db.exec(`
+      CREATE UNIQUE INDEX person_term ON entries(json_extract(body,'$.term'),person);
+      CREATE UNIQUE INDEX member_order ON entries(json_extract(body,'$.term'),json_extract(body,'$.rank'),json_extract(body,'$.position'));
+      CREATE UNIQUE INDEX once_only ON promotions(entry);
+      CREATE INDEX tenure_by_date ON careers(seat,json_extract(body,'$.start'));
+    `)
+    const data = rows as Archive
+    check(data)
+    db.exec('COMMIT')
+    return { format: 1, version: digest(JSON.stringify(data)).slice(0,12), ...data }
+  } finally { db.close() }
+}
