@@ -1,0 +1,99 @@
+name: 仕途 · 驗證與發布
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - name: 靜態建置、重新建庫比對與公開檔案檢查
+        run: npm run build
+      - name: 以 Chromium 查核公開版與隔離的本機審核服務
+        run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          npm run e2e
+      - name: 記錄驗收版本
+        run: cat dist/version.json >> "$GITHUB_STEP_SUMMARY"
+      - name: 只上傳靜態網站
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  confirm:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 4
+    env:
+      SITE: ${{ needs.deploy.outputs.url }}
+    steps:
+      - name: 核對線上提交、頁面和資料包
+        run: |
+          node --input-type=module <<'JS'
+          import {setTimeout as sleep} from 'node:timers/promises'
+          const {SITE, GITHUB_SHA} = process.env
+          async function get(path) {
+            const url = new URL(path,SITE.replace(/\/?$/, '/'))
+            url.searchParams.set('rev', GITHUB_SHA)
+            const response = await fetch(url,{signal:AbortSignal.timeout(10000)})
+            if (!response.ok) throw Error(path+' HTTP '+response.status)
+            return response.text()
+          }
+          for(let n=1;n<=12;n++){
+            try{
+              const version=JSON.parse(await get('version.json'))
+              if(version.commit!==GITHUB_SHA) throw Error('等待版本更新')
+              const html=await get('')
+              const js=html.match(/src="([^"]+\.js)"/)?.[1]
+              if(!js || !html.includes('仕途')) throw Error('缺少入口')
+              const bundle=await get(js)
+              const pack=JSON.parse(await get('archive/data.json'))
+              if(!bundle.includes(version.version) || pack.version!==version.version || pack.entries.length!==752) throw Error('版本不一致')
+              console.log(SITE,version,pack.entries.length)
+              break
+            }catch(error){
+              if(n===12) throw error
+              console.log(error.message)
+              await sleep(6000)
+            }
+          }
+          JS

@@ -6,6 +6,7 @@
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `apps/preview/`、`packages/runtime/`、`public/` — 唯讀網頁、資料包校驗和城樓插畫。頁面路由使用網址片段。
 - `tests/browser/`、`playwright.config.ts` — 以獨立的本機審核資料及 /RedLadder/ 靜態版跑瀏覽器驗證。
+- `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證及 Pages 發布後核對提交版本。
 - `apps/editor/`、`tools/history/review.ts` — 本機審核、匯入與修訂。npm run dev 後開啟 `/apps/editor/`。
 - `data/approved/`、`tools/history/` — 版本化事實檔與可重建的 SQLite 工作庫，產物留在本機。
 - `data/trial.json`、`packages/domain/report.ts` — 固定試收分母與時段抽核。`node tools/history/audit.ts` 可從本機原文摘段複核。
@@ -29,7 +30,7 @@
 
 ## 進行中與待辦事項
 
-1. 第一批待 GitHub Actions 部署及使用者驗收。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
+1. 第一批交由 GitHub Actions 發布至 [驗收頁](https://reymnbvv-crypto.github.io/RedLadder/)，由最後一次成功的線上版本核對確認發布狀態。待使用者驗收。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 已確認重大歷史人事、早年履歷與普通虛構人事分開處理。待逐職核對屆中補選、遞補與任命規則，補測隔多年生效的提拔影響、未介入的對照局與舊檔。修憲議題範圍另議。
 3. 具體月份提案為 1978 年 12 月序章、1979 年 1 月與 1991 年 7 月正式開局。待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
 4. 逐項討論六個系統的首版範圍、半月節奏、退休與分批交接細節。補核特殊身分退休規則、各時期制度與地方改組日期。
