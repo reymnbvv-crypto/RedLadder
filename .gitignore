@@ -6,3 +6,5 @@ playwright-report/
 test-results/
 *.sqlite*
 .env*
+data/candidates/**/*.tmp
+data/approved/changes/*.tmp

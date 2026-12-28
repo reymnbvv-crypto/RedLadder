@@ -8,7 +8,7 @@ const allowed=['index.html','archive/data.json','city-gate.webp','ridges.svg','s
 for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
   if(allowed.includes(path)||path==='assets'||path==='archive')continue
   if(!/^assets\/[\w-]+\.(?:woff2?|js|css)$/.test(path))throw Error('未列入發布清單 '+path)
-  if(path.endsWith('.js')&&/x-review|裁決理由|queue\.json|\/apps\/editor/.test(readFileSync('dist/'+path,'utf8')))throw Error('管理功能外洩')
+  if(path.endsWith('.js')&&/x-review|data\/candidates|data\/collection|公開候選摘要|裁決理由|queue\.json|\/apps\/editor/.test(readFileSync('dist/'+path,'utf8')))throw Error('管理功能外洩')
 }
 const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler']
 writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n\n'))

@@ -1,0 +1,8 @@
+{
+  "publishable": true,
+  "batch": "pilot-07",
+  "task": "zd-transition",
+  "previous": "7e60e615e60b27041a1d2040cb708d38e33d579531c4ad5a16813fd46a26211f",
+  "state": "deferred",
+  "reason": "缺月"
+}

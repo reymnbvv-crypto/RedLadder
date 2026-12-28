@@ -49,6 +49,7 @@ function Review(){
     <div>{item && <>
       <h2>{item.source}　{item.location}</h2>
       <p>{item.rights} · {item.parser} · {item.imported}</p>
+      {db?.data.sources.filter(s=>s.id===item.source).map(s=><a key={s.id} href={s.url} target="_blank" rel="noreferrer">查核來源 · {s.title}</a>)}
       {prior && <details><summary>上次匯入的原文與候選</summary><pre>{prior.body}{'\n'}{pretty(prior.edits)}</pre></details>}
       <pre>{item.body}</pre><strong>{item.issue}</strong>
       {item.notes.map((line,i)=><p key={i}>{line}</p>)}

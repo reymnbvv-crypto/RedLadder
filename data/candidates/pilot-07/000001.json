@@ -1,0 +1,21 @@
+{
+  "publishable": true,
+  "batch": "pilot-07",
+  "task": "fz-concurrent",
+  "previous": "748190d68c1719adf69b606abf2fd74f766aaf3cbdf0542873b179fb09917211",
+  "state": "candidate",
+  "edits": [
+    {
+      "table": "careers",
+      "value": {
+        "id": "fz-council-term",
+        "source": "xi",
+        "start": "1990",
+        "end": "1996",
+        "person": "xi",
+        "role": "福州市人大常委會主任",
+        "type": "任職"
+      }
+    }
+  ]
+}

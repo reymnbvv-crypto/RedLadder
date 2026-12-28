@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "pilot-07",
+  "title": "既有來源的資料交接測例",
+  "parser": "manual-1",
+  "tasks": [
+    {"id":"fz-concurrent","source":"xi","location":"L55","topic":"福州市人大常委會兼職"},
+    {"id":"zd-transition","source":"xi","location":"L55","topic":"正定縣委轉任月份"},
+    {"id":"zd-code","source":"errata","location":"L44-L57","topic":"正定縣區劃代碼歧異"}
+  ]
+}
