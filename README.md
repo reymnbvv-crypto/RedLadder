@@ -2,7 +2,23 @@
 
 [開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
 
-第零階段第一批涵蓋 0.1～0.5。這一版用於查核史料、任職和身分，尚未開放生涯玩法。GitHub Pages 只讀取靜態檔案。查詢與篩選在瀏覽器內執行，載入後可離線切換畫面。重新整理及開啟外部原文需要網路。
+第零階段已開放第一批 0.1～0.5 的史料查閱與第二批 0.6～0.7 的任免模擬。GitHub Pages 只讀取靜態檔案，載入後可離線切換畫面。重新整理及開啟外部原文需要網路。這是驗收環境，完整生涯與存讀檔尚未開放。
+
+## 第二批驗收
+
+[進入雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay) · [查看班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team) · [跨對話交接](HANDOFF.md) · [候選接續](COLLECTION.md)
+
+十年提拔採虛構人物。城市沿用真地名，票數、資格、調任和機關分工為隔離測例。對照局固定未推薦，兩局共用其他輸入。可按播放鍵、上一筆、下一筆、事件選單或日期。日期查詢取當日結束，事件選單可分辨同日順序。網址片段保留兩局條件，重新整理從頭算到當前位置。
+
+| 操作 | 預期結果 |
+| --- | --- |
+| [預設 62 票](https://reymnbvv-crypto.github.io/RedLadder/#replay/meeting) | 林致遠完成任期後入圍並勝出。對照局由周明岳接任。河北人事、會議日期不變，主持人換成當時市長。 |
+| [改為 50 票](https://reymnbvv-crypto.github.io/RedLadder/#replay/meeting/promote.50.0.0.7) | 新人入圍但未過半。改為未到任、推薦未通過，或林已有同等資歷，均不增加合格人選。 |
+| [本人參選換屆](https://reymnbvv-crypto.github.io/RedLadder/#replay/assume/direct.62.0.1.7) | 提名與決定機關按測例改變。沿原因回到參選事件。換人際種子不改決定。 |
+| [6 日先離任](https://reymnbvv-crypto.github.io/RedLadder/#team/leave) | 下一事件才授權許文清收文及主持會議，無權覆核。另查三個副市長席次、兼任、同機關與上下級。 |
+| [7 日當選](https://reymnbvv-crypto.github.io/RedLadder/#replay/decide) | 8 日接任，10 日公布並收新件。12 日新任覆核，原件簽署人仍是陳啟川。 |
+
+[已定案設計](DECISIONS.md)與[資料進度](DATA_PROGRESS.md)由主庫保留。執行 `npm run handoff` 查下一筆，`npm run handoff -- restore pilot-07` 還原公開候選至本機審核。可玩版完成後再評估大規模採集與持續模式。
 
 ## 第一次驗收
 
@@ -25,7 +41,7 @@
 | --- | --- |
 | `npm run dev` | 重建工作庫後啟動 127.0.0.1 的 Vite。根路徑顯示唯讀版，`/apps/editor/` 是本機審核。 |
 | `npm run data` | 從核定檔重建 `.local/archive.sqlite` 和 `public/archive/data.json`，不動候選佇列。 |
-| `npm run check`、`npm test` | 型別、約束、時間、區劃、名單、來源、身分、裁決與固定試收回歸。 |
+| `npm run check`、`npm test` | 型別、約束、時間、區劃、名單、來源、身分、裁決與固定試收、代理與任免回放回歸。 |
 | `npm run build` | 建立 `dist/`，再次從事實檔重建並逐字比對，檢查發布清單，附版本與授權檔。 |
 | `npm run preview` | 在 127.0.0.1 的 4173 埠以 `/RedLadder/` 子路徑提供建置成品。 |
 | `npm run e2e` | 建置後執行。使用 4173 及 5174 埠與獨立的編輯測例，不改核定資料。可用 `CHROME_BIN` 指定 Chromium，或用 `npx playwright install chromium` 安裝對應瀏覽器。 |

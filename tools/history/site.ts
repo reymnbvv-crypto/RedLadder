@@ -12,6 +12,6 @@ for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
 }
 const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler']
 writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n\n'))
-const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:'0.5'}
+const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:'0.7'}
 writeFileSync('dist/version.json',JSON.stringify(version)+'\n')
 console.log(version)

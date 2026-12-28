@@ -1,4 +1,4 @@
-import { BookOpenText, UsersRound, ChevronRight, Landmark, Route, LibraryBig, ScrollText, MapPinned, UserRoundSearch } from 'lucide-react'
+import { BookOpenText, GitFork, ArrowRight, UsersRound, ChevronRight, Landmark, Route, LibraryBig, ScrollText, MapPinned, UserRoundSearch } from 'lucide-react'
 import { db,trial,SearchBar,More } from './shared.tsx'
 import { PlacePanel } from './Places.tsx'
 
@@ -29,6 +29,11 @@ export function Home(){
           {['習近平','王凱','正定縣','二十屆'].map(s=><a href={'#search/'+s} key={s}>{s}</a>)}
         </div></div>
     </section>
+    <section className="sim-invite">
+      <GitFork size={28}/><div><h2>十年提拔，誰接任市長？</h2>
+        <p>1993 — 2003　回放一場虛構任免，追查人選與公文去向。</p></div>
+      <a href="#team">班子職權</a><a href="#replay">進入雙局推演 <ArrowRight size={16}/></a>
+    </section>
     <section className="stats" aria-label="收錄統計">{stats.map(({label,count,unit,Icon,to,tone})=>
       <a key={label} href={'#'+to}><span className={'symbol '+tone}><Icon size={25}/></span>
         <div><small>{label}</small><strong>{count}</strong> <span>{unit}</span></div>
@@ -44,7 +49,18 @@ export function Home(){
 }
 export function Guide(){
   return <>
-    <div className="page-head"><div><h1>驗收指南</h1><p>第零階段 · 第一批　0.1 – 0.5</p></div></div>
+    <div className="page-head"><div><h1>驗收指南</h1><p>第零階段 · 第二批　0.6 – 0.7</p></div></div>
+    <section className="panel second-guide">
+      <h2>第二批 · 一場任免，兩種結果</h2>
+      <ol className="instructions">
+        <li><a href="#replay">開啟雙局推演</a>。預設 62 票，對照局周明岳接任，本局林致遠接任。兩局河北任免和防汛會期相同。</li>
+        <li><a href="#replay/decide/promote.50.0.0.7">改成 50 票</a>，林即使入圍，仍由周勝出。勾選已有同等資歷、改為未到任或未通過，應沒有新增入圍者。</li>
+        <li><a href="#replay/meeting/direct.62.0.1.7">讓玩家參選換屆</a>。查驗資歷和新任市長，從「追查本局原因」選交接印信，回看參選決定。</li>
+        <li><a href="#team/grant">查看 6 月 6 日班子</a>。許文清可收文、不能覆核。進到 8 日交接，收件人換成新任市長，5 日公文仍由陳啟川簽發。</li>
+        <li>查許文清的兩項兼職，再切換「史料 · 兩位王凱」。兩位同屆，沒有已確認的共事紀錄。</li>
+      </ol>
+      <p className="note">兩局共用日期、程序、票數與人際種子。人物與規則為虛構測例，刷新可重現網址中的條件，沒有寫入史料或建立正式存檔。</p>
+    </section>
     <div className="main-grid">
       <section className="panel">
         <h2>第一次驗收</h2>

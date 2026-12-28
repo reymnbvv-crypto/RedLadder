@@ -1,0 +1,184 @@
+/* 兩條路徑使用同一條時間軸，色彩與印章標示所屬局。 */
+.rail-label.separated{margin-top:16px;padding-top:16px}
+@media(max-height:900px){
+  .brand{margin-top:22px;margin-bottom:28px}
+  nav a{height:44px}
+  .rail-label.separated{margin-top:12px;padding-top:13px}
+  .mountains{min-height:25px}
+}
+.sim-invite,.sim-clock{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(108deg,#193936,#28584f);border-radius:10px;color:#faf0dc;margin-top:var(--gap)}
+.sim-invite:before,.sim-clock:before{position:absolute;content:"";inset:0;z-index:-1;opacity:.26;background:url('/ridges.svg') no-repeat 78% 28% / 420px;mask-image:linear-gradient(90deg,transparent 28%,black 82%)}
+.sim-invite{display:flex;align-items:center;padding:20px clamp(20px,2.3vw,36px);gap:22px}
+.sim-invite>svg{color:#edcd92;width:42px;height:42px;padding:6px;border:1px solid #dbbe83;border-radius:6px}
+.sim-invite p{font-size:13px;margin-top:4px;color:#d2e0d9}
+.sim-invite h2{font-size:23px;letter-spacing:.064em}
+.sim-invite a{display:flex;align-items:center;gap:12px;font-size:14px;white-space:nowrap}
+.sim-invite a:first-of-type{margin-left:auto}
+.sim-invite a:first-of-type:hover{color:#fdd693}
+.sim-invite a:last-child{color:#263f36;background:#f2d399;padding:10px 17px;border-radius:5px;font-weight:600}
+.sim-invite a:last-child:hover{background:#fce6bd}
+.second-guide{margin-bottom:var(--gap)}
+.sim-heading,.sim-heading>div:last-child,.sim-heading button,.sim-steer,.sim-now,.sim-routes,.sim-routes strong,.sim-inputs,.sim-inputs label,.side-top,.side-lead,.sim-side dl>div,.sim-reason,.sim-fixed h3,.pair-picker{display:flex;align-items:center;gap:10px}
+.sim-heading,.side-top,.sim-side dl>div{justify-content:space-between}
+.sim-heading{flex-wrap:wrap;margin-bottom:21px}
+.sim-heading p{font-size:14px;color:var(--muted);margin-top:7px}
+.sim-heading p span{color:var(--red);padding:2px 6px;font-size:12px;border:1px solid #d6a498;border-radius:4px;margin-right:6px}
+.sim-heading button{font-size:14px;gap:6px;margin-right:8px;border-right:1px solid #d4d4c9;padding-right:17px}
+.sim-clock{padding:20px 25px 18px}
+.sim-clock:before{opacity:.15;background-position:95% 36%;background-size:490px}
+.sim-now{gap:20px}
+.sim-steer button{color:#f8edd9;width:30px;height:36px;display:grid;place-items:center}
+.sim-steer button:first-child{border-radius:50%;width:38px;height:38px;background:#edd099;color:#1b3c37}
+.sim-steer button:enabled:hover{color:#d6af72}
+.sim-steer button:first-child:hover{color:#193732;background:#fee3b9}
+.sim-date{font:600 23px Georgia,serif;letter-spacing:.04em;position:relative;white-space:nowrap;color:#ffe8b9}
+.sim-date input{cursor:pointer;position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.sim-date:focus-within{outline:1px solid #edce9c}
+.sim-date input::-webkit-calendar-picker-indicator{width:100%;height:100%;position:absolute;inset:0}
+.simulation select,.simulation input[type=date]:not(.sim-date input){appearance:auto;border:1px solid #d9d9ce;background:#fffefa;border-radius:5px;padding:6px 8px;font-size:14px;max-width:100%}
+.sim-now select{border-color:#c0d4c050;color:#fff6e3;background:#244942;min-width:165px}
+.sim-now small{margin-left:auto;color:#dddfce;font-variant-numeric:tabular-nums}
+.sim-rail{display:grid;grid-template-columns:repeat(9,1fr);margin-top:17px}
+.sim-rail button{color:#b5cbc3;font-size:14px;position:relative;white-space:nowrap}
+.sim-rail time{display:block;font:13px Georgia,serif;letter-spacing:.09em}
+.sim-rail i{display:block;position:relative;width:9px;height:9px;border-radius:50%;background:#63877d;margin:9px auto;border:1px solid #24463e}
+.sim-rail button:before,.sim-rail button:after{content:'';position:absolute;top:28px;height:1px;background:#79958c;width:50%;z-index:-1}
+.sim-rail button:before{left:0}
+.sim-rail button:after{right:0}
+.sim-rail button:first-child:before,.sim-rail button:last-child:after{display:none}
+.sim-rail .past{color:#f1f1e3}
+.sim-rail .past i,.sim-rail .past:before,.sim-rail .past:after{background:#ddc79f}
+.sim-rail button[aria-pressed=true],.sim-rail button:hover{color:#ffda96;font-weight:600}
+.sim-rail button[aria-pressed=true] i{outline:1px solid #efcea1;outline-offset:3px;background:#f5d194}
+.sim-options{margin:var(--gap) 0;padding:16px 23px}
+.sim-routes{gap:8px;flex-wrap:wrap}
+.sim-routes strong{color:var(--green);font-size:15px;margin-right:10px}
+.sim-routes button{padding:6px 14px;font-size:14px;border-radius:5px;background:#f2f2ea}
+.sim-routes button[aria-pressed=true]{background:var(--accent);color:white}
+.sim-inputs{margin-top:13px;padding-top:12px;border-top:1px solid var(--line);gap:16px 32px;flex-wrap:wrap}
+.sim-inputs label{font-size:14px;color:#505c56;gap:7px}
+.sim-inputs select{border:0;padding:3px;background:none}
+.sim-inputs input{margin:0;accent-color:var(--accent)}
+.sim-inputs input[type=checkbox]{width:16px;height:16px}
+.ballot input{width:clamp(95px,15vw,260px);cursor:pointer}
+.ballot b{color:var(--accent);font:600 21px Georgia,serif;min-width:28px;text-align:right}
+.sim-pair,.sim-lower,.office-query{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.sim-side{--tone:#276154;--tint:#eaf3ed;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--paper);border-top:3px solid var(--tone)}
+.sim-side.alternate{--tone:#a3392b;--tint:#f9ece6}
+.side-top{color:var(--tone);background:var(--tint);padding:10px 23px;font-size:15px;font-weight:600;flex-wrap:wrap}
+.side-top small{font-weight:400}
+.side-lead,.sim-side dl,.sim-side>p{margin:0 23px}
+.side-lead{gap:16px;padding:17px 0}
+.side-lead small,.sim-side dt,.simulation .panel small{font-size:13px;color:var(--muted)}
+.side-lead h2{font-size:26px;color:var(--ink);letter-spacing:.1em}
+.side-lead .badge{margin-left:auto}
+.sim-seal{font:700 30px/1.4 var(--serif);background:var(--tone);border:3px double #fff9e5;color:#fff8e3;border-radius:8px;width:54px;height:54px;display:grid;place-items:center;transform:rotate(-3deg)}
+.sim-side dl>div{border-top:1px solid #ebe9df;padding:6px 0;font-size:14px}
+.sim-side dd{margin:0;font-weight:600}
+.sim-side>p{font-size:13px;color:#606c66;padding:10px 0 14px;border-top:1px solid #ebe9df}
+.sim-reason{background:#f5ead3;color:#715129;border:1px solid #ebdcbd;padding:13px 18px;margin:14px 0 var(--gap);border-radius:7px;font-size:14px}
+.sim-reason strong{flex-shrink:0;margin-right:6px}
+.file-route{display:grid;grid-template-columns:repeat(4,1fr);gap:32px}
+.file-route button{border-radius:6px;background:#f4f4ec;position:relative;padding:12px;text-align:center}
+.file-route button+button:before{content:'→';color:#a3a595;font-size:19px;position:absolute;top:50%;left:-26px;transform:translateY(-50%)}
+.file-route time{font:14px Georgia,serif;color:var(--red);margin-right:10px}
+.file-route span,.sim-law{font-size:14px;color:var(--muted)}
+.file-route b{display:block;margin-top:3px;font:700 19px var(--serif)}
+.file-route button:hover{background:#f9efdd}
+.sim-lower{margin-top:var(--gap);grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr)}
+.sim-lower>div,.office-query>div{min-width:0}
+.sim-law{margin-bottom:14px}
+.trace{list-style:none;padding:0 0 0 15px;margin:0}
+.trace li{font-size:14px;position:relative;padding-left:18px;padding-bottom:11px;border-left:1px solid #d8dcce}
+.trace li:last-child{border-color:transparent;padding-bottom:0}
+.trace li:before{content:'';position:absolute;border-radius:50%;width:8px;height:8px;left:-4.5px;background:#b7a179;top:9px}
+.trace li button{font-weight:600;color:var(--green)}
+.trace li:last-child button{color:var(--red)}
+.trace li button:hover{text-decoration:underline}
+.sim-fixed h3,.sim-overlap h3{font-size:16px;margin:17px 0 6px}
+.sim-fixed p,.sim-overlap p,.authority p{color:var(--muted);font-size:14px;line-height:1.8}
+.sim-fixed h2+p,.sim-fixed button{margin-top:12px}
+.power-panel{margin-top:var(--gap)}
+.office-query{align-items:center}
+.office-query .tabs{margin-top:12px}
+.authority{background:#f5f4eb;border-radius:7px;padding:16px 20px}
+.authority>span{font-size:13px;color:var(--green)}
+.authority h3{font-size:21px;margin:5px 0}
+.sim-posts .chosen{background:#f7f0dd}
+.pair-picker{margin:12px 0;flex-wrap:wrap}
+.pair-picker select{min-width:155px}
+.overlap-row{font-size:14px;line-height:1.8}
+@media(max-width:1110px){
+  .sim-rail button{font-size:12px}
+  .side-top{padding:10px 15px}
+  .side-lead,.sim-side dl,.sim-side>p{margin:0 15px}
+  .sim-inputs{gap:10px 19px}
+  .sim-routes button{padding:6px 11px}
+  .sim-invite{gap:14px}
+}
+@media(max-width:780px){
+  .sim-heading h1{font-size:26px}
+  .sim-heading p{font-size:12px}
+  .sim-invite{flex-wrap:wrap}
+  .sim-invite>svg{display:none}
+  .sim-invite>div{min-width:min(310px,100%)}
+  .sim-clock{padding:15px}
+  .sim-steer,.sim-now{gap:7px}
+  .sim-now{flex-wrap:wrap;justify-content:space-between}
+  .sim-now small{display:none}
+  .sim-rail{grid-template-columns:repeat(3,1fr);gap:5px 7px;margin-top:14px}
+  .sim-rail button{font-size:12px;background:#ffffff09;padding:6px 2px;border:1px solid transparent;border-radius:4px}
+  .sim-rail button[aria-pressed=true]{border-color:#d8b985;background:#efbf6e1f}
+  .sim-rail time{font-size:11px;margin-bottom:3px}
+  .sim-rail i,.sim-rail button:before,.sim-rail button:after{display:none}
+  .sim-routes strong{width:100%}
+  .sim-pair{gap:10px}
+  .sim-side dd,.sim-side dt{font-size:13px}
+  .side-lead{gap:9px;flex-wrap:wrap}
+  .side-lead h2{font-size:21px}
+  .sim-seal{font-size:21px;width:40px;height:40px}
+  .sim-reason{flex-wrap:wrap;gap:4px}
+  .sim-lower,.office-query{grid-template-columns:minmax(0,1fr)}
+  .file-route{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .file-route button+button:before{display:none}
+}
+@media(max-width:600px){
+  .sim-invite{padding:15px 17px;gap:12px}
+  .sim-invite>div{width:100%}
+  .sim-invite a:first-of-type{margin:0 auto 0 0}
+  .sim-invite h2{font-size:20px}
+  .sim-invite a:last-child{padding:8px 13px}
+  .sim-invite p{font-size:12px}
+  .sim-heading{margin-bottom:13px}
+  .sim-heading p{line-height:2}
+  .sim-date{font-size:19px}
+  .sim-now select{flex:1 1 65%;min-width:0}
+  .sim-now small{display:block;font-size:12px}
+  .sim-clock{padding:12px}
+  .sim-rail{margin-top:10px}
+  .sim-rail button{padding:4px 2px}
+  .sim-options{padding:13px}
+  .sim-routes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .sim-routes strong{font-size:13px;gap:4px;white-space:nowrap;margin-right:0}
+  .sim-routes button{font-size:13px;padding:7px 0}
+  .sim-inputs{gap:9px;margin-top:10px;padding-top:9px}
+  .sim-inputs label{font-size:13px;gap:4px}
+  .ballot{width:100%}
+  .ballot input{flex:1}
+  .side-top{padding:7px 9px;gap:0;font-size:13px}
+  .side-top small{font-size:11px}
+  .side-top span{width:100%}
+  .side-lead,.sim-side dl,.sim-side>p{margin:0 10px}
+  .sim-side dl>div{display:block}
+  .sim-side dl>div,.side-lead{padding:9px 0}
+  .side-lead{gap:6px}
+  .side-lead .badge{margin-left:0}
+  .side-lead small{font-size:11px}
+  .sim-seal{display:none}
+  .sim-side>p{font-size:12px}
+  .file-route button{padding:9px 3px}
+  .file-route time,.file-route span{font-size:12px}
+  .pair-picker select{min-width:0;width:43%}
+  .sim-reason{padding:10px 13px}
+  .sim-reason span{width:100%}
+}

@@ -1,10 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect,useState } from 'react'
 import { LayoutDashboard,UsersRound,LibraryBig,Map,Landmark,FileChartColumn,ChevronRight,Menu,X,
-  CircleHelp,BookOpen,Search,Database,PanelLeft,LockKeyhole } from 'lucide-react'
+  CircleHelp,BookOpen,Search,Database,PanelLeft,LockKeyhole,GitFork,Scale } from 'lucide-react'
 import { readPack } from '../../packages/runtime/archive.ts'
 import { connect,db } from './shared.tsx'
 import { Home,Guide } from './Home.tsx'
+import { Simulation } from './Simulation.tsx'
 import { People,Profile } from './People.tsx'
 import { Places } from './Places.tsx'
 import { Roster } from './Roster.tsx'
@@ -13,6 +14,7 @@ import '@fontsource/noto-serif-tc/700.css'
 import '@fontsource/noto-sans-tc/400.css'
 import './theme.css'
 import './responsive.css'
+import './simulation.css'
 
 declare const __DATA__:string
 declare const __COMMIT__:string
@@ -21,6 +23,8 @@ const menu=[
   {href:'people',label:'人物檔案',Icon:UsersRound},
   {href:'map',label:'歷史地圖',Icon:Map},
   {href:'roster',label:'中央名冊',Icon:Landmark},
+  {href:'replay',label:'雙局推演',Icon:GitFork},
+  {href:'team',label:'班子職權',Icon:Scale},
   {href:'sources',label:'史料來源',Icon:LibraryBig},
   {href:'report',label:'試收報告',Icon:FileChartColumn},
 ]
@@ -39,6 +43,8 @@ function view(page:string,arg:string,extra:string){
     case 'map':return <Places id={arg} initial={extra}/>
     case 'sources':return <Sources id={arg}/>
     case 'roster':return <Roster initial={arg} q0={extra}/>
+    case 'replay':
+    case 'team':return <Simulation team={page==='team'} initial={arg} code={extra}/>
     case 'report':return <Report/>
     case 'search':return <SearchPage q={arg}/>
     case 'guide':return <Guide/>
@@ -77,12 +83,19 @@ function App(){
       <div className="rail-label">史料查閱</div>
       <nav aria-label="資料庫導覽">{menu.map(({href,label,Icon},i)=>
         <div key={href}>
-          {i===4&&<div className="rail-label separated">資料查核</div>}
-          <a href={'#'+href} aria-label={label} title={label} aria-current={current===href?'page':undefined} onClick={()=>toggle(false)}>
+          {i===4&&<div className="rail-label separated">任免模擬</div>}
+          {i===6&&<div className="rail-label separated">資料查核</div>}
+          <a href={'#'+href} aria-label={label} title={label} aria-current={current===href?'page':undefined} onClick={e=>{
+            toggle(false)
+            if([page,href].every(k=>['replay','team'].includes(k))&&!e.ctrlKey&&!e.metaKey){
+              e.preventDefault()
+              location.hash=location.hash.replace(page,href)
+            }
+          }}>
             <Icon size={20}/><span>{label}</span></a>
         </div>)}</nav>
       <div className="mountains" aria-hidden="true"/>
-      <div className="release"><BookOpen size={19}/><div>第零階段 · 第一批<small>歷史資料庫　v0.5</small></div></div>
+      <div className="release"><BookOpen size={19}/><div>第零階段 · 第二批<small>歷史資料庫　v0.7</small></div></div>
     </aside>
     <div className="workspace">
       <header className="topbar">
@@ -93,13 +106,13 @@ function App(){
         </div>
         <div className="tools">
           {page!=='home'&&<a href="#search" aria-label="搜尋" title="搜尋 (Ctrl + K)"><Search size={18}/></a>}
-          <span><LockKeyhole size={15}/>唯讀模式</span>
+          {page==='team'||page==='replay'?<span><GitFork size={15}/>驗收模擬</span>:<span><LockKeyhole size={15}/>唯讀模式</span>}
           <a href="#guide" aria-label="驗收指南"><CircleHelp size={17}/><span>驗收指南</span></a>
         </div>
       </header>
       <main key={url}>{view(page,arg,extra)}
         <footer><span><Database size={14}/>資料版本　{db.version}</span>
-          <span>規則 v0.5　·　{__COMMIT__==='local'?'本機版':
+          <span>規則 v0.7　·　{__COMMIT__==='local'?'本機版':
             <a href={'https://github.com/reymnbvv-crypto/RedLadder/commit/'+__COMMIT__}>{__COMMIT__.slice(0,8)}</a>}</span></footer>
       </main>
     </div>

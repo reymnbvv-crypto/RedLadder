@@ -91,12 +91,14 @@ jobs:
             try{
               const version=JSON.parse(await get('version.json'))
               if(version.commit!==GITHUB_SHA) throw Error('等待版本更新')
+              if(version.rules!=='0.7') throw Error('規則版本不符')
               const html=await get('')
               const js=html.match(/src="([^"]+\.js)"/)?.[1]
               if(!js || !html.includes('仕途')) throw Error('缺少入口')
               const bundle=await get(js)
               const pack=JSON.parse(await get('archive/data.json'))
               if(!bundle.includes(version.version) || pack.version!==version.version || pack.entries.length!==752) throw Error('版本不一致')
+              if(!bundle.includes('demo-07') || /demo-07|pilot-07/.test(JSON.stringify(pack))) throw Error('測例未載入或史料混入測例')
               console.log(SITE,version,pack.entries.length)
               break
             }catch(error){
