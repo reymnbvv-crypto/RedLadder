@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import type { DeskState } from '../../tools/history/review.ts'
 import type { Edit } from '../../tools/history/library.ts'
+import { Identity } from './Identity.tsx'
 import './review.css'
 
 const pretty=(v:unknown)=>JSON.stringify(v,null,2)
@@ -52,6 +53,7 @@ function Review(){
       <pre>{item.body}</pre><strong>{item.issue}</strong>
       {item.notes.map((line,i)=><p key={i}>{line}</p>)}
       {previous && <details open><summary>重新載入前的編輯</summary><pre>{previous}</pre></details>}
+      {db&&item.status!=='已採用'&&<Identity key={item.key} data={db.data} preview={v=>{remember(draft);write(v)}}/>}
       <section><div>目前核定值<pre>{diff}</pre></div>
       <label>本次修改（JSON 陣列）<textarea rows={14} value={draft} onChange={e=>write(e.target.value)}/></label></section>
       </>}

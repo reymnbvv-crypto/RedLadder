@@ -15,8 +15,11 @@ export function approved(dir = 'data/approved'): Archive {
     }
   }
   if (existsSync(dir + '/changes')) {
+    let previous = 'base'
     for (const file of readdirSync(dir + '/changes').filter(f => f.endsWith('.json')).sort()) {
       const revision = JSON.parse(readFileSync(dir + '/changes/' + file, 'utf8'))
+      if (revision.id+'.json'!==file || revision.previous!==previous) throw Error('修訂順序中斷 '+file)
+      previous = revision.id
       applyChanges(records as Archive, revision.edits, true)
     }
   }

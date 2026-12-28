@@ -1,4 +1,12 @@
-import { problem } from './review.ts'
+import { Converter } from 'opencc-js/cn2t'
+import type { Edit } from './library.ts'
+
+export function problem(body:string, expected?:number) {
+  if (!body.trim() || /(?:^|\s)(nan|null|undefined)(?=\s|$)/i.test(body)) return '來源缺文'
+  if (/[?？�□]/u.test(body)) return '姓名或正文缺字'
+  if (expected && body.trim().split(/\s+/u).length !== expected) return '名額不符'
+  return ''
+}
 
 // 保留原字形和行內序位。人工確認身分後才分配永久識別碼。
 export function nominees(text:string,count:number) {
@@ -18,4 +26,34 @@ export function intervals(text:string) {
   const hits=Array.from(main.matchAll(pattern))
   return hits.map((m,i)=>({start:m[1].replace('.','-'),end:m[2].replace('.','-'),
     text:main.slice(m.index+m[0].length,hits[i+1]?.index).trim()}))
+}
+
+type Target={prefix:string;person:string}|{prefix:string;term:19|20;rank:'委員'|'候補委員'}
+let convert:ReturnType<typeof Converter>
+export function candidates(body:string,source:string,target:Target,count?:number):Edit[] {
+  convert ??= Converter({from:'cn',to:'tw'})
+  const edits:Edit[]=[]
+  if ('person' in target) {
+    const rows=intervals(body)
+    if (!rows.length || rows.some(r=>!r.text)) throw Error('缺少可解析的主線履歷')
+    for (const [i,row] of rows.entries()) {
+      const id=target.prefix+'-'+(i+1)
+      const role=convert(row.text)
+      const type=/學習|研究生|學生/.test(role)?'學習':/書記|部長|市長|主任/.test(role)?'任職':'工作'
+      edits.push({table:'careers',id,value:{id,source,person:target.person,start:row.start,end:row.end,role,type}})
+    }
+  }else{
+    const {term,rank,prefix}=target
+    const expected=(term===19?[204,172]:[205,171])[rank==='委員'?0:1]
+    if (count!==undefined && count!==expected)throw Error('名額不符')
+    for(const {original,hint,position} of nominees(body,expected)){
+      const id=prefix+'-'+position
+      const person=id+'-person'
+      const name=convert(original)
+      const annotation=hint?convert(hint):undefined
+      edits.push({table:'people',id:person,value:{id:person,source,original,name,hint:annotation}})
+      edits.push({table:'entries',id,value:{id,source,term,rank,position,person,annotation}})
+    }
+  }
+  return edits
 }
