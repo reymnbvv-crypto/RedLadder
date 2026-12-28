@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { keys, tables, type Archive, type Pack, type Table } from '../../packages/domain/schema.ts'
 import { earliest, latest } from '../../packages/domain/index.ts'
 
@@ -14,7 +14,33 @@ export function approved(dir = 'data/approved'): Archive {
       records[k].push(...rows)
     }
   }
+  if (existsSync(dir + '/changes')) {
+    for (const file of readdirSync(dir + '/changes').filter(f => f.endsWith('.json')).sort()) {
+      const revision = JSON.parse(readFileSync(dir + '/changes/' + file, 'utf8'))
+      applyChanges(records as Archive, revision.edits, true)
+    }
+  }
   return records as Archive
+}
+
+export interface Edit { table: Table; id: string; value: unknown; before?: unknown }
+export function applyChanges(data: Archive, edits: Edit[], replay = false) {
+  const seen = new Set<string>()
+  return edits.map(({ table, id, value, before }) => {
+    if (!keys.includes(table) || seen.has(table + '/' + id)) throw Error('資料表或重複項目錯誤')
+    seen.add(table + '/' + id)
+    const rows: {id:string}[] = data[table]
+    const index = rows.findIndex(row => row.id === id)
+    const previous = rows[index] ?? null
+    if (replay && JSON.stringify(previous) !== JSON.stringify(before)) throw Error('修訂鏈不符 ' + id)
+    const next = value === null ? null : tables[table].parse(value)
+    if (next && next.id !== id) throw Error('識別碼不符 ' + id)
+    if (next && index < 0) rows.push(next)
+    else if (next) rows[index] = next
+    else if (index >= 0) rows.splice(index,1)
+    else throw Error('無對應資料 ' + id)
+    return { table, id, before: previous, value: next }
+  })
 }
 
 const links: Partial<Record<Table, Record<string,Table>>> = {
