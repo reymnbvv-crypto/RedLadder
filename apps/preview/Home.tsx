@@ -29,6 +29,10 @@ export function Home(){
           {['習近平','王凱','正定縣','二十屆'].map(s=><a href={'#search/'+s} key={s}>{s}</a>)}
         </div></div>
     </section>
+    <section className="canal-invite">
+      <a href="#play"><span>歷史試玩　·　1979 / 1991</span><strong>鳳陽水渠案</strong>選擇開局 <ArrowRight size={17}/></a>
+      <div><a href="#play/saves">讀取存檔</a><a href="#play/checks">運行驗證</a></div>
+    </section>
     <section className="sim-invite">
       <GitFork size={28}/><div><h2>十年提拔，誰接任市長？</h2>
         <p>1993 — 2003　回放一場虛構任免，追查人選與公文去向。</p></div>
@@ -49,7 +53,18 @@ export function Home(){
 }
 export function Guide(){
   return <>
-    <div className="page-head"><div><h1>驗收指南</h1><p>第零階段 · 第二批　0.6 – 0.7</p></div></div>
+    <div className="page-head"><div><h1>驗收指南</h1><p>第零階段 · 第三批　0.8 – 0.9</p></div></div>
+    <section className="panel second-guide">
+      <h2>第三批 · 一條水渠，兩個年代</h2>
+      <ol className="instructions">
+        <li><a href="#play">從 1979 年開始</a>，翻出工簿，選「留下挨戶補訪」。帳上變為九十六工日，按「推進至下一件事」到庫房。</li>
+        <li>選「去庫房對帳」，快轉到 1985 年。手動存檔，再選留鄉或借調。到 1991 年，兩條路的職權與調卷條件不同。查看人事和紀事核對交接。</li>
+        <li><a href="#play">另開 1991 年</a>，先讀用工計畫，再轉移存糧，只送原圖。沒有實測或舊卷時，會商不能直接退牆。核查不會把十二年前的簽字算在新人身上。</li>
+        <li>等頁尾顯示「離線就緒」後斷網重新整理，從<a href="#play/saves">存檔簿</a>接續。試讀手動檔另開新局。存檔只在本機，清除網站資料前請匯出。</li>
+        <li><a href="#play/checks">查看回歸結果</a>，可以直接讀取兩份交接前進度。史料截至 1992 年底，其後只結算本局至 1993 年 1 月下半月。</li>
+      </ol>
+      <p>鳳陽隸屬參照 1980、1991 年底名錄推定。事件和幹部為虛構，完整生涯、全國選任與大規模收集尚未開放。</p>
+    </section>
     <section className="panel second-guide">
       <h2>第二批 · 一場任免，兩種結果</h2>
       <ol className="instructions">

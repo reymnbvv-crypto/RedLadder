@@ -1,6 +1,7 @@
 import {readdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {approved,rebuild} from './library.ts'
 import {release} from './release.ts'
+import {offline} from './offline.ts'
 
 const pack=rebuild(approved())
 const output=readFileSync('dist/archive/data.json','utf8')
@@ -11,14 +12,16 @@ for(const [file,contents] of Object.entries({world,manifest})){
   if(text!==JSON.stringify(contents)||/pilot-07|demo-07|公開候選摘要|queue\.json/.test(text))
     throw Error('世界資料內容不符 '+file)
 }
-const allowed=['index.html','archive/data.json','archive/world.json','archive/manifest.json','city-gate.webp','ridges.svg','seal.svg']
+const artwork=['city-gate.webp','canal.webp','ridges.svg','seal.svg']
+const allowed=['index.html','archive/data.json','archive/world.json','archive/manifest.json',...artwork]
 for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
   if(allowed.includes(path)||path==='assets'||path==='archive')continue
   if(!/^assets\/[\w-]+\.(?:woff2?|js|css)$/.test(path))throw Error('未列入發布清單 '+path)
   if(path.endsWith('.js')&&/x-review|data\/candidates|data\/collection|公開候選摘要|裁決理由|queue\.json|\/apps\/editor/.test(readFileSync('dist/'+path,'utf8')))throw Error('管理功能外洩')
 }
-const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler']
+const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler','zod']
 writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n\n'))
-const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:'0.7'}
+offline(manifest,artwork)
+const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:manifest.rules,world:manifest.revision}
 writeFileSync('dist/version.json',JSON.stringify(version)+'\n')
 console.log(version)

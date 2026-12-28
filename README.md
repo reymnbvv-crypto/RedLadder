@@ -1,8 +1,31 @@
-# 仕途 · 歷史資料庫
+# 仕途 · 鳳陽水渠案與歷史資料庫
 
-[開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
+[開始試玩](https://reymnbvv-crypto.github.io/RedLadder/#play) · [開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
 
-第零階段已開放第一批 0.1～0.5 的史料查閱與第二批 0.6～0.7 的任免模擬。GitHub Pages 只讀取靜態檔案，載入後可離線切換畫面。重新整理及開啟外部原文需要網路。這是驗收環境，完整生涯與存讀檔尚未開放。
+第零階段第三批 0.8～0.9 已加入兩個歷史開局與鳳陽短篇。首頁仍保留 [史料查閱](https://reymnbvv-crypto.github.io/RedLadder/) 與 [十年提拔](https://reymnbvv-crypto.github.io/RedLadder/#replay)。目前能玩到水渠案結案。基層玩法與完整生涯另行開發。
+
+## 第三批驗收
+
+[選劇本](https://reymnbvv-crypto.github.io/RedLadder/#play) · [讀取存檔](https://reymnbvv-crypto.github.io/RedLadder/#play/saves) · [運行驗證與交接前進度](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)
+
+| 操作 | 可以核對的結果 |
+| --- | --- |
+| 1979 年 1 月《開春》 | 程安 22 歲，擔任公社文書。留下補訪，出工簿從 84 改為 96 工日。委託同事則欠一次替班，還要看三戶能否按齊手印。 |
+| 去庫房對帳，快轉到 1985 年 | 先手動存檔。逐頁點交能留下清冊，借調則只記一箱。兩條路都由許桂蘭接管正本，原簽字保留。讀取手動檔會另開一局。 |
+| 繼續到 1991 年夏天 | 你已 34 歲，決定是否把新人的疑點帶上會。曾借調的人可向縣裡調測量隊，免去鄉裡的重測費。對照人事、時報和紀事，時報只列當時已刊出的消息。 |
+| 1991 年 7 月《南方來信》 | 另開 22 歲新人局。先讀用工計畫、轉移存糧、只送原圖。未備舊卷或實測，會商時不能退牆。舊簿簽字不會算在新人身上。 |
+| 結案 | 選項會影響舊帳、廠址、組織意見與家庭。可回看每次決定。史料截至 1992 年底，本局後續到 1993 年 1 月下半月止。 |
+| 運行驗證 | 重跑七項對照。可直接載入 1985 年交接前舊格式，或讀回 2003 年任免測例，核對新任覆核及舊任簽發。後者獨立於水渠案。 |
+
+每回合半個月。按「推進至下一件事」或指定年月，均在下一個待辦停下。1979 年線有七次決定，1991 年線有五次。相同種子和選擇可以重現結果。兩局共用已核資料，直開新局不繼承其他存檔。地方人事、借調、汛情強度、工日與數值均為創作。鳳陽的年末隸屬與報刊底本見 [資料進度](DATA_PROGRESS.md)。
+
+### 離線與保存
+
+第一次在支援 Service Worker 的瀏覽器連線開啟試玩，等頁尾出現「離線就緒」後，可以斷網重新整理並接續。外部出處仍需網路。開發伺服器不安裝離線快取。本機驗收請用建置後的預覽服務。
+
+- 每局各有一個自動檔，手動檔另存。IndexedDB 以一筆交易保存所需世界資料、決定、快照及待辦。發生分頁衝突或儲存失敗時保留上次寫入，當前進度仍可匯出。
+- 存檔只在目前瀏覽器。換裝置、清除網站資料前先匯出 JSON。匯入上限 1 MiB，另建新局。格式 1 是供驗收的舊版測例，讀入後保留轉換前副本。格式 2 會核對摘要並重播決定，檢查快照。
+- 新局使用網站目前版本。舊局優先載入同瀏覽器保留的相容世界版。匯出檔不含史料包，另一台裝置缺該版時會提示需要的版本並停止讀取。保留原檔及原裝置資料。
 
 ## 第二批驗收
 
@@ -42,9 +65,10 @@
 | 指令 | 結果 |
 | --- | --- |
 | `npm run dev` | 重建工作庫後啟動 127.0.0.1 的 Vite。根路徑顯示唯讀版，`/apps/editor/` 是本機審核。 |
-| `npm run data` | 從核定檔重建 `.local/archive.sqlite` 和 `public/archive/data.json`，不動候選佇列。 |
-| `npm run check`、`npm test` | 型別、約束、時間、區劃、名單、來源、身分、裁決與固定試收、代理與任免回放回歸。 |
-| `npm run build` | 建立 `dist/`，再次從事實檔重建並逐字比對，檢查發布清單，附版本與授權檔。 |
+| `npm run data` | 從核定檔重建 `.local/archive.sqlite` 及 `public/archive/` 下的 `data.json`、`manifest.json`、`world.json`，不動候選佇列。 |
+| `npm run check`、`npm test` | 型別、約束、時間、區劃、名單、來源、身分、裁決與固定試收、代理與任免回放、短篇存讀與歷史對照。 |
+| `npm run build` | 建立 `dist/`，再次從事實檔重建並逐字比對，檢查發布清單，產生離線快取程式、版本與授權檔。 |
+| `npm run benchmark` | 用一萬名合成人物和二十萬段任期量測建庫、查詢及排序與日程推進，結果不寫入試點包。 |
 | `npm run preview` | 在 127.0.0.1 的 4173 埠以 `/RedLadder/` 子路徑提供建置成品。 |
 | `npm run e2e` | 建置後執行。使用 4173 及 5174 埠與獨立的編輯測例，不改核定資料。可用 `CHROME_BIN` 指定 Chromium，或用 `npx playwright install chromium` 安裝對應瀏覽器。 |
 
@@ -75,4 +99,4 @@
 
 - [固定試收與八人抽核](data/trial.json)包含各人的預期筆數、原名及 53 個比對區間。執行 `npm test` 不需要私人工作檔。
 - [本次比對紀錄](data/inspection.json)僅含本機程式解析與比對的實測時間。未單獨計量蒐集、人工審閱或 AI 用量。另有來源摘段時，可依 [audit.ts](tools/history/audit.ts) 的欄位準備 `.local/extract.json`，執行 `node tools/history/audit.ts` 核對兩屆原序與試收日期。該檔不隨儲存庫散布。
-- [部署流程](.github/workflows/pages.yml)在主分支通過檢查後上傳靜態成品。部署後重新下載 [version.json](https://reymnbvv-crypto.github.io/RedLadder/version.json)、入口、程式及資料包交叉比對。無排程採集或自動裁決。
+- [部署流程](.github/workflows/pages.yml)在主分支通過檢查後上傳靜態成品。部署後重新下載 [version.json](https://reymnbvv-crypto.github.io/RedLadder/version.json)、入口、程式、插畫、離線快取清單及資料包交叉比對。無排程採集或自動裁決。

@@ -79,27 +79,37 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import {setTimeout as sleep} from 'node:timers/promises'
+          import {createHash} from 'node:crypto'
+          const hash=value=>createHash('sha256').update(value).digest('hex')
           const {SITE, GITHUB_SHA} = process.env
-          async function get(path) {
+          async function get(path,bytes=false) {
             const url = new URL(path,SITE.replace(/\/?$/, '/'))
             url.searchParams.set('rev', GITHUB_SHA)
             const response = await fetch(url,{signal:AbortSignal.timeout(10000)})
             if (!response.ok) throw Error(path+' HTTP '+response.status)
-            return response.text()
+            return bytes?Buffer.from(await response.arrayBuffer()):response.text()
           }
           for(let n=1;n<=12;n++){
             try{
               const version=JSON.parse(await get('version.json'))
               if(version.commit!==GITHUB_SHA) throw Error('等待版本更新')
-              if(version.rules!=='0.7') throw Error('規則版本不符')
+              if(version.rules!=='0.9') throw Error('規則版本不符')
               const html=await get('')
               const js=html.match(/src="([^"]+\.js)"/)?.[1]
               if(!js || !html.includes('仕途')) throw Error('缺少入口')
               const bundle=await get(js)
-              const pack=JSON.parse(await get('archive/data.json'))
+              const [data,world,index,worker,art]=await Promise.all([
+                get('archive/data.json'),get('archive/world.json'),get('archive/manifest.json'),get('sw.js'),get('canal.webp',true)
+              ])
+              const pack=JSON.parse(data)
+              const manifest=JSON.parse(index)
+              if(version.world!==manifest.revision||manifest.rules!==version.rules||manifest.coverage.blocked.length||
+                hash(data)!==manifest.files.data.sha256||hash(world)!==manifest.files.world.sha256||
+                !worker.includes(hash(index))||!bundle.includes(hash(index))||!bundle.includes('shitu-canal')||
+                !worker.includes(createHash('sha256').update(art).digest('base64')))throw Error('開局檔、插畫或離線快取不符')
               if(!bundle.includes(version.version) || pack.version!==version.version || pack.entries.length!==752) throw Error('版本不一致')
               if(!bundle.includes('demo-07') || /demo-07|pilot-07/.test(JSON.stringify(pack))) throw Error('測例未載入或史料混入測例')
-              console.log(SITE,version,pack.entries.length)
+              console.log(SITE,version,pack.entries.length,manifest.starts,manifest.coverage.press)
               break
             }catch(error){
               if(n===12) throw error

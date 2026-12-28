@@ -14,7 +14,7 @@ export type Game={
   stats:{trust:number;merit:number;family:number;water:number;jobs:number;budget:number}
   ledger:'未補'|'已補'|'待查'|'壓件';debt:boolean;copied:boolean;trained:boolean;survey:boolean
   officer:string;owner:string;borrowed:boolean;playerSigned:boolean
-  staff:string[];duty:number;flood:number;outcome?:{title:string;account:string;project:string;career:string}
+  staff:string[];duty:number;flood:number;outcome?:{title:string;account:string;project:string;career:string;family:string}
 }
 export const pad=(n:number)=>String(n).padStart(2,'0')
 export function ordinal(day:string){
@@ -27,7 +27,10 @@ export function shift(day:string,n=1){
 }
 export const eventsFor=(start:Origin)=>stories.filter(s=>s.route==='both'||s.route===start)
 export const action=(s:Game,key:string)=>s.log.some(l=>l.action===key)
-export const scene=(s:Game)=>stories.find(e=>e.id===s.pending)
+export function scene(s:Game){
+  const e=stories.find(e=>e.id===s.pending)
+  return e?.senior&&s.origin==='spring'?{...e,...e.senior}:e
+}
 export const isSenior=(s:Game)=>s.origin==='spring'
 export const age=(s:Game)=>22+Number(s.day.slice(0,4))-Number(origins[s.origin].slice(0,4))
 export const periodLabel=(day:string)=>day.slice(0,4)+' 年 '+Number(day.slice(5,7))+' 月'+(day.endsWith('01')?'上半月':'下半月')
@@ -120,6 +123,7 @@ function resolve(s:Game,c:Choice,e:Scene){
   if(e.id==='ledger')s.playerSigned=c.id!=='entrust'
   if(e.id==='grain'&&s.debt){stat.trust--;extra='你沒能還上當年替班的人情。'}
   if(e.id==='plan'&&c.id==='attach'&&s.borrowed)extra='許桂蘭依借閱申請交付了抄件，正本仍在鄉裡。'
+  if(e.id==='plan'&&isSenior(s))extra+=c.id==='rush'?'你讓新人擦掉白線，只把廠牆留下。':'新人把那張畫著白線的圖一起帶進了會場。'
   log(s,'選擇',c.title,c.echo+extra,c.id)
   if(e.id==='transfer')log(s,'交接',s.officer,extra)
 }
@@ -142,10 +146,13 @@ function closeCase(s:Game){
     action(s,'bypass')?'新牆在渠邊轉了個彎。廠裡少建一間車間，春水仍有去路。':
     harm?'廠子按時開了，春水卻漫進渠北的院落。縣裡追加排水工程。':'廠子按時開了。先前清理的水口分走部分積水，廠方仍須補做排水。'
   const serious=hidden&&!corrected||negligence&&!observed
+  const family=s.stats.family>0?'父親叫你別忘了回家吃飯，桌上還留著一雙筷子。':
+    s.stats.family<0?'回家才知道，父親早就託鄰居陪他複診，已經好久沒問你哪天有空了。':
+      '回到家，父親收起桌上的舊報紙，給你騰出吃飯的地方。'
   const career=serious?'暫停評優，接受後續核查。現有材料還不足以代替正式處分決定。':
     hidden||negligence?'作出書面檢討，留任整改。後來的補正也記入了卷宗。':
     (trained||s.stats.trust>=2)&&!harm?'你進入下一輪考察名單。正式任命仍待組織程序。':'你留在原崗，負責把這樁案子收好尾。'
-  s.outcome={title:serious?'留卷再查':hidden||negligence?'補過有痕':action(s,'bypass')?'渠水繞廠而過':build?'廠門開了':'留一條水路',account,project,career}
+  s.outcome={title:serious?'留卷再查':hidden||negligence?'補過有痕':action(s,'bypass')?'渠水繞廠而過':build?'廠門開了':'留一條水路',account,project,career,family}
   log(s,'核查',s.outcome.title,career)
 }
 

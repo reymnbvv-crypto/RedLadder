@@ -5,6 +5,7 @@ import { LayoutDashboard,UsersRound,LibraryBig,Map,Landmark,FileChartColumn,Chev
 import { readPack } from '../../packages/runtime/archive.ts'
 import { connect,db } from './shared.tsx'
 import { Home,Guide } from './Home.tsx'
+import {Trial} from './Play.tsx'
 import { Simulation } from './Simulation.tsx'
 import { People,Profile } from './People.tsx'
 import { Places } from './Places.tsx'
@@ -15,6 +16,7 @@ import '@fontsource/noto-sans-tc/400.css'
 import './theme.css'
 import './responsive.css'
 import './simulation.css'
+import './play.css'
 
 declare const __DATA__:string
 declare const __COMMIT__:string
@@ -23,6 +25,7 @@ const menu=[
   {href:'people',label:'人物檔案',Icon:UsersRound},
   {href:'map',label:'歷史地圖',Icon:Map},
   {href:'roster',label:'中央名冊',Icon:Landmark},
+  {href:'play',label:'鳳陽水渠案',Icon:BookOpen},
   {href:'replay',label:'雙局推演',Icon:GitFork},
   {href:'team',label:'班子職權',Icon:Scale},
   {href:'sources',label:'史料來源',Icon:LibraryBig},
@@ -71,7 +74,8 @@ function App(){
     window.addEventListener('keydown',key)
     return ()=>{window.removeEventListener('hashchange',navigate);window.removeEventListener('keydown',key)}
   },[])
-  useEffect(()=>{document.title=banner(current)+' · 仕途歷史資料庫'},[current])
+  useEffect(()=>{document.title=page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
+  if(page==='play')return <Trial key={arg} section={arg}/>
   return <div className={'layout'+(open?' opened':'')+(compact?' compact':'')}>
     {open&&<button className="backdrop" aria-label="關閉導覽" onClick={()=>toggle(false)}/>}
     <aside>
@@ -83,8 +87,8 @@ function App(){
       <div className="rail-label">史料查閱</div>
       <nav aria-label="資料庫導覽">{menu.map(({href,label,Icon},i)=>
         <div key={href}>
-          {i===4&&<div className="rail-label separated">任免模擬</div>}
-          {i===6&&<div className="rail-label separated">資料查核</div>}
+          {i===4&&<div className="rail-label separated">歷史試玩</div>}
+          {i===7&&<div className="rail-label separated">資料查核</div>}
           <a href={'#'+href} aria-label={label} title={label} aria-current={current===href?'page':undefined} onClick={e=>{
             toggle(false)
             if([page,href].every(k=>['replay','team'].includes(k))&&!e.ctrlKey&&!e.metaKey){
@@ -95,7 +99,7 @@ function App(){
             <Icon size={20}/><span>{label}</span></a>
         </div>)}</nav>
       <div className="mountains" aria-hidden="true"/>
-      <div className="release"><BookOpen size={19}/><div>第零階段 · 第二批<small>歷史資料庫　v0.7</small></div></div>
+      <div className="release"><BookOpen size={19}/><div>第零階段 · 第三批<small>歷史資料庫　v0.9</small></div></div>
     </aside>
     <div className="workspace">
       <header className="topbar">
@@ -112,11 +116,14 @@ function App(){
       </header>
       <main key={url}>{view(page,arg,extra)}
         <footer><span><Database size={14}/>資料版本　{db.version}</span>
-          <span>規則 v0.7　·　{__COMMIT__==='local'?'本機版':
+          <span>規則 v0.9　·　{__COMMIT__==='local'?'本機版':
             <a href={'https://github.com/reymnbvv-crypto/RedLadder/commit/'+__COMMIT__}>{__COMMIT__.slice(0,8)}</a>}</span></footer>
       </main>
     </div>
   </div>
+}
+if(import.meta.env.PROD&&'serviceWorker' in navigator){
+  void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(()=>{})
 }
 const root=createRoot(document.getElementById('root')!)
 readPack(import.meta.env.BASE_URL,__DATA__).then(data=>{connect(data);root.render(<App/>)}).catch(error=>{

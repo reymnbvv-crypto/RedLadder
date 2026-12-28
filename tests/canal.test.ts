@@ -47,6 +47,23 @@ test('交接不消除舊案，人事與家庭分流，關係可影響借閱及�
   expect(advanceGame(b,audit,finale,'silent').outcome?.title).toBe('留卷再查')
   expect(runPath(b,first,path79).outcome?.title).toBe('渠水繞廠而過')
 })
+test('兩代人面對同一張圖，召集權限與家庭選擇保留各自的後果',()=>{
+  const senior=runPath(b,first,['verify','family','move','sluice'])
+  const junior=runPath(b,second,['archive','sluice'])
+  expect(senior.day).toBe(junior.day)
+  expect(senior.history).toEqual(junior.history)
+  expect(scene(senior)?.body).toContain('新來的辦事員')
+  expect(scene(junior)?.body).toContain('第一份報告')
+  const finish=['measure','bypass','disclose']
+  const a=runPath(b,senior,finish),c=runPath(b,junior,finish)
+  expect(a.stats.budget).toBe(c.stats.budget+1)
+  expect(a.outcome?.family).not.toEqual(c.outcome?.family)
+  expect(a.outcome?.account).not.toEqual(c.outcome?.account)
+  const paths=[path79,['hide','help','file','home','attach','bypass','disclose'],
+    ['hide','brief','move','home','rush','build','silent'],[...path79.slice(0,5),'build','silent'],
+    [...path79.slice(0,5),'relocate','silent']]
+  expect(new Set(paths.map(keys=>runPath(b,first,keys).outcome?.title)).size).toBe(5)
+})
 test('讀回跨年局與日內前後快照，舊格式轉換保留原資料，版本或決定損壞拒讀',async()=>{
   for(const s of [first,sample79(b,'1984-12-16'),runPath(b,first,path79),second]){
     const raw=JSON.parse(JSON.stringify(await snapshot(s)))

@@ -5,12 +5,12 @@
 - `AGENTS.md` — 儲存庫協作、驗證、提交與文件維護規範。
 - [換對話交接](HANDOFF.md) · [已定案設計](DECISIONS.md) · [資料進度](DATA_PROGRESS.md) · [候選接續](COLLECTION.md)
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
-- [README.md](README.md) — 公開網頁、首兩批驗收案例、執行指令與本機裁決說明。
+- [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
 - `data/approved/events.json`、`packages/domain/events.ts` — 依事件查當時任職、隸屬與中央名冊。佐證只連結既有事件。
 - `packages/domain/offices.ts` — 依時點查正式任職、分工、代理、明確空缺與兩人交集。史料與隔離測例使用同一套查詢。
-- `apps/preview/`、`packages/runtime/`、`public/` — 唯讀網頁、資料包校驗和城樓插畫。頁面路由使用網址片段。
+- `apps/preview/`、`packages/runtime/`、`public/` — 查閱版、試玩劇本與存檔簿、城樓及雙年代插畫。`tools/history/offline.ts` 依建置內容產生離線快取。
 - `data/scenarios/`、`packages/runtime/{calendar,appointment,replay}.ts` — 獨立虛構劇本、程序與日內順序、兩局快轉及因果回查。
 - `packages/runtime/{canal,saves,inspection}.ts`、`data/scenarios/canal.json` — 鳳陽雙開局、存檔與驗收測例。
 - `tests/browser/`、`playwright.config.ts` — 以獨立的本機審核資料及 /RedLadder/ 靜態版跑瀏覽器驗證。
@@ -43,16 +43,18 @@
 - 0.6～0.7 已實作。npm run handoff 可核對資料版及 pilot-07 接續點。本機編輯可合併同批職權與任免修改，交接保留原任職及離任的出處。
 - 第二批本機驗證通過 33 項 Vitest 和 11 項 Playwright。核定試點資料版 `85b41e61c979`，規則 0.7，包含 752 筆名冊與 16 個史料事件。
 - 第三批 0.8 已建立開局索引與試點包。1979 年 1 月、1991 年 7 月，包含 39 則報刊索引及鳳陽兩個年份的行政隸屬。npm run benchmark 獨立測試萬人二十萬段任期。
-- 0.9 短篇引擎支援半月與快轉、值班及汛情、職權交接、原簽責任、跨年與截止日。可用決定重建快照，核對後讀入，舊格式另留原件。41 項單元測試通過。
+- 0.9 短篇引擎支援半月與快轉、值班及汛情、職權交接、原簽責任、跨年與截止日。可用決定重建快照，核對後讀入，舊格式另留原件。
+- 0.9 試玩頁提供出工簿、交接清冊、廠址草圖、人事、時報與結案回顧。自動檔、手動檔、匯入匯出、版本核對、離線重載及兩筆交接前測例見 [第三批驗收](README.md#第三批驗收)。
+- 第三批本機通過型別、發布包重建、42 項 Vitest 與 16 項 Playwright，包含斷網後重載、兩分頁競寫、缺舊版保護、舊資料和新局隔離。規則 0.9，世界版 `d9c361537685a23d`。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
-2. 待逐職核對屆中補選、遞補與任命規則，後續補測舊檔。修憲議題範圍另議。
-3. 具體月份提案為 1978 年 12 月序章、1979 年 1 月與 1991 年 7 月正式開局。待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
+2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
+3. 試玩採 1978 年 12 月報刊作背景，1979 年 1 月與 1991 年 7 月開局。完整玩法待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
 4. 逐項討論六個系統的首版範圍、半月節奏、退休與分批交接細節。補核特殊身分退休規則、各時期制度與地方改組日期。
    補定本局互動的隨機範圍、結盟線索及玩家可見程度。核查 1979 年地名、分年界線與授權，豐都舊上級的代碼、代管及交接時間仍待核。
-5. 第三批已確認 B 方案，接續鳳陽水渠試玩頁、離線與存讀驗收。大規模收集及持續模式留到基層可玩版完成後另議。
+5. 第三批 B 方案[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)待使用者驗收，最新提交以 Actions 的 confirm 為準。接續討論基層可玩版。大規模收集及持續模式留到可玩版完成後另議。
 
 ## 活躍文件導航
 
