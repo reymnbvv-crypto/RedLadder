@@ -19,7 +19,7 @@ export function getCareer(data: Archive, person: string) {
 }
 
 export function getRoster(data: Archive, place: string, month: string) {
-  return data.seats.filter(s => s.place === place).map(seat => {
+  return data.seats.filter(s => s.place === place).sort((a,b)=>Number(b.exclusive)-Number(a.exclusive)).map(seat => {
     const rows = data.careers.filter(c => c.seat === seat.id)
     const current = rows.filter(c => stateAt(c, month) === '期間內')
     const possible = rows.filter(c => stateAt(c, month) === '交接待考')

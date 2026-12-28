@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 235" fill="none" stroke="#d7c59c" stroke-width=".8">
+<defs>
+<path id="crest" d="M-10 84l22-7 29-20 9 5 18-7 18-22 13-7 6-9 5 4 16-16 8 2 21 14 14 14 7-2 21 15 9 3 12 13 27 9 25 20"/>
+<g id="mountain"><use href="#crest"/><use href="#crest" y="3"/><use href="#crest" y="9"/><use href="#crest" y="14"/><use href="#crest" y="19"/></g>
+</defs>
+<g opacity=".35"><use href="#mountain" x="-90" y="98"/><use href="#mountain" x="65" y="34"/><use href="#mountain" x="20" y="83"/><use href="#mountain" x="70" y="124"/></g>
+<g opacity=".7"><path d="M0 67l38 23 16 5 13 12 47 29 23 7 21 20 45 13 29 23 28 9M0 72l40 25 12 2 17 16 45 26 28 10 18 16 41 14 22 18 37 17M0 80l50 28 11 9 42 26 35 12 18 15 43 16 28 23 33 14"/>
+<path d="M-5 113l26 7 30 21 20 8 8 8 30 6 28 18 24 3 37 17 9 14 28 10M-4 118l28 10 27 17 18 7 10 10 30 6 30 18 20 3 36 16 9 13 29 10M0 129l22 6 19 14 28 11 6 8 28 4 30 21 21 2 29 13 19 22"/>
+<path d="M35 42q7 0 10 5 2-7 11-10M79 13q5 0 8 4 2-6 8-8M73 56q6-2 10 3 1-6 8-8"/></g></svg>

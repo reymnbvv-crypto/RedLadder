@@ -1,0 +1,17 @@
+import {readdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {approved,rebuild} from './library.ts'
+
+const pack=rebuild(approved())
+const output=readFileSync('dist/archive/data.json','utf8')
+if(output!==JSON.stringify(pack)) throw Error('部署包重建不一致')
+const allowed=['index.html','archive/data.json','city-gate.webp','ridges.svg','seal.svg']
+for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
+  if(allowed.includes(path)||path==='assets'||path==='archive')continue
+  if(!/^assets\/[\w-]+\.(?:woff2?|js|css)$/.test(path))throw Error('未列入發布清單 '+path)
+  if(path.endsWith('.js')&&/x-review|裁決理由|queue\.json|\/apps\/editor/.test(readFileSync('dist/'+path,'utf8')))throw Error('管理功能外洩')
+}
+const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler']
+writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n\n'))
+const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:'0.5'}
+writeFileSync('dist/version.json',JSON.stringify(version)+'\n')
+console.log(version)

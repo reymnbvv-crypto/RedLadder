@@ -1,0 +1,74 @@
+import { useState,type ReactNode } from 'react'
+import { ChevronRight,ExternalLink,Search,X,ArrowRight,FileText,ArrowLeft } from 'lucide-react'
+import type { Pack,Person } from '../../packages/domain/schema.ts'
+import { report } from '../../packages/domain/report.ts'
+
+export let db:Pack
+export let trial:ReturnType<typeof report>
+export const people=new Map<string,Person>()
+export function connect(pack:Pack) {
+  db=pack
+  trial=report(pack)
+  for (const person of db.people) people.set(person.id,person)
+}
+
+export const place=(id:string)=>db.places.find(p=>p.id===id)!
+export const source=(id:string)=>db.sources.find(s=>s.id===id)!
+export const person=(id:string)=>people.get(id)!
+export const titleOf=(p:Person)=>p.name+(p.hint?'（'+p.hint+'）':'')
+export const date=(s:string)=>s.replace(/^(\d{4})(?:-(\d\d))?$/,(_,y,m)=>y+' 年'+(m?' '+Number(m)+' 月':''))
+export const period=(s:string)=>s.replace('-','.')
+export const termTitle=(n:number)=>n===20?'二十屆':'十九屆'
+export const searchString=(s:string)=>s.toLowerCase().replace(/[\s（）()·，、.]/g,'')
+  .replaceAll('县','縣').replaceAll('宁','寧').replaceAll('厦','廈').replaceAll('丰','豐').replaceAll('届','屆')
+  .replaceAll('书','書').replaceAll('记','記').replaceAll('级','級').replaceAll('军','軍')
+export const matches=(q:string,...values:(string|undefined)[])=>values.some(v=>v&&searchString(v).includes(searchString(q)))
+export const matchesPerson=(q:string,p:Person)=>matches(q,titleOf(p),p.original+(p.hint??''),p.native,p.id)
+
+export function Badge({children,tone='jade'}:{children:ReactNode;tone?:string}){
+  return <span className={'badge '+tone}>{children}</span>
+}
+export function Head({title,sub,children}:{title:string;sub?:string;children?:ReactNode}){
+  return <div className="page-head"><div><h1>{title}</h1>{sub&&<p>{sub}</p>}</div>{children}</div>
+}
+export function More({to,children}:{to:string;children:ReactNode}){
+  return <a className="more" href={'#'+to}>{children}<ArrowRight size={16}/></a>
+}
+export function SourceLink({id,small=false}:{id:string;small?:boolean}){
+  const item=source(id)
+  return <a href={'#sources/'+id} className="source-link" title={item.title}>
+    <FileText size={14}/>{small?'出處':item.title}</a>
+}
+export function SourceCard({id}:{id:string}) {
+  const item=source(id)
+  return <div className="source-card"><div><Badge tone="sand">{item.kind}</Badge>
+    <a href={'#sources/'+item.id}>{item.title}</a></div>
+    <p>{item.detail}</p>
+    <a className="more" target="_blank" rel="noreferrer" href={item.url}>查看原文 <ExternalLink size={14}/></a>
+  </div>
+}
+export function PersonLink({id}:{id:string}){
+  return <a className="person-link" href={'#person/'+id}>{titleOf(person(id))}<ChevronRight size={15}/></a>
+}
+export function Back({to,children}:{to:string;children:ReactNode}){
+  return <a className="back" href={'#'+to}><ArrowLeft size={16}/>{children}</a>
+}
+export function Filter({q,onChange,placeholder}:{q:string;onChange:(s:string)=>void;placeholder:string}){
+  return <label className="filter"><Search size={17}/><input aria-label={placeholder} placeholder={placeholder}
+    value={q} onChange={e=>onChange(e.target.value)}/>{q&&<button aria-label="清空" onClick={()=>onChange('')}><X size={16}/></button>}</label>
+}
+export function Empty({children='沒有相符的紀錄，請改用其他關鍵字。'}:{children?:ReactNode}){
+  return <p className="empty">{children}</p>
+}
+
+export function SearchBar({initial='',focus=false}:{initial?:string;focus?:boolean}){
+  const [q,set]=useState(initial)
+  function submit(){
+    if(q.trim())location.hash='search/'+encodeURIComponent(q.trim())
+  }
+  return <form className="search-bar" role="search" onSubmit={e=>{e.preventDefault();submit()}}>
+    <Search size={21}/><input autoFocus={focus} maxLength={80} type="search" value={q} onChange={e=>set(e.target.value)}
+      aria-label="搜尋資料庫" placeholder="搜尋人物、地名、機關或史料" required/>
+    <button type="submit">搜尋</button>
+  </form>
+}

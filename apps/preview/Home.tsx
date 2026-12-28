@@ -1,0 +1,69 @@
+import { BookOpenText, UsersRound, ChevronRight, Landmark, Route, LibraryBig, ScrollText, MapPinned, UserRoundSearch } from 'lucide-react'
+import { db,trial,SearchBar,More } from './shared.tsx'
+import { PlacePanel } from './Places.tsx'
+
+const cases=[
+  {title:'從正定到福州',note:'沿習近平的履歷追蹤跨省調任',Icon:Route,to:'person/xi',tone:'red'},
+  {title:'同名的兩位王凱',note:'辨別河南與解放軍兩份檔案',Icon:UserRoundSearch,to:'search/王凱',tone:'jade'},
+  {title:'豐都縣改隸重慶',note:'比較 1996 與 1997 年底的隸屬',Icon:MapPinned,to:'map/fd/1996-12',tone:'ochre'},
+  {title:'二十屆三人遞補',note:'查核候補原序與資格變更',Icon:ScrollText,to:'roster/after',tone:'blue'},
+]
+export function Examples(){
+  return <div className="examples">{cases.map(({title,note,Icon,to,tone})=>
+    <a className="example" href={'#'+to} key={to}><span className={'tile '+tone}><Icon/></span>
+      <div><strong>{title}</strong><small>{note}</small></div><ChevronRight size={17}/></a>)}</div>
+}
+export function Home(){
+  const stats=[
+    {label:'試收人物',count:trial.cases.length,unit:'人',Icon:UsersRound,to:'people',tone:'red'},
+    {label:'履歷紀錄',count:db.careers.length,unit:'筆',Icon:BookOpenText,to:'report',tone:'jade'},
+    {label:'中央名冊',count:db.entries.length,unit:'人次',Icon:Landmark,to:'roster',tone:'ochre'},
+    {label:'史料來源',count:db.sources.length,unit:'項',Icon:LibraryBig,to:'sources',tone:'blue'},
+  ]
+  return <>
+    <section className="hero">
+      <div><h1>歷史資料庫<span className="chapter">試閱</span></h1>
+        <p>查閱人物履歷、地方沿革與歷屆中央名冊</p>
+        <SearchBar/>
+        <div className="popular">常用查詢
+          {['習近平','王凱','正定縣','二十屆'].map(s=><a href={'#search/'+s} key={s}>{s}</a>)}
+        </div></div>
+    </section>
+    <section className="stats" aria-label="收錄統計">{stats.map(({label,count,unit,Icon,to,tone})=>
+      <a key={label} href={'#'+to}><span className={'symbol '+tone}><Icon size={25}/></span>
+        <div><small>{label}</small><strong>{count}</strong> <span>{unit}</span></div>
+        <ChevronRight size={16}/></a>)}</section>
+    <div className="main-grid">
+      <PlacePanel/>
+      <section className="panel featured">
+        <div className="panel-head"><h2><BookOpenText/>查閱專題</h2><More to="guide">驗收指南</More></div>
+        <Examples/>
+      </section>
+    </div>
+  </>
+}
+export function Guide(){
+  return <>
+    <div className="page-head"><div><h1>驗收指南</h1><p>第零階段 · 第一批　0.1 – 0.5</p></div></div>
+    <div className="main-grid">
+      <section className="panel">
+        <h2>第一次驗收</h2>
+        <ol className="instructions">
+          <li><a href="#map/zd/1984-12">1984 年 12 月，到正定縣查人</a>。縣委書記應為習近平。1983 年 5 月交接待考，1985 年 6 月書記姓名待查。</li>
+          <li><a href="#person/xi">展開同一人履歷</a>，切到 1991 年 7 月，應見福州市委書記。再點駐地，核對地圖。</li>
+          <li><a href="#search/王凱">搜尋王凱</a>，兩位均為二十屆委員，只有河南這一位有早年履歷。點姓名可切換。</li>
+          <li><a href="#map/fd">比較豐都縣兩年度名錄</a>，查核涪陵市與重慶市直管的差別。</li>
+          <li><a href="#roster/after">核對三筆遞補</a>，原序為 1、3、4。切回大會當選時，可查看原始候補身分。</li>
+          <li><a href="#report">開啟試收報告</a>，查看缺月與缺文者，並從出處追溯原文。</li>
+        </ol>
+      </section>
+      <section className="panel">
+        <h2>閱讀提示</h2>
+        <p className="note">已核實指當期資料有出處可核。推定會附理由，待查表示證據仍有缺口。待查的席位不代表已出缺。</p>
+        <p className="note">地圖只顯示駐地示意與已收錄的隸屬快照。地理試點共五地，名冊限十九與二十屆。公開頁只供查閱，匯入和審核留在本機。</p>
+        <p className="note">這次先看能否順利查到人、時間和地點，以及是否容易辨別證據精度。生涯模擬留待後續階段。</p>
+        <More to="home">回到資料總覽</More>
+      </section>
+    </div>
+  </>
+}

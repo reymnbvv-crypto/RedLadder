@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import {copyFileSync, mkdirSync, mkdtempSync} from 'node:fs'
 import type { Plugin } from 'vite'
 import { desk } from './review.ts'
 
@@ -7,7 +8,7 @@ export function localReview(): Plugin {
     name:'local-review', apply:'serve',
     configureServer(server) {
       const token=randomUUID()
-      const service=desk()
+      const service=process.env.EDITOR_TEST==='isolated'?testDesk():desk()
       server.middlewares.use('/review',async (req,res)=>{
         const authority='127.0.0.1:'+server.config.server.port
         res.setHeader('Cache-Control','no-store')
@@ -33,4 +34,11 @@ export function localReview(): Plugin {
       })
     }
   }
+}
+
+function testDesk(){
+  mkdirSync('.local',{recursive:true})
+  const dir=mkdtempSync('.local/browser-')
+  copyFileSync('data/approved/core.json',dir+'/core.json')
+  return desk(dir,dir+'/inbox')
 }
