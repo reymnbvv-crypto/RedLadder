@@ -72,12 +72,13 @@
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. 先討論 [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)深化修正版，暫緩 1C。以[本輪複核](REVIEW_1AB.md)為基準討論歷史職權整合、升遷考察、家庭、施政、效能及存檔。現有[徵詢前測例](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)可供比較。1D 仍留待後續整合。
+4. 先討論 [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)深化修正版，暫緩 1C。已確認[有限考察情報、可主動爭取職務、可選難度](DECISIONS.md#深化版的考察與難度)。難度差異、家庭財務、配偶意願、同僚及派系仍在討論。職權整合、施政、效能與驗收安排待定。1D 仍留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
 - [皖閩篇審查與複核](REVIEW_1AB.md) · [獨立生涯對照](REVIEW_1AB.md#二獨立生涯對照) · [首輪驗收及效能](CAREER_VALIDATION.md) · [深化修正版討論稿](PLAN_PHASE_ONE.md#08-皖閩篇深化修正版討論稿)
+- [難度、家庭與本局派系](PLAN_PHASE_ONE.md#09-難度家庭與本局派系) · [考察與難度共識](DECISIONS.md#深化版的考察與難度) · [徵詢前測例](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)
 - [《仕途》遊戲企劃書](PLAN_GAME_DESIGN.md) · [四批驗收](PLAN_GAME_DESIGN.md#第零階段與第一階段) · [0.9 審查紀錄](REVIEW_0_9.md)
 - [1A、1B 試點共識](DECISIONS.md#1a-與-1b-的試點和家庭) · [1A 共用世界](PLAN_PHASE_ONE.md#02-1a-共用的世界與日程) · [開局履歷](PLAN_PHASE_ONE.md#03-官員的第一份履歷從哪裡來) · [長期接班](PLAN_PHASE_ONE.md#04-官場如何連續運作五十年) · [1B 仕途](PLAN_PHASE_ONE.md#05-1b-怎麼讓玩家參與) · [金錢與調查](PLAN_PHASE_ONE.md#06-家庭財務與紀律線索)
 - [第零階段技術設計](PLAN_PHASE_ZERO.md) · [資料結構與時間](PLAN_PHASE_ZERO.md#02-資料結構與時間) · [遊戲讀取](PLAN_PHASE_ZERO.md#05-發布與遊戲讀取) · [十年提拔案例](PLAN_PHASE_ZERO.md#十年後的屆中任命) · [九步自動驗證](PLAN_PHASE_ZERO.md#08-交付與驗收)
