@@ -23,6 +23,7 @@
 - [0.9 審查與複核](REVIEW_0_9.md) — 以 6b30fad 為準的外部 AI 審查摘要、重現條件、限縮結論及建議驗收。
 - `PLAN_HISTORY_DATA.md` — 歷史資料、名冊試讀、第零階段安排、人物交集、地圖回放及 B 方案的遊戲讀寫規則。
 - `PLAN_PHASE_ZERO.md` — 第零階段技術提案，列出資料歸屬、匯入審核、共用查詢、任免分歧、離線存檔、網頁驗收與採集批次。
+- [第一階段技術設計討論稿](PLAN_PHASE_ONE.md) — 1A 官場運行與長期接班測試、1B 入仕升遷及家庭收支、1C 紀律銜接。
 - `PROGRESS.md` — 跨對話交接、目前狀態與活躍文件導航。
 
 ## 已完成功能
@@ -54,12 +55,13 @@
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 試玩採 1978 年 12 月報刊作背景，1979 年 1 月與 1991 年 7 月開局。完整玩法待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
-4. 第一階段先討論 1A 的官員前史、各級接班與長期推演，再談 1B 的入仕、升遷競爭、家庭財務與辦公桌。1B、1D 做主要人工驗收，詳見[已定案設計](DECISIONS.md#第一階段與第一個可玩版本)。
+4. 第一階段已寫 [1A、1B 提案](PLAN_PHASE_ONE.md)。先定試點地區和一個班子的職位與程序，討論共同前史、五十年接班、玩家去留與家庭收支。1B、1D 做主要人工驗收，詳見[已定案設計](DECISIONS.md#第一階段與第一個可玩版本)。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
 - [《仕途》遊戲企劃書](PLAN_GAME_DESIGN.md) · [四批驗收](PLAN_GAME_DESIGN.md#第零階段與第一階段) · [0.9 審查紀錄](REVIEW_0_9.md)
+- [1A 共用世界](PLAN_PHASE_ONE.md#02-1a-共用的世界與日程) · [開局履歷](PLAN_PHASE_ONE.md#03-官員的第一份履歷從哪裡來) · [長期接班](PLAN_PHASE_ONE.md#04-官場如何連續運作五十年) · [1B 仕途](PLAN_PHASE_ONE.md#05-1b-怎麼讓玩家參與) · [金錢與調查](PLAN_PHASE_ONE.md#06-家庭財務與紀律線索)
 - [第零階段技術設計](PLAN_PHASE_ZERO.md) · [資料結構與時間](PLAN_PHASE_ZERO.md#02-資料結構與時間) · [遊戲讀取](PLAN_PHASE_ZERO.md#05-發布與遊戲讀取) · [十年提拔案例](PLAN_PHASE_ZERO.md#十年後的屆中任命) · [九步自動驗證](PLAN_PHASE_ZERO.md#08-交付與驗收)
 - [手動驗收與網頁部署](PLAN_PHASE_ZERO.md#09-手動驗收與網頁部署) · [全量採集與持續模式](PLAN_PHASE_ZERO.md#10-全量採集與持續模式)
 - [歷史資料與運行設計](PLAN_HISTORY_DATA.md) · [正定案例](PLAN_HISTORY_DATA.md#02-正定縣的兩條時間線) · [資料驗收](PLAN_HISTORY_DATA.md#05-第一批驗收)
