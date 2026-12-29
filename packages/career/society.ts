@@ -5,6 +5,7 @@ import {newBlocs,blocsTick,blocSpeaker,blocSupport,type BlocWorld} from './blocs
 import {newDeals,progressDeals,type DealWorld} from './deals.ts'
 import {influenceSupport} from './influence.ts'
 import {autonomousDeals} from './autonomy.ts'
+import {newCases,casesTick,type CaseWorld} from './cases.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
   createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
@@ -18,6 +19,7 @@ export type Contact={id:number;met:number;last:number;times:number;respect:numbe
 export type Society={
   book:Book
   finance:Finance;deals:DealWorld;blocs:BlocWorld
+  cases:CaseWorld
   w:OfficeWorld;families:Household[];locals:Civic[];works:Work[];circle:Contact[]
   detail:number[];contacts:number[];network?:Network
 }
@@ -70,7 +72,7 @@ export function newSociety(seed:number,protectedCities?:readonly string[]):Socie
   })
   const families=w.people.map(p=>household(p,atWork(w,p),0,seed))
   const society:Society={w,families,locals,book:newBook(),works:[],circle:[],detail:[],contacts:[],
-    finance:newFinance(),deals:newDeals(),blocs:newBlocs()}
+    finance:newFinance(),deals:newDeals(),blocs:newBlocs(),cases:newCases()}
   schedule(society,{id:'quarter',day:firstDay(6),kind:'季度協作',subject:'各地機關'})
   return society
 }
@@ -129,11 +131,15 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
       settle(p,s.families[p.id],t,p.assignment?.place??seat.place,w.seed,full.has(p.id),p.id===w.player)
     }
   }
-  if(preset==='1AB 試玩前史')return
+  if(preset==='1AB 試玩前史'){
+    s.book.signals=[]
+    return
+  }
   tradeTick(s)
   autonomousDeals(s)
   progressDeals(s)
   blocsTick(s)
+  casesTick(s)
 }
 export function postHistory(w:OfficeWorld,p:Person){
   const rows=p.terms.map(term=>{

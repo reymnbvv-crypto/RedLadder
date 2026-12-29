@@ -6,6 +6,7 @@ import {pending,visiting} from './game.ts'
 import {financeView} from './finance.ts'
 import {dealsView} from './deals.ts'
 import {blocsView} from './blocs.ts'
+import {casesView} from './cases.ts'
 import {kinView} from './kin.ts'
 import {holdingsView,sharesOverview} from './holdings.ts'
 import {enterpriseValue,enterpriseView} from './enterprise.ts'
@@ -111,6 +112,7 @@ export function display(g:Game,b:Bundle):View{
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision:pending(g),
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),
+    cases:casesView(g),
     family:{...familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance),assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed(),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
 }

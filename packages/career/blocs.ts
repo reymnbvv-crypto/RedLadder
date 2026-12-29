@@ -70,7 +70,8 @@ function complaint(s:Society,d:Deal,who:Actor){
   if(!source||s.book.facts[id]||reported(s,d,who))return false
   const actors=[who,unit('受理機關')]
   const text='向受理機關具名反映「'+d.target.label+'」的往來，提交本人經手的材料，等候核查。'
-  record(s,{id,kind:'正式反映',at:s.w.t,text,actors,links:[source],place:regionKey(d.target.place)},actors)
+  record(s,{id,kind:'正式反映',at:s.w.t,text,actors,links:[source],place:regionKey(d.target.place),
+    subject:d.actor,work:d.target.work,deal:d.id,issue:'利益交換'},actors)
   d.reported??=id
   d.links.push(id)
   if(who===officer(d.actor))d.revision++

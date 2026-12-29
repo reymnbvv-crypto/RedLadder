@@ -1,0 +1,13 @@
+.st-discipline .st-sheet{min-width:0;overflow-wrap:anywhere}
+.st-discipline .st-sheet h3{margin:20px 0 8px}
+.st-discipline .st-input{display:block;margin:16px 0}
+.st-discipline .st-input,.st-discipline .st-input>span,.st-discipline .st-input select{min-width:0;max-width:100%}
+.st-discipline .st-input select{width:100%;text-overflow:ellipsis}
+.st-discipline .st-sheet>.st-primary,.st-discipline .st-sheet>.st-quiet{margin:10px 8px 0 0}
+@media(min-width:841px) and (max-width:1130px){
+  .st-active .st-tabs{gap:12px}
+  .st-active .st-tabs a{gap:4px}
+}
+@media(max-width:380px){
+  .st-active .st-tabs a{font-size:12px}
+}

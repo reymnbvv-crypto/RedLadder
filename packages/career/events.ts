@@ -24,12 +24,15 @@ export type Posting={from:Actor;to:Actor;cents:number;benefit?:Actor}
 export type Fact={
   id:string;at:number;day?:number;kind:string;text:string;actors:Actor[]
   place?:string;office?:Tenure;links?:string[];payment?:Posting
+  subject?:number;deal?:string;work?:number
+  issue?:import('./cases.ts').Issue;conduct?:import('./evidence.ts').Conduct
 }
 type Knowledge={at:number;how:'親歷'|'告知'|'傳聞'|'通知'|'公告';text:string;by?:Actor}
 export type Functionary='巡視'|'調查'|'審理'|'批准'
 export type Exhibit={
   id:string;fact:string;kind:'轉述'|'證言'|'原件'|'反證'|'核實'
   text:string;source:string;at:number;audience:Functionary[];via?:string
+  evidence?:import('./evidence.ts').EvidenceRecord
 }
 type Grant={file:string;role:Functionary;office:Tenure;from:number;until:number}
 type Folder={pieces:Record<string,Exhibit>;grants:Grant[];disclosed:Partial<Record<Actor,Record<string,number>>>}
@@ -38,10 +41,11 @@ export type Book={
   facts:Record<string,Fact>
   heard:Partial<Record<Actor,Record<string,Knowledge[]>>>
   files:Record<string,Folder>
+  signals:string[]
   calendar:Appointment[]
 }
 export type Realm={w:OfficeWorld;book:Book}
-export const newBook=():Book=>({facts:{},heard:{},files:{},calendar:[]})
+export const newBook=():Book=>({facts:{},heard:{},files:{},calendar:[],signals:[]})
 function validActor(key:string){
   return /^(?:(?:officer|house):\d+|kin:\d+:.+|(?:firm|unit):.+)$/.test(key)
 }
@@ -72,6 +76,7 @@ export function record(s:Realm,fact:Fact,witnesses:readonly Actor[]=[],commit?:(
   const original=structuredClone(fact)
   commit?.()
   book.facts[id]=original
+  book.signals.push(id)
   for(const a of witnesses)inform(s,id,a,'親歷',fact.text,undefined,at)
   return true
 }

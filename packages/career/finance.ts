@@ -16,6 +16,7 @@ export type Finance={
 }
 export function newFinance():Finance{return {deposits:[],traders:[],bills:[],serial:0,support:{}}}
 export type Transfer={
+  deal?:string;subject?:number;work?:number
   id:string;from:Actor;to:Actor;cents:number;kind:string;text:string;benefit?:Actor;links?:string[];witnesses?:Actor[]
 }
 type Balance={cash:number;key:string;apply:(amount:number,kind:string)=>void}
@@ -61,6 +62,7 @@ function describe(g:Society,tx:Transfer){
   const p=signer?g.w.people[Number(signer.slice(8))]:undefined
   const place=company?.place??(p?atWork(g.w,p):town(g))
   const fact:Fact={id,kind,text,at:t,place:regionKey(place),actors,
+    ...(tx.deal?{deal:tx.deal,subject:tx.subject,work:tx.work}:{}),
     payment:{from,to,cents,...(benefit?{benefit}:{})},...(links?.length?{links}:{}),
     ...(p?{office:tenure(g.w,p)}:{})}
   return {fact,witnesses}
@@ -88,6 +90,7 @@ export function transferBatch(g:Society,txs:Transfer[]){
   if(n!==txs.length)throw Error('部分帳目已處理，請重新查閱。')
   for(const update of updates)update()
   Object.assign(g.book.facts,staged.book.facts)
+  g.book.signals.push(...staged.book.signals)
   for(const [who,list] of Object.entries(staged.book.heard)){
     const personal=g.book.heard[who as Actor]??={}
     Object.assign(personal,list)
@@ -118,7 +121,8 @@ function financing(g:Game,id:string,cents:number):Transfer{
   return {id,from:unit('信用社'),to:family(me(g).id),cents,kind:'銀行借款',text:'信用社撥款 '+money(cents)+'，併入家計逐月還本。'}
 }
 export function medicalCost(g:Game){return 3*rates(g.w.t)[1]}
-export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'自費'|'借款'|Trader,silent=false,links:string[]=[]){
+export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'自費'|'借款'|Trader,silent=false,links:string[]=[],
+  source?:Pick<Transfer,'deal'|'subject'|'work'>){
   const p=me(g),kin=g.kin.people.find(k=>k.id===patient)
   if(!kin||kin.dead!==undefined||!Number.isSafeInteger(cents)||cents<=0)throw Error('請核對病人及金額。')
   const outside=typeof method!=='string',payer=outside?method.id:family(p.id)
@@ -130,7 +134,7 @@ export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'�
   const advance=method==='借款'?[financing(g,id+'-loan',cents)]:[]
   const kind=outside?'第三方代付':'醫療支出'
   const text=(outside?method.name+'代付':method==='自費'?'共同帳自付':'信用社借款支付')+' · '+kin.role+'住院費 '+money(cents)
-  if(!transferBatch(g,[...advance,{id,from:payer,to:unit('醫院'),benefit:patient,cents,kind,text,
+  if(!transferBatch(g,[...advance,{...source,id,from:payer,to:unit('醫院'),benefit:patient,cents,kind,text,
     links:[...links,...advance.map(x=>x.id)],witnesses:[patient,...(silent?[]:[officer(p.id)])]}]))return false
   g.finance.bills.push({id,patient,payer,at:g.w.t,cents})
   if(!silent||!outside)note(g,'醫療',text)

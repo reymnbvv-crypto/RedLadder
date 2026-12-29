@@ -13,6 +13,7 @@ import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessActio
 import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
 import {dealSchema,dealAction,dealResolve,incoming} from './deals.ts'
 import {blocSchema,blocAction} from './blocs.ts'
+import {caseSchema,caseAction,caseResolve} from './cases.ts'
 import {z} from 'zod'
 import {mayHold} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
@@ -39,7 +40,7 @@ const setupSchema=z.strictObject({
   difficulty:z.enum(difficulties).default('標準'),spouseType:z.enum(spouseTypes).default('一般')
 })
 const actionSchema=z.discriminatedUnion('type',[
-  assetSchema,kinSchema,businessSchema,financeSchema,dealSchema,blocSchema,
+  assetSchema,kinSchema,businessSchema,financeSchema,dealSchema,blocSchema,caseSchema,
   z.strictObject({type:z.literal('order'),area:z.enum(domains),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
   z.strictObject({type:z.literal('choose'),id}),
@@ -441,6 +442,14 @@ function execute(g:Game,a:Action){
       g.visits.push(-1)
       g.energy-=2
       return
+    case 'case':
+      if(a.mode==='自行說明'){
+        if(pending(g)||g.visits.length>=3||g.energy<2)throw Error('請先處理來文，另留一個時段與兩點精力。')
+        caseAction(g,a)
+        g.visits.push(-1)
+        g.energy-=2
+      }else caseAction(g,a)
+      return
     case 'advance':{
       if(pending(g)||beforeAdvance(g,me(g).id))throw Error('請先處理當前的決定。')
       for(let i=0;i<a.ticks&&!g.ended;i++){
@@ -471,6 +480,7 @@ function execute(g:Game,a:Action){
           note(g,'家計','年末議定預算為'+budget+'。')
         }else if(a.id.startsWith('asset-'))assetResolve(g,a.id)
         else if(a.id.startsWith('contact-'))dealResolve(g,a.id)
+        else if(a.id.startsWith('inquiry-'))caseResolve(g,a.id)
         else if(a.id.startsWith('business-'))businessResolve(g,a.id)
         else if(a.id==='course-attend'){
           const p=me(g),target=trainingNeed(p,t,p.grade+1)

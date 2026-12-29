@@ -3,7 +3,8 @@ import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
 import {committee,conflicts,holder,index,local,provincial,parentOf,recordResult,type Person} from './officials.ts'
 import {jointWork,speaker} from './network.ts'
-import {officer,tenure} from './events.ts'
+import {officer,record,tenure,unit} from './events.ts'
+import {regionKey} from './officials/regions.ts'
 import type {Civic,Society} from './society.ts'
 import {limit,roll,year} from './time.ts'
 
@@ -21,6 +22,7 @@ export type Work={
   // 附條件驗收保留署名原件，結案時另記職權是否仍有效及實測是否達標。
   concession?:{by:number;source:string;effective?:boolean;met?:boolean}
   warned?:number;response?:'修正'|'協調'|'照舊';done?:number;pass?:boolean;later?:boolean
+  handled?:{at:number;person:number;notice:number;omitted:boolean};inspection?:string
   player?:{from:number;role:string;proposed?:number;checked?:number;direct?:boolean;assigned?:number
     badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number
     consulted?:boolean;follow?:boolean;advice?:string;led?:boolean;ordered?:number;staffed?:number;marks:[number,string][]}
@@ -164,6 +166,11 @@ export function mitigate(s:Society,v:Work,mode:NonNullable<Work['response']>){
   if(v.response)return
   const q=s.locals[v.place]
   v.response=mode
+  if(v.warned!==undefined&&v.manager>=0){
+    const player=v.manager===s.w.player,notice=player?v.player?.alert??s.w.t:s.w.t
+    const omitted=player?!!v.player?.ignored:mode==='照舊'
+    v.handled={at:s.w.t,person:v.manager,notice,omitted}
+  }
   if(mode==='修正'){
     const fee=Math.min(5,q.budget)
     q.budget-=fee;q.debt=limit(q.debt+5-fee);v.loan+=5-fee;v.cost+=fee;v.quality+=16
@@ -193,6 +200,38 @@ export function responsibility(v:Work){
   if(p.supervised||p.informed)return '曾查核並追蹤，免負失察責任'
   return p.consulted?'原議評估不足，列入考察':'未經手該項決策，無額外歸責'
 }
+// 當時的簽署人與後來接任者分開。工程財力點沒有可核定的現金折價，不能拿來定罪或推算量刑。
+function inspection(s:Society,v:Work,failed:boolean,later=false){
+  if(!failed||!v.handled&&!v.concession&&!v.player)return
+  const {w}=s,r=v.handled,p=v.player,site=unit('工程查驗')
+  const persons=new Set([r?.person,v.concession?.by])
+  if(p&&(p.ignored||p.supervised!==undefined||p.informed!==undefined)&&w.player!==null)persons.add(w.player)
+  for(const subject of persons){
+    if(subject===undefined||subject<0)continue
+    const owner=subject===w.player,manager=r?.person===subject?r:undefined
+    const followed=owner&&(p?.supervised!==undefined||p?.informed!==undefined)
+    const omitted=owner?!!p?.ignored&&!followed:!!manager?.omitted
+    const noticeAt=owner?p?.alert??manager?.notice:manager?.notice
+    const serious=omitted&&v.fault&&risky(v)&&v.progress<65
+    const kind=later?'任後回查':serious?'工程事故':'工程未達標'
+    const who=officer(subject),id='work-'+v.id+'-'+subject,actors=[who,site]
+    const source=v.concession?.source,links=source?[source]:[]
+    const at=manager?.at??(source&&v.concession?.by===subject?s.book.facts[source]?.at:undefined)??noticeAt??w.t
+    const address={subject,work:v.id,place:regionKey(v.place),office:tenure(w,w.people[subject],at)}
+    const label='「'+story(v).name+'」'
+    if(later&&s.book.facts[id])links.push(id)
+    if(followed&&!s.book.facts[id+'-check']){
+      const date=p!.supervised??p!.informed!
+      record(s,{...address,office:tenure(w,w.people[subject],date),id:id+'-check',at:date,kind:'工程追蹤',actors,
+        text:label+'經手人有查核或向上反映的紀錄。'},actors)
+    }
+    if(s.book.facts[id+'-check'])links.push(id+'-check')
+    record(s,{...address,id:id+(later?'-later':''),at:w.t,kind,actors,links,issue:'失職',
+      conduct:{role:manager?'主責':v.concession?.by===subject?'簽辦':'督辦',noticeAt,omitted,grave:serious},
+      text:label+kind+'。'+(omitted?'收到警報後仍維持原案，待調閱當時責任分工。':'需依原卷核對當時分工和處置。')},[site])
+    if(!later)v.inspection=id
+  }
+}
 function finish(s:Society,v:Work){
   const {w}=s,q=s.locals[v.place],a=w.people[v.author],b=w.people[v.executor]
   const score=v.quality+v.progress-(risky(v)?18:0)-(v.response==='照舊'?6:0)
@@ -203,6 +242,7 @@ function finish(s:Society,v:Work){
   }
   const ok=met||!!opinion?.effective&&score>=95
   v.pass=ok;v.done=w.t
+  inspection(s,v,!met)
   const key=metric(v.topic)
   // 署名能改變臨界案件的驗收結論，不能抹除地方實際承擔的損失。
   q[key]=limit(q[key]+(met?9:-7));q.economy=limit(q.economy+(met?4:-3))
@@ -226,6 +266,7 @@ function finish(s:Society,v:Work){
 function followUp(s:Society,v:Work){
   const {w}=s,q=s.locals[v.place],maintenance=q.budget+q.stability/2-q.debt/3
   const ok=v.later=maintenance+((v.concession?.met??v.pass)?30:0)+(v.response==='修正'?8:0)>=35+roll(w.seed,v.id,w.t,362,50)
+  inspection(s,v,!ok,true)
   q[metric(v.topic)]=limit(q[metric(v.topic)]+(ok?4:-5))
   q.budget=limit(q.budget+(ok?3:-2));q.debt=limit(q.debt+(ok?-1:3))
   if(!local(v.place)){

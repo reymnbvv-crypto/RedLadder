@@ -125,8 +125,10 @@ export function intervene(s:Society,d:Deal,direct:boolean){
   // 直接引用約定與既有給付。單方反映等其他原件不成為此次送辦的附件。
   const links=d.paid?[d.agreed,d.paid]:[d.agreed]
   record(s,{id,at:t,kind:direct?'職權干預':'關說',place,actors,links,office:tenure(w,w.people[d.actor]),
+    subject:d.actor,work:r.work,deal:d.id,
     text:w.people[d.actor].name+(direct?'親自經手':'請'+p.name+'過問')+' · '+r.label+'。'},actors)
-  record(s,{id:source,at:t,kind:accepted?'簽辦':'婉拒關說',place,actors,text,office:tenure(w,p),links:[id]},actors)
+  record(s,{id:source,at:t,kind:accepted?'簽辦':'婉拒關說',place,actors,text,office:tenure(w,p),links:[id],
+    subject:p.id,work:r.work,deal:d.id},actors)
   d.intervention=id;d.disposition=source;d.links.push(id,source)
   if(accepted){
     d.signedBy=p.id
@@ -187,6 +189,7 @@ export function resolveRequests(s:Society){
     const id=d.id+'/outcome',actors=[officer(d.actor),d.partner]
     const links=[d.intervention,d.disposition,...(d.paid?[d.paid]:[])]
     record(s,{id,kind:d.target.kind+'結果',at:s.w.t,actors,text:d.target.label+' · '+outcome.text,
+      subject:d.actor,work:d.target.work,deal:d.id,
       place:regionKey(d.target.place),links},actors,outcome.apply)
     d.outcome=id;d.success=outcome.success;d.links.push(id)
   }

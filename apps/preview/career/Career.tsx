@@ -4,6 +4,7 @@ import {edition,type Action,type Dossier,type Request,type Result} from '../../.
 import {send} from '../careerClient.ts'
 import {base,tabs,url,type Page,type Play} from './ui.tsx'
 import {Deals} from './Deals.tsx'
+import {Discipline} from './Discipline.tsx'
 import {Register,Samples,Start} from './Start.tsx'
 import {Files} from './Files.tsx'
 import {Desk} from './Desk.tsx'
@@ -203,7 +204,7 @@ export function Career(){
             {view.decision&&<a href="#career/desk" className="st-tag">待辦 · {view.decision.kind}</a>}
           </div>}
           {page==='team'?<Team {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
-            page==='ties'?<Deals {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
+            page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
           {person&&<Person {...play} person={person} close={()=>show(undefined)} error={alert}/>}
         </main>:<main className="st-wrap"><div className="st-empty">
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}

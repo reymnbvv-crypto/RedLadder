@@ -14,11 +14,12 @@ import history from '../../data/scenarios/careerHistory.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
 import costs from '../../data/scenarios/livelihood.json' with {type:'json'}
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
+import regimes from '../../data/scenarios/regimes.json' with {type:'json'}
 import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,offices,costs,issues,policy,history,scenes,works,market},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,offices,costs,issues,policy,history,scenes,works,market,regimes},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
@@ -70,7 +71,7 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
           case 'person':result.person=dossier(game.state,r.id);break
           case 'search':result.matches=findPeople(game.state,r.q);break
           case 'act':
-            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
+            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc','case'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
             if(r.action.type==='visit')result.person=dossier(game.state,r.action.id)
             break
         }

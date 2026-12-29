@@ -49,6 +49,7 @@ const offer=(d:Deal)=>d.form==='承諾'?'日後引薦':d.form+' '+money(d.cents)
 const parties=(d:Deal)=>[...new Set([actor(d),d.partner,...(d.broker===undefined?[]:[officer(d.broker)])])]
 export function dealFact(s:Society,d:Deal,kind:string,text:string,people=parties(d),links=d.links.slice(-1)){
   const id=d.id+'/e'+d.links.length,original={id,kind,text,at:s.w.t,actors:people,links,
+    subject:d.actor,work:d.target.work,deal:d.id,...(kind==='正式反映'?{issue:'利益交換' as const}:{}),
     place:regionKey(d.target.place),...(people.includes(actor(d))?{office:tenure(s.w,s.w.people[d.actor])}:{})}
   if(!record(s,original,people))throw denied()
   d.links.push(id)
@@ -89,7 +90,8 @@ function pay(s:Society,d:Deal,secret=false){
   const trader=employer(s,d)
   if(trader.cash<d.cents)return false
   const id=d.id+'/paid',text=trader.name+'交付'+offer(d)+'。'
-  const payment={id,from:d.partner,cents:d.cents,text,benefit:d.benefit,links:d.links.slice(-1),witnesses:secret?[d.benefit]:[d.benefit,actor(d)]}
+  const source={subject:d.actor,work:d.target.work,deal:d.id}
+  const payment={...source,id,from:d.partner,cents:d.cents,text,benefit:d.benefit,links:d.links.slice(-1),witnesses:secret?[d.benefit]:[d.benefit,actor(d)]}
   if(d.form==='承諾'){
     const peers=index(s.w).byPlace[trader.place].filter(seat=>seat.grade>=s.w.people[d.actor].grade)
       .flatMap(seat=>{
@@ -103,7 +105,7 @@ function pay(s:Society,d:Deal,secret=false){
     if(player(s,d))meet(s,peer.id,'企業引薦',3)
     return true
   }else if(d.form==='代付'&&player(s,d)){
-    if(!settleBill(s,id,d.benefit,d.cents,trader,secret,payment.links))return false
+    if(!settleBill(s,id,d.benefit,d.cents,trader,secret,payment.links,source))return false
   }else if(!transfer(s,{...payment,
       to:d.form==='代付'?unit('醫院'):d.form==='實物'?unit('供貨行'):d.benefit,
       kind:d.form==='代付'?'第三方代付':d.form==='實物'?'收受財物':'利益款項'}))return false

@@ -10,6 +10,7 @@
 - `packages/career/{kin,finance,holdings,enterprise}.ts`、`data/scenarios/holdings.json` — 親屬自主成家與知情、收付款、投資估值、資產分割、企業經營與利益衝突。
 - `packages/career/{deals,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
 - `packages/career/events.ts`、`officials/model.ts` — 虛構事件、知情與案卷授權、在職及任用狀態、到期排程。
+- `packages/career/{cases,detection,regimes,evidence}.ts`、`data/scenarios/regimes.json` — 案源、移送、調查、取證與個人卷宗。[制度來源和待核範圍](DISCIPLINE_SOURCES.md)。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
@@ -94,9 +95,11 @@
 - 1C.2 親屬與分戶帳接上以分計價的收付、房車、投資、家族企業和退出分配。對照醫療支出三種來源，核對本人何時得知及另行退款。兩筆獨立財產依各自權屬顯示。本機交接、型別、212 項 Vitest、建置、32 項 Playwright 與發布核對程式通過。
 - 1C.3 已串接工程、資源與人事利益，區分家屬私下受益、本人知情、承諾、迴避與實際處置。調整試玩前史並驗證兩個正常起點。交接、型別、237 項 Vitest、建置、33 項 Playwright 及本機發布核對通過。
 
+- 1C.4 完成按年代轉辦、逐筆入卷、調查、揭露及補核。[同一事件的難度配對與來源限制](HANDOFF.md#1c-里程碑與並行分工)已記錄。交接、型別、287 項 Vitest、建置、34 項 Playwright 和本機發布核對通過。
+
 ## 進行中與待辦事項
 
-**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1～1C.2 已通過 Actions。1C.3 已通過本機驗證，接續 1C.4 歷代監督制度與證據。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
+**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1～1C.3 已通過 Actions。1C.4 已完成本機驗證，接續 1C.5 調查、申辯、處分與司法。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
@@ -105,6 +108,8 @@
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模史料收集及持續採集留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
+
+- [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
 
 - [1C 正式計畫與六輪共識](DECISIONS.md#1c-正式開發計畫) · [第六輪七項選擇](DECISIONS.md#1c-整合與交付) · [難度與案件發現強度 B](DECISIONS.md#難度與貪腐風險) · [開工前核對](HANDOFF.md#1c-開工前核對)
 - [1C 持續開發與里程碑](DECISIONS.md#1c-持續開發與里程碑) · [八批並行分工及驗證紀錄](HANDOFF.md#1c-里程碑與並行分工)
