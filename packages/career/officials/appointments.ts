@@ -1,6 +1,6 @@
 import {ym} from '../time.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
-import type {Candidate,Hooks,LinkKind,OfficeWorld,Person,Seat,Supply} from './model.ts'
+import {mayHold,mayServe,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
 import {boss,conflicts,familyConflict,gradeName,index,local,prefecture,province,provincial,regions,yearAt} from './regions.ts'
 
 // 人事抽籤獨立於家庭事件、姓名和介面查詢。引數包含任免發生時間和席位。
@@ -36,7 +36,8 @@ export function recommendReason(w:OfficeWorld,id:number,t:number){
   if(me.assignment||target.assignment)return '交流期間不可代原單位推薦'
   if(me.grade<=target.grade)return '只能推薦較低職級的後輩'
   if(w.seats[me.seat].place!==w.seats[target.seat].place)return '只限本地任職的幹部'
-  if((me.discipline??0)>t||(target.discipline??0)>t)return '任用資格受限'
+  if(!mayServe(me,t))return '推薦人履職受限'
+  if(!mayHold(target,t))return '任用資格受限'
   if(target.recommend&&t-target.recommend.at<48)return '已列培養名單，'+ym(target.recommend.at+48)+' 後再議'
   return ''
 }
@@ -79,7 +80,7 @@ function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false):s
   if(!p||!s||p.seat===null||p.seat===seat||p.entered>t||p.retire<=t)return '不在職或已到齡'
   if(w.resignation?.person===id)return '辭職交接中'
   if(s.closedAt!==undefined&&t>=s.closedAt)return '原席已撤銷'
-  if((p.discipline??-Infinity)>t)return '考察暫停'
+  if(!mayHold(p,t))return '考察暫停'
   if(p.assignment&&p.assignment.until>t)return '交流至 '+ym(p.assignment.until)+'，回任後再審'
   if(p.holdUntil>t)return !explain?'留任':'現職留任至 '+ym(p.holdUntil)+' 方可調整'
   if(s.grade<p.grade||s.grade>p.grade+1)return '職務層次不符'
@@ -132,19 +133,20 @@ function qualifications(w:OfficeWorld,p:Person,t:number,grade:number,party:boole
   }
   return ''
 }
-function willing(p:Person,origin:number,s:Seat,t:number,pressure:number){
-  if(origin===s.place||p.home===s.place)return true
-  const away=province[origin]!==province[s.place]
-  if(pressure>=80||(away&&pressure>=45)||p.goal==='返鄉安家')return false
-  if(p.goal==='安穩任滿'&&p.retire-t<6*24)return false
-  if(away&&p.goal!=='跨省歷練'&&p.ambition<68)return false
-  return true
+// 實際提名和接班預測共用交流條件，現任地及返鄉另按個別職務查核迴避。
+type Exchange={id:number;origin:number;home:number;scope:'local'|'province'|'all'}
+function exchangeScope(p:Person,t:number,pressure:number):Exchange['scope']{
+  if(pressure>=80||p.goal==='返鄉安家'||p.goal==='安穩任滿'&&p.retire-t<6*24)return 'local'
+  return pressure<45&&(p.goal==='跨省歷練'||p.ambition>=68)?'all':'province'
+}
+function reaches(scope:Exchange['scope'],origin:number,home:number,place:number){
+  return place===origin||place===home||scope==='all'||scope==='province'&&province[place]===province[origin]
 }
 export function sponsor(w:OfficeWorld,p:Person,t:number){
   const r=p.recommend
   if(r&&t>=r.at&&t-r.at<48&&r.by!==p.id){
     const by=w.people[r.by]
-    if(by?.seat!=null&&!conflicts(w,p.id,by.id)&&!by.assignment&&(by.discipline??-Infinity)<=t&&by.grade>p.grade)return r.by
+    if(by?.seat!=null&&!conflicts(w,p.id,by.id)&&!by.assignment&&mayServe(by,t)&&by.grade>p.grade)return r.by
   }
   return null
 }
@@ -213,7 +215,7 @@ export function careerGuidance(w:OfficeWorld,p:Person,t:number){
   const missing:string[]=[]
   qualifications(w,p,t,grade,party,true,missing)
   if(p.holdUntil>t)missing.push('現職須留任至 '+ym(p.holdUntil))
-  if((p.discipline??-Infinity)>t)missing.push('考察暫停')
+  if(!mayHold(p,t))missing.push('考察暫停')
   if(p.assignment&&p.assignment.until>t)missing.push('交流至 '+ym(p.assignment.until)+'，回任後再審')
   const goal='下一級 '+gradeName(grade,t)+(party?'（黨務）':'')+' · '+(missing.join('，')||'基本條件已具備，仍須有缺額並通過考察。')
   const limits:string[]=[]
@@ -236,7 +238,7 @@ export function develop(w:OfficeWorld,t:number,h:Hooks){
   for(const s of w.seats){
     if(s.person===null||s.grade>=6)continue
     const p=w.people[s.person]
-    if(p.retire<=t+24||p.assignment||(p.discipline??-Infinity)>t)continue
+    if(p.retire<=t+24||p.assignment||!mayHold(p,t))continue
     const last=p.results?.at(-1)
     if(p.id!==w.player){
       const drive=p.ambition+(p.goal==='專業深耕'||p.goal==='爭取主政'?16:0)
@@ -373,7 +375,7 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
     if(old.grade===s.grade&&(old.place===s.place&&old.field===s.field&&!!old.party===!!s.party||t-p.terms.at(-1)!.from<3*24))return
     if(p.retire<=start+24||p.terms.at(-1)!.from>t-24||rejection(w,id,s.id,start))return
     if(p.id!==w.player){
-      if(!willing(p,old.place,s,t,h.family(p.id)))return
+      if(!reaches(exchangeScope(p,t,h.family(p.id)),old.place,p.home,s.place))return
       if(p.grade===s.grade&&p.goal==='安穩任滿')return
       if(p.grade===s.grade&&old.place!==s.place&&p.goal!=='跨省歷練'&&p.goal!=='返鄉安家'&&p.ambition<55)return
       const stance=old.grade===s.grade?28:65
@@ -460,8 +462,6 @@ export function matchPosts(rows:number[][]){
   }
   return {matched,personToSeat}
 }
-const allRegions=regions.reduce((mask,r)=>mask|1<<r.id,0)
-const provinces=regions.map(r=>regions.reduce((mask,x)=>x.province===r.province?mask|1<<x.id:mask,0))
 
 export function gradeForecast(w:OfficeWorld,t:number,pressure:(id:number)=>number=()=>0,years=1):Supply{
   const then=t+24*years
@@ -476,31 +476,34 @@ export function gradeForecast(w:OfficeWorld,t:number,pressure:(id:number)=>numbe
     for(const s of ix.byGrade[grade])if(s.person===null||w.people[s.person].retire<=then)seats.push(s)
     if(!seats.length)continue
     demand+=seats.length
-    // 試點共 26 個單位，一個整數表示允許交流的地區，主官席另外排除成長地。
-    if(regions.length>31)throw Error('擴區時請同步擴充地區集合')
-    let leaders=0,others=0
+    // 按地區、省份彙計缺額，另記須迴避的主官席。每人只需查現任地、成長地及交流範圍。
+    const byPlace=new Uint32Array(regions.length),byProvince=new Uint32Array(regions.length)
+    const leaders=new Uint32Array(regions.length)
     for(const s of seats){
-      if(rule.rotation&&s.chief&&local(s.place))leaders|=1<<s.place
-      else others|=1<<s.place
+      byPlace[s.place]++
+      byProvince[province[s.place]]++
+      if(rule.rotation&&s.chief&&local(s.place))leaders[s.place]++
     }
-    const generic=ix.byGrade[grade].find(a=>!a.party&&(!a.chief||!local(a.place)))!
-    const pools:{id:number;mask:number;home:number}[]=[]
+    function hasOpening(scope:Exchange['scope'],origin:number,home:number){
+      if(byPlace[home]>leaders[home])return true
+      // 成長地只剩須迴避的主官席時，仍可接任交流範圍內的其他缺額。
+      if(scope==='all')return seats.length>byPlace[home]
+      if(scope==='local')return origin!==home&&byPlace[origin]>0
+      return byProvince[province[origin]]>(province[origin]===province[home]?byPlace[home]:0)
+    }
+    const generic=ix.byGrade[grade].find(a=>!a.party&&(!a.chief||!local(a.place)))
+    const pools:Exchange[]=[]
     const near:number[][]=regions.map(()=>[])
     for(const old of ix.byGrade[grade-1]){
       const id=old.person
       if(id===null)continue
       // 夫妻的任職迴避隨地點、崗位改變，不能僅沿用代表席的結果。
       const spouses=w.spouse!==undefined&&(id===w.player||id===w.spouse)
-      if(spouses?seats.every(s=>rejection(w,id,s.id,then)):rejection(w,id,generic.id,then))continue
-      const p=w.people[id],load=pressure(id)
-      let mask=(1<<old.place)|(1<<p.home)
-      if(load<80&&p.goal!=='返鄉安家'&&!(p.goal==='安穩任滿'&&p.retire-then<6*24)){
-        mask|=provinces[old.place]
-        if(load<45&&(p.goal==='跨省歷練'||p.ambition>=68))mask=allRegions
-      }
-      if(!(mask&(others|leaders&~(1<<p.home))))continue
-      near[old.place].push(pools.length)
-      pools.push({id,mask,home:p.home})
+      if(spouses||!generic?seats.every(s=>rejection(w,id,s.id,then)):rejection(w,id,generic.id,then))continue
+      const p=w.people[id],origin=old.place,home=p.home,scope=exchangeScope(p,then,pressure(id))
+      if(!hasOpening(scope,origin,home))continue
+      near[origin].push(pools.length)
+      pools.push({id,origin,home,scope})
     }
     qualified+=pools.length
     // 先嘗試產生完整的本地優先匹配，失敗才展開全部候選邊做增廣。
@@ -509,16 +512,14 @@ export function gradeForecast(w:OfficeWorld,t:number,pressure:(id:number)=>numbe
       (id!==w.player||allowedDestination(w,s.place,then))
     function choices(s:Seat){
       const avoid=rule.rotation&&s.chief&&local(s.place)
-      const bit=1<<s.place
       const candidates:number[]=[]
-      for(const {id,mask,home} of pools)if((mask&bit)&&(!avoid||home!==s.place)&&fits(id,s))candidates.push(id)
+      for(const p of pools)if(reaches(p.scope,p.origin,p.home,s.place)&&(!avoid||p.home!==s.place)&&fits(p.id,s))candidates.push(p.id)
       return candidates
     }
     for(const s of seats){
       const avoid=rule.rotation&&s.chief&&local(s.place)
-      const bit=1<<s.place
       const home=near[s.place].find(i=>!taken.has(pools[i].id)&&(!avoid||pools[i].home!==s.place)&&fits(pools[i].id,s))
-      const p=home===undefined?pools.find(v=>(v.mask&bit)&&(!avoid||v.home!==s.place)&&!taken.has(v.id)&&fits(v.id,s)):pools[home]
+      const p=home===undefined?pools.find(v=>reaches(v.scope,v.origin,v.home,s.place)&&(!avoid||v.home!==s.place)&&!taken.has(v.id)&&fits(v.id,s)):pools[home]
       if(!p)break
       taken.add(p.id)
     }

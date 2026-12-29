@@ -1,8 +1,9 @@
-import type {Pack} from '../domain/schema.ts'
+import type {Archive,Pack} from '../domain/schema.ts'
 import {careerAsOf,getJurisdiction,getRoster,roll} from '../domain/index.ts'
 import {confirmedDay} from '../domain/offices.ts'
 import {electedTerm} from '../domain/events.ts'
 import {validDay} from './calendar.ts'
+import type {ArchiveCounts,Partition} from './archive.ts'
 
 export const origins={spring:'1979-01-01',south:'1991-07-01'} as const
 export type Origin=keyof typeof origins
@@ -16,19 +17,25 @@ export type World=Era & {openings:Record<Origin,Opening>}
 export type Release={
   format:1;rules:string;data:string;revision:string;cutoff:string;starts:typeof origins
   files:Record<'data'|'world',{path:string;sha256:string;bytes:number}>
+  // 舊版只有整包。新版另列逐表實數，不含劇本補入的地點。
+  counts?:ArchiveCounts;partitions?:Partition[]
   coverage:{people:number;careers:number;entries:number;seats:number;places:number;press:number;policies:number;
     mentions:number;undated:number;gaps:string[];blocked:string[]}
 }
 export type Bundle={archive:Pack;world:World;manifest:Release}
 
-// 任職按生效日，見報按出版日。日程游標指向下一筆，直接開局不觸發舊事件。
-export function historyAt(data:Pack,era:Era,day:string){
-  if(!validDay(day))throw Error('無效的查詢日期')
-  const at=day>era.cutoff?era.cutoff:day
+export function regionalHistoryAt(data:Archive,at:string){
   const seats=data.places.flatMap(p=>getRoster(data,p.id,at).map(r=>({
     id:r.seat.id,status:r.status,holders:r.current.map(c=>c.person),agents:r.agents.map(g=>g.id)
   })))
   const jurisdictions=data.places.map(p=>({place:p.id,parent:getJurisdiction(data,p.id,at)?.parent??null}))
+  return {seats,jurisdictions}
+}
+// 任職按生效日，見報按出版日。日程游標指向下一筆，直接開局不觸發舊事件。
+export function historyAt(data:Pack,era:Era,day:string){
+  if(!validDay(day))throw Error('無效的查詢日期')
+  const at=day>era.cutoff?era.cutoff:day
+  const {seats,jurisdictions}=regionalHistoryAt(data,at)
   const careers=data.careers.filter(c=>(c.effective??confirmedDay(c.start))<=at).map(c=>c.id)
   const term=electedTerm(data,at)
   const committee=term===undefined?[]:roll(data,term,at).map(e=>({id:e.id,rank:e.effective}))
@@ -51,19 +58,32 @@ export async function sha256(text:string){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')
 }
-export async function readWorld(base:string,archive:Pack,expected:string):Promise<Bundle>{
-  async function fetchText(path:string,hash:string){
-    const r=await fetch(base+'archive/'+path+'?v='+hash)
-    if(!r.ok)throw Error('缺少 '+path)
-    const str=await r.text()
-    if(await sha256(str)!==hash)throw Error('世界資料校驗失敗 '+path)
-    return str
-  }
-  const manifest:Release=JSON.parse(await fetchText('manifest.json',expected))
-  if(manifest.format!==1||manifest.data!==archive.version||
-    await sha256(JSON.stringify(archive))!==manifest.files.data.sha256)throw Error('史料版本不相容')
-  const world:World=JSON.parse(await fetchText('world.json',manifest.files.world.sha256))
+export async function verifiedText(base:string,path:string,hash:string,bytes?:number){
+  const r=await fetch(base+'archive/'+path+'?v='+encodeURIComponent(hash))
+    .catch(()=>{throw Error('資料未載入，請連線後重試。原進度已保留。')})
+  if(!r.ok)throw Error('資料缺漏，請連線後重新載入。原進度已保留。')
+  const str=await r.text()
+  if(bytes!==undefined&&new TextEncoder().encode(str).length!==bytes||await sha256(str)!==hash)
+    throw Error('世界資料校驗失敗，請重新載入。')
+  return str
+}
+export async function readManifest(base:string,version:string,expected:string):Promise<Release>{
+  const manifest:Release=JSON.parse(await verifiedText(base,'manifest.json',expected))
+  if(manifest.format!==1||manifest.data!==version||manifest.files?.data?.path!=='data.json'||
+    manifest.files?.world?.path!=='world.json'||(await sha256(JSON.stringify(manifest.files))).slice(0,16)!==manifest.revision)
+    throw Error('史料版本不相容，請重新載入。')
+  return manifest
+}
+export async function readTimeline(base:string,manifest:Release):Promise<World>{
+  const file=manifest.files.world
+  const world:World=JSON.parse(await verifiedText(base,'world.json',file.sha256,file.bytes))
   if(world.cutoff!==manifest.cutoff||JSON.stringify(manifest.starts)!==JSON.stringify(origins))
     throw Error('劇本日程與版本不符')
+  return world
+}
+export async function readWorld(base:string,archive:Pack,expected:string):Promise<Bundle>{
+  const manifest=await readManifest(base,archive.version,expected)
+  if(await sha256(JSON.stringify(archive))!==manifest.files.data.sha256)throw Error('史料版本不相容')
+  const world=await readTimeline(base,manifest)
   return {archive,world,manifest}
 }

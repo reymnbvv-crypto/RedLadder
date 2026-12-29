@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { keys, tables, type Archive, type Pack, type Table } from '../../packages/domain/schema.ts'
+import { keys, links, tables, type Archive, type Pack, type Table } from '../../packages/domain/schema.ts'
 import { earliest, latest } from '../../packages/domain/index.ts'
 import { validateEvents } from '../../packages/domain/events.ts'
 import { archiveBook, validateOffices } from '../../packages/domain/offices.ts'
@@ -46,18 +46,6 @@ export function applyChanges(data: Archive, edits: Edit[], replay = false) {
     else throw Error('無對應資料 ' + id)
     return { table, id, before: previous, value: next }
   })
-}
-
-const links: Partial<Record<Table, Record<string,Table>>> = {
-  people: { source: 'sources' }, seats: { place: 'places', ruleSource: 'sources' },
-  vacancies: { source:'sources', seat:'seats' },
-  grants: { source:'sources', seat:'seats', person:'people' },
-  authorities: { source: 'sources', place: 'places' },
-  careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources', reliefSource:'sources' },
-  entries: { source: 'sources', person: 'people' },
-  promotions: { source: 'sources', entry: 'entries' },
-  events: { source:'sources', place:'places', career:'careers' },
-  witnesses: { source:'sources', event:'events' }
 }
 
 function check(data: Archive) {

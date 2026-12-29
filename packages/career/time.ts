@@ -20,3 +20,24 @@ export function roll(seed:number,id:number,t:number,channel:number,max:number){
   x=Math.imul(x^(x>>>15),0x846ca68b)
   return ((x^(x>>>16))>>>0)%max
 }
+
+// 程序日採公曆整日，不使用客戶端時區。半月的第一天是 1 日或 16 日。
+const dayLength=86_400_000
+export const firstDay=(t:number)=>Date.UTC(year(t),month(t)-1,t%2?16:1)/dayLength
+export function civilDay(iso:string){
+  const value=Date.parse(iso+'T00:00:00Z')/dayLength
+  if(!Number.isSafeInteger(value)||dayLabel(value)!==iso)throw Error('程序日期無效')
+  return value
+}
+export const dayLabel=(day:number)=>new Date(day*dayLength).toISOString().slice(0,10)
+export function periodOf(day:number){
+  const d=new Date(day*dayLength)
+  return 24*(d.getUTCFullYear()-1979)+d.getUTCMonth()*2+(d.getUTCDate()>15?1:0)
+}
+// 不把送達當日算入期間。期末遇休假時由適用制度提供調整後的工作日。
+export function dueDay(served:number,days:number,closed:readonly number[]=[]){
+  if(!Number.isSafeInteger(served)||!Number.isSafeInteger(days)||days<1)throw Error('送達日或期限無效')
+  let end=served+days
+  while(closed.includes(end))end++
+  return end
+}

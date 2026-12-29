@@ -1,19 +1,20 @@
 {
   "notes": [
+    "區劃識別碼固定於劇本，與載入順序、顯示名稱及行政區劃代碼分開。鳳陽與寧德沿用核定資料的地點識別碼。",
     "兩省六個地區挑選兩劇本均有的縣。地名轉換按年取遊戲生效點，交接月未核，非公告或實際掛牌日期。",
     "地區所在地與地區機關分列。寧德地委書記及其沿革所涉的書記席留給歷史資料，省長等未開放席次不生成。職種、名額、資格、考察、程序與人名全為虛構試點。",
     "1979 年的縣級稱謂先用革委會各口，1981 年起採政府職務。主政、分管與業務職務按當時範圍近似，具體縣的機構沿革仍須查證。"
   ],
   "districts": [
-    {"province":"安徽省","old":"滁縣地區","city":"滁州市","change":1993,"counties":["鳳陽縣","定遠縣","來安縣"]},
-    {"province":"安徽省","old":"阜陽地區","city":"阜陽市","change":1996,"counties":["阜南縣","臨泉縣","太和縣"]},
-    {"province":"安徽省","old":"六安地區","city":"六安市","change":2000,"counties":["金寨縣","霍山縣","舒城縣"]},
-    {"province":"福建省","old":"寧德地區","city":"寧德市","change":2000,"counties":["霞浦縣","古田縣","屏南縣"]},
-    {"province":"福建省","old":"龍岩地區","city":"龍岩市","change":1997,"counties":["長汀縣","上杭縣","武平縣"]},
-    {"province":"福建省","old":"南平地區","city":"南平市","change":1995,"counties":["光澤縣","浦城縣","順昌縣"]}
+    {"provinceKey":"ah","key":"ah-chuzhou","province":"安徽省","old":"滁縣地區","city":"滁州市","change":1993,"counties":["鳳陽縣","定遠縣","來安縣"],"countyKeys":{"鳳陽縣":"ah-fengyang","定遠縣":"ah-dingyuan","來安縣":"ah-laian"}},
+    {"provinceKey":"ah","key":"ah-fuyang","province":"安徽省","old":"阜陽地區","city":"阜陽市","change":1996,"counties":["阜南縣","臨泉縣","太和縣"],"countyKeys":{"阜南縣":"ah-funan","臨泉縣":"ah-linquan","太和縣":"ah-taihe"}},
+    {"provinceKey":"ah","key":"ah-luan","province":"安徽省","old":"六安地區","city":"六安市","change":2000,"counties":["金寨縣","霍山縣","舒城縣"],"countyKeys":{"金寨縣":"ah-jinzhai","霍山縣":"ah-huoshan","舒城縣":"ah-shucheng"}},
+    {"provinceKey":"fj","key":"nd","province":"福建省","old":"寧德地區","city":"寧德市","change":2000,"counties":["霞浦縣","古田縣","屏南縣"],"countyKeys":{"霞浦縣":"fj-xiapu","古田縣":"fj-gutian","屏南縣":"fj-pingnan"}},
+    {"provinceKey":"fj","key":"fj-longyan","province":"福建省","old":"龍岩地區","city":"龍岩市","change":1997,"counties":["長汀縣","上杭縣","武平縣"],"countyKeys":{"長汀縣":"fj-changting","上杭縣":"fj-shanghang","武平縣":"fj-wuping"}},
+    {"provinceKey":"fj","key":"fj-nanping","province":"福建省","old":"南平地區","city":"南平市","change":1995,"counties":["光澤縣","浦城縣","順昌縣"],"countyKeys":{"光澤縣":"fj-guangze","浦城縣":"fj-pucheng","順昌縣":"fj-shunchang"}}
   ],
   "partyOffices":["組織","宣傳","綜合"],
-  "reservedFirstSecretary":["寧德市"],
+  "reservedFirstSecretary":["nd"],
   "smallFields":["民政","商業"],
   "fields":["綜合","財政","水利","工業","農業","交通","文教"],
   "grades":["科員","副科級","正科級","副處級","正處級","副廳級","正廳級"],

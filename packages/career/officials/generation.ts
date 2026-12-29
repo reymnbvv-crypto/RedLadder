@@ -1,7 +1,7 @@
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import type {Entry,OfficeWorld,Person,Seat} from './model.ts'
 import {clamp,pick,retireTick} from './appointments.ts'
-import {buildPosts,fields,index,places,yearAt} from './regions.ts'
+import {buildPosts,fields,index,local,places,regionKey,yearAt} from './regions.ts'
 
 const names=new WeakMap<OfficeWorld,Set<string>>()
 function fullName(w:OfficeWorld,id:number,t:number,sex:Person['sex'],birth:number){
@@ -31,7 +31,7 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   const id=w.people.length
   const draw=(channel:number,n:number)=>pick(w.seed,id,t,channel+60,n)
   const sex=entry?.sex??(draw(0,100)<(s.grade>=3?19:33)?'女':'男')
-  const home=entry?.home??(!initial||!s.chief||s.place>=places.length?draw(1,3)===0&&s.place<places.length?s.place:draw(2,places.length):
+  const home=entry?.home??(!initial||!s.chief||!local(s.place)?draw(1,3)===0&&local(s.place)?s.place:draw(2,places.length):
     (s.place+1+draw(1,places.length-1))%places.length)
   const tenure=initial?draw(3,6*24):0
   const from=t-tenure
@@ -81,7 +81,7 @@ export function initialize(seed:number,at:number,protectedCities?:readonly strin
   const countySeats=w.seats.filter(s=>s.grade===0&&!s.party)
   const next=countySeats.map(s=>w.people[s.person!])
   for(const p of w.people){
-    if(w.seats[p.seat!].place<places.length)continue
+    if(local(w.seats[p.seat!].place))continue
     const current=p.terms[0]
     const remaining=p.entered+2*24
     const offset=drawOffset(p.id)
@@ -109,7 +109,8 @@ export function addPlayer(w:OfficeWorld,t:number,entry:Entry){
   const rows=index(w).byPlace[entry.home].filter(s=>s.grade===0&&!s.party)
   const base=rows.find(s=>entry.field===s.field)??rows[0]
   // 劇本預留的一名報到員額，只在此局加入玩家時啟用。此後交回一般補缺程序。
-  const s:Seat={place:base.place,id:w.seats.length,grade:0,field:base.field,chief:false,title:base.title,person:null}
+  const key=[regionKey(base.place),base.field,base.title,'報到'].join('/')
+  const s:Seat={place:base.place,id:w.seats.length,key,grade:0,field:base.field,chief:false,title:base.title,person:null}
   w.seats.push(s)
   const p=enroll(w,t,s,false,entry)
   w.player=p.id

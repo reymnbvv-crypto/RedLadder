@@ -1,5 +1,4 @@
-import {readPack} from '../../packages/runtime/archive.ts'
-import {readWorld} from '../../packages/runtime/world.ts'
+import {readPartitionedWorld} from '../../packages/runtime/archive.ts'
 import type {Request} from '../../packages/career/api.ts'
 import {compress,type Block} from '../../packages/career/storage/codec.ts'
 import {service} from '../../packages/career/service.ts'
@@ -21,8 +20,8 @@ async function packSnapshot(bytes:Uint8Array<ArrayBuffer>):Promise<Block>{
 }
 const snapshots:(()=>void)[]=[]
 async function open(base:string){
-  const archive=await readPack(base,__DATA__)
-  return service(await readWorld(base,archive,__RELEASE__),packSnapshot,job=>snapshots.push(job))
+  const world=await readPartitionedWorld(base,__DATA__,__RELEASE__)
+  return service(world,packSnapshot,job=>snapshots.push(job))
 }
 let career:ReturnType<typeof open>|undefined
 // 不讓兩次點擊或瀏覽器上一頁同時推進。畫面只得到已過濾的視圖。

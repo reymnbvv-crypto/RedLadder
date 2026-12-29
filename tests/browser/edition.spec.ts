@@ -34,6 +34,18 @@ test('頁面、版本檔與離線包使用同一建置識別，只淘汰本站�
     navigator.serviceWorker.controller!.postMessage('career',[port2])
     const index=await caches.match(registration.scope+'index.html')
     const parsed=new DOMParser().parseFromString(await index!.text(),'text/html')
+    const manifest=await caches.match(registration.scope+'archive/manifest.json',{ignoreSearch:true})
+    const {partitions,coverage}=await manifest!.json()
+    let entries=0
+    for(const part of partitions){
+      const cached=await caches.match(registration.scope+'archive/'+part.path+'?v='+part.sha256)
+      if(!cached)throw Error('快取缺少資料分包')
+      const bytes=await cached.arrayBuffer()
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
+      if(digest!==part.sha256||bytes.byteLength!==part.bytes)throw Error('快取分包與清單不符')
+      entries+=JSON.parse(new TextDecoder().decode(bytes)).rows.entries.length
+    }
+    if(!partitions.length||entries!==coverage.entries)throw Error('名冊未完整離線保存')
     return {
       controller:await message,cache:parsed.querySelector('meta[name="shitu-build"]')?.getAttribute('content'),
       versionCached:!!await caches.match(registration.scope+'version.json'),other:await caches.has('another-application')

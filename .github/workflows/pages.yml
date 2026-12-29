@@ -111,7 +111,18 @@ jobs:
                 hash(data)!==manifest.files.data.sha256||hash(world)!==manifest.files.world.sha256||
                 !worker.includes(hash(index))||!bundle.includes(hash(index))||!bundle.includes('shitu-canal')||
                 !worker.includes(createHash('sha256').update(art).digest('base64')))throw Error('開局檔、插畫或離線快取不符')
-              if(!bundle.includes(version.version) || pack.version!==version.version || pack.entries.length!==752) throw Error('版本不一致')
+              if(!bundle.includes(version.version)||pack.version!==version.version||pack.entries.length!==manifest.coverage.entries||
+                !manifest.partitions?.length||Object.keys(manifest.counts).some(table=>manifest.counts[table]!==pack[table]?.length||
+                  manifest.partitions.reduce((sum,p)=>sum+p.counts[table],0)!==manifest.counts[table]))throw Error('版本或分包筆數不一致')
+              for(let i=0;i<manifest.partitions.length;i+=6){
+                await Promise.all(manifest.partitions.slice(i,i+6).map(async part=>{
+                  if(!/^parts\/[a-f0-9]{24}\.json$/.test(part.path))throw Error('史料分包路徑不符')
+                  const bytes=await get('archive/'+part.path,true)
+                  const integrity=createHash('sha256').update(bytes).digest('base64')
+                  if(bytes.length!==part.bytes||hash(bytes)!==part.sha256||
+                    !worker.includes(part.path+'?v='+part.sha256)||!worker.includes(integrity))throw Error('史料分包或離線校驗不符')
+                }))
+              }
               if(!bundle.includes('demo-07') || /demo-07|pilot-07/.test(JSON.stringify(pack))) throw Error('測例未載入或史料混入測例')
               console.log(SITE,version,pack.entries.length,manifest.starts,manifest.coverage.press)
               break

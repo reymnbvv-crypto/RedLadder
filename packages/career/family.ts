@@ -1,7 +1,7 @@
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
 import {age,limit,roll,year,ym} from './time.ts'
 import {backgrounds,type Setup,type FamilyView,type Option} from './api.ts'
-import {placeName} from './officials/regions.ts'
+import {local,placeName} from './officials/regions.ts'
 
 export type Member={id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
 export type Expense={at:number;id:string;amount:number;reason:string;source:string;beneficiary:string;place:number}
@@ -84,8 +84,9 @@ export function household(p:Member,place:number,t:number,seed:number,setup?:Setu
 export function pressure(f:Household){
   return limit(f.pressure*12+Math.min(32,f.apart*2)+Math.max(0,55-f.harmony)+(f.debt?10:0)+(f.unpaid?22:0))
 }
+const localRate=(place:number)=>local(place)?1:1.12
 export function salary(p:Member,t:number,place:number,grade=p.grade){
-  return Math.round(rates(t)[0]*(1+grade*.125+Math.min(35,age(p.entered,t))*.009)*(place>=18?1.12:1))
+  return Math.round(rates(t)[0]*(1+grade*.125+Math.min(35,age(p.entered,t))*.009)*localRate(place))
 }
 export const maintenance=(ex:PreviousHome,t:number)=>ex.children.filter(b=>age(b,t)<18).length*Math.round(rates(t)[1]*.28)
 export const schooling=(children:number[],t:number,living=rates(t)[1])=>children.reduce((v,b)=>
@@ -110,7 +111,7 @@ export function willing(f:Household,t:number){
 export function estimate(p:Member,f:Household,t:number,place:number,mode:'current'|'move'|'apart'='current',grade=p.grade){
   const [base,living,rent]=rates(t)
   const away=f.spouse!==null&&(mode==='apart'||(mode==='current'&&place!==f.home))
-  const unit=place>=18?1.12:1
+  const unit=localRate(place)
   const pay=salary(p,t,place,grade),a=f.arrangement
   const spouse=f.spouse&&f.spouse.resume<=t&&(mode!=='move'||f.spouse.stage==='退休')?
     (f.spouse.salary??Math.round(base*f.spouse.rate/100)):0

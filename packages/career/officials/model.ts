@@ -19,6 +19,12 @@ export interface Tour {
   seat:number
 }
 export type LinkKind='推薦'|'獲薦'|'共事'|'競逐'|'指導'|'受教'
+export type Restriction={
+  scope:'任用'|'履職'|'公職'
+  from:number;until?:number;source:string
+}
+export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'開除'|'提前退休'|'退休'|'病退'|'死亡'}
+export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
 export interface Person {
   id:number
   name:string
@@ -56,12 +62,23 @@ export interface Person {
   assignment?:Tour
   recommend?:{by:number;at:number}
   discipline?:number
+  /** 任用、履職、交接、羈押和生死各自起算。舊壓力測例的 discipline 同時限制前兩者。 */
+  restrictions?:Restriction[]
+  departure?:Departure
+  custody?:Custody
+  death?:{at:number;cause:string;source:string}
   /** 資歷按實際歷任累計，平調不重置同一級別的起算年月。 */
   inGrade:number
   holdUntil:number
   setbacks:number
   links:[number,LinkKind,number][]
 }
+function permitted(p:Person,t:number,scope:'履職'|'任用'){
+  if((p.discipline??-Infinity)>t||p.death&&p.death.at<=t||p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity))return false
+  return !p.restrictions?.some(r=>(r.scope===scope||r.scope==='公職')&&r.from<=t&&t<(r.until??Infinity))
+}
+export const mayHold=(p:Person,t:number)=>permitted(p,t,'任用')
+export const mayServe=(p:Person,t:number)=>permitted(p,t,'履職')
 export interface Candidate {
   id:number
   score:number
@@ -100,6 +117,7 @@ export interface Opening {
 }
 export interface Seat {
   id:number
+  key?:string
   place:number
   title:string
   grade:number

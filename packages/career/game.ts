@@ -5,6 +5,9 @@ import {stageScenario,takeRole,sceneWorld} from './scenes.ts'
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {z} from 'zod'
+import {mayHold} from './officials/model.ts'
+import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
+import {regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,note,enqueue,resolve,scheduleEvents} from './life.ts'
@@ -227,7 +230,7 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
 // 試點每地、每級每年一個在職進修名額。只比較仍缺課且可完成的同級人員。
 function courseOffer(g:Game){
   const w=g.w,p=me(g),t=w.t
-  if(g.course||p.grade<2||p.grade>=6||(p.discipline??0)>t||p.assignment||w.offer||p.seat===null||t-p.inGrade<24)return
+  if(g.course||p.grade<2||p.grade>=6||!mayHold(p,t)||p.assignment||w.offer||p.seat===null||t-p.inGrade<24)return
   const target=trainingNeed(p,t,p.grade+1),left=6*(target-p.training)-(g.study??0)
   const key=p.grade+'-'+target+'-'+year(t)
   if(left<=0||p.retire<=t+Math.ceil(left/2)||g.offeredCourse===key)return
@@ -236,7 +239,7 @@ function courseOffer(g:Game){
     if(seat.person===null||seat.person===p.id||seat.grade!==p.grade)continue
     const other=w.people[seat.person]
     const missing=trainingNeed(other,t,p.grade+1)-other.training
-    if(other.assignment||t-other.inGrade<24||missing<=0||other.retire<=t+missing*3||(other.discipline??0)>t)continue
+    if(other.assignment||t-other.inGrade<24||missing<=0||other.retire<=t+missing*3||!mayHold(other,t))continue
     if(rating(other)>rating(p)||rating(other)===rating(p)&&other.id<p.id)return
   }
   g.offeredCourse=key
@@ -350,15 +353,32 @@ function tick(g:Game){
   workStep(g,last)
   approachStep(g)
 }
+// 家計負責實際收付。這裡只建立可回查的原件，不會再扣款。親屬私帳另依告知時點處理。
+function receipts(g:Game,from:number){
+  const p=me(g),f=home(g),actor=officer(p.id),payer=family(p.id)
+  for(let i=from;i<f.major.length;i++){
+    const x=f.major[i],payee=unit('收款方-'+x.id)
+    record(g,{id:'expense-'+x.id,at:x.at,place:regionKey(x.place),office:tenure(g.w,p,x.at),kind:'家計',
+      text:x.reason+' · '+x.beneficiary+'，'+x.source+'支出 '+money(x.amount),actors:[actor,payer,payee],
+      ...(x.amount?{payment:{from:payer,to:payee,cents:x.amount}}:{})},[actor])
+  }
+}
 export function step(g:Game,a:Action){
+  const n=home(g).major.length
+  execute(g,a)
+  if(a.type!=='advance')receipts(g,n)
+}
+function execute(g:Game,a:Action){
   if(g.ended)throw Error('本局已交接退休。')
   const w=g.w,t=w.t
   switch(a.type){
     case 'advance':{
-      if(pending(g))throw Error('請先處理當前的決定。')
+      if(pending(g)||beforeAdvance(g,me(g).id))throw Error('請先處理當前的決定。')
       for(let i=0;i<a.ticks&&!g.ended;i++){
+        const n=home(g).major.length
         tick(g)
-        if(w.offer||g.agenda.length||hasMeeting(w))break
+        receipts(g,n)
+        if(w.offer||g.agenda.length||hasMeeting(w)||beforeAdvance(g,me(g).id))break
       }
       return
     }

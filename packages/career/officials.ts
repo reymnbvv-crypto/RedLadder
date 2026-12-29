@@ -69,6 +69,7 @@ function retire(w:OfficeWorld,t:number,h:Hooks){
     // 轉換適用身分類別後，舊到齡排程不再生效。
     if(!p||p.retire!==t||p.seat===null)continue
     const old=leave(w,p)
+    p.departure={at:t,reason:t<retireTick(p.birth,p.sex,p.grade)?'提前退休':'退休'}
     delete p.assignment
     w.totals.retired++
     h.event({kind:'退休',seat:old.id,people:[id],text:label(old,t)+' '+p.name+(t<retireTick(p.birth,p.sex,p.grade)?'提前':'到齡')+'退休，原職交接。'})
@@ -350,6 +351,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
     if(q.seat!==null){
       const old=leave(w,q)
       q.resigned=t
+      q.departure={at:t,reason:'辭職'}
       w.totals.resigned=(w.totals.resigned??0)+1
       w.departures[q.retire]=(w.departures[q.retire]??[]).filter(id=>id!==q.id)
       h.event({kind:'辭職',seat:old.id,people:[q.id],text:label(old,t)+' '+q.name+'辭職，完成交接，原職待補。'})

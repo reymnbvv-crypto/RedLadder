@@ -1,27 +1,53 @@
 import {activeAt,mandate} from '../../domain/authority.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
-import type {OfficeWorld,Person,Seat} from './model.ts'
+import {mayServe,type OfficeWorld,type Person,type Seat} from './model.ts'
 
+// 數字編號只供同版陣列索引。事件、區劃親子關係及史料保留席以劇本識別碼銜接。
 const districts=config.districts
-const provinces=[...new Set(districts.map(d=>d.province))]
-const counties=districts.flatMap(d=>d.counties.map(county=>({...d,county})))
-export const places=counties.map(({province,city,county},id)=>({id,province,city,county}))
+const provinces=new Map<string,string>()
+for(const d of districts){
+  if(provinces.has(d.provinceKey)&&provinces.get(d.provinceKey)!==d.province)throw Error('省級地區識別碼衝突')
+  provinces.set(d.provinceKey,d.province)
+}
+export const places=districts.flatMap(({province,city,key,counties,countyKeys})=>{
+  const keys:Record<string,string|undefined>=countyKeys
+  return counties.map(county=>({key:keys[county]??'',level:'county' as const,parentKey:key,province,city,county}))
+}).map((r,id)=>({...r,id}))
 export const regions=[
   ...places,
-  ...districts.map(({province,city},i)=>({id:places.length+i,province,city,county:''})),
-  ...provinces.map((province,i)=>({id:places.length+districts.length+i,province,city:'',county:''}))
+  ...districts.map(({key,provinceKey,province,city},i)=>({
+    id:places.length+i,key,level:'prefecture' as const,parentKey:provinceKey,province,city,county:''})),
+  ...[...provinces].map(([key,province],i)=>({
+    id:places.length+districts.length+i,key,level:'province' as const,parentKey:key,province,city:'',county:''}))
 ]
-export const prefecture=regions.map(r=>places.length+districts.findIndex(d=>d.city===r.city))
-export const province=regions.map(r=>places.length+districts.length+provinces.indexOf(r.province))
+const ids=new Map<string,number>()
+for(const {id,key} of regions){
+  if(typeof key!=='string'||!key.trim()||ids.has(key))throw Error('地區識別碼缺漏或重複')
+  ids.set(key,id)
+}
+function region(place:number){
+  const r=regions[place]
+  if(!r)throw Error('查無地區編號')
+  return r
+}
+export const regionKey=(place:number)=>region(place).key
+export function regionId(key:string){
+  const id=ids.get(key)
+  if(id===undefined)throw Error('查無地區識別碼')
+  return id
+}
+export const prefecture=regions.map(r=>r.level==='county'?regionId(r.parentKey):r.id)
+export const province=prefecture.map(p=>regionId(regions[p].parentKey))
+const districtById=new Map(districts.map(d=>[regionId(d.key),d]))
 export const yearAt=(t:number)=>1979+Math.floor(t/24)
-export const local=(place:number)=>place<places.length
-export const provincial=(place:number)=>place>=places.length+districts.length
+export const local=(place:number)=>region(place).level==='county'
+export const provincial=(place:number)=>region(place).level==='province'
 export const parentOf=(p:number)=>local(p)?prefecture[p]:province[p]
 export const fields=config.fields
 
 export function districtName(place:number,t:number){
   if(provincial(place))return ''
-  const d=districts[prefecture[place]-places.length]
+  const d=districtById.get(prefecture[place])!
   return yearAt(t)<d.change?d.old:d.city
 }
 export function placeName(place:number,t:number){
@@ -33,17 +59,24 @@ export function gradeName(grade:number,t:number){
   if(grade===0&&yearAt(t)>=2019)return '一級科員'
   return config.grades[grade]??'未定級'
 }
-export const regionalReforms=(t:number)=>districts.flatMap((d,i)=>t===(d.change-1979)*24?[{place:places.length+i,...d}]:[])
+export const regionalReforms=(t:number)=>districts.flatMap(d=>t===(d.change-1979)*24?[{place:regionId(d.key),...d}]:[])
 
 // 試點席次與史料席次隔離。同級別的黨務與行政班子分開登記。
 export function buildPosts(protectedCities:readonly string[]=config.reservedFirstSecretary):Seat[]{
   const seats:Seat[]=[]
-  for(const {id:place} of regions){
+  for(const {id:place,key,city} of regions){
+    const ordinals=new Map<string,number>()
+    function postKey(field:string,post:string){
+      const unit=field+'/'+post
+      const n=(ordinals.get(unit)??0)+1
+      ordinals.set(unit,n)
+      return key+'/'+unit+'/'+n
+    }
     function add(field:string,grade:number,post:string,chief=false){
-      seats.push({id:seats.length,field,grade,title:post,place,chief,person:null})
+      seats.push({id:seats.length,key:postKey(field,post),field,grade,title:post,place,chief,person:null})
     }
     function party(field:string,grade:number,post:string,committee=false,chief=false){
-      seats.push({id:seats.length,field,grade,title:post,place,chief,party:true,committee,person:null})
+      seats.push({id:seats.length,key:postKey(field,post),field,grade,title:post,place,chief,party:true,committee,person:null})
     }
     if(local(place)){
       for(const field of fields){
@@ -111,7 +144,7 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
         party(field,5,office+(field==='綜合'?'主任':'部長'),true)
       }
       party('綜合',5,'市委副書記',true)
-      if(!protectedCities.includes(regions[place].city)&&!config.reservedFirstSecretary.includes(regions[place].city))party('綜合',6,'市委書記',true,true)
+      if(!protectedCities.includes(city)&&!protectedCities.includes(key)&&!config.reservedFirstSecretary.includes(key))party('綜合',6,'市委書記',true,true)
     }
   }
   return seats
@@ -167,7 +200,7 @@ export function holder(w:OfficeWorld,s:Seat,allowActing=true){
   const id=mandate(s.person,allowActing&&s.opening&&activeAt(w.t,s.opening.since,s.opening.expires)?agent??null:null)
   if(id==null)return undefined
   const p=w.people[id]
-  if(!p||p.seat===null||p.retire<=w.t||p.assignment||p.discipline!==undefined&&p.discipline>w.t)return undefined
+  if(!p||p.seat===null||p.retire<=w.t||p.assignment||!mayServe(p,w.t))return undefined
   const term=p.terms.at(-1)
   if(!term||term.seat!==p.seat||!activeAt(w.t,term.from,term.to)||w.seats[p.seat].person!==id)return undefined
   if(s.person!==null&&p.seat!==s.id||s.party&&!p.party)return undefined

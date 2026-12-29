@@ -1,15 +1,17 @@
 import {advanceWorks,type Work} from './works.ts'
+import {newBook,schedule,dueWork,unschedule,type Book} from './events.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
   createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
 } from './officials.ts'
 import {household,settle,pressure,type Household} from './family.ts'
-import {limit,roll,ym} from './time.ts'
+import {firstDay,limit,roll,ym} from './time.ts'
 
 export type Civic={economy:number;debt:number;stability:number;budget:number;work:number;service:number;safety:number;support:number}
 export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string}
 export type Society={
+  book:Book
   w:OfficeWorld;families:Household[];locals:Civic[];works:Work[];circle:Contact[]
   detail:number[];contacts:number[];network?:Network
 }
@@ -61,7 +63,9 @@ export function newSociety(seed:number,protectedCities?:readonly string[]):Socie
     return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105),economy:value(106),debt:roll(seed,id,0,107,22),stability:value(108)}
   })
   const families=w.people.map(p=>household(p,atWork(w,p),0,seed))
-  return {w,families,locals,works:[],circle:[],detail:[],contacts:[]}
+  const society:Society={w,families,locals,book:newBook(),works:[],circle:[],detail:[],contacts:[]}
+  schedule(society,{id:'quarter',day:firstDay(6),kind:'季度協作',subject:'各地機關'})
+  return society
 }
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
@@ -101,7 +105,13 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   if(player)h.evidence=player.evidence
   staffStep(w,t,h)
   player?.sync()
-  if(t%6===0){localWork(s,t);advanceWorks(s)}
+  for(const task of dueWork(s)){
+    if(task.kind!=='季度協作')continue
+    localWork(s,t)
+    advanceWorks(s)
+    unschedule(s,task.id)
+    schedule(s,{...task,day:firstDay(t+6)})
+  }
   if(t%24===0)expireHelp(s)
   if(t%2===1){
     const full=new Set(s.detail)

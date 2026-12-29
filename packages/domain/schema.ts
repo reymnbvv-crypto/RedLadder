@@ -64,6 +64,18 @@ export const tables = {
   events: event, witnesses: witness,
 }
 export type Table = keyof typeof tables
+// 建庫外鍵和分包依賴共用。席位自引用及互斥清單另由職權檢核處理。
+export const links: Partial<Record<Table, Record<string,Table>>> = {
+  people: { source: 'sources' }, seats: { place: 'places', ruleSource: 'sources' },
+  vacancies: { source:'sources', seat:'seats' },
+  grants: { source:'sources', seat:'seats', person:'people' },
+  authorities: { source: 'sources', place: 'places' },
+  careers: { source: 'sources', person: 'people', seat: 'seats', detailSource: 'sources', reliefSource:'sources' },
+  entries: { source: 'sources', person: 'people' },
+  promotions: { source: 'sources', entry: 'entries' },
+  events: { source:'sources', place:'places', career:'careers' },
+  witnesses: { source:'sources', event:'events' }
+}
 export const keys = Object.keys(tables) as Table[]
 export type Archive = { [K in Table]: z.infer<(typeof tables)[K]>[] }
 export type Person = Archive['people'][number]

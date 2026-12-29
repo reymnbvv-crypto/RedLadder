@@ -1,3 +1,4 @@
+import {mayServe} from './officials/model.ts'
 import {enqueue,note,type Game} from './life.ts'
 import {atWork,me,meet,personPost,town} from './society.ts'
 import {boss,canRecommend,conflicts,holder,type Person} from './officials.ts'
@@ -10,7 +11,7 @@ import {date,roll} from './time.ts'
 export function approachStep(g:Game){
   const w=g.w,t=w.t,p=me(g),n=g.network
   if(w.offer||g.ended||g.agenda.length||n?.promiseTo||n?.pledges.length||
-     p.assignment||p.seat===null||p.retire<=t+12||(p.discipline??0)>t||hasMeeting(w))return
+     p.assignment||p.seat===null||p.retire<=t+12||!mayServe(p,t)||hasMeeting(w))return
   const elapsed=t-(n?.lastVisit??g.joined-18)
   if(elapsed<48||t%6!==0||elapsed<66&&roll(w.seed,p.id,t,221,3)!==0)return
   const available=(o:Person)=>o.id!==p.id&&!conflicts(w,p.id,o.id)&&o.retire>t+12&&
