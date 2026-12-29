@@ -11,5 +11,8 @@ export default defineConfig(({command,isPreview})=>({
     __COMMIT__:JSON.stringify(process.env.GITHUB_SHA||'local'),
   },
   plugins:[react(),localReview()],
+  build:{rollupOptions:{output:{manualChunks(id){
+    if(id.includes('/node_modules/opencc-js/'))return 'text-search'
+  }}}},
   server:{host:'127.0.0.1',port:5173,strictPort:true,cors:false,fs:{deny:['**/.local/**','**/.git/**','**/.env*','**/*.{crt,pem}']}},
 }))

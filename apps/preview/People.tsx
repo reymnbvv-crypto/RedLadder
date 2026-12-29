@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { FileUser, ArrowRight, ChevronRight, ScrollText, MapPin, BookOpen, Route } from 'lucide-react'
 import { getCareer, stateAt } from '../../packages/domain/index.ts'
-import type { Person } from '../../packages/domain/schema.ts'
-import { Head, trial, db, person, matchesPerson, Badge, Filter, PersonLink, Empty, titleOf, SourceLink, date, period, termTitle, Back } from './shared.tsx'
-import { Month } from './Places.tsx'
+import type { Career,Person } from '../../packages/domain/schema.ts'
+import { confirmedDay } from '../../packages/domain/offices.ts'
+import { Head, trial, db, person, place, matchesPerson, Badge, Filter, Empty, titleOf, SourceLink, date, period, termTitle, Back } from './shared.tsx'
+import { exampleMonth,Month } from './Places.tsx'
 
 export function People({initial=''}:{initial?:string}) {
   const [q,set]=useState(initial)
   const [all,show]=useState(false)
-  const list=(all?db.people:trial.cases.map(c=>c.person)).filter(p=>matchesPerson(q,p))
+  const list=(all?db.people:trial.cases.filter(c=>!c.absent).map(c=>c.person)).filter(p=>matchesPerson(q,p))
   const [page,go]=useState(0)
   const count=30
   return <>
-    <Head title="人物檔案" sub="試收 30 人的早年經歷。名冊中尚待核對的跨屆同名紀錄分開列出。"/>
+    <Head title="人物檔案" sub={'試收 '+trial.cases.length+' 人的早年經歷。名冊中尚待核對的跨屆同名紀錄分開列出。'}/>
     <section className="panel">
       <div className="panel-head"><div className="tabs">{['試收人物','全部索引'].map((s,i)=>
         <button key={s} aria-pressed={all===!!i} onClick={()=>{show(!!i);go(0)}}>{s}</button>)}</div>
@@ -37,10 +38,30 @@ export function ProfileCard({p}:{p:Person}){
       <small>{p.native|| (first?termTitle(first.term)+first.rank:'籍貫待查')}　{rows.length?rows.length+' 筆履歷':'履歷待查'}</small></div>
     <ChevronRight size={16}/></a>
 }
+function placeMonth(c:Career,id:string){
+  const sample=exampleMonth(id)
+  if(stateAt(c,sample)==='期間內')return sample
+  const start=confirmedDay(c.effective??c.start).slice(0,7)
+  return stateAt(c,start)==='期間內'?start:c.start.length===4?c.start+'-06':c.start
+}
+
 export function Profile({id}:{id:string}){
   const p=person(id)
   const rows=getCareer(db,id)
-  const [month,set]=useState(id==='xi'?'1984-12':'1991-07')
+  const jumps=new Map<string,string>()
+  const seatsById=new Map(db.seats.map(seat=>[seat.id,seat]))
+  for(const c of rows){
+    const seat=c.seat&&seatsById.get(c.seat)
+    if(!seat)continue
+    if(c.start.length===4&&rows.some(other=>other.end===c.start&&other.seat&&seatsById.get(other.seat)?.place===seat.place))
+      jumps.set(c.start+'-05','轉任待考')
+    const month=placeMonth(c,seat.place)
+    jumps.set(month,place(seat.place).name.replace(/(?:地區|市|縣)$/,''))
+  }
+  const [month,set]=useState(Array.from(jumps.keys()).find(m=>rows.some(c=>{
+    const seat=c.seat&&seatsById.get(c.seat)
+    return seat&&m===exampleMonth(seat.place)&&stateAt(c,m)==='期間內'
+  }))??jumps.keys().next().value??'1991-07')
   if(!p)return <Empty>找不到這份檔案。<Back to="people">人物檔案</Back></Empty>
   const names=db.people.filter(n=>n.original===p.original&&n.id!==p.id)
   const seats=db.entries.filter(e=>e.person===id)
@@ -63,8 +84,8 @@ export function Profile({id}:{id:string}){
       <section className="panel">
         <div className="panel-head"><h2><Route/>履歷時間軸</h2><span className="muted">{rows.length} 筆</span></div>
         {comp&&<p className="note">下列經歷摘自二手彙編，待原發布機關資料複核。</p>}
-        {id==='xi'&&<div className="tabs career-jumps">
-          {[['1983-05','轉任待考'],['1984-12','正定'],['1987-06','廈門'],['1989-05','寧德'],['1991-07','福州']].map(([m,n])=>
+        {jumps.size>0&&<div className="tabs career-jumps">
+          {Array.from(jumps).map(([m,n])=>
             <button aria-pressed={month===m} key={m} onClick={()=>set(m)}>{m.slice(0,4)} {n}</button>)}
         </div>}
         {!!rows.length&&<div className="active-role"><Month value={month} set={set}/>
@@ -72,8 +93,8 @@ export function Profile({id}:{id:string}){
         <div className="timeline">
           {rows.map(c=>{
             const active=stateAt(c,month)
-            const seat=db.seats.find(s=>s.id===c.seat)
-            const point=active==='期間內'?month:(c.seat==='fz-s'?'1991-07':c.seat==='zd-s'?'1984-12':c.start.length===4?c.start+'-12':c.start)
+            const seat=c.seat&&seatsById.get(c.seat)
+            const point=!seat||active==='期間內'?month:placeMonth(c,seat.place)
             return <div className={'time-row '+(active==='期間內'?'current':'')} key={c.id}>
               <div className="time-label">{period(c.start)} ─ {period(c.end)}</div>
               <div><strong>{c.role}</strong><div className="row">

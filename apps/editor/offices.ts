@@ -1,6 +1,6 @@
 import type {Edit} from '../../tools/history/library.ts'
 import {tables, type Archive, type Action} from '../../packages/domain/schema.ts'
-import {archiveBook,officeAt,validateOffices} from '../../packages/domain/offices.ts'
+import {archiveBook,officeAt,unit,validateOffices} from '../../packages/domain/offices.ts'
 import {validateEvents} from '../../packages/domain/events.ts'
 
 export const modes=['席次與職掌','任職或兼任','正式交接','限期代理','確認出缺'] as const
@@ -45,7 +45,7 @@ export function addOffice(archive:Archive,draft:Edit[],r:Request){
   const {source,id,from,until,person,powers}=r
   if(r.mode==='席次與職掌'){
     if(!Number.isSafeInteger(r.capacity)||r.capacity>1000||r.capacity<1||r.capacity<(seat.capacity??1))throw Error('請指定原名額或新增席數，表單單次最多處理千席')
-    const current=data.seats.filter(s=>s.place===seat.place&&s.org===seat.org&&s.post===seat.post)
+    const current=data.seats.filter(s=>unit(s)===unit(seat)&&s.post===seat.post)
     for(let n=1;n<=r.capacity;n++){
       const existing=current.find(s=>(s.slot??1)===n)
       const updated={...(existing??seat),exclusive:r.capacity===1,slot:n,capacity:r.capacity,

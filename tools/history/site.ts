@@ -19,8 +19,8 @@ for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
   if(!/^assets\/[\w-]+\.(?:woff2?|js|css)$/.test(path))throw Error('未列入發布清單 '+path)
   if(path.endsWith('.js')&&/x-review|data\/candidates|data\/collection|公開候選摘要|裁決理由|queue\.json|\/apps\/editor/.test(readFileSync('dist/'+path,'utf8')))throw Error('管理功能外洩')
 }
-const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler','zod']
-writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n\n'))
+const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler','zod','opencc-js']
+writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).concat(['THIRD_PARTY_LICENSES.md','LICENSES/Apache-2.0.txt'].map(file=>readFileSync('node_modules/opencc-js/'+file,'utf8'))).join('\n\n'))
 offline(manifest,artwork)
 const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:manifest.rules,world:manifest.revision}
 writeFileSync('dist/version.json',JSON.stringify(version)+'\n')

@@ -7,6 +7,8 @@ export interface Term {
   person:string|null
   from:string
   until:string
+  fromOrder?:number
+  untilOrder?:number
   source:string
   duty?:string
   personalGrade?:string
@@ -35,14 +37,19 @@ export function archiveBook(data:Archive):OfficeBook {
 const max=(a:string,b:string)=>a>b?a:b
 const min=(a:string,b:string)=>a<b?a:b
 const day=(v:string)=>v.length===4?v+'-01-01':v.length===7?v+'-01':v
-const lastStart=(v:string)=>v.length===4?v+'-12-01':day(v)
-const lastEnd=(v:string)=>v.length===4?(Number(v)+1)+'-01-01':day(v)
-const overlaps=(a:Term,b:Term)=>day(a.from)<lastEnd(b.until)&&day(b.from)<lastEnd(a.until)
+// 只知年份時，整個交接年都視為待考。年月沿用資料庫約定的含起月、不含迄月。
+export const confirmedDay=(v:string)=>v.length===4?(Number(v)+1)+'-01-01':day(v)
+type Span=Pick<Term,'from'|'until'|'fromOrder'|'untilOrder'>
+const before=(start:string,end:string,first=0,last=0)=>start<end||start===end&&first<last
+const overlaps=(a:Term,b:Term)=>before(day(a.from),confirmedDay(b.until),a.fromOrder,b.untilOrder)&&
+  before(day(b.from),confirmedDay(a.until),b.fromOrder,a.untilOrder)
 const single=(s:Seat)=>s.exclusive||!!s.slot
-const during=(t:Pick<Term,'from'|'until'>,at:string)=>day(t.from)<=at&&at<lastEnd(t.until)
-const precise=(t:Term,at:string)=>lastStart(t.from)<=at&&at<day(t.until)
+const during=(t:Span,at:string,order=Infinity)=>!before(at,day(t.from),order,t.fromOrder)&&
+  before(at,confirmedDay(t.until),order,t.untilOrder)
+const precise=(t:Term,at:string,order=Infinity)=>!before(at,confirmedDay(t.from),order,t.fromOrder)&&
+  before(at,day(t.until),order,t.untilOrder)
 const established=(s:Seat,at:string)=>(!s.established||at>=s.established)&&(!s.abolished||at<s.abolished)
-const unit=(s:Seat)=>s.unit??s.place+' / '+s.org
+export const unit=(s:Seat)=>s.unit??s.place+' / '+s.org
 
 export function seatOf(book:OfficeBook,id:string){
   const seat=book.seats.find(s=>s.id===id)
@@ -89,8 +96,9 @@ export function validateOffices(book:OfficeBook){
     ids.add(t.id)
     const seat=lookup(t.seat)
     if(t.person!==null&&!people.has(t.person))throw Error('任職人物不存在 '+t.person)
-    if(day(t.from)>=lastEnd(t.until))throw Error('任期起訖錯誤 '+t.id)
-    if(!established(seat,day(t.from))||seat.abolished&&lastEnd(t.until)>seat.abolished)
+    if([t.fromOrder,t.untilOrder].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||
+       !before(day(t.from),confirmedDay(t.until),t.fromOrder,t.untilOrder))throw Error('任期起訖錯誤 '+t.id)
+    if(!established(seat,day(t.from))||seat.abolished&&confirmedDay(t.until)>seat.abolished)
       throw Error('任期超出席位有效期間 '+t.id)
     if(t.person===null&&!single(seat))throw Error('名額未知，不可宣告整組出缺')
     for(const key of ['seat/'+t.seat,...(t.person?['person/'+t.person]:[])]){
@@ -103,8 +111,7 @@ export function validateOffices(book:OfficeBook){
           seat.incompatible?.includes(old.seat)||prior.incompatible?.includes(t.seat)||
           (unit(prior)===unit(seat)&&prior.post===seat.post))
         // 兩段相鄰履歷共用同一個未核定的交接年，查詢時不指定月份。
-        const jointYear=(t.from===old.until&&t.from.length===4&&old.from<t.from)||
-          (old.from===t.until&&old.from.length===4&&t.from<old.from)
+        const jointYear=t.from===old.until&&t.from.length===4||old.from===t.until&&old.from.length===4
         if((sameSlot||incompatible)&&!jointYear)throw Error('任期重疊或不相容 '+old.id+' / '+t.id)
       }
       seen.set(key,[...others,t])
@@ -122,13 +129,13 @@ export function validateOffices(book:OfficeBook){
   }
 }
 
-export function officeAt(book:OfficeBook,id:string,at:string){
+export function officeAt(book:OfficeBook,id:string,at:string,order=Infinity){
   const seat=seatOf(book,id)
   const valid=established(seat,at)
-  const terms=book.terms.filter(t=>t.seat===id&&during(t,at))
-  const current=terms.filter(t=>t.person&&precise(t,at))
-  const possible=terms.filter(t=>!precise(t,at))
-  const vacant=terms.find(t=>t.person===null&&precise(t,at))
+  const terms=book.terms.filter(t=>t.seat===id&&during(t,at,order))
+  const current=terms.filter(t=>t.person&&precise(t,at,order))
+  const possible=terms.filter(t=>!precise(t,at,order))
+  const vacant=terms.find(t=>t.person===null&&precise(t,at,order))
   const status=!valid?'尚未設立或已撤銷':current.length?'正式在任':possible.length?'交接待考':
     vacant?'確定空缺':'姓名待查'
   const agents=book.grants.filter(g=>g.seat===id&&during(g,at))
@@ -137,8 +144,8 @@ export function officeAt(book:OfficeBook,id:string,at:string){
     capacity:seat.capacity??(seat.exclusive?1:null)}
 }
 
-export function resolveAuthority(book:OfficeBook,id:string,at:string,action:Action){
-  const {seat,status,agents,current}=officeAt(book,id,at)
+export function resolveAuthority(book:OfficeBook,id:string,at:string,action:Action,order=Infinity){
+  const {seat,status,agents,current}=officeAt(book,id,at,order)
   const deny=(reason:string)=>({actor:null,reason,source:seat.ruleSource})
   if(!established(seat,at))return deny(status)
   if(!seat.powers)return deny('權限待核')
@@ -150,22 +157,25 @@ export function resolveAuthority(book:OfficeBook,id:string,at:string,action:Acti
   return deny(agents.length?'代理未獲此權限':status)
 }
 
-export function holding(book:OfficeBook,person:string,at:string){
-  return book.terms.filter(t=>t.person===person&&precise(t,at)).map(t=>({
+export function holding(book:OfficeBook,person:string,at:string,order=Infinity){
+  return book.terms.filter(t=>t.person===person&&precise(t,at,order)).map(t=>({
     seat:seatOf(book,t.seat),from:t.from,personalGrade:t.personalGrade,duty:t.duty,source:t.source
   }))
 }
 
 // 結束當時的正式紀錄並建新任期，未來已排定的任命不許覆蓋。
 export function transfer(book:OfficeBook,id:string,at:string,expected:string|null,
-  replacement:Omit<Term,'seat'|'from'|'until'>){
-  const {current,vacant}=officeAt(book,id,at)
+  replacement:Omit<Term,'seat'|'from'|'until'|'untilOrder'>&{until?:string}){
+  const {current,vacant}=officeAt(book,id,at,replacement.fromOrder)
   const prior=expected===null?vacant:current.find(r=>r.person===expected)
   if(!prior||!single(seatOf(book,id))||prior.person===replacement.person)
     throw Error('不符合交接前提 '+id)
+  // 同日到任後再次移交，保留兩筆及其先後。舊測例未指定任期時沿用原交接上限。
+  const order=replacement.fromOrder??(day(prior.from)===at?(prior.fromOrder??0)+1:0)
   const next:OfficeBook={...book,terms:[
-    ...book.terms.map(t=>t.id===prior.id?{...t,until:at}:t),
-    {...replacement,seat:id,from:at,until:prior.until}
+    ...book.terms.map(t=>t.id===prior.id?{...t,until:at,untilOrder:order}:t),
+    {...replacement,seat:id,from:at,fromOrder:order,until:replacement.until??prior.until,
+      untilOrder:replacement.until?undefined:prior.untilOrder}
   ]}
   validateOffices(next)
   return next
@@ -175,24 +185,36 @@ export function transfer(book:OfficeBook,id:string,at:string,expected:string|nul
 export function intersections(book:OfficeBook,left:string,right:string,asOf:string){
   if(left===right)return []
   const jobs=(person:string)=>book.terms.filter(t=>t.person===person&&day(t.from)<=asOf)
-  const rows:{kind:string;left:Term;right:Term;start:string;end:string}[]=[]
+  const visible=(t:Term)=>{
+    const {until,untilOrder,...rest}=t
+    return {...rest,until:confirmedDay(until)<=asOf?until:null}
+  }
+  type Visible=ReturnType<typeof visible>
+  const rows:{kind:string;left:Visible;right:Visible;start:string;end:string|null}[]=[]
   for(const a of jobs(left))for(const b of jobs(right)){
     const x=seatOf(book,a.seat),y=seatOf(book,b.seat)
     if(unit(x)!==unit(y))continue
     const start=max(day(a.from),day(b.from))
-    const end=min(lastEnd(a.until),lastEnd(b.until))
+    const end=min(confirmedDay(a.until),confirmedDay(b.until))
+    const pair={left:visible(a),right:visible(b)}
     if(a.seat===b.seat&&single(x)){
-      if(a.until===b.from||b.until===a.from)
-        rows.push({kind:'同席前後任',left:a,right:b,start,end:start})
+      for(const [prev,next] of [[a,b],[b,a]]){
+        if(day(prev.until)!==day(next.from)||(prev.untilOrder??0)!==(next.fromOrder??0))continue
+        const uncertain=prev.until.length===4||next.from.length===4
+        const when=uncertain?start.slice(0,4):start
+        rows.push({kind:uncertain?'交接年份待考':'同席前後任',...pair,start:when,end:when})
+        break
+      }
       continue
     }
     if(start>=end)continue
-    const certainFrom=max(lastStart(a.from),lastStart(b.from))
+    const certainFrom=max(confirmedDay(a.from),confirmedDay(b.from))
     const certainTo=min(day(a.until),day(b.until))
     const sure=certainFrom<certainTo&&certainFrom<=asOf
     const kind=!sure?'可能同期':x.reportsTo===y.id?'前者隸屬後者':
       y.reportsTo===x.id?'後者隸屬前者':'同機關任職'
-    rows.push({kind,left:a,right:b,start:sure?certainFrom:start,end:sure?certainTo:end})
+    const until=sure?certainTo:end
+    rows.push({kind,...pair,start:sure?certainFrom:start,end:until<=asOf?until:null})
   }
   return rows
 }

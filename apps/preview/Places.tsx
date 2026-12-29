@@ -1,19 +1,22 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, CalendarDays, MapPin, Landmark, Map, Link2, Compass, ArrowRight } from 'lucide-react'
-import { getJurisdiction, getRoster } from '../../packages/domain/index.ts'
+import { getJurisdiction, getRoster, readBook } from '../../packages/domain/index.ts'
 import {localEvents,eventSources,type LocalEvent} from '../../packages/domain/events.ts'
-import {archiveBook,resolveAuthority} from '../../packages/domain/offices.ts'
+import {resolveAuthority} from '../../packages/domain/offices.ts'
 import {actions,type Action} from '../../packages/domain/schema.ts'
-import { Head, db, place, date, Badge, SourceLink, More, PersonLink, Empty } from './shared.tsx'
+import { Head, db, years, place, date, Badge, SourceLink, More, PersonLink, Empty } from './shared.tsx'
 
 const examples:Record<string,string>={zd:'1984-12',fd:'1996-12',xm:'1987-06',nd:'1989-05',fz:'1991-07'}
-const locations=Object.keys(examples)
+const locations=()=>db.places.map(p=>p.id)
+export function exampleMonth(id:string){
+  const date=examples[id]??db.authorities.find(a=>a.place===id)?.start??localEvents(db).find(e=>e.place===id)?.when
+  return date?(date.length===4?date+'-06':date.slice(0,7)):'1991-07'
+}
 const comparisons:Record<string,string>={zd:'1986-12',fd:'1997-12'}
-const years=Array.from({length:29},(_,i)=>i+1978)
 const months=Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0'))
 function validMonth(value:string){
   const [y,m]=value.split('-')
-  return years.includes(Number(y)) && months.includes(m)
+  return /^\d{4}-\d{2}$/.test(value)&&years.includes(Number(y)) && months.includes(m)
 }
 export function Month({value,set}:{value:string;set:(s:string)=>void}){
   const [y,m]=value.split('-')
@@ -55,11 +58,12 @@ function Posts({id,month}:{id:string;month:string}){
     })}</tbody></table></div>:<Empty>本期僅收錄區劃，地方任職待查。</Empty>}</>
 }
 export function PlacePanel(){
-  const [where,setPlace]=useState('zd')
-  const [month,set]=useState(examples.zd)
+  const [where,setPlace]=useState(locations().includes('zd')?'zd':locations()[0])
+  const [month,set]=useState(exampleMonth(where))
+  if(!where)return <Empty>地區待補</Empty>
   function change(next:string){
     setPlace(next)
-    set(examples[next])
+    set(exampleMonth(next))
   }
   return <section className="panel job-panel">
     <div className="panel-head"><h2><Landmark/>地方任職查詢</h2>
@@ -67,7 +71,7 @@ export function PlacePanel(){
     </div>
     <div className="controls"><label className="select place-select"><MapPin size={17}/>
       <select aria-label="選擇地區" value={where} onChange={e=>change(e.target.value)}>
-        {locations.map(k=><option key={k} value={k}>{place(k).name}</option>)}</select><ChevronDown size={16}/></label>
+        {locations().map(k=><option key={k} value={k}>{place(k).name}</option>)}</select><ChevronDown size={16}/></label>
       <Month value={month} set={set}/></div>
     <Jurisdiction id={where} month={month}/>
     <Posts id={where} month={month}/>
@@ -88,20 +92,47 @@ function Snapshot({id,month,set,active}:{id:string;month:string;set:(s:string)=>
 
 function DotMap({where,month,onSelect}:{where:string;month:string;onSelect:(id:string)=>void}) {
   const parent=getJurisdiction(db,where,month)
+  const [zoom,setZoom]=useState(false)
+  const center=place(where)
+  const near=db.places.filter(p=>Math.hypot(center.lon-p.lon,center.lat-p.lat)<=3)
+  const points=zoom?near:db.places
+  function axis(values:number[]){
+    let low=Infinity,high=-Infinity
+    for(const n of values){low=Math.min(low,n);high=Math.max(high,n)}
+    return (n:number)=>high===low ? 0.5 : (n-low)/(high-low)
+  }
+  const lon=axis(points.map(p=>p.lon)),lat=axis(points.map(p=>p.lat))
+  // 圓點保留經緯相對位置，過近的文字以細線引到較空的位置，不把標籤間距當成實際距離。
+  const pins:{id:string;name:string;x:number;y:number;label:number}[]=[]
+  for(const p of points.slice().sort((a,b)=>a.lat-b.lat)){
+    const x=13+lon(p.lon)*69,y=19+(1-lat(p.lat))*(zoom?39:51)
+    let label=y
+    while(label>17&&pins.some(q=>Math.abs(q.x-x)<26&&Math.abs(q.label-label)<10))label-=10
+    pins.push({id:p.id,name:p.name,x,y,label})
+  }
   return <div className="dot-map">
-    <div className="map-label"><Compass size={18}/> 駐地示意</div>
+    <div className="map-label"><Compass size={18}/> 駐地示意
+      <button className="text-button" onClick={()=>setZoom(!zoom)}>{zoom?'顯示全圖':'放大附近'}</button>
+    </div>
     <div className="map-direction">北 ↑</div>
-    <svg viewBox="0 0 560 365" preserveAspectRatio="none" aria-hidden="true">
+    <svg viewBox="0 0 560 365" preserveAspectRatio="none" pointerEvents="none" aria-hidden="true">
       <defs><pattern id="squares" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#8d846a" strokeWidth="0.6" opacity=".33"/></pattern></defs>
       <rect width="560" height="365" fill="url(#squares)"/>
       <g stroke="#a2a58f" opacity=".4" strokeDasharray="3 5">
         <path d="M0 196H560M313 0V365"/>
       </g>
     </svg>
-    {db.places.map(p=><button key={p.id} aria-label={'定位'+p.name} aria-pressed={where===p.id} title={p.name+' · '+p.lon+'°E, '+p.lat+'°N'}
-      className={'pin pin-'+p.id} onClick={()=>onSelect(p.id)}
-      style={{left:((p.lon-105)*5.1+5)+'%',top:((41-p.lat)*4.25+7)+'%'}}>
-      <span>{p.name}</span></button>)}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" pointerEvents="none" aria-hidden="true">
+      {pins.map(p=>p.label!==p.y&&<g key={p.id}>
+        <line x1={p.x} x2={p.x} y1={p.y} y2={p.label} stroke="#64755e" strokeWidth=".4"/>
+        <circle cx={p.x} cy={p.y} r=".7" fill="#3b6b59"/>
+      </g>)}
+    </svg>
+    {pins.map(p=><button key={p.id} aria-label={'定位'+p.name} aria-pressed={where===p.id}
+      title={p.name+' · '+place(p.id).lon+'°E, '+place(p.id).lat+'°N'}
+      className="pin" onClick={()=>onSelect(p.id)}
+      style={{left:p.x+'%',top:p.label+'%'}}>
+      <span style={p.x>60?{left:'auto',right:22}:undefined}>{p.name}</span></button>)}
     <small>{place(where).lon}° E · {place(where).lat}° N　駐地概位，無界線</small>
     <div className="map-key">{parent?.parent??'隸屬待查'}<Link2 size={16}/>{place(where).name}</div>
   </div>
@@ -135,7 +166,7 @@ function Powers({where,at}:{where:string;at:string}){
   const seats=db.seats.filter(s=>s.place===where)
   if(!seats.length)return null
   const seat=seats.find(s=>s.id===id)??seats[0]
-  const result=resolveAuthority(archiveBook(db),seat.id,at.length===7?at+'-01':at,what)
+  const result=resolveAuthority(readBook(db),seat.id,at.length===7?at+'-01':at,what)
   return <div className="evidence-power">
     <select aria-label="史料席位" value={seat.id} onChange={e=>pick(e.target.value)}>
       {seats.map(s=><option key={s.id} value={s.id}>{s.post}</option>)}</select>
@@ -147,10 +178,12 @@ function Powers({where,at}:{where:string;at:string}){
 }
 
 export function Places({id,initial}:{id:string;initial:string}){
-  const [where,select]=useState(locations.includes(id)?id:'zd')
+  const places=locations()
+  const [where,select]=useState(places.includes(id)?id:places.includes('zd')?'zd':places[0])
   const [query,key]=initial.split('~')
-  const [month,update]=useState(validMonth(query)?query:examples[where])
+  const [month,update]=useState(validMonth(query)?query:exampleMonth(where))
   const [selected,focus]=useState(key)
+  if(!where)return <Empty>地區待補</Empty>
   const events=localEvents(db)
   const candidates=events.filter(e=>e.place===where&&month.startsWith(e.when.slice(0,7)))
   const current=candidates.find(e=>e.id===selected)??candidates.at(-1)
@@ -159,7 +192,7 @@ export function Places({id,initial}:{id:string;initial:string}){
     select(k); update(m);focus(id)
     history.replaceState(null,'','#map/'+k+'/'+m+(id?'~'+id:''))
   }
-  const change=(k:string)=>move(k,examples[k])
+  const change=(k:string)=>move(k,exampleMonth(k))
   const set=(m:string)=>move(where,m)
   const a=getJurisdiction(db,where,at)
   const comp=comparisons[where]
@@ -167,7 +200,7 @@ export function Places({id,initial}:{id:string;initial:string}){
     <Head title="歷史地圖" sub="選擇駐地與年月，比對地方隸屬和當期任職。"/>
     <div className="panel map-panel">
       <div className="panel-head"><div className="tabs">
-        {locations.map(k=><button aria-pressed={where===k} key={k} onClick={()=>change(k)}>{place(k).name}</button>)}
+        {places.map(k=><button aria-pressed={where===k} key={k} onClick={()=>change(k)}>{place(k).name}</button>)}
       </div><Month value={month} set={set}/></div>
       <EventBar events={events} index={current?events.indexOf(current):-1} month={month}
         choose={e=>move(e.place,e.when.length===4?e.when+'-06':e.when.slice(0,7),e.id)}/>
@@ -177,7 +210,7 @@ export function Places({id,initial}:{id:string;initial:string}){
           <p className="hint">{a?.note??'此月隸屬尚待查證。可選取其他月份，或回到有記錄的時間。'}</p>
           <Posts id={where} month={at}/>
           <Powers where={where} at={at}/>
-          <button className="text-button" onClick={()=>set(examples[where])}>回到 {date(examples[where])}</button>
+          <button className="text-button" onClick={()=>set(exampleMonth(where))}>回到 {date(exampleMonth(where))}</button>
         </div>
       </div>
     </div>

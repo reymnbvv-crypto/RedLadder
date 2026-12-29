@@ -1,9 +1,9 @@
 import {useState} from 'react'
 import {Landmark,Scale,UsersRound} from 'lucide-react'
 import {actions,type Action} from '../../packages/domain/schema.ts'
-import {archiveBook,officeAt,resolveAuthority,intersections,seatOf,holding,type OfficeBook} from '../../packages/domain/offices.ts'
+import {officeAt,resolveAuthority,intersections,seatOf,holding,type OfficeBook} from '../../packages/domain/offices.ts'
 import {nameOf,type Session} from '../../packages/runtime/replay.ts'
-import {sharedTerms} from '../../packages/domain/index.ts'
+import {sharedTerms,readBook} from '../../packages/domain/index.ts'
 import {Badge,db,person,PersonLink,titleOf,termTitle,SourceLink} from './shared.tsx'
 
 function Overlap({book,day,historical=false}:{book:OfficeBook;day:string;historical?:boolean}){
@@ -27,7 +27,8 @@ function Overlap({book,day,historical=false}:{book:OfficeBook;day:string;histori
       const a=seatOf(book,r.left.seat),b=seatOf(book,r.right.seat)
       return <div key={r.left.id+'-'+r.right.id} className="overlap-row">
         <Badge tone="jade">{r.kind}</Badge> {a.org} · {a.post}、{b.post}
-        <p>{r.kind==='同席前後任'?r.start+' 交接':r.start+(r.end>day?' 至今':' 至 '+r.end+' 前')}</p>
+        <p>{r.kind==='同席前後任'?r.start+' 交接':r.kind==='交接年份待考'?r.start+' 年，交接日未詳':
+          r.start+(r.end===null?' 至今':' 至 '+r.end+' 前')}</p>
       </div>
     })}
     <p className="hint">僅比較已收錄的任職與名冊。同屆不等於共事，兩者都不足以推論派系或私交。</p>
@@ -91,7 +92,7 @@ export function Team({session:s,label}:{session:Session;label:string}){
       {historic&&<label>史料查詢日　<input type="date" value={at} min="1978-01-01" max="2024-07-18" onChange={e=>{
         if(e.target.value&&e.target.validity.valid)setAt(e.target.value)
       }}/></label>}
-      <Overlap key={String(historic)} historical={historic} day={historic?at:day} book={historic?archiveBook(db):book}/>
+      <Overlap key={String(historic)} historical={historic} day={historic?at:day} book={historic?readBook(db):book}/>
     </section>
   </>
 }

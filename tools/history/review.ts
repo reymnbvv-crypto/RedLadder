@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, linkSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, linkSync, unlinkSync, openSync, closeSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -25,6 +25,17 @@ export type Draft = z.infer<typeof input> & {key:string; issue:string; status:st
 interface Queue { drafts: Draft[] }
 interface Revision { id:string; key:string; previous:string; reason:string; edits:Edit[] }
 
+// 只有成功取得新檔案控制代碼才負責移除暫存檔。磁碟不足、改名及建立連結失敗都須清理。
+function stage(temp:string,body:string,publish:()=>void){
+  const fd=openSync(temp,'wx')
+  try{
+    try{writeFileSync(fd,body)}finally{closeSync(fd)}
+    publish()
+  }finally{
+    if(existsSync(temp))unlinkSync(temp)
+  }
+}
+
 // 單一管理程序同步寫入，CLI 和瀏覽器均以工作區版本進行比較。
 export function desk(dir = 'data/approved', work = '.local/inbox') {
   mkdirSync(work, {recursive:true})
@@ -32,8 +43,7 @@ export function desk(dir = 'data/approved', work = '.local/inbox') {
   const folder = dir + '/changes'
   function save(queue:Queue) {
     const temp = work + '/' + randomUUID()
-    writeFileSync(temp, JSON.stringify(queue), {flag:'wx'})
-    renameSync(temp,file)
+    stage(temp,JSON.stringify(queue),()=>renameSync(temp,file))
   }
   function state() {
     const queue:Queue = existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) : {drafts:[]}
@@ -96,10 +106,8 @@ export function desk(dir = 'data/approved', work = '.local/inbox') {
     const id='r'+String(revisions.length+1).padStart(7,'0')
     const revision = {id,key,previous:last?.id ?? 'base',reason,edits:checked}
     const temp = folder + '/' + randomUUID() + '.tmp'
-    writeFileSync(temp,JSON.stringify(revision,null,2)+'\n',{flag:'wx'})
     // 原子建立且不覆蓋已存在的修訂。即使程序隨即結束，重開也能由 key 辨識已採用批次。
-    linkSync(temp,folder+'/'+id+'.json')
-    unlinkSync(temp)
+    stage(temp,JSON.stringify(revision,null,2)+'\n',()=>linkSync(temp,folder+'/'+id+'.json'))
   }
   // 命令列與本機網頁共用 SQLite 寫鎖。程序中止後由 SQLite 自動釋放。
   function write<T>(apply:()=>T) {

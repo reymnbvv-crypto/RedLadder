@@ -1,15 +1,34 @@
 import { useState,type ReactNode } from 'react'
 import { ChevronRight,ExternalLink,Search,X,ArrowRight,FileText,ArrowLeft } from 'lucide-react'
 import type { Pack,Person } from '../../packages/domain/schema.ts'
+import { Converter } from 'opencc-js/t2cn'
+import { indexPublished } from '../../packages/domain/index.ts'
 import { report } from '../../packages/domain/report.ts'
 
 export let db:Pack
 export let trial:ReturnType<typeof report>
 export const people=new Map<string,Person>()
+export let years:number[]=[]
 export function connect(pack:Pack) {
   db=pack
+  people.clear()
+  normalized.clear()
+  indexPublished(pack)
   trial=report(pack)
-  for (const person of db.people) people.set(person.id,person)
+  const dates=[...db.careers.flatMap(c=>[c.start,c.end]),...db.authorities.flatMap(a=>[a.start,a.end]),
+    ...db.events.map(e=>e.when)]
+  const span=dates.reduce(([lo,hi],when)=>{
+    const y=Number(when.slice(0,4))
+    return [Math.min(lo,y),Math.max(hi,y)]
+  },[1979,1991])
+  years=Array.from({length:span[1]-span[0]+1},(_,i)=>i+span[0])
+  for (const person of db.people){
+    people.set(person.id,person)
+    searchString(titleOf(person))
+    searchString(person.original+(person.hint??''))
+  }
+  for(const row of db.careers)searchString(row.role)
+  for(const row of db.places)searchString(row.name)
 }
 
 export const place=(id:string)=>db.places.find(p=>p.id===id)!
@@ -19,10 +38,20 @@ export const titleOf=(p:Person)=>p.name+(p.hint?'（'+p.hint+'）':'')
 export const date=(s:string)=>s.replace(/^(\d{4})(?:-(\d\d))?$/,(_,y,m)=>y+' 年'+(m?' '+Number(m)+' 月':''))
 export const period=(s:string)=>s.replace('-','.')
 export const termTitle=(n:number)=>n===20?'二十屆':'十九屆'
-export const searchString=(s:string)=>s.toLowerCase().replace(/[\s（）()·，、.]/g,'')
-  .replaceAll('县','縣').replaceAll('宁','寧').replaceAll('厦','廈').replaceAll('丰','豐').replaceAll('届','屆')
-  .replaceAll('书','書').replaceAll('记','記').replaceAll('级','級').replaceAll('军','軍')
-export const matches=(q:string,...values:(string|undefined)[])=>values.some(v=>v&&searchString(v).includes(searchString(q)))
+// 原字形留給資料頁。兩側使用同一套字典查詢，不把同名者併為同一人。
+const simplify=Converter({from:'tw',to:'cn'})
+const normalized=new Map<string,string>()
+export function searchString(s:string){
+  const cached=normalized.get(s)
+  if(cached!==undefined)return cached
+  const text=simplify(s.toLowerCase().replace(/[\s（）()·，、.]/g,''))
+  if(normalized.size<50000)normalized.set(s,text)
+  return text
+}
+export function matches(q:string,...values:(string|undefined)[]){
+  const key=searchString(q)
+  return values.some(v=>v&&searchString(v).includes(key))
+}
 export const matchesPerson=(q:string,p:Person)=>matches(q,titleOf(p),p.original+(p.hint??''),p.native,p.id)
 
 export function Badge({children,tone='jade'}:{children:ReactNode;tone?:string}){
