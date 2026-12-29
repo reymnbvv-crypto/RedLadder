@@ -1,5 +1,7 @@
 # 《仕途》皖閩篇 1A、1B 審查與複核紀錄
 
+> 本文保留首輪審查的原始判斷。[深化版驗證](CAREER_DEEP_VALIDATION.md)另列修正後的推演及尚存限制。
+
 **基準版本**　[fa1cf2b](https://github.com/reymnbvv-crypto/RedLadder/tree/fa1cf2b356f1ef4b345b33ca2ccd8ded4322d9d6) · 生涯規則 `1AB.1` · 核定資料 `85b41e61c979` · 世界 `d9c361537685a23d` · [當版 Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52437711993)
 
 **結論**　兩省官場能持續交接，玩家的長期選擇卻容易收斂到少數結果。最明顯的例子是兩份正處進度，培訓停在 11 個月都以正處退休，補到 12 個月都升至正廳。先深化 1A、1B，暫緩 1C。本文記錄首輪狀態，以下改進與驗收條件均待實作。

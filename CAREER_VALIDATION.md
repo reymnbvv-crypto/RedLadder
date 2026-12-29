@@ -1,4 +1,6 @@
-# 《仕途》皖閩篇 1A 與 1B 驗收紀錄
+# 《仕途》皖閩篇 1A 與 1B 首輪驗收紀錄
+
+> 此處保存 1AB.1 的測量。新版請看 [1AB.2 深化版驗收紀錄](CAREER_DEEP_VALIDATION.md)。
 
 [開始生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [試玩步驟](README.md#皖閩篇驗收) · [規則與交接](HANDOFF.md)
 
