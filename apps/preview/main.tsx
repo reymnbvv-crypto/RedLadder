@@ -1,3 +1,4 @@
+import {edition} from '../../packages/career/api.ts'
 import { createRoot } from 'react-dom/client'
 import { lazy,Suspense,useEffect,useState } from 'react'
 import { LayoutDashboard,UsersRound,LibraryBig,Map,Landmark,FileChartColumn,ChevronRight,Menu,X,
@@ -103,7 +104,7 @@ function App(){
             <Icon size={20}/><span>{label}</span></a>
         </div>)}</nav>
       <div className="mountains" aria-hidden="true"/>
-      <div className="release"><BookOpen size={19}/><div>第零階段 · 第三批<small>歷史資料庫　v0.9</small></div></div>
+      <div className="release"><BookOpen size={19}/><div>皖閩篇 · {edition}<small>史料與短篇　v0.9</small></div></div>
     </aside>
     <div className="workspace">
       <header className="topbar">

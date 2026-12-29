@@ -1,3 +1,4 @@
+import {activeAt,mandate} from '../../domain/authority.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import type {OfficeWorld,Person,Seat} from './model.ts'
 
@@ -34,12 +35,15 @@ export function gradeName(grade:number,t:number){
 }
 export const regionalReforms=(t:number)=>districts.flatMap((d,i)=>t===(d.change-1979)*24?[{place:places.length+i,...d}]:[])
 
-// 模擬編制以工作線區分。同名副職按分工分席，並未核定的歷史黨委書記等不在此池內。
-export function buildPosts():Seat[]{
+// 試點席次與史料席次隔離。同級別的黨務與行政班子分開登記。
+export function buildPosts(protectedCities:readonly string[]=config.reservedFirstSecretary):Seat[]{
   const seats:Seat[]=[]
   for(const {id:place} of regions){
     function add(field:string,grade:number,post:string,chief=false){
       seats.push({id:seats.length,field,grade,title:post,place,chief,person:null})
+    }
+    function party(field:string,grade:number,post:string,committee=false,chief=false){
+      seats.push({id:seats.length,field,grade,title:post,place,chief,party:true,committee,person:null})
     }
     if(local(place)){
       for(const field of fields){
@@ -56,8 +60,17 @@ export function buildPosts():Seat[]{
         add(field,1,office+'副主任')
         add(field,2,office+'主任')
       }
-      for(const field of fields.slice(0,3))add(field,3,'副縣長（'+field+'）')
+      for(const field of fields.slice(0,4))add(field,3,'副縣長（'+field+'）')
       add('綜合',4,'縣長',true)
+      for(const field of config.partyOffices){
+        const office=field==='綜合'?'縣委辦公室':'縣委'+field+'部'
+        party(field,0,office+'幹事')
+        party(field,1,office+'副科長')
+        party(field,2,office+'科長')
+        party(field,3,office+(field==='綜合'?'主任':'部長'),true)
+      }
+      party('綜合',3,'縣委副書記',true)
+      party('綜合',4,'縣委書記',true,true)
     }else if(provincial(place)){
       for(const field of fields){
         add(field,2,'省直'+field+'業務科科長')
@@ -67,23 +80,48 @@ export function buildPosts():Seat[]{
         add(field,3,'省直'+field+'計畫處副處長')
         add(field,3,'省直'+field+'計畫處副處長')
         add(field,4,'省直'+field+'計畫處處長')
+        add(field,4,'省直'+field+'綜合處處長')
         add(field,5,'省直'+field+'部門副職')
         if(fields.indexOf(field)<2)add(field,6,'省直'+field+'部門正職')
       }
+      for(const field of config.partyOffices){
+        const office=field==='綜合'?'省委辦公廳':'省委'+field+'部'
+        party(field,2,office+'業務科科長')
+        party(field,3,office+'業務處副處長')
+        party(field,4,office+'業務處處長')
+        party(field,5,office+'分管副職',true)
+      }
+      // 省級常委與副省級部長留到後續版本。此處僅設廳局級黨務職位。
+      party('綜合',6,'省直機關工委常務副書記',true)
     }else{
       for(const field of fields.slice(0,5)){
         add(field,2,field+'部門業務科科長')
         add(field,3,field+'部門副職')
         add(field,4,field+'部門正職')
+        // 地市另設對口事業單位，讓副處幹部能先主持專項工作，再競逐副廳職務。
+        add(field,4,field+'事業單位負責人')
       }
-      for(const field of fields.slice(0,3))add(field,5,'副市長（'+field+'）')
+      for(const field of fields.slice(0,4))add(field,5,'副市長（'+field+'）')
       add('綜合',6,'市長',true)
+      for(const field of config.partyOffices){
+        const office=field==='綜合'?'市委辦公室':'市委'+field+'部'
+        party(field,2,office+'科長')
+        party(field,3,office+'副處長')
+        party(field,4,office+(field==='綜合'?'副主任':'副部長'))
+        party(field,5,office+(field==='綜合'?'主任':'部長'),true)
+      }
+      party('綜合',5,'市委副書記',true)
+      if(!protectedCities.includes(regions[place].city)&&!config.reservedFirstSecretary.includes(regions[place].city))party('綜合',6,'市委書記',true,true)
     }
   }
   return seats
 }
 export function title(s:Seat,t:number){
   const y=yearAt(t)
+  if(s.party){
+    if(!local(s.place)&&!provincial(s.place)&&districtName(s.place,t).endsWith('地區'))return s.title.replace('市委','地委')
+    return s.title
+  }
   if(y<1967&&local(s.place))return '縣'+s.field+'口'+(['幹事','副職','正職'][s.grade]??'幹部')
   if(local(s.place)&&y<1981){
     if(s.chief)return '縣革委會主任'
@@ -108,6 +146,7 @@ export function index(w:OfficeWorld){
     const byPlace:Seat[][]=regions.map(()=>[])
     const byGrade:Seat[][]=config.grades.map(()=>[])
     for(const s of w.seats){
+      if(s.closedAt!==undefined)continue
       byPlace[s.place].push(s)
       byGrade[s.grade].push(s)
     }
@@ -120,12 +159,17 @@ export function dutySeat(w:OfficeWorld,p:Person){
   return p.assignment?w.seats[p.assignment.seat]:p.seat===null?undefined:w.seats[p.seat]
 }
 export function holder(w:OfficeWorld,s:Seat,allowActing=true){
+  if(s.closedAt!==undefined&&w.t>=s.closedAt)return undefined
   const agent=s.opening?.agent
-  const id=s.person??(allowActing&&s.opening&&w.t<s.opening.expires?agent:null)
+  const id=mandate(s.person,allowActing&&s.opening&&activeAt(w.t,s.opening.since,s.opening.expires)?agent??null:null)
   if(id==null)return undefined
   const p=w.people[id]
-  if(!p||p.seat===null||p.assignment||p.discipline!==undefined&&p.discipline>w.t)return undefined
-  if(s.person===null&&(w.seats[p.seat].place!==s.place||p.grade!==s.grade-1))return undefined
+  if(!p||p.seat===null||p.retire<=w.t||p.assignment||p.discipline!==undefined&&p.discipline>w.t)return undefined
+  const term=p.terms.at(-1)
+  if(!term||term.seat!==p.seat||!activeAt(w.t,term.from,term.to)||w.seats[p.seat].person!==id)return undefined
+  if(s.person!==null&&p.seat!==s.id||s.party&&!p.party)return undefined
+  if(s.person===null&&(w.seats[p.seat].place!==s.place||p.grade!==s.grade-1||
+    !!w.seats[p.seat].party!==!!s.party||familyConflict(w,id,s,w.t)))return undefined
   return p
 }
 export function boss(w:OfficeWorld,id:number){
@@ -134,7 +178,7 @@ export function boss(w:OfficeWorld,id:number){
   if(!work)return undefined
   if(p.assignment){
     const host=holder(w,work)
-    if(host&&host!==p)return host
+    if(host&&host!==p&&!conflicts(w,id,host.id))return host
   }
   const {byPlace}=index(w)
   let place=work.place
@@ -142,13 +186,48 @@ export function boss(w:OfficeWorld,id:number){
     let found:Person|undefined
     let best=Infinity
     for(const s of byPlace[place]){
-      if(s.grade<=work.grade)continue
+      if(s.grade<=work.grade||!!s.party!==!!work.party)continue
       const manager=holder(w,s)
-      if(!manager||manager===p)continue
+      if(!manager||manager===p||conflicts(w,id,manager.id))continue
       const weight=s.grade+(s.field===work.field||s.chief?0:4)
       if(weight<best){best=weight;found=manager}
     }
     if(found||provincial(place))return found
     place=parentOf(place)
   }
+}
+
+// 班子以當時在任者為準。借調、代理或掛職本身不授予議事權。
+// 省直只形成部務協調組，不推定省委常委身分。
+export function committee(w:OfficeWorld,place:number):Person[]{
+  const board:Person[]=[]
+  for(const seat of index(w).byPlace[place]){
+    const government=!seat.party&&(seat.chief||seat.field==='綜合'&&seat.grade===(local(place)?3:5))
+    if(!seat.committee&&!government)continue
+    const officer=holder(w,seat,false)
+    if(officer?.party)board.push(officer)
+  }
+  return board
+}
+
+export function conflicts(w:OfficeWorld,a:number,b:number){
+  return (a===w.player&&b===w.spouse)||(a===w.spouse&&b===w.player)
+}
+// 這是虛構試點的職務衝突範圍。僅有個案利害關係時另查個案迴避。
+export function conflictsInPost(_w:OfficeWorld,a:Seat,b:Seat,t:number){
+  if(a.place!==b.place)return false
+  if(a.chief||b.chief)return true
+  if(yearAt(t)>=1995&&(a.field==='組織'||b.field==='組織'))return true
+  return !!a.party===!!b.party&&a.field===b.field
+}
+
+// 正式調任、借掛職及代理都要核對對方的保留席與實際工作地。
+// 配偶已退休則不再有職務衝突，涉及配偶本人的個案仍另行迴避。
+export function familyConflict(w:OfficeWorld,id:number,s:Seat,t:number){
+  if(w.spouse===undefined||w.player===null||id!==w.player&&id!==w.spouse)return false
+  const other=w.people[id===w.player?w.spouse:w.player]
+  if(other?.seat==null||other.retire<=t)return false
+  if(conflictsInPost(w,s,w.seats[other.seat],t))return true
+  const a=other.assignment
+  return !!a&&activeAt(t,a.from,a.until)&&conflictsInPost(w,s,w.seats[a.seat],t)
 }

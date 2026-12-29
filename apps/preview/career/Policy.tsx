@@ -1,0 +1,90 @@
+import {useState} from 'react'
+import {ArrowRight,ChevronRight,Landmark} from 'lucide-react'
+import {Facts,Modal,Select,type Play} from './ui.tsx'
+import './policy.css'
+
+type Agenda=Play['view']['policy']
+function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:boolean;close:()=>void}){
+  const [topic,setTopic]=useState(policy.topics[0])
+  const [lead,setLead]=useState(policy.leads.find(a=>a.field===topic.field)??policy.leads[0])
+  const [fund,setFund]=useState(policy.funds.find(f=>f.id===1&&f.cost<=policy.budget)??policy.funds[0])
+  const label=(s:Agenda['leads'][number])=>s.name+' · '+s.post+'（'+s.specialty+'）'
+  const choose=async()=>{
+    const ok=await act({type:'policy',topic:topic.id,lead:lead.id,fund:fund.id})
+    if(ok){close();window.scrollTo(0,0)}
+  }
+  return <>
+    <h3>任內重點 <small>每任限一項 · {policy.collective?'三年':'兩年'}</small></h3>
+    <div className="st-filters">{policy.topics.map(a=>
+      <button key={a.id} type="button" aria-pressed={a.id===topic.id} onClick={()=>{
+        setTopic(a)
+        setLead(policy.leads.find(row=>row.field===a.field)??lead)
+      }}>{a.name}</button>)}</div>
+    <div className="st-note" aria-live="polite">
+      <strong>{topic.field} · {topic.metric}</strong>
+      <p>{topic.goal}。{topic.risk}。</p>
+    </div>
+    <Select label="承辦人選" value={lead.id} disabled={policy.leads.length===1}
+      options={policy.leads.map(p=>p.id)} format={id=>label(policy.leads.find(x=>x.id===id)!)}
+      onChange={id=>setLead(policy.leads.find(x=>x.id===id)!)}/>
+    <p className="st-muted">{lead.specialty===topic.field?'人選專長對口，有利如期完成。':'跨業務協作，需要留意進度。'}{policy.leads.length>1?'限符合分工且無須迴避的在任人員。':''}</p>
+    <h3>地方財力 <small>目前可用 {policy.budget} 點</small></h3>
+    <div className="st-filters">{policy.funds.map(f=>
+      <button key={f.id} disabled={f.cost>policy.budget} aria-pressed={f.id===fund.id} type="button"
+        onClick={()=>setFund(f)}>{f.name} · {f.cost}</button>)}</div>
+    <p className="st-muted" aria-live="polite">{fund.hint}按原案通過後剩餘 {policy.budget-fund.cost} 點。提案需六點精力。</p>
+    <p className="st-muted">每半年核對進度，驗收時需完成 100%。{policy.funds[0].cost===0?'實地調研或主持工作都有幫助。':'主持工作、對口案卷達標都有幫助。'}調任後由接任者續辦。</p>
+    <button type="button" className="st-primary" disabled={busy} onClick={()=>void choose()}>
+      {policy.collective?'提交議案':'送出工作計畫'}<ArrowRight/>
+    </button>
+  </>
+}
+function Archive({policy}:{policy:Agenda}){
+  return <>
+    {policy.history.length>0&&<>
+      <h3>任期卷宗 <small>保留原任與接手紀錄</small></h3>
+      {policy.history.map((row,i)=><details open={i===0} className="st-term-file" key={i}>
+        <summary><strong>{row.name}</strong><span>{row.status}</span></summary>
+        <small>{row.place} · {row.post} · {row.period}</small>
+        {row.status!=='退回'&&<>
+          <p>{row.goal}。原承辦人為{row.lead}，{row.status==='送議'?'預計':''}動用地方財力 {row.cost} 點。</p>
+          <div className="st-term-meter"><progress aria-label={row.name+'完成度'} value={row.progress} max={100}/>{row.progress}%</div>
+          {row.evidence&&<small>近三年已驗收，可作為考察材料。</small>}
+        </>}
+        <Facts facts={row.record}/>
+      </details>)}
+    </>}
+    {policy.cases.length>0&&<details className="st-term-file">
+      <summary><strong>經手公文</strong><span>共 {policy.cases.length} 件</span></summary>
+      {policy.cases.map((row,i)=><div className="st-term-record" key={i}>
+        <small>{row.date} · {row.place}</small>
+        <p><b>{row.name}</b>　{row.action}</p>
+        <small>{row.result}</small>
+      </div>)}
+    </details>}
+  </>
+}
+export function Policy({view,act,busy}:Play){
+  const [open,setOpen]=useState(false)
+  const a=view.policy
+  const running=a.history.find(m=>m.current&&m.status!=='退回')
+  const close=()=>setOpen(false)
+  return <section className="st-policy">
+    <div className="st-between"><h2><Landmark/>任期目標</h2><button type="button" disabled={busy} className="st-policy-open"
+      onClick={()=>setOpen(true)}>{a.blocked?'查看卷宗':'擬定目標'}<ChevronRight/></button></div>
+    {running?<><p>{running.name} · {running.status}</p>
+      <div className="st-term-meter"><progress aria-label="任期目標進度" value={running.progress} max={100}/>{running.progress}%</div>
+      <small>{running.period}</small></>:<p className="st-muted">{a.role} · {a.blocked||a.advice}</p>}
+    {open&&<Modal title={'施政簿 · '+a.role} close={close}>
+      <div className="st-policy-desk">
+        <p>{a.advice}</p>
+        {a.members.length>0&&<details className="st-term-file">
+          <summary>本期議事成員 <span>{a.members.length} 人</span></summary>
+          <Facts facts={a.members.map(p=>({label:p.name,value:p.post}))}/>
+        </details>}
+        {a.blocked?<p className="st-muted">{a.blocked}</p>:<Proposal policy={a} act={act} busy={busy} close={close}/>}
+        <Archive policy={a}/>
+      </div>
+    </Modal>}
+  </section>
+}

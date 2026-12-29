@@ -141,9 +141,13 @@ test('方針、入黨、婚姻、宴客及照護承諾有後果，最後一任�
   walk(g,48)
   expect(me(g).training).toBeGreaterThanOrEqual(24)
   expect(me(g).party).toBe(true)
-  step(g,{type:'spend',id:'gather'})
+  const guest=g.contacts.find(id=>id!==g.w.spouse&&g.w.people[id].seat!==null)!
+  const trust=me(g).trust
+  step(g,{type:'spend',id:'gather',guest})
   expect(g.reputation).toBe(1)
-  expect(home(g).major.at(-1)?.beneficiary).toBe('同事')
+  expect(home(g).major.at(-1)?.beneficiary).toBe(g.w.people[guest].name)
+  expect(g.network?.ties[guest].events.at(-1)?.kind).toBe('宴請')
+  expect(me(g).trust).toBe(trust)
   expect(()=>step(g,{type:'spend',id:'gather'})).toThrow()
   walk(g,home(g).nextCare)
   while(pending(g)?.options[0].id!=='care'&&pending(g))first(g)

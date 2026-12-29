@@ -19,7 +19,7 @@ export type Play=Session & {
 }
 export const url=(page:Page)=>page==='start'?'#career':'#career/'+page
 export const base=import.meta.env.BASE_URL
-export const amount=(v:number)=>v.toLocaleString('zh-TW',{maximumFractionDigits:2})+' 元'
+export const amount=(v:number)=>v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元'
 export const numbers=(first:number,last:number)=>Array.from({length:last-first+1},(_,i)=>i+first)
 export function Back({active}:{active?:boolean}){
   return <a className="st-text" href={active?url('desk'):url('start')}><ArrowLeft/>{active?'返回本局':'回到封面'}</a>
@@ -69,6 +69,7 @@ export function Timeline({lines,inspect,take=12,empty='目前尚無紀錄。'}:{
     {!lines.length&&<p className="st-muted">{empty}</p>}
     {lines.slice(0,count).map((line,i)=><div key={i}><div>
       <time>{line.date}</time><span>{line.kind}</span></div><p>{line.text}
+      {line.source?.startsWith('https://github.com/')&&<a className="st-text" href={line.source} target="_blank" rel="noreferrer">查報刊索引<ArrowUpRight/></a>}
       {inspect&&line.person!=null&&<button className="st-text" type="button" onClick={()=>inspect(line.person!)}>查閱人物<ArrowUpRight/></button>}</p>
     </div>)}
     {lines.length>count&&<button className="st-quiet" onClick={()=>more(c=>c+take)}>顯示較早紀錄 · 尚有 {lines.length-count} 筆 <ChevronDown/></button>}

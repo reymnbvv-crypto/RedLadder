@@ -19,9 +19,10 @@ async function packSnapshot(bytes:Uint8Array<ArrayBuffer>):Promise<Block>{
     })
   }finally{writer.terminate()}
 }
+const snapshots:(()=>void)[]=[]
 async function open(base:string){
   const archive=await readPack(base,__DATA__)
-  return service(await readWorld(base,archive,__RELEASE__),packSnapshot)
+  return service(await readWorld(base,archive,__RELEASE__),packSnapshot,job=>snapshots.push(job))
 }
 let career:ReturnType<typeof open>|undefined
 // 不讓兩次點擊或瀏覽器上一頁同時推進。畫面只得到已過濾的視圖。
@@ -29,7 +30,12 @@ let queue=Promise.resolve()
 self.onmessage=({data}:{data:{id:number;request:Request;base:string}})=>{
   queue=queue.then(async()=>{
     const dispatch=await (career??=open(data.base))
-    self.postMessage({id:data.id,result:await dispatch(data.request)})
+    try{
+      self.postMessage({id:data.id,result:await dispatch(data.request)})
+    }finally{
+      // 在處理下一個請求前固定快照內容，壓縮仍由另一個 Worker 執行。
+      for(const job of snapshots.splice(0))job()
+    }
   }).catch((e:unknown)=>{
     career=undefined
     self.postMessage({id:data.id,error:e instanceof Error?e.message:'無法載入生涯資料。'})

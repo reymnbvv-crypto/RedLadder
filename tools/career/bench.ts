@@ -3,7 +3,7 @@ import {chromium} from '@playwright/test'
 import {createServer} from 'vite'
 import type {Action,Request} from '../../packages/career/api.ts'
 
-// 兩個乾淨的 Chromium 環境分別量測自治世界和實際遊戲，不使用開發者的存檔。
+// 各項使用獨立 Chromium 環境量測自治世界和實際遊戲，不使用開發者的存檔。
 const host='127.0.0.1',port=5295
 const url='http://'+host+':'+port+'/archive/manifest.json'
 const executablePath=process.env.CHROME_BIN||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)
@@ -59,7 +59,7 @@ async function societyBench(){
     encoding:checkpoint.encoding,snapshotBytes:checkpoint.body.byteLength,slotBytes:session.slot.bytes,saveMs,loadMs}
 }
 
-async function serviceBench(){
+async function serviceBench(full:boolean){
   const {send}:typeof import('../../apps/preview/careerClient.ts')=await import('/apps/preview/careerClient.ts' as string)
   const {defaults}:typeof import('../../packages/career/api.ts')=await import('/packages/career/api.ts' as string)
   async function run(request:Request){
@@ -70,6 +70,34 @@ async function serviceBench(){
     return {result,ms}
   }
   const boot=await run({type:'list'})
+  if(full){
+    // 從 1991 年調任試玩出發，按正式快轉及選擇指令逐步存入 IndexedDB。計入背景壓縮與實際回傳。
+    const created=await run({type:'sample',year:1991})
+    let view=created.result.view!
+    const times:number[]=[],crossings:number[]=[],reviews:number[]=[]
+    const firstTick=view.t
+    while(!view.ended){
+      if(times.length>=600)throw Error('到齡前未完成推演')
+      const option=view.decision?.options.find(o=>!o.disabled)
+      const action:Action=option?{type:'choose',id:option.id}:{type:'advance',ticks:240}
+      const {result,ms}=await run({type:'act',action})
+      if(view.year!==result.view!.year)crossings.push(ms)
+      if(view.decision?.kind==='考察核實')reviews.push(ms)
+      view=result.view!
+      times.push(ms)
+    }
+    times.sort((a,b)=>a-b)
+    const last=await run({type:'export'})
+    const readBack=await run({type:'load',key:created.result.key!})
+    if(!last.result.json||JSON.stringify(readBack.result.view)!==JSON.stringify(view))throw Error('到齡後讀檔畫面有差異')
+    const imported=await run({type:'import',json:last.result.json})
+    if(JSON.stringify(imported.result.view)!==JSON.stringify(view))throw Error('到齡後重播畫面有差異')
+    const ms50=(list:number[])=>list.sort((a,b)=>a-b)[Math.floor(list.length/2)]??null
+    return {createMs:created.ms,crossingMs:ms50(crossings),reviewMs:ms50(reviews),date:view.date,grade:view.me.grade,ticks:view.t-firstTick,
+      actions:times.length,medianMs:times[Math.ceil(times.length*.5)-1],p95Ms:times[Math.ceil(times.length*.95)-1],
+      slowestMs:times.at(-1),libraryBytes:last.result.usage.bytes,exportBytes:new TextEncoder().encode(last.result.json).length,
+      exportMs:last.ms,loadMs:readBack.ms,replayMs:imported.ms}
+  }
   const created=await run({type:'create',setup:defaults})
   let view=created.result.view!
   const stop=view.t+24,autosaves:number[]=[]
@@ -107,7 +135,15 @@ try{
     await first.close()
     const second=await browser.newPage()
     await second.goto(url)
-    const service=await second.evaluate(serviceBench)
-    console.log(JSON.stringify({chromium:browser.version(),society,service},null,2))
+    const service=await second.evaluate(serviceBench,false)
+    await second.close()
+    let retirement
+    if(process.argv.includes('--full')){
+      const third=await browser.newPage()
+      await third.goto(url)
+      retirement=await third.evaluate(serviceBench,true)
+      await third.close()
+    }
+    console.log(JSON.stringify({chromium:browser.version(),society,service,retirement},null,2))
   }finally{await browser.close()}
 }finally{await server.close()}

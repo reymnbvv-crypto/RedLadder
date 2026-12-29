@@ -2,27 +2,90 @@ import {parentPort,Worker,workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
 import {newSociety,societyStep} from '../../packages/career/society.ts'
 import {age,date} from '../../packages/career/time.ts'
-import {placeName,gradeName,type OfficeWorld} from '../../packages/career/officials.ts'
+import {holder,reconcileActing,placeName,gradeName,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
 import {gzipSync} from 'node:zlib'
 
 type Report=ReturnType<typeof simulate>
 const percentile=(v:number[],p:number)=>v.length?v.slice().sort((a,b)=>a-b)[Math.ceil(v.length*p)-1]:0
-function audit(w:OfficeWorld){
-  if(w.totals.hired-w.totals.retired!==w.seats.length-w.pending.length)throw Error('在職人數不守恆')
+const stresses=['專業外流','鄰縣爭人','機關合併','多人受限'] as const
+type Stress=boolean|typeof stresses[number]
+type Shock={out:number;closed:number;affected:number;after:number}
+function audit(w:OfficeWorld,shock?:Shock){
+  if(w.totals.hired-w.totals.retired-(shock?.out??0)!==w.seats.length-w.pending.length-(shock?.closed??0))
+    throw Error('在職人數不守恆')
   let empty=0
+  const acting=new Set<number>(),reserved=new Set<number>()
   for(const s of w.seats){
+    if(s.closedAt!==undefined){
+      if(s.person!==null||s.opening||holder(w,s))throw Error('已合併的舊席仍有人事活動')
+      continue
+    }
     if(s.person===null){
       empty++
-      if(!s.opening||s.opening.agent!==null&&s.opening.expires<=w.t)throw Error('出缺、代理期限有誤 '+s.id)
+      const o=s.opening
+      if(!o||o.agent!==null&&(!holder(w,s)||acting.has(o.agent)))throw Error('出缺、代理期限有誤 '+s.id)
+      if(o.agent!==null)acting.add(o.agent)
+      for(const row of o.contest?.candidates??[]){
+        if(reserved.has(row.id))throw Error('同時被兩席占用 '+row.id)
+        reserved.add(row.id)
+      }
     }else{
       const p=w.people[s.person]
-      if(s.opening||p.seat!==s.id||p.retire<=w.t||p.grade!==s.grade||p.terms.at(-1)?.seat!==s.id)
+      if(s.opening||s.party&&!p.party||p.seat!==s.id||p.retire<=w.t||p.grade!==s.grade||p.terms.at(-1)?.seat!==s.id)
         throw Error('任職、席次或退離不符 '+s.id)
     }
   }
   if(w.pending.length!==empty)throw Error('重複出缺')
 }
-function simulate(seed:number,start:number,stress:boolean){
+// 隔離的壓力世界。只在開始時注入一次衝擊，不改出生、級別、任職資格或一般補缺次序。
+// 調出按淨流出另計，不列退休。合併後舊編號只能查前史，新缺循同一提名程序。
+function inject(w:OfficeWorld,kind:Exclude<Stress,boolean>):Shock{
+  const t=w.t
+  const shock:Shock={out:0,closed:0,affected:0,after:0}
+  function depart(s:Seat){
+    const p=w.people[s.person!]
+    const term=p.terms.at(-1)!
+    if(term.seat!==s.id||term.to!==undefined||term.from>=t)throw Error('外流前提無效')
+    term.to=t
+    p.seat=s.person=null
+    s.opening={since:t,previous:p.id,next:t+1,agent:null,expires:t+6}
+    w.pending.push(s.id)
+    shock.affected++;shock.out++
+  }
+  const settled=w.seats.filter(s=>s.person!==null&&w.people[s.person].terms.at(-1)!.from<t)
+  if(kind==='專業外流'){
+    for(const s of settled)if(w.people[s.person!].field==='工業'&&s.place<18)depart(s)
+  }else if(kind==='鄰縣爭人'){
+    for(const s of settled)if(s.place<3&&s.grade>=2)depart(s)
+  }else if(kind==='多人受限'){
+    for(const s of settled)if(s.grade>=3&&s.place<9){
+      w.people[s.person!].discipline=t+48
+      shock.affected++
+    }
+    shock.after=48
+  }else{
+    for(let place=0;place<18;place++){
+      const pair=settled.filter(s=>s.place===place&&s.grade===2&&['工業','商業'].includes(s.field))
+      if(pair.length!==2)continue
+      const previous=pair[0].person!
+      for(const s of pair){
+        depart(s)
+        w.pending.pop()
+        delete s.opening
+        s.closedAt=t
+        shock.closed++
+      }
+      const id=w.seats.length
+      w.seats.push({id,place,field:'工業',title:'縣工商部門主任',grade:2,chief:false,person:null,
+        opening:{since:t,previous,next:t+1,agent:null,expires:t+6}})
+      w.pending.push(id)
+    }
+  }
+  reconcileActing(w)
+  if(!shock.affected)throw Error('壓力未觸發 '+kind)
+  return shock
+}
+function simulate(seed:number,start:number,stress:Stress){
   const begin=performance.now()
   const stop=start?1500:1344
   let s=newSociety(seed)
@@ -36,10 +99,11 @@ function simulate(seed:number,start:number,stress:boolean){
   const grades=new Set<string>()
   let longest=0
   let maxOpen=0,pressure=0,restored:number|null=null
+  let shock:Shock|undefined
   const periods:number[]=[]
   for(let t=start+1;t<=stop;t++){
     try{
-      if(stress&&t===start+24){
+      if(stress===true&&t===start+24){
         w.suspendHiringUntil=t+72
         for(const p of w.people)if(p.seat!==null&&p.retire>t+24&&p.retire<t+82){
           p.retire=t+12
@@ -49,7 +113,8 @@ function simulate(seed:number,start:number,stress:boolean){
       const tick=performance.now()
       societyStep(s,t)
       periods.push(performance.now()-tick)
-      audit(w)
+      if(typeof stress==='string'&&t===start+120)shock=inject(w,stress)
+      audit(w,shock)
       if(t%6===0){
         maxOpen=Math.max(w.pending.length,maxOpen)
         pressure=Math.max(pressure,w.supply.demand-w.supply.matched)
@@ -58,7 +123,9 @@ function simulate(seed:number,start:number,stress:boolean){
           const label=placeName(place,t)+' '+gradeName(grade,t)
           flags[label]=(flags[label]||0)+1
         }
-        if(stress&&t>=start+96&&restored===null&&w.pending.length<40)restored=t-start-96
+        if(stress===true&&t>=start+96&&restored===null&&w.pending.length<40)restored=t-start-96
+        if(shock&&t>start+120&&t>=start+120+shock.after&&restored===null&&w.pending.length<40&&w.supply.matched===w.supply.demand)
+          restored=t-start-120-shock.after
       }
       for(const id of w.pending){
         const elapsed=t-w.seats[id].opening!.since
@@ -75,18 +142,34 @@ function simulate(seed:number,start:number,stress:boolean){
     live++
     ages[Math.min(4,Math.max(0,Math.floor(age(p.birth,stop)/10)-2))]++
   }
+  const endLong=w.pending.filter(i=>stop-w.seats[i].opening!.since>=24)
+  const recover:{seat:number;after:number|null}[]=[]
+  if(endLong.length){
+    const continuation=structuredClone(s)
+    for(const seat of endLong)recover.push({seat,after:null})
+    for(let extra=1;extra<=120&&recover.some(q=>q.after===null);extra++){
+      societyStep(continuation,stop+extra)
+      audit(continuation.w,shock)
+      for(const row of recover)if(row.after===null&&continuation.w.seats[row.seat].person!==null)row.after=extra
+    }
+  }
   const vacancies=w.totals.vacancies.slice(previous)
-  return {seed,start,stop,stress,live,ages,people:w.people.length,retired:w.totals.retired-base.retired,
+  return {seed,start,stop,stress,shock,live,ages,people:w.people.length,retired:w.totals.retired-base.retired,
     promoted:w.totals.promoted-base.promoted,arrivals:w.totals.hired-base.hired,across:w.totals.crossed-base.crossed,
     gapAlerts:w.totals.gaps-base.gaps,flags,pressure,restored,maxOpen,open:w.pending.length,
-    long:[...long],grades:[...grades],longest,endLong:w.pending.filter(i=>stop-w.seats[i].opening!.since>=24),
+    long:[...long],grades:[...grades],longest,endLong,recover,
     median:percentile(vacancies,.5),p95:percentile(vacancies,.95),worst:percentile(vacancies,1),
     maxActing:w.totals.maxActing,tickP95:+percentile(periods,.95).toFixed(2),ms:Math.round(performance.now()-begin),
-    bytes:seed===1?gzipSync(JSON.stringify(s)).byteLength:0}
+    bytes:seed===1&&typeof stress!=='string'?gzipSync(JSON.stringify(s)).byteLength:0}
 }
 if(parentPort){
   const {first,count,stride}=workerData
   for(let seed=first;seed<=count;seed+=stride)for(const start of [0,300])parentPort.postMessage(simulate(seed,start,false))
+}else if(process.argv.includes('--stress')){
+  for(const start of [0,300])for(const stress of stresses){
+    const {long,...report}=simulate(1,start,stress)
+    console.log(JSON.stringify({...report,longCount:long.length}))
+  }
 }else{
   const count=Number(process.argv[2]??1)
   if(!Number.isInteger(count)||count<1||count>1000)throw Error('指定每個年代的種子數，範圍 1…1000')
@@ -113,7 +196,7 @@ if(parentPort){
       ageBands:[0,1,2,3,4].map(i=>range(r=>r.ages[i])),open:range(r=>r.open),worst:range(r=>r.worst),
       vacanciesMedian:range(r=>r.median),vacanciesP95:range(r=>r.p95),promotions:range(r=>r.promoted),across:range(r=>r.across),
       overYear:runs.filter(r=>r.long.length).length,levels:[...new Set(runs.flatMap(r=>r.grades))],
-      unfilledLong:runs.filter(r=>r.endLong.length).length,maxWaiting:range(r=>r.longest),gapAlerts:range(r=>r.gapAlerts),
+      unfilledLong:runs.filter(r=>r.endLong.length).length,followUp:runs.flatMap(r=>r.recover.map(a=>({seed:r.seed,...a}))),maxWaiting:range(r=>r.longest),gapAlerts:range(r=>r.gapAlerts),
       gaps:Object.entries(flags).sort((a,b)=>b[1]-a[1]).slice(0,5),maxActing:range(r=>r.maxActing),
       seedOneGzip:runs.find(r=>r.seed===1)?.bytes,tickP95:range(r=>r.tickP95),durationMs:range(r=>r.ms)}))
     console.log(JSON.stringify(simulate(1,start,true)))

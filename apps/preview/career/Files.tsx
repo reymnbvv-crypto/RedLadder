@@ -50,7 +50,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
             <strong>{s.label||s.name}</strong>{s.label?' · '+s.name:''}　{s.date}</p>
             <p>{s.post}</p><small>{time(s)}　·　{bytes(s.bytes)}
               {source&&<span>　·　源自{source.label||source.name+'的'+source.mode+'檔'}</span>}
-              {version!==s.version&&<span>　·　規則 {s.version}</span>}</small></div>
+              {version!==s.version&&<span>　·　舊版 {s.version}，保留檔案供匯出</span>}</small></div>
           <div className="st-actions">
             <button className="st-quiet" title="重新命名" disabled={busy} onClick={()=>{rename(s);type(s.label||'')}}><FilePenLine/>改名</button>
             <button className="st-quiet" disabled={busy} onClick={()=>void run({type:'export',key:s.key})}><Download/>匯出</button>
@@ -58,7 +58,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
               if(confirm((current?'這會關閉正在遊玩的生涯。':'')+'要刪除 '+(s.label||s.name)+' 的這一份'+s.mode+'存檔嗎？此操作無法復原。'))
                 void run({type:'forget',key:s.key},undefined,'已刪除此存檔。')
             }}><Trash2/>刪除</button>
-            <button className="st-primary" disabled={busy} onClick={()=>{
+            <button className="st-primary" disabled={busy||version!==s.version} onClick={()=>{
               if(current)location.hash='#career/desk'
               else void run({type:'load',key:s.key},'desk',s.mode==='自動'?'已載入自動檔。':'已讀取，另建新局。')
             }}><Play size={14}/>{current?'繼續':'讀取'}</button>

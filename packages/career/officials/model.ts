@@ -31,6 +31,8 @@ export interface Person {
   partyFrom?:number
   field:string
   training:number
+  /** 最近三年核實過的工作。以點數整合卷宗，僅供當時的考察查對。 */
+  results?:[number,string,boolean,boolean][]
   /** 開放年份之前、沒有特定席位及職權的工作經歷。 */
   early:string
   seat:number|null
@@ -58,8 +60,14 @@ export interface Candidate {
   score:number
   reason:string
   sponsor:number|null
+  /** 以提名當日的原卷為準，補查期間不重抽能力或初排。 */
+  record?:{file:number;cross:number;support:number;failed:number;sponsorSeat:number|null}
+  verified?:number
+  proof?:string
 }
-export type Answer='accept'|'defer'|'refuse'
+export type Answer='accept'|'defer'|'refuse'|'local'|'province'
+export type Review='review-file'|'review-cross'|'review-pass'
+export type Preference='服從安排'|'留在本地'|'爭取交流'|'爭取黨務'|'主動爭取'
 export interface Contest {
   since:number
   decision:number
@@ -68,6 +76,8 @@ export interface Contest {
   procedure:string
   winner?:number
   answer?:Answer
+  priority:string
+  review?:Review
 }
 export interface Opening {
   since:number
@@ -77,6 +87,7 @@ export interface Opening {
   expires:number
   contest?:Contest
   viaExchange?:boolean
+  priority?:string
 }
 export interface Seat {
   id:number
@@ -87,6 +98,10 @@ export interface Seat {
   field:string
   /** 主官、分管領導或一般業務職務。 */
   chief:boolean
+  party?:boolean
+  committee?:boolean
+  /** 合併後舊席保留編號與履歷，不再列入招募及接班預測。 */
+  closedAt?:number
   opening?:Opening
 }
 export interface Offer {
@@ -100,6 +115,8 @@ export interface Offer {
 }
 export interface Hooks {
   family:(id:number)=>number
+  evidence?:(id:number,seat:number)=>number
+  support?:(id:number,seat:number)=>number
   event:(msg:{text:string;people:number[];kind:string;seat?:number})=>void
   newcomer:(p:Person)=>void
 }
@@ -117,7 +134,14 @@ export interface OfficeWorld {
   player:number|null
   offer:Offer|null
   nextOffer:number
+  nextTour?:number
   pendingTour?:Offer
+  preference?:Preference
+  follow?:{id:number;seat:number;until:number}
+  difficulty?:'寬鬆'|'標準'|'寫實'
+  spouse?:number
+  deferred?:{scope:'local'|'province';place:number;until:number}
+  joinedCounts?:{hired:number;retired:number;crossed:number}
   /** 按到期時間索引，不遍歷卸任者。 */
   departures:Record<number,number[]>
   /** 只排尚未完成交接的席位。 */

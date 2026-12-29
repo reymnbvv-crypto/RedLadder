@@ -42,7 +42,7 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   const entered=entry?t:initial?birth+24*(18+draw(6,3)):t
   const qualified=yearAt(entered)<1977?['中專','中專','大專']:age>=22?['大專','大學','大學']:['中專','大專']
   const education=entry?.education??qualified[draw(7,qualified.length)]
-  const party=entry?.party??(s.grade>=3||draw(8,100)<40+10*s.grade)
+  const party=entry?.party??(!!s.party||s.grade>=3||draw(8,100)<40+10*s.grade)
   const retire=retireTick(birth,sex,s.grade)
   const field=entry?.field&&fields.includes(entry.field)?entry.field:s.field
   const p:Person={
@@ -69,16 +69,16 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   return p
 }
 
-export function initialize(seed:number,at:number):OfficeWorld{
+export function initialize(seed:number,at:number,protectedCities?:readonly string[]):OfficeWorld{
   const w:OfficeWorld={
-    seed,t:at,seats:buildPosts(),people:[],player:null,offer:null,nextOffer:0,departures:{},pending:[],
+    seed,t:at,seats:buildPosts(protectedCities),people:[],player:null,offer:null,nextOffer:0,departures:{},pending:[],
     totals:{hired:0,retired:0,promoted:0,moved:0,crossed:0,exchanges:0,vacancies:[],maxActing:0,gaps:0},
     supply:{demand:0,matched:0,qualified:0,gaps:[]},shortage:{}
   }
   for(const s of w.seats)enroll(w,at,s,true)
   // 對外調的初始班子，從當時確有空窗的縣級業務席補建基層任期。
   // 每個席位只有一條向前延伸的時間線，後任起日以前才可能接入前任。
-  const countySeats=w.seats.filter(s=>s.grade===0)
+  const countySeats=w.seats.filter(s=>s.grade===0&&!s.party)
   const next=countySeats.map(s=>w.people[s.person!])
   for(const p of w.people){
     if(w.seats[p.seat!].place<places.length)continue
@@ -106,13 +106,14 @@ export function initialize(seed:number,at:number):OfficeWorld{
 }
 export function addPlayer(w:OfficeWorld,t:number,entry:Entry){
   if(t!==w.t||w.player!==null||!places[entry.home]||t-entry.birth<18*24)throw Error('入職時間或地點無法安排')
-  const rows=index(w).byPlace[entry.home].filter(s=>s.grade===0)
+  const rows=index(w).byPlace[entry.home].filter(s=>s.grade===0&&!s.party)
   const base=rows.find(s=>entry.field===s.field)??rows[0]
   // 劇本預留的一名報到員額，只在此局加入玩家時啟用。此後交回一般補缺程序。
   const s:Seat={place:base.place,id:w.seats.length,grade:0,field:base.field,chief:false,title:base.title,person:null}
   w.seats.push(s)
   const p=enroll(w,t,s,false,entry)
   w.player=p.id
+  w.joinedCounts={hired:w.totals.hired,retired:w.totals.retired,crossed:w.totals.crossed}
   w.nextOffer=t+24
   return p
 }

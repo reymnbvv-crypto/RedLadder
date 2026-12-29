@@ -1,7 +1,8 @@
 import {useState} from 'react'
 import {Banknote,BookOpen,CalendarDays,ContactRound,Landmark,MessageSquare,Receipt,Search,Users,Wallet} from 'lucide-react'
-import {budgets,type Dossier,type Officer,type RecordLine} from '../../../packages/career/api.ts'
+import {budgets,type Intent,type Dossier,type Officer,type RecordLine} from '../../../packages/career/api.ts'
 import {amount,Contact,Facts,Modal,Options,Timeline,type Play} from './ui.tsx'
+import {Relations} from './Relations.tsx'
 import {Scores} from './Desk.tsx'
 
 export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossier;close:()=>void;error:string}){
@@ -11,12 +12,16 @@ export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossi
     </div>
     <p className="st-note">{p.relation}　{p.hint}</p>
     {!view.ended&&<>
-      <div className="st-actions">{(['請益','合作','推薦'] as const).map(intent=>
-        <button key={intent} className="st-quiet" disabled={busy||!p.canVisit||intent==='推薦'&&!p.canRecommend} onClick={async()=>{
-          if(await act({type:'visit',id:p.id,intent}))close()
-        }}>{intent}</button>)}
+      <div className="st-actions st-visits">{p.actions.map(o=>
+        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||!p.canVisit||!!o.disabled} onClick={async()=>{
+          if(await act({type:'visit',id:p.id,intent:o.id as Intent}))close()
+        }}>{o.title}</button>)}
       </div>
-      <p className="st-muted">接洽一次占用一個時段，本半月還有 {3-view.visits} 個時段。</p>
+      <p className="st-muted">每次接洽占一個時段和五點精力，還有 {3-view.visits} 個時段。</p>
+      {p.actions.find(o=>o.id==='推薦')?.disabled&&<p className="st-muted">推薦受限 · {p.actions.find(o=>o.id==='推薦')?.disabled}</p>}
+      <details className="st-notes"><summary>接洽條件與承諾</summary>
+        <Facts facts={p.actions.map(o=>({label:o.title,value:o.disabled??o.detail}))}/>
+      </details>
     </>}
     {error&&<p role="alert" className="st-alert">{error}</p>}
     <Facts facts={p.bio}/>
@@ -27,7 +32,9 @@ export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossi
   </Modal>
 }
 
-export function Team({view,busy,run,inspect}:Play){
+export function Team(props:Play){
+  const {view,busy,run,inspect}=props
+  const [graph,toggle]=useState(false)
   const [q,set]=useState('')
   const [results,put]=useState<Officer[]>()
   const [query,find]=useState('')
@@ -36,7 +43,11 @@ export function Team({view,busy,run,inspect}:Play){
   const contacts=new Map(view.team.map(p=>[p.id,p]))
   return <>
     <div className="st-heading"><h1>人事名冊</h1><p>查看同僚的履歷、共事經歷與眼下的打算。每次接洽占用一個時段。</p></div>
-    <div className="st-grid">
+    <div className="st-filters">
+      <button type="button" aria-pressed={!graph} onClick={()=>toggle(false)}>名冊</button>
+      <button type="button" aria-pressed={graph} onClick={()=>toggle(true)}>關係圖與消息</button>
+    </div>
+    {graph?<Relations {...props}/>:<div className="st-grid st-roster">
       <section className="st-sheet">
         <form className="st-search" role="search" onSubmit={async e=>{
           e.preventDefault()
@@ -70,7 +81,7 @@ export function Team({view,busy,run,inspect}:Play){
           {view.me.links.length?<Facts facts={view.me.links.slice(0,8)}/>:<p className="st-muted">尚無紀錄，從認識一位同事開始。</p>}
         </section>
       </div>
-    </div>
+    </div>}
   </>
 }
 
@@ -96,12 +107,16 @@ function Records({lines,inspect}:{lines:RecordLine[];inspect?:Play['inspect']}){
   </>
 }
 
-export function Family({view,busy,act}:Play){
+export function Family({view,busy,act,inspect}:Play){
   const f=view.family
+  const guests=view.team.filter(p=>p.id!==f.spouseId&&p.post!=='已退休')
+  const [chosen,invite]=useState<number>()
+  const guest=guests.find(o=>o.id===chosen)??guests[0]
   const net=f.income-f.expenses
   return <>
     <div className="st-heading">
       <h1>家庭帳</h1><p>{f.spouse}　·　{f.children}</p>
+      {f.spouseId!=null&&<button type="button" className="st-text" onClick={()=>inspect(f.spouseId!)} disabled={busy}>查看配偶履歷與職務</button>}
     </div>
     <div className="st-grid">
       <div className="st-sheet">
@@ -115,8 +130,17 @@ export function Family({view,busy,act}:Play){
           <h3>生活安排</h3>
           <div className="st-filters">{budgets.map(budget=><button key={budget} disabled={busy} aria-pressed={budget===f.budget}
             onClick={()=>{if(f.budget!==budget)void act({type:'budget',budget},'家計已改為'+budget+'。')}}>{budget}</button>)}</div>
-          <h3>本月額外支出</h3>
-          {f.options.length?<Options items={f.options} choose={id=>void act({type:'spend',id})} busy={busy}/>:
+          <h3>家事與額外支出</h3>
+          {guest&&f.options.some(o=>o.id==='gather')&&<div className="st-guests">
+            <label className="st-input"><span>聚餐邀請對象</span>
+              <select value={guest.id} aria-label="聚餐邀請對象" onChange={e=>invite(Number(e.target.value))}>
+                {guests.map(p=><option value={p.id} key={p.id}>{p.name} · {p.post}</option>)}
+              </select>
+            </label>
+          </div>}
+          {f.options.length?<Options items={f.options.map(o=>view.decision&&['separate','match','together','arrange','split'].includes(o.id)?
+            {...o,disabled:'先回辦公桌處理待辦，再展開協商。'}:o)}
+            choose={id=>void act(id==='gather'?{type:'spend',id,guest:guest?.id}:{type:'spend',id})} busy={busy}/>:
             <p className="st-muted">本月已安排一筆額外開支，請到下個月再決定。</p>}
         </>}
       </div>

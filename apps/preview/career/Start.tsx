@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
-import {backgrounds,defaults,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
 import {Back,Modal,Select,numbers,url,type Session} from './ui.tsx'
 
@@ -20,7 +20,7 @@ function Eras({selected,change}:{selected:Setup['year'];change:(year:Setup['year
 export function Start({data,busy,run}:Session){
   const [year,change]=useState<Setup['year']>(1979)
   const [guide,read]=useState(false)
-  const last=data.slots.find(s=>s.key===data.key)??data.slots.find(s=>s.mode==='自動')
+  const last=data.slots.find(s=>s.key===data.key&&s.version===data.version)??data.slots.find(s=>s.mode==='自動'&&s.version===data.version)
   return <main className="st-cover" aria-label="仕途">
     <div className="st-poster"><Print/></div>
     <div className="st-cover-content">
@@ -50,6 +50,8 @@ export function Start({data,busy,run}:Session){
         <h3>報到</h3><p>選擇入仕年代和第一個縣。出身帶來不同的家計與牽掛，晉升還要看職缺、年資和實績。想先試一次抉擇，可以從「調任試玩」進入。</p>
         <h3>辦公桌</h3><p>訂下長期方針，或自行安排三個時段。每回合半個月。推進至下一件事，遇到需要你表態的要緊事就會停下。</p>
         <h3>人事與家庭</h3><p>從人事頁查詢同僚，請益、合作或推薦人選。收到調任徵詢，先看看家庭帳。異地分居、舉家搬遷的代價各不相同，願意前往也不保證獲任。</p>
+        <h3>任期目標</h3><p>從辦公桌的任期目標提出計畫。經辦人可調研，主管能挑選承辦幹部，進入地方領導班子後還要爭取議事支持。調離後仍會收到舊案回查。</p>
+        <h3>去向與人脈</h3><p>在「調整方針」表達交流或黨務意願。人事名冊可以查消息來源、主動爭取推薦或公開表態。對手也會準備材料，考察時要留意補件期限。</p>
         <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。</p>
       </div>
     </Modal>}
@@ -59,13 +61,24 @@ export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>一紙調令</h1>
-      <p>先替你走到第一次人事徵詢。翻閱履歷、看看家庭的收支，再決定去留。</p></div>
+      <p>從第一次調任、人事考察或班子議事開始。每段都由同一套生涯規則推演，保留先前的履歷和決定。</p></div>
     <div className="st-samples">{origins.map(year=><button className="st-sheet" key={year} disabled={busy} aria-label={'從 '+year+' 年劇本試玩'}
       onClick={()=>void run({type:'sample',year},'desk')}>
       <span className={'st-crop st-crop-'+year}><b>{year}</b> 年入仕</span>
       <span>從 {year} 年劇本試玩 <ArrowRight/></span>
     </button>)}</div>
-    <p className="st-muted"><BookOpenCheck/> 兩個起點都會另開新局。可從存檔簿讀回「決定前」備份，比較不同選擇。</p>
+    <h2>深化版 · 關鍵抉擇</h2>
+    <div className="st-scenes">
+      {([
+        ['review','考察補件','比較兩份經歷，決定要查原卷還是請人核實。',1991],
+        ['policy','班子議事','在水利副職上安排防汛經費，試著爭取班子支持。',1979],
+        ['family','雙職家庭','配偶也有任期。考慮異地工作和兩地開銷。',1991]
+      ] as const).map(([scene,name,hint,year])=>
+        <button className="st-sheet" key={scene} type="button" aria-label={name+'試玩'} disabled={busy}
+          onClick={()=>void run({type:'sample',year,scene},'desk')}>
+          <span className="st-between"><b>{name}</b><ArrowRight/></span><small>{hint}</small></button>)}
+    </div>
+    <p className="st-muted"><BookOpenCheck/> {busy?'正在推演至抉擇前，請稍候。':'每一段都會另開新局。'}可從存檔簿讀回「決定前」備份，比較不同選擇。</p>
   </main>
 }
 const names={男:['沈明遠','周志和','李建平','陳文正','張國新','杜光明','秦志剛','祁向東'],女:['林瑞英','吳曉雯','江玉華','葉紅梅','宋秀敏','林惠蘭','方曉晴','陶志梅']}
@@ -79,6 +92,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
   const educationOptions=form.year===1979?schools.slice(0,3):schools
   const min=entryAge(form.education)
   const canMarry=form.age>=(form.year===1979?20:22)-(form.sex==='女'?2:0)
+  const difficulty=form.difficulty??'標準'
   const birth=form.year-form.age-(form.month>(index?7:1)?1:0)
   function randomize(){
     const education=pick(educationOptions)
@@ -121,15 +135,25 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <Select label="家庭出身" value={form.background} options={backgrounds} onChange={background=>edit({background})}/>
           <Select label="政治面貌" value={+form.party} options={[0,1]} format={v=>v?'中共黨員':'非黨員'} onChange={v=>edit({party:!!v})}/>
           <Select label="婚姻狀況" value={+(canMarry&&form.married)} disabled={!canMarry} options={[0,1]} format={v=>v?'已婚':'未婚'} onChange={v=>edit({married:!!v})}/>
+          {canMarry&&form.married&&<Select label="配偶職業" value={form.spouseType??'一般'} options={spouseTypes}
+            format={v=>v==='一般'?'一般職業':v==='幹部'?'在職幹部':v} onChange={spouseType=>edit({spouseType})}/>}
           <label className="st-input st-wide"><span>報到地點</span><span>
             <select aria-label="報到地點" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
               <option value="-1">隨機分配</option>
-              {data.places.map(p=><option key={p.id} value={p.id}>{[p.province,p.city,p.county].join(' · ')}</option>)}
+              {data.places.map(p=><option key={p.id} value={p.id}>{[p.province,form.year===1991?p.city1991??p.city:p.city,p.county].join(' · ')}</option>)}
             </select><ChevronDown/><button type="button" title="隨機選一縣" aria-label="隨機選一縣"
               onClick={()=>edit({place:pick(data.places)?.id??-1})}><Shuffle/></button>
           </span></label>
           <label className="st-input"><span>世界種子</span><input type="number" min="0" max="999999" step="1" required
             inputMode="numeric" value={seed} onChange={e=>text(e.target.value)}/></label>
+        </div>
+        <div className="st-difficulty">
+          <h3>生涯難度</h3>
+          <div className="st-filters">{difficulties.map(d=><button key={d} type="button" aria-pressed={d===difficulty}
+            onClick={()=>edit({difficulty:d})}>{d}</button>)}</div>
+          <p aria-live="polite" className="st-muted">{{寬鬆:'原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
+            標準:'主動核實消息，考察補件會用去一個工作時段，家庭安排由雙方協商。',
+            寫實:'對手更積極準備材料。打聽消息需要交情，跨單位核實更看重既有歷練。'}[difficulty]}</p>
         </div>
         <p className="st-muted"><CalendarDays/>{birth} 年 {form.month} 月生。{form.education}起始年齡至少 {min} 歲。{!canMarry&&'未達本劇本結婚年齡。' }相同種子可重現初始官場。</p>
         <button type="submit" className="st-primary" disabled={busy||!form.name.trim()||!data.places.length}>

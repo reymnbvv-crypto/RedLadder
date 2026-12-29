@@ -1,0 +1,18 @@
+[
+  {"id":"grain","from":1979,"to":1991,"field":"農業","metric":"safety","name":"穩住春荒口糧","goal":"缺糧戶能在收穫前領到口糧","risk":"多留儲備會減少可售糧"},
+  {"id":"township","from":1979,"to":1996,"field":"工業","metric":"work","name":"扶植集體工廠","goal":"試辦廠有長期訂單並按時發薪","risk":"一旦滯銷，集體須負擔設備款"},
+  {"id":"reading","from":1979,"to":1995,"field":"文教","metric":"service","name":"農村識字夜校","goal":"學員結業後能讀寫日用票據","risk":"農忙季的出席率可能偏低"},
+  {"id":"levee","from":1979,"to":2099,"field":"水利","metric":"safety","name":"防汛與水庫除險","goal":"汛期前完成重點險段覆驗","risk":"停水檢修可能影響灌溉和廠房用水"},
+  {"id":"market","from":1979,"to":2099,"field":"農業","metric":"work","name":"農產運銷","goal":"農戶收成能及時運抵外地市場","risk":"旺季貨車擠占客運路線"},
+  {"id":"clinic","from":1979,"to":2099,"field":"綜合","metric":"service","name":"基層巡迴醫療","goal":"偏遠村鎮按月有醫師出診","risk":"人手外派後，城鎮門診容易缺班"},
+  {"id":"audit","from":1979,"to":2099,"field":"財政","metric":"budget","name":"清理積欠公款","goal":"核清欠款，讓供應商如期收到款項","risk":"暫緩新工程會影響當地用工"},
+  {"id":"views","from":1979,"to":2099,"field":"綜合","metric":"support","name":"公開接訪與回覆","goal":"重複來信有具名承辦和回訪紀錄","risk":"揭露久拖未辦的舊案可能引起反彈"},
+  {"id":"cadres","from":1979,"to":2099,"field":"組織","metric":"service","name":"基層幹部輪訓","goal":"後備幹部完成異地實習並獨立接辦業務","risk":"選派骨幹會讓原崗位一度缺人"},
+  {"id":"road","from":1982,"to":2099,"field":"交通","metric":"service","name":"打通山區客運","goal":"偏遠居民能在當天往返集鎮","risk":"路線補貼會擠壓養護經費"},
+  {"id":"investment","from":1985,"to":2099,"field":"工業","metric":"work","name":"招商引資","goal":"簽約企業實際投產並留住本地工人","risk":"先蓋廠房再招商，可能留下空置用地"},
+  {"id":"jobs","from":1991,"to":2010,"field":"工業","metric":"support","name":"改制工廠職工安置","goal":"核對工齡並跟進轉崗半年後的去向","risk":"擴大安置範圍將增加工廠負擔"},
+  {"id":"school","from":1992,"to":2099,"field":"文教","metric":"service","name":"偏鄉師資調配","goal":"學年結束前補足村校師資","risk":"抽調骨幹可能增加原校班級人數"},
+  {"id":"water","from":1995,"to":2099,"field":"水利","metric":"safety","name":"跨界河川治理","goal":"上下游交界的枯水期水質達標","risk":"限產可能引來下游供貨商抗議"},
+  {"id":"care","from":2005,"to":2099,"field":"民政","metric":"support","name":"社區養老照護","goal":"失能長者能在居住地就近獲得日間照護","risk":"志工稀少時，值班責任會落在家屬身上"},
+  {"id":"debt","from":2008,"to":2099,"field":"財政","metric":"budget","name":"投資平台債務重整","goal":"壓低到期還本高峰並完成存量工程","risk":"延後開發會影響招商時程"}
+]

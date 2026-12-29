@@ -186,17 +186,23 @@ test('年度壓縮被中斷仍可恢復，完成後合併的快照和未壓縮�
     const {read}:typeof import('../../packages/career/storage/library.ts')=await import(path)
     let journal=(await read(key,true)).journal
     for(let i=0;i<12&&!journal.chapters.length;i++){
-      await repo.act(s,1)
+      await repo.act(s,1,true)
       journal=(await read(key,false)).journal
     }
+    const previous=(await repo.list()).find(f=>f.mode==='決定前')!
+    const prior=(await read(previous.key,false)).journal
+    const common=prior.checkpoint.id===journal.checkpoint.id
+    const preTick=(await repo.load(previous.key)).state.tick
+    const atMerge=s.state.tick
     await repo.act(s,1,true)
     const backup=(await repo.list()).find(f=>f.mode==='決定前')!
     const state=(await repo.load(key)).state
     const restored=(await repo.importFile(await repo.exportFile(key))).state
-    return {start,manual:(await repo.load(original.key)).state.tick,before:(await repo.load(backup.key)).state.tick,
+    return {start,common,preTick,atMerge,manual:(await repo.load(original.key)).state.tick,before:(await repo.load(backup.key)).state.tick,
       current:s.state.tick,saved:state.tick,exported:restored.tick,chapters:journal.chapters.length}
   },key)
-  expect(result).toMatchObject({start:24,manual:24,chapters:1})
+  expect(result).toMatchObject({start:24,manual:24,chapters:1,common:true})
+  expect(result.preTick+1).toBe(result.atMerge)
   expect(result.current).toBe(result.saved)
   expect(result.before+1).toBe(result.saved)
   expect(result.exported).toBe(result.saved)

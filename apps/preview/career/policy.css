@@ -1,0 +1,18 @@
+.st .st-policy-open{
+  display:inline-flex;align-items:center;gap:3px;color:var(--leaf);font-size:14px;min-height:32px;
+}
+.st-policy>p{margin:6px 0 0}
+.st-policy-desk{font-size:15px}
+.st-policy-desk .st-muted{margin:7px 0 15px}
+.st-policy-desk .st-primary{width:100%;justify-content:center}
+.st-policy-desk .st-input{min-width:0;max-width:100%}
+.st-policy-desk .st-input select{max-width:100%;text-overflow:ellipsis}
+.st-term-meter{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--leaf);margin-top:5px}
+.st-term-meter progress{height:10px;flex:1;width:0;accent-color:var(--leaf)}
+.st-term-file{border-bottom:1px solid var(--guide);padding-bottom:8px;margin-top:12px}
+.st-term-file>summary{color:var(--jade);padding:5px 0}
+.st-term-file>summary span{float:right;color:var(--rust);font-size:14px}
+.st-term-file p{margin:7px 0 0}
+.st-term-file .st-facts dd{text-align:left}
+.st-term-record{padding:12px 0;border-top:1px dashed var(--rule)}
+.st-term-record p{margin:2px 0}

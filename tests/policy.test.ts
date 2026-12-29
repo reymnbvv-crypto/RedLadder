@@ -1,0 +1,175 @@
+import {beforeAll,expect,test} from 'vitest'
+import {defaults} from '../packages/career/api.ts'
+import {resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
+import {me,newSociety,type Society} from '../packages/career/society.ts'
+import {policyView,policyEvidence,policyStep,proposePolicy} from '../packages/career/policy.ts'
+import {holder,index,type Seat} from '../packages/career/officials.ts'
+import dossiers from '../data/scenarios/portfolios.json' with {type:'json'}
+
+let world:Society
+beforeAll(()=>{world=newSociety(1979)},30000)
+// 隔離試點，以同一份前史選取實際在任者，測試各席位即時可行使的權限。
+function asOfficial(select:(s:Seat)=>boolean,place=0):Game{
+  const s=structuredClone(world),w=s.w
+  const post=index(w).byPlace[place].find(seat=>select(seat)&&holder(w,seat,false))
+  if(!post)throw Error('缺少試點席位')
+  w.player=post.person
+  return {...s,start:defaults,joined:0,agenda:[],projects:[],visits:[],energy:85,focus:'主持工作',schedule:[],
+    nextWork:1,promise:-1,care:0,partyReview:14,exam:-1,documents:0,appraisal:'',reputation:0,log:[],briefing:'',ended:false}
+}
+function decide(g:Game,id:string){
+  const option=g.agenda[0].options.find(opt=>opt.id===id&&!opt.disabled)
+  if(!option)throw Error('選項不可用 '+id)
+  resolve(g,option.id)
+  g.agenda.shift()
+}
+const chief=(seat:Seat)=>seat.chief&&!seat.party
+const secretary=(seat:Seat)=>seat.chief&&!!seat.party
+function assign(g:Game,fund=1){
+  const lead=policyView(g).leads.find(a=>a.field==='水利')!
+  proposePolicy(g,{type:'policy',lead:lead.id,topic:'levee',fund})
+}
+test('經辦人僅能選調研，交流期間不取得主官權限，省直只做部務協調',()=>{
+  const g=asOfficial(s=>s.grade===0&&s.field==='農業')
+  const v=policyView(g)
+  expect(v.members).toHaveLength(0)
+  expect(v.leads.map(p=>p.id)).toEqual([me(g).id])
+  expect(v.funds.map(f=>f.cost)).toEqual([0])
+  const action={type:'policy' as const,lead:me(g).id,topic:'grain',fund:0}
+  expect(()=>proposePolicy(g,{...action,topic:'investment'})).toThrow()
+  expect(()=>proposePolicy(g,{...action,fund:1})).toThrow()
+  proposePolicy(g,action)
+  decide(g,'mandate-vote-0')
+  expect(policyView(g).budget).toBe(v.budget)
+  expect(()=>proposePolicy(g,action)).toThrow('本任')
+  const exchange=asOfficial(chief)
+  me(exchange).assignment={kind:'掛職',place:2,seat:index(exchange.w).byPlace[2].find(chief)!.id,from:0,until:24}
+  expect(policyView(exchange).blocked).toContain('回任')
+  expect(()=>proposePolicy(exchange,action)).toThrow('回任')
+  const province=asOfficial(s=>s.grade===5,world.locals.length-1)
+  expect(policyView(province).role).toContain('部務協調')
+})
+test('當任班子議事，配偶迴避，書記可承諾成效，行政首長可預留經費',()=>{
+  const g=asOfficial(secretary)
+  const members=policyView(g).members
+  const spouse=members.find(a=>a.id!==me(g).id&&a.post.includes('部長'))!
+  g.w.spouse=spouse.id
+  const v=policyView(g)
+  expect(v.members).toHaveLength(members.length-1)
+  expect(v.leads.some(s=>s.id===spouse.id)).toBe(false)
+  expect(()=>proposePolicy(g,{type:'policy',topic:'levee',lead:spouse.id,fund:1})).toThrow()
+  assign(g)
+  expect(g.agenda[0].kind).toBe('班子議事')
+  expect(g.agenda[0].options.map(o=>o.id)).toContain('mandate-chair-0')
+  decide(g,'mandate-chair-0')
+  expect(g.mandates![0].votes.map(row=>row.id)).not.toContain(spouse.id)
+  const local=asOfficial(chief)
+  assign(local)
+  expect(local.agenda[0].options.map(o=>o.id)).not.toContain('mandate-chair-0')
+  expect(local.agenda[0].options.map(o=>o.id)).toContain('mandate-reserve-0')
+})
+test('表決有人保留仍可通過，跨年複驗並保留原任署名、預算及同版分支結果',()=>{
+  const g=asOfficial(chief)
+  const funds=g.locals[0].budget
+  assign(g)
+  const saved:Game=JSON.parse(JSON.stringify(g))
+  for(const branch of [g,saved]){
+    expect(branch.locals[0].budget).toBe(funds)
+    decide(branch,'mandate-share-0')
+    const m=branch.mandates![0]
+    expect(m.status).toBe('執行中')
+    expect(m.votes.filter(v=>v.support).length).toBeGreaterThan(m.votes.length/2)
+    expect(branch.locals[0].budget).toBe(funds-m.cost)
+    expect(policyEvidence(branch,m.seat)).toBe(0)
+    for(let at=1;at<=m.due;at++){
+      branch.w.t=at
+      policyStep(branch)
+      if(at===36)decide(branch,'mandate-field-0')
+    }
+    expect(m.status).toBe('達標')
+    expect(policyEvidence(branch,m.seat)).toBeGreaterThan(0)
+    expect(branch.w.people[m.lead].results?.at(-1)).toEqual([m.due,'水利',true,true])
+    expect(branch.network?.ties[m.lead]?.events[0]?.kind).toBe('提攜')
+    branch.w.t+=72
+    expect(policyEvidence(branch,m.seat)).toBe(0)
+  }
+  expect(g.mandates).toEqual(saved.mandates)
+})
+test('財力不足可使提案退回，退回不扣地方經費，半年後才能重提',()=>{
+  const g=asOfficial(chief)
+  const max=policyView(g).funds.at(-1)!.cost
+  g.locals[0].budget=max
+  for(const a of policyView(g).members)g.w.people[a.id].goal='安穩任滿'
+  assign(g,2)
+  decide(g,'mandate-vote-0')
+  expect(g.mandates![0].status).toBe('退回')
+  expect(g.locals[0].budget).toBe(max)
+  expect(policyView(g).blocked).toContain('重新提案')
+  g.w.t=12
+  expect(policyView(g).blocked).toBe('')
+})
+test('跨地交接時由接任者接續，原提案人無權督辦，結果計在原任地',()=>{
+  const g=asOfficial(chief)
+  assign(g)
+  decide(g,'mandate-share-0')
+  const m=g.mandates![0],w=g.w,p=me(g)
+  const next=index(w).byPlace[1].find(chief)!,replacement=w.people[next.person!]
+  const before=structuredClone(g.locals[1])
+  w.t=1
+  w.seats[m.seat].person=replacement.id
+  replacement.seat=m.seat
+  replacement.terms.at(-1)!.to=1
+  replacement.terms.push({seat:m.seat,from:1,reason:'平調'})
+  next.person=p.id
+  p.seat=next.id
+  p.terms.at(-1)!.to=1
+  p.terms.push({seat:next.id,from:1,reason:'平調'})
+  for(;w.t<=m.due;w.t++)policyStep(g)
+  expect(m.receiver).toBe(replacement.id)
+  expect(m.record.some(r=>r.value.includes(replacement.name))).toBe(true)
+  expect(m.owner).toBe(p.id)
+  expect(g.agenda).toHaveLength(0)
+  expect(g.locals[1]).toEqual(before)
+  expect(p.results?.at(-1)?.[0]).toBe(m.due)
+})
+test('同時回查兩地舊卷時，補救按唯一案號生效，不污染另一地',()=>{
+  const g=asOfficial(chief)
+  const p=me(g)
+  g.nextWork=300
+  g.w.t=36
+  for(const place of [0,1])g.projects.push({
+    serial:place+1,id:place,from:1,due:36,seat:p.seat!,place,owner:p.id,
+    supervisor:null,method:0,capacity:-100,lead:true
+  })
+  scheduleEvents(g)
+  const before=g.locals.map(q=>q.support)
+  decide(g,'field')
+  expect(g.locals[0].support).toBe(before[0]+4)
+  expect(g.locals[1].support).toBe(before[1])
+  decide(g,'correct')
+  expect(g.projects.map(s=>s.amendment?.action)).toEqual(['field','correct'])
+})
+test('後期連續二十份卷宗不重複，時限與安全壓力會改變適合的方案',()=>{
+  const g=asOfficial(chief)
+  g.w.t=(2012-1979)*24
+  const branches=[g,structuredClone(g)]
+  const scores:Record<string,number[]>={}
+  for(let i=0;i<20;i++){
+    const results=branches.map((branch,k)=>{
+      branch.energy=60
+      me(branch).merit=me(branch).skill=branch.locals[0].safety=60
+      branch.locals[0].budget=50
+      scheduleEvents(branch)
+      decide(branch,branch.agenda[0].options[k].id)
+      const signed=branch.projects.at(-1)!
+      signed.result='達標'
+      branch.w.t=branch.nextWork
+      return signed
+    })
+    expect(results[0].id).toBe(results[1].id)
+    scores[String(dossiers[results[0].id][9])]=results.map(a=>a.capacity)
+  }
+  expect(new Set(g.projects.map(row=>row.id)).size).toBe(20)
+  expect(scores.時限[0]).toBeLessThan(scores.時限[1])
+  expect(scores.安全[0]).toBeGreaterThan(scores.安全[1])
+},30000)

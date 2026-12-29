@@ -1,3 +1,4 @@
+import {backing,partners,jointWork,type Network} from './network.ts'
 import {
   createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
@@ -9,7 +10,7 @@ export type Civic={budget:number;work:number;service:number;safety:number;suppor
 export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string}
 export type Society={
   w:OfficeWorld;families:Household[];locals:Civic[];circle:Contact[]
-  detail:number[];contacts:number[]
+  detail:number[];contacts:number[];network?:Network
 }
 export const atWork=(w:OfficeWorld,p:Person)=>dutySeat(w,p)?.place??p.home
 export const me=(s:Society)=>s.w.people[s.w.player!]
@@ -52,8 +53,8 @@ export function updateCircle(s:Society){
   s.detail=[...new Set([player.id,...nearby,...recent.map(c=>c.id),...extended,...regional])]
     .filter(id=>w.people[id].seat!==null).slice(0,90)
 }
-export function newSociety(seed:number):Society{
-  const w=createOffices(seed)
+export function newSociety(seed:number,protectedCities?:readonly string[]):Society{
+  const w=createOffices(seed,protectedCities)
   const locals=regions.map(({id})=>{
     const value=(c:number)=>42+roll(seed,id,0,c,22)
     return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105)}
@@ -63,6 +64,7 @@ export function newSociety(seed:number):Society{
 }
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
+    support:(id,seat)=>backing(s,id,seat),
     family:id=>s.families[id]?pressure(s.families[id]):0,
     newcomer:p=>{s.families[p.id]=household(p,atWork(s.w,p),s.w.t,s.w.seed)},
     event
@@ -73,21 +75,27 @@ function localWork(s:Society,t:number){
   const {w}=s
   for(const [i,seats] of index(w).byPlace.entries()){
     const rng=(channel:number)=>roll(w.seed,i,t,channel,seats.length)
-    const first=seats[rng(26)].person, second=seats[rng(27)].person
-    if(first===null||second===null||first===second||first===w.player||second===w.player)continue
+    const first=seats[rng(26)].person
+    if(first===null||first===w.player)continue
+    const second=partners(s,first,i,seats[rng(27)].person)
+    if(second===null||first===second||second===w.player)continue
     const a=w.people[first],b=w.people[second]
     if(a.assignment||b.assignment)continue
     a.links.push([t,'共事',second]);b.links.push([t,'共事',first])
     const q=s.locals[i], worked=a.skill+b.skill>105+roll(w.seed,i,t,22,42)
+    jointWork(s,a,b,worked)
     const metric=(['work','service','safety','support'] as const)[rng(23)%4]
     q[metric]=limit(q[metric]+(worked?1:-1))
     q.budget=limit(q.budget+(q.work>60?1:q.work<40?-1:0))
   }
 }
-export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{}){
+export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},player?:{evidence:Hooks['evidence'];sync:()=>void}){
   const w=s.w
   if(t!==w.t+1||w.offer)throw Error('本期仍有未完成的人事程序')
-  staffStep(w,t,hooks(s,event))
+  const h=hooks(s,event)
+  if(player)h.evidence=player.evidence
+  staffStep(w,t,h)
+  player?.sync()
   if(t%6===0)localWork(s,t)
   if(t%2===1){
     const full=new Set(s.detail)

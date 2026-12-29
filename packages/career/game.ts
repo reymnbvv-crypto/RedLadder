@@ -1,9 +1,12 @@
 import {z} from 'zod'
-import {backgrounds,budgets,entryAge,focuses,majors,schools,type Action,type Decision,type Setup} from './api.ts'
-import {addPlayer,answerOffer,boss,canRecommend,gradeName,placeName,places,title,type Hooks} from './officials.ts'
+import {backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
+import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,note,enqueue,resolve,scheduleEvents} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
-import {estimate,household,money,rates,spend} from './family.ts'
+import {estimate,household,money,spend} from './family.ts'
+import {initHousehold,familyTick,familyResolve,familySpend,transferOptions,offerFacts,reservedCare,syncHousehold} from './household.ts'
+import {contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
+import {proposePolicy,policyEvidence} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
@@ -12,15 +15,18 @@ const setupSchema=z.strictObject({
   name:z.string().trim().min(1).max(12).regex(/^[^\u0000-\u001f<>]+$/),sex:z.enum(['男','女']),
   age:z.int().min(19).max(29),month:z.int().min(1).max(12),
   background:z.enum(backgrounds),education:z.enum(schools),major:z.enum(majors),
-  place:z.int().min(-1).max(places.length-1),party:z.boolean(),married:z.boolean()
+  place:z.int().min(-1).max(places.length-1),party:z.boolean(),married:z.boolean(),
+  difficulty:z.enum(difficulties).default('標準'),spouseType:z.enum(spouseTypes).default('一般')
 })
 const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
   z.strictObject({type:z.literal('choose'),id}),
   z.strictObject({type:z.literal('budget'),budget:z.enum(budgets)}),
   z.strictObject({type:z.literal('plan'),focus:z.enum(focuses),schedule:z.array(z.enum(focuses)).refine(a=>!a.length||a.length===3)}),
-  z.strictObject({type:z.literal('visit'),id:z.int().nonnegative(),intent:z.enum(['請益','推薦','合作'])}),
-  z.strictObject({type:z.literal('spend'),id})
+  z.strictObject({type:z.literal('visit'),id:z.int().nonnegative(),intent:z.enum(intents)}),
+  z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
+  z.strictObject({type:z.literal('policy'),topic:z.string().min(1).max(32),lead:z.int().nonnegative(),fund:z.int().min(0).max(2)}),
+  z.strictObject({type:z.literal('preference'),value:z.enum(preferences)})
 ])
 export function parseSetup(raw:unknown):Setup{
   const parsed=setupSchema.safeParse(raw)
@@ -36,10 +42,10 @@ export function parseAction(raw:unknown):Action{
   if(!parsed.success)throw Error('無效的生涯操作。')
   return parsed.data
 }
-export function start(raw:Setup):Game{
+export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   const setup=parseSetup(raw)
   const {seed}=setup
-  const s=newSociety(seed)
+  const s=newSociety(seed,protectedCities)
   const joined=setup.year===1979?0:300
   for(let t=1;t<=joined;t++)societyStep(s,t)
   const place=setup.place===-1?roll(seed,0,joined,41,places.length):setup.place
@@ -49,12 +55,15 @@ export function start(raw:Setup):Game{
   const trust=54+(bg==='高幹子弟'?8:bg==='基層幹部'?5:0)
   const field=({財經:'財政',中文:'文教',法律:'綜合',工業:'工業',農業:'農業'} as const)[setup.major]
   const p=addPlayer(s.w,joined,{...setup,birth,home:place,field,skill,trust})
+  s.w.difficulty=setup.difficulty
+  s.w.preference='服從安排'
   p.early=''
   const f=household(p,place,joined,seed,setup)
   s.families[p.id]=f
   const g:Game={...s,start:{...setup,place},joined,agenda:[],projects:[],visits:[],energy:85,
     focus:'實地調研',schedule:[],nextWork:joined+1,promise:-1,care:0,partyReview:joined+14,exam:-1,documents:0,
     appraisal:'尚待首次考核',reputation:0,log:[],briefing:'',ended:false}
+  initHousehold(g)
   updateCircle(g)
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
   const lead=boss(s.w,p.id)
@@ -62,30 +71,29 @@ export function start(raw:Setup):Game{
     (lead?'向'+lead.name+'報到。':'等候分工。')+'先接手一份材料，滿年考核留用。',lead?.id)
   return g
 }
-function notify(g:Game):Hooks['event']{
+function notify(g:Game,last=town(g)):Hooks['event']{
   return e=>{
     const player=me(g)
     const mine=e.people.includes(player.id)
     const primary=e.people[0]===player.id
     const id=e.people.find(i=>i!==player.id)
-    if(mine||e.kind==='改組'||(id!==undefined&&g.contacts.includes(id)&&['推薦','任免','退休'].includes(e.kind))){
+    if(mine||e.people[0]===g.w.spouse&&g.w.spouse!==undefined||e.kind==='改組'||(id!==undefined&&g.contacts.includes(id)&&['推薦','任免','退休'].includes(e.kind))){
       note(g,e.kind,e.text,id)
     }
+    if(primary&&id!==undefined&&e.kind==='推薦')recordTie(g,id,'引薦',e.text)
     if(!primary)return
     if(e.kind==='落選'){
-      if(id!==undefined)meet(g,id,'同一職缺的競爭者')
+      if(id!==undefined){
+        meet(g,id,'同一職缺的競爭者')
+        recordTie(g,id,'競逐',e.text)
+      }
       enqueue(g,'人事','本次考察結果',e.text,[{id:'ack',title:'留任，記下考察意見',detail:'保留原職和已累積的資歷。'}])
     }
     if(['回任','任免','交流'].includes(e.kind)){
-      const t=g.w.t,place=town(g),h=home(g)
+      const t=g.w.t,place=town(g)
       const options:Decision['options']=[{id:'ack',title:'辦理交接',detail:'確認分工、生效日期及原職去向。'}]
       const facts=[{label:'現職',value:personPost(g.w,player)},{label:'職務層次',value:gradeName(player.grade,t)}]
-      if(h.spouse&&h.home!==place){
-        const m=estimate(player,h,t,place)
-        facts.push({label:'分居每月結餘',value:money(m.delta)},{label:'家庭可動用',value:money(h.cash)})
-        options.splice(0,1,{id:'apart',title:'先獨自赴任',detail:'配偶保留原工作。兩地居住成本每月增加 '+money(m.housing)+'。'},
-          {id:'move',title:'全家隨遷',detail:'搬遷需 '+money(2*rates(t)[2])+'，配偶約三個月沒有收入。',disabled:h.spouse.mobile?undefined:'配偶希望留在原單位，暫不同意搬家。'})
-      }
+      transferOptions(g,last,options,facts)
       enqueue(g,e.kind,'任職通知 · '+placeName(place,t),e.text,options,facts)
     }
   }
@@ -93,8 +101,20 @@ function notify(g:Game):Hooks['event']{
 export function pending(g:Game):Decision|null{
   if(g.ended)return null
   const o=g.w.offer
-  if(!o)return g.agenda[0]??null
-  const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g),diff=f.home!==s.place
+  if(!o){
+    const options=reviewOptions(g.w)
+    if(options.length){
+      const entry=g.w.pending.map(i=>g.w.seats[i]).find(s=>s.opening?.contest?.answer==='accept'&&!s.opening.contest.review)
+      if(!entry)throw Error('未找到待核的職缺。')
+      const c=entry.opening!.contest!
+      return {kind:'考察核實',title:'考察補件 · '+title(entry,g.w.t),body:'本次重視「'+c.priority+'」。可請人查證一項既有紀錄。其他人也有機會主動補件。',
+        facts:[{label:'擬任地',value:placeName(entry.place,g.w.t)},{label:'比較日期',value:date(c.decision)},
+          {label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
+        options:options.map(v=>v.id!=='review-pass'&&g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:v)}
+    }
+    return g.agenda[0]??null
+  }
+  const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g)
   const tour=o.kind==='掛職'||o.kind==='借調'
   const grade=tour?p.grade:s.grade
   const stay=estimate(p,f,t,town(g)),go=estimate(p,f,t,s.place,'current',grade)
@@ -102,15 +122,14 @@ export function pending(g:Game):Decision|null{
     {label:'現職月餘',value:money(stay.delta)},
     {label:'赴任月餘',value:money(go.delta)},
     {label:'預定交接',value:date(o.start)}]
-  if(f.spouse&&diff){
-    facts.push({label:'隨遷首月',value:f.spouse.mobile?money(estimate(p,f,t,s.place,'move',grade).delta-rates(t)[2]*2):'配偶希望留任'})
-    if(go.delta<0)facts.push({label:'存款可支應',value:Math.floor(f.cash/-go.delta)+' 個月'})
-  }
+  offerFacts(g,s.place,grade,facts)
   return {
     kind:'組織徵詢',title:o.kind+' · '+placeName(s.place,t),body:(tour?s.field+'工作組':title(s,t)+'（'+gradeName(s.grade,t)+'）')+'。'+o.reason,
     facts,options:[
       {id:'accept',title:'接受徵詢',detail:tour?'保留原職，按期回任。':'參與考察，正式到任後才會取得新職權。'},
-      {id:'defer',title:'申請暫緩',detail:'說明家庭安排，本次退出，半年內暫緩徵詢。'},
+      {id:'defer',title:'申請暫緩',detail:'本次退出，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')+'長期不便調動，可在「調整方針」選擇留在本地。'},
+      {id:'local',title:'兩年內只考慮本地',detail:'退出本次徵詢，保留任職地內的升遷與調整。'},
+      {id:'province',title:'兩年內暫不跨省',detail:'退出本次徵詢，仍接受同省不同地區的安排。'},
       {id:'refuse',title:'婉拒調動',detail:'留下完成手頭工作，短期內減少機會，組織評價下降。'}
     ]
   }
@@ -131,9 +150,14 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
   const reason=visiting(g,a.id)
   if(reason)throw Error(reason)
   const w=g.w,p=me(g),other=w.people[a.id],t=w.t
-  if(a.intent==='推薦'&&!canRecommend(w,a.id,t))throw Error('目前沒有推薦此人的資格')
+  const intent=contactActions(g,a.id).find(item=>item.id===a.intent)
+  if(!intent||intent.disabled)throw Error(intent?.disabled??'無此接洽方式。')
   g.visits.push(a.id)
   g.energy-=5
+  if(a.intent!=='請益'&&a.intent!=='合作'&&a.intent!=='推薦'){
+    note(g,'人際',outreach(g,other,a.intent),a.id)
+    return
+  }
   const guidance=other.goal==='培養後進'&&a.intent==='請益'?18:
     other.goal==='專業深耕'&&a.intent==='合作'&&other.field===w.seats[p.assignment?.seat??p.seat!].field?12:0
   const success=p.field===other.field||roll(w.seed,a.id,Math.floor(t/6),74,100)<other.trust+guidance
@@ -145,20 +169,45 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
   if(refer)other.recommend={by:p.id,at:t}
   else if(train&&success)p.skill=limit(p.skill+1)
   else if(!train)p.trust=limit(p.trust+(success?1:-1))
-  if(!refer&&success&&relation&&relation.respect>=65&&other.grade>p.grade&&other.goal==='培養後進'){
+  if(other.id!==w.spouse&&!other.assignment&&!refer&&success&&relation&&relation.respect>=65&&other.grade>p.grade&&other.goal==='培養後進'){
     p.recommend={by:other.id,at:t}
     note(g,'推薦',other.name+'願意為你具名推薦，下次考察仍須達到任職資格。',other.id)
   }
+  recordTie(g,a.id,refer?'提攜':success?(train?'請益':'合作'):'分歧',reply)
   meet(g,a.id,a.intent,refer?8:success?6:-2)
   p.links.push([t,refer?'推薦':train?'受教':'共事',other.id])
   other.links.push([t,refer?'獲薦':train?'指導':'共事',p.id])
   note(g,'人際',a.intent+' · '+other.name+'，'+reply,other.id)
 }
+// 試點每地、每級每年一個在職進修名額。只比較仍缺課且可完成的同級人員。
+function courseOffer(g:Game){
+  const w=g.w,p=me(g),t=w.t
+  if(g.course||p.grade<2||p.grade>=6||(p.discipline??0)>t||p.assignment||w.offer||p.seat===null||t-p.inGrade<24)return
+  const target=trainingNeed(p,t,p.grade+1),left=6*(target-p.training)-(g.study??0)
+  const key=p.grade+'-'+target
+  if(left<=0||p.retire<=t+Math.ceil(left/2)||g.offeredCourse===key)return
+  const rating=(q:typeof p)=>q.trust+q.merit+Math.min(12,Math.floor((t-q.inGrade)/12))
+  for(const seat of index(w).byPlace[town(g)]){
+    if(seat.person===null||seat.person===p.id||seat.grade!==p.grade)continue
+    const other=w.people[seat.person]
+    const missing=trainingNeed(other,t,p.grade+1)-other.training
+    if(other.assignment||t-other.inGrade<24||missing<=0||other.retire<=t+missing*3||(other.discipline??0)>t)continue
+    if(rating(other)>rating(p)||rating(other)===rating(p)&&other.id<p.id)return
+  }
+  g.offeredCourse=key
+  enqueue(g,'培訓','年度在職進修選派','本地同級有一個進修名額，按本年實績、評價和任職時間比較。接下後每半月優先用兩個空閒時段上課，原工作、家庭與承諾仍要照辦。',[
+    {id:'course-attend',title:'參加在職進修',detail:'最快 '+ym(t+Math.ceil(left/2))+' 完成。接洽或照護占用時段會推遲結業，期限內只按實際出席認列。'},
+    {id:'course-decline',title:'保留目前的工作安排',detail:'放棄本次名額。同一級別及要求不重問，仍可自行排課。'}
+  ],[{label:'下一級要求',value:target+' 個月（試點）'},{label:'尚缺',value:left+' 個培訓時段'},{label:'課程截止',value:ym(t+left)}])
+}
 function routine(g:Game,t:number){
   const p=me(g),f=home(g),q=g.locals[town(g)]
   const plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
-  for(const [i,task] of plan.entries()){
+  let lessons=0
+  for(const [i,rawTask] of plan.entries()){
     if(i<g.visits.length)continue
+    const due=g.course&&p.training<g.course.target&&lessons<2
+    const task=i===g.visits.length&&reservedCare(g,t)?'照顧家庭':due?'進修培訓':rawTask
     const lucky=(c:number,n:number)=>roll(g.w.seed,p.id,t,80+i*10+c,n)===0
     if(task==='照顧家庭'){
       g.care++;g.energy=limit(g.energy+3)
@@ -167,17 +216,23 @@ function routine(g:Game,t:number){
       g.energy+=3
       if(lucky(2,6))p.merit=limit(p.merit-1)
     }else if(task==='主持工作'){
+      workFor(g)
       if(lucky(3,3))g.energy--
-      if(lucky(1,7)){q.work=limit(q.work+1);p.merit=limit(p.merit+1)}
+      if(lucky(1,p.merit<75?10:36)){q.work=limit(q.work+1);p.merit=limit(p.merit+1)}
     }else if(task==='經營人脈'){
-      if(lucky(7,7))p.trust=limit(p.trust+1)
+      if(lucky(7,p.trust<75?10:42))p.trust=limit(p.trust+1)
       if(lucky(6,4))g.energy--
     }else if(task==='進修培訓'){
-      if(i===g.visits.length&&t%2)p.training++
-      if(lucky(4,10))p.skill=limit(p.skill+1)
+      lessons++
+      // 三個時段折合半個月。未占用的格子都能累積，零頭隨同版進度保存。
+      if(p.training<36){
+        g.study=(g.study??0)+1
+        if(g.study>=6){p.training++;g.study-=6}
+      }
+      if(lucky(4,p.skill<80?14:88))p.skill=limit(p.skill+1)
     }else{
-      if(lucky(1,12)){q.service=limit(q.service+1);p.merit=limit(p.merit+1)}
-      if(lucky(2,32))p.skill=limit(p.skill+1)
+      if(lucky(1,p.merit<75?16:70)){q.service=limit(q.service+1);p.merit=limit(p.merit+1)}
+      if(lucky(2,p.skill<80?40:168))p.skill=limit(p.skill+1)
     }
   }
   if(t%2===1)g.energy=limit(g.energy+(f.harmony>=55?2:1)-(f.pressure>1?2:0))
@@ -188,13 +243,21 @@ function tick(g:Game){
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
   g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
   routine(g,t)
-  societyStep(g,t,notify(g))
+  societyStep(g,t,notify(g,last),{
+    evidence:(id,seat)=>id===p.id?policyEvidence(g,seat):0,sync:()=>syncHousehold(g)
+  })
   if(p.seat===null){
     g.ended=true;g.agenda=[]
     note(g,'退休','到齡交接，任職 '+span(t-g.joined)+'。歷任 '+p.terms.length+' 職，'+p.tours.length+' 次交流，留下 '+g.projects.length+' 份工作卷宗。'+
       '退休時為'+gradeName(p.grade,t)+'，家庭存款 '+money(f.cash)+'。')
     return
   }
+  if(g.course&&(p.training>=g.course.target||t>=g.course.due)){
+    note(g,'培訓',p.training>=g.course.target?'進修結業，培訓已達本次選派目標。任用仍須另行考察。':'課程到期，已修時段保留，剩餘部分可自行排課。')
+    delete g.course
+  }
+  closePledges(g,(text,id)=>note(g,'履約',text,id))
+  familyTick(g,last)
   for(const [,text] of f.changes.slice(news))note(g,'家事',text)
   const current=boss(w,p.id)
   if(t%6===0||prev!==p.seat||old!==current?.id||last!==town(g))updateCircle(g)
@@ -207,9 +270,12 @@ function tick(g:Game){
     const reason=p.merit>=75?'完成重點任務，可承擔更多分工':p.skill>=68?'業務紮實，仍需獨當一面的成果':'需累積現場經驗與跨部門合作'
     g.appraisal=lead+'評語 · '+(lastFile?appraisalCase(lastFile):'報到後安排'+g.focus+'。')+reason+'。'
     if(current&&current.goal==='培養後進')g.appraisal+='可多向我請益，爭取下一輪後備培訓。'
-    p.trust=limit(p.trust*.89+(p.merit>=75?10:7)+(current&&g.circle.some(c=>c.id===current.id&&c.respect>=62)?2:0))
-    p.merit=limit(p.merit*.91+4)
+    p.trust=limit(p.trust*.85+(p.merit>=75?11:9)+(current&&g.circle.some(c=>c.id===current.id&&c.respect>=62)?2:0))
+    p.merit=limit(p.merit*.83+9)
+    const gap=p.grade<6?trainingNeed(p,t,p.grade+1)-p.training:0
+    if(gap>0)g.appraisal+='下一級培訓尚缺 '+(gap*6-(g.study??0))+' 個時段，可在調整方針中自行排課。'
     note(g,'年評',g.appraisal,current?.id)
+    courseOffer(g)
   }
   if(t%6===5&&t%24!==23){
     const m=estimate(p,f,t,town(g))
@@ -233,21 +299,46 @@ export function step(g:Game,a:Action){
       const choice=pending(g)?.options.find(option=>option.id===a.id)
       if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
       if(w.offer){
-        if(a.id!=='accept'&&a.id!=='defer'&&a.id!=='refuse')throw Error('須答覆組織徵詢。')
+        if(a.id!=='accept'&&a.id!=='defer'&&a.id!=='refuse'&&a.id!=='province'&&a.id!=='local')throw Error('須答覆組織徵詢。')
         answerOffer(w,t,a.id,hooks(g,notify(g)))
+      }else if(a.id.startsWith('review-')){
+        submitReview(w,a.id)
+        if(a.id!=='review-pass')g.visits.push(-1)
+        note(g,'考察',choice.title+'。材料已送組織核實，下一期比較。')
       }else{
-        resolve(g,a.id);g.agenda.shift()
+        if(a.id==='course-attend'){
+          const p=me(g),target=trainingNeed(p,t,p.grade+1)
+          const left=6*(target-p.training)-(g.study??0)
+          g.course={target,due:t+left}
+          note(g,'培訓','參加在職進修，每半月優先安排兩個空閒時段，至 '+ym(t+left)+' 截止。')
+        }else if(a.id==='course-decline')note(g,'培訓','放棄選派名額，維持原工作安排。')
+        else if(!familyResolve(g,a.id))resolve(g,a.id)
+        g.agenda.shift()
       }
       return
     }
+    case 'preference':
+      if(a.value!=='爭取交流')delete w.follow
+      w.preference=a.value
+      note(g,'去向','已向組織表達「'+a.value+'」的意願。已開始的考察和暫緩約定仍有效。')
+      return
+    case 'policy':proposePolicy(g,a);return
     case 'budget':
       home(g).budget=a.budget;g.briefing='日常開銷改為'+a.budget+'，下次月結生效。';return
     case 'visit':visit(g,a);return
     case 'spend':{
-      const f=home(g),text=spend(f,t,a.id,town(g))
+      if(reviewOptions(w).length&&['separate','match','together','arrange','split'].includes(a.id))throw Error('請先完成考察補件。')
+      if(familySpend(g,a.id))return
+      const guest=a.id==='gather'?w.people[a.guest??g.contacts.find(i=>i!==w.spouse&&w.people[i].seat!==null)??-1]:undefined
+      if(a.id==='gather'&&(!guest||guest.seat===null||guest.id===w.spouse||!g.contacts.includes(guest.id)))throw Error('請從工作圈選一名在任的同事。')
+      const f=home(g),text=spend(f,t,a.id,town(g),guest?.name)
       if(a.id==='gather'){
         g.reputation++
-        me(g).trust=limit(me(g).trust+(g.reputation>2?-2:1))
+        const reply=guest!.goal==='專業深耕'?'席間談及業務分工。':'席間交換了近況。'
+        recordTie(g,guest!.id,'宴請','自費聚餐 · '+reply)
+        meet(g,guest!.id,'自費聚餐',1)
+        note(g,'人際',guest!.name+'出席聚餐，'+reply,guest!.id)
+        if(g.reputation>2)me(g).trust=limit(me(g).trust-2)
       }
       note(g,'家計',text+'，可用存款剩 '+money(f.cash)+'。'+(a.id==='gather'?'宴客排場受到議論，保留自費紀錄。':''))
       return

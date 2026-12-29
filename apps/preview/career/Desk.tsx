@@ -1,24 +1,33 @@
 import {useState} from 'react'
 import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
-import {focuses,type View} from '../../../packages/career/api.ts'
+import {Policy} from './Policy.tsx'
+import {focuses,preferences,type View} from '../../../packages/career/api.ts'
 import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
 
 const hints=['走訪現場，了解地方需求。','親自督辦，爭取實績也消耗精力。','補足專業，為下一次考察做準備。','與班子同事往來，爭取合作。','把時間留給家人，也讓自己喘口氣。']
 function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;close:()=>void}){
   const [focus,prefer]=useState(view.focus)
+  const [destination,setDestination]=useState(view.preference)
   const [schedule,edit]=useState(view.schedule)
   return <Modal title="安排工作" close={close}>
     <h3>長期方針</h3>
     <div className="st-filters">{focuses.map(f=><button key={f} aria-pressed={focus===f} onClick={()=>prefer(f)}>{f}</button>)}</div>
     <p className="st-muted">{hints[focuses.indexOf(focus)]}</p>
+    <h3>去向意願</h3>
+    <div className="st-filters">{preferences.map(value=><button key={value} aria-pressed={destination===value}
+      onClick={()=>setDestination(value)}>{value}</button>)}</div>
+    <p className="st-muted">{{服從安排:'依所在地和專業接受徵詢。',留在本地:'只考慮現職所在地的職缺。',
+      爭取交流:'願意赴外地交流和接任，仍須組織安排。',爭取黨務:'優先表達黨委工作意願，須滿足相應黨齡。',
+      主動爭取:'讓更多單位了解任職意願，仍按同一程序考察。'}[destination]} 已答應的暫緩期限仍有效。</p>
     <h3>半月日程</h3>
     <div className="st-filters"><button aria-pressed={!schedule.length} onClick={()=>edit([])}>沿用方針</button>
       <button aria-pressed={!!schedule.length} onClick={()=>edit(schedule.length?schedule:[focus,focus,focus])}>自行分配</button></div>
     <div className="st-jump">{schedule.map((value,i)=><Select key={i} label={'時段'+('一二三'[i])}
       value={value} options={focuses} onChange={v=>edit(schedule.map((f,k)=>k===i?v:f))}/>)}</div>
-    <p className="st-muted">每次接洽會從第一個時段起依序占用時間。本半月已用 {view.visits} 個時段。此日程會沿用至下次調整。</p>
+    <p className="st-muted">每次接洽會從第一個時段起依序占用時間。本半月已用 {view.visits} 個時段。每六格培訓累計一個月，上限 36 個月。</p>
     <button className="st-primary" type="button" disabled={busy} onClick={async()=>{
+      if(destination!==view.preference&&!await act({type:'preference',value:destination}))return
       close()
       await act({type:'plan',focus,schedule},'已更新工作安排。')
     }}>確認安排 <ArrowRight/></button>
@@ -111,8 +120,11 @@ export function Desk(props:Play){
           <div className="st-plan"><b>{view.focus}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
           {!ended&&<p className="st-muted">{view.schedule.length?view.schedule.join('／'):hints[focuses.indexOf(view.focus)]}</p>}
           <Scores view={view}/>
+          <p className="st-muted">{view.start.difficulty} · {view.preference}</p>
+          {view.relations.promises.length>0&&<Facts facts={view.relations.promises}/>}
           {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
         </section>
+        <Policy {...props}/>
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
           {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有直屬上司資料。</p>}

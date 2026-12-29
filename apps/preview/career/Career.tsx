@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Archive,BookOpen,Check,ChevronLeft,Download,FolderOpen,LoaderCircle,Save,X} from 'lucide-react'
-import type {Action,Dossier,Request,Result} from '../../../packages/career/api.ts'
+import {edition,type Action,type Dossier,type Request,type Result} from '../../../packages/career/api.ts'
 import {send} from '../careerClient.ts'
 import {base,tabs,url,type Page,type Play} from './ui.tsx'
 import {Register,Samples,Start} from './Start.tsx'
@@ -77,7 +77,7 @@ export function Career(){
       let next=await send(request)
       if(request.type==='list'&&inGame(screen())&&!next.view&&!next.error){
         const key=lastKey()
-        const saved=next.slots.find(s=>s.key===key&&s.mode==='自動')??next.slots.find(s=>s.mode==='自動')
+        const saved=next.slots.find(s=>s.key===key&&s.mode==='自動'&&s.version===next.version)??next.slots.find(s=>s.mode==='自動'&&s.version===next.version)
         if(saved)next=await send({type:'load',key:saved.key})
         else location.replace('#career')
       }
@@ -90,8 +90,10 @@ export function Career(){
       update(next)
       if(next.error)throw Error(next.error)
       if(request.type==='act'){
-        if(request.action.type==='advance'||request.action.type==='choose'){
+        if(request.action.type==='advance'||request.action.type==='choose'||request.action.type==='policy'){
           positions.current={};window.scrollTo(0,0)
+        }else if(request.action.type==='spend'&&next.view?.decision&&!view?.decision){
+          panel='desk'
         }else if(request.action.type==='visit'||request.action.type==='spend')tell(next.view?.briefing??'已記入本局。')
       }
       if(success)tell(success)
@@ -177,7 +179,7 @@ export function Career(){
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}
         </div></main>}
     </div>
-    <div className="st-colophon"><div className="st-shell"><span>《仕途》　1A · 1B　{__COMMIT__.slice(0,8)}　{offline?'離線就緒':'連線版'}</span>
+    <div className="st-colophon"><div className="st-shell"><span>《仕途》　{edition}　{__COMMIT__.slice(0,8)}　{offline?'離線就緒':'連線版'}</span>
       {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
         <span>劇情人物均為虛構　·　進度儲存在本機</span>}
     </div></div>

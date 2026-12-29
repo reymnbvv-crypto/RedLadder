@@ -12,6 +12,8 @@ export type Session<S,Setup,Action>={
 
 export type Rules<S,Setup,Action>={
   version:string;world?:unknown;deferSnapshots?:boolean;packSnapshot?:typeof compress
+  // Worker 可先回傳畫面，再於同一任務結束前製作快照，避免跨年快轉等待序列化。
+  afterReply?:(prepare:()=>void)=>void
   parseSetup:(raw:unknown)=>Setup
   parseAction:(raw:unknown)=>Action
   start:(setup:Setup)=>S
@@ -105,6 +107,24 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     return open(rules.parseSetup(structuredClone(setup)),[])
   }
 
+  // 試玩進度走正式指令與驗證，只在抵達指定決策後寫入一份快照。
+  async function scenario(raw:Setup,next:(s:Readonly<S>)=>Action|null,limit=300){
+    const setup=rules.parseSetup(structuredClone(raw))
+    const state=rules.start(structuredClone(setup))
+    const actions:Action[]=[]
+    while(actions.length<Math.min(limit,maxActions)){
+      const command=next(state)
+      if(command===null){
+        const {record}=await fresh(state,setup,actions)
+        return remember({state,setup,actions,slot:record.header.slot,dirty:false},record)
+      }
+      const action=rules.parseAction(command)
+      rules.step(state,structuredClone(action))
+      actions.push(action)
+    }
+    throw Error('試玩進度未抵達預定事件。')
+  }
+
   async function act(game:Game,command:Action,backup=false):Promise<void>{
     await exclusive(game,async ({header,journal})=>{
       if(game.dirty)throw Error('尚有未保存的決定。請先手動另存或匯出。')
@@ -123,12 +143,15 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
       const next={...journal,tail}
       const blocks:Block[]=[]
       const crossed=summary.year!==header.slot.year
+      let before=journal
       const prepared=preparing.get(game)
       if(prepared?.blocks){
         const [page,checkpoint]=prepared.blocks
         next.chapters=[...journal.chapters,page.ref]
         next.checkpoint=checkpoint.ref
         next.tail=tail.slice(prepared.length)
+        // 背景快照必定早於本次決定。兩份進度共用快照，僅相差最後一條指令。
+        before={...next,tail:journal.tail.slice(prepared.length)}
         blocks.push(page,checkpoint)
       }else if(crossed&&!rules.deferSnapshots||tail.length>=128){
         // 連續操作時也限制讀檔要重播的指令數。
@@ -141,11 +164,17 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
       const auto=await makeRecord({...header.slot,...summary,time:Date.now()},next)
       const writes=[auto]
       // 每局只輪替「決定前」一格。保留的手動檔與各分支不受影響。
-      if(backup)writes.push(await mark(header.slot,'決定前',journal))
+      if(backup)writes.push(await mark(header.slot,'決定前',before))
       await commit(writes,blocks,header,backup||blocks.length>0)
       remember(game,auto)
       if(blocks.length)preparing.delete(game)
-      if(rules.deferSnapshots&&crossed&&next.tail.length&&!preparing.has(game))prepare(game,next.tail)
+      if(rules.deferSnapshots&&crossed&&next.tail.length&&!preparing.has(game)){
+        if(!rules.afterReply)prepare(game,next.tail)
+        else rules.afterReply(()=>{
+          // 逾時或下一條命令已經開始時，只保留能以指令重播的進度。
+          if(saved.get(game)===auto&&!game.dirty&&!busy.has(game))prepare(game,next.tail)
+        })
+      }
     })
   }
 
@@ -215,5 +244,5 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     return open(setup,actions,true)
   }
 
-  return {create,load,act,manual,exportFile,importFile,list,rename,forget,usage}
+  return {create,scenario,load,act,manual,exportFile,importFile,list,rename,forget,usage}
 }

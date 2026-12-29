@@ -223,3 +223,40 @@
   .st-active .st-tabs a{font-size:12px}
   .st-filters button{font-size:13px;padding:7px 9px}
 }
+
+/* 以圖上同一組座標放置按鈕與連線，觸控及鍵盤都能逐一看原紀錄。 */
+.st-network{margin-top:16px}
+.st-chart{width:min(100%,462px);aspect-ratio:336/304;margin:10px auto;position:relative;
+  background:radial-gradient(ellipse closest-side,#e8debf66,transparent),repeating-radial-gradient(circle,#b4a58526 0 1px,transparent 1px 45px)}
+.st-chart>svg{position:absolute;width:100%;height:100%;inset:0}
+.st-chart line{stroke:#a99d7f;stroke-width:1}
+.st-chart line.on{stroke:var(--rust);stroke-width:2}
+.st-chart line.indirect{stroke:var(--leaf);stroke-dasharray:4 3}
+.st-chart button,.st-chart>b{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+  background:var(--ivory);border:1px solid var(--guide);border-radius:4px;padding:6px 3px;min-height:48px;width:29%;box-shadow:var(--shade);font-size:15px}
+.st-chart>b{left:50%;top:50%;background:var(--jade);color:var(--ivory);max-width:96px;line-height:1.4;overflow-wrap:anywhere}
+.st-chart>b small{color:#d5e2cd}
+.st-chart button[aria-pressed=true]{border-color:var(--rust);color:var(--rust);background:#fff1df}
+.st-chart small{font-size:12px}
+.st-chart+.st-muted,.st-network .st-input,.st-guests{margin:12px 0}
+.st-actions.st-visits{gap:7px}
+.st .st-visits button{padding:7px 12px}
+.st-network+.st-sheet{margin-top:16px}
+.st-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+.st-scenes button{text-align:left;font-size:18px;line-height:1.65}
+.st-scenes b{font-family:var(--serif);color:var(--jade)}
+.st-scenes small{display:block;font-size:14px;margin-top:8px}
+.st-scenes button:hover{outline:1px solid var(--sand)}
+.st-difficulty{border-block:1px solid var(--rule);padding:14px 0;margin:20px 0 14px}
+.st-difficulty .st-filters{margin:8px 0}
+.st-difficulty .st-muted{margin:0;min-height:2.8em}
+.st-notes summary{color:var(--leaf);margin:8px 0 0;font-size:14px}
+@media(max-width:640px){
+  .st-scenes{grid-template-columns:100%;gap:9px}
+  .st-chart small{font-size:11px}
+  .st-chart button{font-size:14px}
+  .st-network .st-sheet{min-width:0}
+}
+
+.st-roster{margin-top:16px}
+.st-guests select{width:100%;min-width:0;padding:8px;background:var(--field);border:1px solid var(--guide);border-radius:4px}
