@@ -1,0 +1,29 @@
+{
+  "county": {"id":"ah-fengyang","province":"安徽省","district":"滁縣地區","name":"鳳陽縣"},
+  "shared": {
+    "observations": ["1991-12-31"],
+    "bulletins": ["news-1991-07-06-469","news-1992-03-02-200","news-1992-03-31-2977"],
+    "careers": [
+      {"id":"xi-03","person":"xi","seat":"zd-d"},
+      {"id":"xi-04","person":"xi","seat":"zd-s"},
+      {"id":"xi-05","person":"xi","seat":"xm-d"},
+      {"id":"xi-06","person":"xi","seat":"xm-m"},
+      {"id":"xi-07","person":"xi","seat":"nd-s"},
+      {"id":"xi-08","person":"xi","seat":"fz-s"}
+    ]
+  },
+  "byOrigin": {
+    "spring": {
+      "observations": ["1980-12-31"],
+      "bulletins": ["news-1978-12-24-907","news-1981-06-14-1002"],
+      "careers": []
+    },
+    "south": {"observations":[],"bulletins":[],"careers":[]}
+  },
+  "gaps": [
+    "十一、十三屆名冊未收，中央選任未開放",
+    "鳳陽縣班子與地方改組日期待核",
+    "無全國歷年縣界，地方數值採劇本模擬",
+    "報載人名只證明相關報導，未據以授予職權"
+  ]
+}

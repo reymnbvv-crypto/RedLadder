@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs'
 import {z} from 'zod'
-import {historyAt,origins,type Bundle,type Era,type Release} from '../../packages/runtime/world.ts'
+import {historyAt,origins,type Bundle,type Era,type Origin,type Release} from '../../packages/runtime/world.ts'
 import type {Pack} from '../../packages/domain/schema.ts'
+import declarations from '../../data/scenarios/dependencies.json' with {type:'json'}
 import {digest} from './library.ts'
 
 const text=z.string().trim().min(1).max(100)
@@ -30,22 +31,46 @@ export function loadEra(raw:unknown=json('bulletins'),region:unknown=json('count
   return {county:county.parse(region),bulletins,cutoff}
 }
 
-// 僅依明示的試點依賴開放劇本。缺全屆名單不封鎖地方查帳，但中央選任不可用。
-export function coverage(pack:Pack,era:Era):Release['coverage']{
-  const blocked:string[]=[]
-  const has=(date:string)=>era.bulletins.some(n=>n.printed===date)
-  if(!has('1978-12-24')||!has('1981-06-14')||!era.county.observations.some(o=>o.when.startsWith('1980')))
-    blocked.push('spring')
-  if(!has('1991-07-06')||!has('1992-03-02')||!has('1992-03-31')||
-     !era.county.observations.some(o=>o.when.startsWith('1991'))||era.county.name!=='鳳陽縣'||
-     !['xi-03','xi-04','xi-05','xi-06','xi-07','xi-08'].every(id=>pack.careers.some(c=>c.id===id&&c.seat&&c.person==='xi'))){
-    if(!blocked.includes('spring'))blocked.push('spring')
-    blocked.push('south')
+const starts=Object.keys(origins) as Origin[]
+const id=z.string().regex(/^[a-zA-Z][\w-]{0,80}$/)
+const needs=z.strictObject({
+  observations:z.array(z.iso.date()),
+  bulletins:z.array(id),
+  careers:z.array(z.strictObject({id,person:id,seat:id}))
+})
+const dependencies=z.strictObject({
+  county:county.omit({observations:true}).extend({id}),
+  shared:needs,
+  byOrigin:z.record(z.enum(starts),needs),
+  gaps:z.array(text)
+})
+
+// 兩局都會走到共同後段，若缺早年的資料則只限制有宣告依賴的那一局。
+// 建包時核對劇本，不把依賴表或尚未列入史料的虛構席位寫入發行檔。
+export function coverage(pack:Pack,era:Era,raw:unknown=declarations):Release['coverage']{
+  const {county:required,shared,byOrigin,gaps}=dependencies.parse(raw)
+  const places=new Map(pack.places.map(p=>[p.id,p.name]))
+  const conflict=places.has(required.id)&&places.get(required.id)!==required.name
+  places.set(required.id,required.name)
+  const sameCounty=!conflict&&era.county.province===required.province&&
+    era.county.district===required.district&&era.county.name===required.name
+  const observed=new Set(era.county.observations.map(o=>o.when))
+  const printed=new Set(era.bulletins.map(n=>n.id))
+  const people=new Set(pack.people.map(p=>p.id))
+  const seats=new Set(pack.seats.map(s=>s.id))
+  const terms=new Map(pack.careers.map(c=>[c.id,c]))
+  function covered(part:z.infer<typeof needs>){
+    return part.observations.every(day=>observed.has(day))&&
+      part.bulletins.every(key=>printed.has(key))&&
+      part.careers.every(({id,person,seat})=>{
+        const term=terms.get(id)
+        return people.has(person)&&seats.has(seat)&&term?.person===person&&term.seat===seat
+      })
   }
-  const gaps=['十一、十三屆名冊未收，中央選任未開放','鳳陽縣班子與地方改組日期待核',
-    '無全國歷年縣界，地方數值採劇本模擬','報載人名只證明相關報導，未據以授予職權']
+  const common=sameCounty&&covered(shared)
+  const blocked=starts.filter(start=>!common||!covered(byOrigin[start]))
   return {people:pack.people.length,careers:pack.careers.length,entries:pack.entries.length,
-    seats:pack.seats.length,places:pack.places.length+1,press:era.bulletins.length,
+    seats:pack.seats.length,places:places.size,press:era.bulletins.length,
     policies:era.bulletins.filter(r=>r.kind==='制度').length,
     mentions:new Set(era.bulletins.flatMap(r=>r.names??[])).size,
     undated:pack.careers.filter(c=>c.start.length===4||c.end.length===4).length,gaps,blocked}

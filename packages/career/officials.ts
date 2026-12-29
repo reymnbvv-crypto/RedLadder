@@ -1,0 +1,347 @@
+import type {Answer,Contest,Hooks,OfficeWorld,Offer,Person,Seat,Term} from './officials/model.ts'
+import {boss,dutySeat,fields,gradeName,holder,index,local,placeName,province,provincial,regionalReforms,title,yearAt} from './officials/regions.ts'
+import {clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick} from './officials/appointments.ts'
+import {enroll,initialize,scheduleRetirement} from './officials/generation.ts'
+
+export type * from './officials/model.ts'
+export * from './officials/regions.ts'
+export {addPlayer} from './officials/generation.ts'
+export {canRecommend,eligibility,gradeForecast,matchPosts,retireTick} from './officials/appointments.ts'
+
+const noObserver:Hooks={newcomer:()=>{},event:()=>{},family:()=>0}
+const label=(s:Seat,t:number)=>placeName(s.place,t)+' '+title(s,t)
+const self=(w:OfficeWorld)=>w.player===null?undefined:w.people[w.player]
+
+/** 用同一批人的任免推進前史。更早的概括經歷不授予任何席位職權。 */
+export function createOffices(seed:number){
+  const w=initialize(seed,-5*24)
+  while(w.t<0)staffStep(w,w.t+1,noObserver)
+  return w
+}
+function leave(w:OfficeWorld,p:Person){
+  const s=w.seats[p.seat!],term=p.terms.at(-1)!
+  if(s.person!==p.id||s.opening||term.seat!==s.id||term.to!==undefined||term.from>=w.t)throw Error('交接前提無效 '+s.id)
+  term.to=w.t
+  s.person=p.seat=null
+  s.opening={previous:p.id,since:w.t,next:w.t+1,agent:null,expires:w.t+6}
+  w.pending.push(s.id)
+  return s
+}
+function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
+  const t=w.t
+  if(s.person!==null||!s.opening||c.start!==t||eligibility(w,p.id,s.id,t))throw Error('核准的交接條件已失效 '+s.id)
+  const nomination=c.candidates.find(x=>x.id===p.id)!
+  const promoted=s.grade>p.grade
+  const old=leave(w,p)
+  if(!promoted)old.opening!.viaExchange=true
+  const reason=promoted?'提拔':'平調'
+  const term:Term={seat:s.id,from:t,predecessor:s.opening.previous,reason,assessed:c.since,decided:c.decision}
+  if(nomination.sponsor!==null)term.by=nomination.sponsor
+  w.totals.vacancies.push(t-s.opening.since)
+  delete s.opening
+  s.person=p.id
+  p.seat=s.id
+  p.terms.push(term)
+  p.holdUntil=t+48
+  if(p.id===w.player)w.nextOffer=t+48
+  if(promoted){p.inGrade=t;w.totals.promoted++}
+  if(old.place!==s.place)w.totals.moved++
+  if(province[old.place]!==province[s.place])w.totals.crossed++
+  p.grade=s.grade
+  p.setbacks=0
+  const due=retireTick(p.birth,p.sex,s.grade)
+  if(due!==p.retire){p.retire=due;scheduleRetirement(w,p)}
+  const manager=boss(w,p.id)
+  if(manager)link(w,p.id,manager.id,'共事')
+  h.event({kind:'任免',seat:s.id,people:[p.id],text:p.name+'經'+c.procedure+'，由'+label(old,t)+reason+'為'+label(s,t)+'，即日交接。'})
+}
+function retire(w:OfficeWorld,t:number,h:Hooks){
+  for(const id of w.departures[t]??[]){
+    const p=w.people[id]
+    // 轉換適用身分類別後，舊到齡排程不再生效。
+    if(!p||p.retire!==t||p.seat===null)continue
+    const old=leave(w,p)
+    delete p.assignment
+    w.totals.retired++
+    h.event({kind:'退休',seat:old.id,people:[id],text:label(old,t)+' '+p.name+'到齡退休，原職交接。'})
+  }
+  delete w.departures[t]
+}
+function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>){
+  const t=w.t, o=s.opening!
+  const candidates=nominees(w,s,t,h,reserved)
+  if(!candidates.length){o.next=t+2;return}
+  const elect=yearAt(t)>=1981&&!provincial(s.place)&&
+    (s.chief||s.grade===(local(s.place)?3:5))&&(!title(s,t).includes('行署'))
+  const c:Contest={since:t,decision:t+1,start:t+2,candidates,procedure:elect?'提名、考察及補選':'推薦、考察及任命'}
+  o.contest=c
+  o.next=c.decision
+  for(const a of candidates)reserved.add(a.id)
+  const player=candidates.find(x=>x.id===w.player)
+  if(player){
+    const p=w.people[player.id]
+    const kind=p.grade<s.grade?'提拔':'平調'
+    const reason='前任'+w.people[o.previous].name+(w.people[o.previous].seat===null?'退休':'調離')+'後出缺。你'+player.reason+
+      '，進入'+c.procedure+'程序，共 '+candidates.length+' 名候選人。接受徵詢仍須比較實績。'
+    w.offer={seat:s.id,kind,reason,decision:c.decision,start:c.start,candidates:candidates.map(x=>x.id)}
+    h.event({kind:'考察',seat:s.id,people:[p.id],text:'組織徵詢你是否願意'+kind+'至'+label(s,t)+'。'})
+  }
+}
+function decide(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
+  const t=w.t,o=s.opening!
+  const pool=c.candidates.filter(row=>
+    (row.id!==w.player||c.answer==='accept')&&!eligibility(w,row.id,s.id,c.start))
+  if(!pool.length){delete o.contest;o.next=t+1;return}
+  const chosen=pool[0]
+  c.winner=chosen.id
+  o.next=c.start
+  for(const loser of pool.slice(1)){
+    const p=w.people[loser.id]
+    p.setbacks++
+    link(w,p.id,chosen.id,'競逐')
+    if(p.id===w.player){
+      h.event({kind:'落選',seat:s.id,people:[p.id,chosen.id],text:label(s,t)+'考察結束。'+w.people[chosen.id].name+
+        chosen.reason+'，比較後獲選。你留在原職，'+(s.field!==p.field?'可加強對口業務。':p.merit<70?'本職成果仍需累積。':'可爭取更多主持及跨地經驗。')})
+    }
+  }
+  if(chosen.id===w.player){
+    h.event({kind:'人事',seat:s.id,people:[chosen.id],text:'你獲選出任'+label(s,t)+'，下個半月才正式交接。'})
+  }
+}
+function fill(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>,agents:Set<number>){
+  const t=w.t,o=s.opening!
+  if(s.grade===0){
+    // 普通員額每季集中報到。缺多少人補多少人，內部調動不能增員。
+    if(t%6===0&&t>=(w.suspendHiringUntil??-Infinity)){
+      const p=enroll(w,t,s)
+      h.newcomer(p)
+    }
+    return
+  }
+  if(o.agent===null&&o.expires>t){
+    const acting=index(w).byPlace[s.place].find(x=>
+      x.grade===s.grade-1&&x.person!==null&&holder(w,x)&&w.people[x.person].retire>t+2&&
+      !agents.has(x.person))
+    if(acting&&acting.person!==null){o.agent=acting.person;agents.add(o.agent)}
+  }
+  if(o.agent!==null){
+    const d=dutySeat(w,w.people[o.agent])
+    w.totals.maxActing=Math.max(w.totals.maxActing,t-o.since)
+    if(t>=o.expires||!d||d.place!==s.place||d.grade!==s.grade-1||holder(w,d)?.id!==o.agent)o.agent=null
+  }
+  if(o.next>t)return
+  const c=o.contest
+  if(!c){propose(w,s,h,reserved);return}
+  if(t===c.decision){decide(w,s,c,h);return}
+  if(c.winner!==undefined&&t===c.start&&!eligibility(w,c.winner,s.id,t))takeOffice(w,s,w.people[c.winner],c,h)
+  else{delete o.contest;o.next=t+1}
+}
+export function answerOffer(w:OfficeWorld,t:number,answer:Answer,h:Hooks){
+  const offer=w.offer, me=self(w)
+  if(!me||!offer||t!==w.t||t>=offer.decision)throw Error('徵詢已結束')
+  const s=w.seats[offer.seat]
+  if(offer.kind==='借調'||offer.kind==='掛職'){
+    if(answer==='accept')w.pendingTour=offer
+  }else{
+    const c=s.opening?.contest
+    if(!c||!c.candidates.some(x=>x.id===me.id))throw Error('徵詢名冊已變動')
+    c.answer=answer
+  }
+  w.nextOffer=t+(answer==='defer'?12:answer==='refuse'?30:20)
+  if(answer==='accept'&&offer.kind!=='借調'&&offer.kind!=='掛職')w.nextOffer=t+30
+  if(answer==='refuse')me.trust=clamp(me.trust-3)
+  w.offer=null
+  h.event({kind:'人事',seat:s.id,people:[me.id],text:answer==='accept'?'同意參與'+offer.kind+'程序，仍按原職辦事。':
+    answer==='defer'?'已向組織說明家庭困難，半年內暫緩徵詢。':'婉拒本次徵詢，一年多內將另覓人選，組織評價受影響。'})
+}
+function tours(w:OfficeWorld,t:number,h:Hooks){
+  const me=self(w)
+  if(!me||me.seat===null){delete w.pendingTour;return}
+  if(me.assignment&&me.assignment.until<=t){
+    const a=me.assignment
+    const seat=w.seats[me.seat]
+    if(seat.person!==me.id)throw Error('原職未保留，無法回任')
+    me.tours.push(a)
+    delete me.assignment
+    me.training+=a.kind==='掛職'?3:1
+    me.skill=clamp(me.skill+(a.kind==='掛職'?6:3))
+    h.event({kind:'回任',seat:seat.id,people:[me.id],text:me.name+a.kind+'期滿，返回'+label(seat,t)+'。交流經歷記入履歷。'})
+  }
+  const o=w.pendingTour
+  if(o&&o.start===t&&(o.kind==='借調'||o.kind==='掛職')){
+    delete w.pendingTour
+    const seat=w.seats[o.seat]
+    if(!holder(w,seat,false)||me.retire<=o.until!){
+      h.event({kind:'人事',seat:seat.id,people:[me.id],text:'交流條件變動，本次安排取消，留在原職。'})
+      return
+    }
+    me.assignment={kind:o.kind,from:t,until:o.until!,seat:seat.id,place:seat.place}
+    const guide=holder(w,seat)
+    if(guide)link(w,me.id,guide.id,'受教','指導')
+    w.nextOffer=me.assignment.until+12
+    w.totals.exchanges++
+    h.event({kind:'交流',seat:seat.id,people:[me.id],text:me.name+'赴'+placeName(seat.place,t)+o.kind+'，協助'+seat.field+'工作，保留原職。'})
+  }
+}
+function suggestTour(w:OfficeWorld,t:number,h:Hooks){
+  const me=self(w)
+  if(!me||me.seat===null||w.offer||w.pendingTour||me.assignment||w.nextOffer>t||me.retire<=t+26)return
+  const first=!me.tours.length&&me.terms.length===1
+  if(!first&&t<w.nextOffer+24)return
+  if(me.grade>=5||t-me.terms.at(-1)!.from<24)return
+  const last=me.tours.at(-1)
+  if(last&&t-last.until<(me.tours.length>=2?7:4)*24)return
+  const origin=w.seats[me.seat]
+  const type=me.tours.length%2===0?'借調':'掛職'
+  const incoming=index(w).byGrade[Math.min(me.grade+1,6)].filter(s=>s.place!==origin.place&&s.person!==null&&holder(w,s)&&
+    (type==='借調'?province[s.place]===province[origin.place]:province[s.place]!==province[origin.place]))
+  if(!incoming.length)return
+  const same=incoming.filter(s=>s.field===me.field)
+  const pool=same.length?same:incoming
+  const host=pool[pick(w.seed,me.id,t,24,pool.length)]
+  const reason='接收單位需要'+host.field+'方面人手，擬由'+w.people[host.person!].name+'指導。'+
+    (type==='掛職'?'跨省工作一年，期滿累積異地資歷。':'支援半年，期滿返回原職。')+'不占帶教人的席位。'
+  w.offer={kind:type,seat:host.id,decision:t+1,start:t+2,until:t+2+(type==='掛職'?24:12),candidates:[me.id],reason}
+  h.event({kind:'考察',seat:host.id,people:[me.id],text:'接獲赴'+placeName(host.place,t)+type+'的徵詢。'})
+}
+
+function evaluateOfficials(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
+  for(const s of w.seats){
+    if(s.person===null||s.person===w.player)continue
+    const p=w.people[s.person]
+    const draw=(channel:number,max:number)=>pick(w.seed,p.id,t,channel+32,max)
+    const yearsLeft=(p.retire-t)/24
+    const pressure=h.family(p.id)
+    if(pressure>=60)p.goal='返鄉安家'
+    else if(yearsLeft<5&&s.grade>=2&&p.ambition>=60)p.goal='培養後進'
+    else if(yearsLeft<=3||p.setbacks>=3&&p.ambition<60)p.goal='安穩任滿'
+    else if(p.goal==='返鄉安家'&&s.place===p.home&&p.ambition>=60)p.goal='爭取主政'
+    else if(p.ambition>=70&&p.grade>=3&&p.goal==='跨省歷練')p.goal='進入省直'
+    if(p.goal==='培養後進'&&draw(5,3)===0){
+      const junior=mentor(w,p,t)
+      if(junior)h.event({kind:'推薦',people:[junior.id,p.id],text:p.name+'推薦'+junior.name+'參加後備培訓。'})
+    }
+    if(!p.party&&draw(2,100)<(p.ambition>=60?14:6)){p.party=true;p.partyFrom=t}
+    p.merit=clamp(p.merit*.88+7+draw(0,17)-8)
+    p.trust=clamp(p.trust*.90+6+draw(1,11)-5)
+    if(p.goal==='專業深耕'||draw(3,8)===0||p.grade>=3&&p.training<12){
+      p.training+=2
+      p.skill=clamp(p.skill+1)
+    }
+    if(p.recommend&&p.recommend.at+48<t)delete p.recommend
+  }
+  rotate(w,t,h,reserved)
+}
+
+// 同級交流必須在兩個方向都符合資格時成對交接，沒有合適人選就列入下一輪。
+function rotate(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
+  const candidates:Person[][]=Array.from({length:7},()=>[])
+  // 同級輪調會重新進入兩年交接期。先為省內已知的廳級缺額保留合資格人選，
+  // 必要的歷練與到期輪崗仍執行。提拔須另走考察、比較與交接。
+  const needs=w.seats.filter(s=>s.grade>=5&&(s.person===null||w.people[s.person].retire<=t+48))
+  for(const s of w.seats){
+    if(s.person===null||s.grade===0||s.person===w.player||reserved.has(s.person))continue
+    const p=w.people[s.person]
+    const years=(t-p.terms.at(-1)!.from)/24
+    if(years<2||p.retire<=t+24||p.assignment)continue
+    // 提前培養接班人。只安排實際輪崗，任命前仍須逐項查驗年資及職位。
+    const apprenticeship=yearAt(t)>=2015&&s.grade>=2&&s.grade<6&&!p.terms.some(term=>term.seat!==s.id&&w.seats[term.seat].grade===p.grade)
+    const forced=apprenticeship||yearAt(t)>=2019&&years>=9&&s.grade>=3
+    if(!forced&&p.grade>=4&&needs.some(next=>next.grade===p.grade+1&&province[next.place]===province[s.place]&&
+      !eligibility(w,p.id,next.id,t+12)))continue
+    if(!forced&&pick(w.seed,p.id,t,111,100)>=(p.goal==='跨省歷練'?45:p.grade>=2?27:10))continue
+    if(!forced&&(p.goal==='安穩任滿'||h.family(p.id)>=55))continue
+    candidates[s.grade].push(p)
+  }
+  for(const row of candidates){
+    for(let i=0;i<row.length;i++){
+      const a=row[i]
+      if(a.seat===null||a.holdUntil>t)continue
+      const old=w.seats[a.seat]
+      const start=pick(w.seed,a.id,t,112,row.length)
+      for(let j=0;j<row.length;j++){
+        const b=row[(start+j)%row.length]
+        if(b.seat===null||b.holdUntil>t)continue
+        const next=w.seats[b.seat]
+        if(eligibility(w,b.id,old.id,t)||eligibility(w,a.id,next.id,t))continue
+        if(next.place===old.place&&(next.title===old.title||next.chief||old.chief))continue
+        if(next.place!==old.place&&(h.family(a.id)>=60||h.family(b.id)>=60))continue
+        if(province[next.place]!==province[old.place]&&a.goal!=='跨省歷練'&&b.goal!=='跨省歷練')continue
+        for(const [p,s] of [[a,next],[b,old]] as const){
+          p.terms.at(-1)!.to=t
+          p.terms.push({seat:s.id,from:t,reason:'同級交流',predecessor:p===a?b.id:a.id})
+          p.seat=s.id
+          p.holdUntil=t+48
+          s.person=p.id
+        }
+        if(next.place!==old.place)w.totals.moved+=2
+        if(province[next.place]!==province[old.place])w.totals.crossed+=2
+        for(const [p,s] of [[a,next],[b,old]] as const){
+          const manager=boss(w,p.id)
+          if(manager)link(w,p.id,manager.id,'共事')
+          h.event({kind:'任免',seat:s.id,people:[p.id],text:p.name+'同級交流，調任'+label(s,t)+'。'})
+        }
+        break
+      }
+    }
+  }
+}
+
+export function staffStep(w:OfficeWorld,t:number,h:Hooks){
+  if(t!==w.t+1)throw Error('人事日程必須按半月依序結算')
+  if(w.offer)throw Error('須先答覆徵詢')
+  w.t=t
+  retire(w,t,h)
+  tours(w,t,h)
+  for(const reform of regionalReforms(t))h.event({kind:'改組',people:[],text:reform.old+'改設'+reform.city+'，所屬縣與舊任職紀錄保留。'})
+  const occupied=new Set<number>(),agents=new Set<number>()
+  const current=w.pending
+  w.pending=[]
+  // 先處理已核定的交接，後處理新提名。新出缺排下期，避免同一天連續升任。
+  for(const id of current){
+    const o=w.seats[id].opening!,c=o.contest
+    if(o.agent!==null)agents.add(o.agent)
+    if(c)for(const a of c.candidates)occupied.add(a.id)
+  }
+  for(const id of current){
+    const s=w.seats[id]
+    fill(w,s,h,occupied,agents)
+    if(s.opening)w.pending.push(id)
+  }
+  if(t%24===0)evaluateOfficials(w,t,h,occupied)
+  // 同一時點出現第二次正式交接時，原有代理須立即失效。
+  for(const id of w.pending){
+    const s=w.seats[id],o=s.opening!
+    if(o.agent!==null&&!holder(w,s))o.agent=null
+  }
+  if(t%6===0){
+    w.supply=gradeForecast(w,t,h.family)
+    const shortages:Record<string,number>={}
+    for(const g of w.supply.gaps){
+      const key=g.place+'-'+g.grade
+      shortages[key]=(w.shortage[key]??0)+1
+      if(shortages[key]===4)w.totals.gaps++
+    }
+    w.shortage=shortages
+  }
+  suggestTour(w,t,h)
+}
+
+export function officeStats(w:OfficeWorld,t:number){
+  const count=w.seats.length-w.pending.length
+  const open=w.pending.map(i=>w.seats[i]).filter(s=>s.grade>0)
+  const stats=w.totals,p=self(w)
+  return [
+    ...(p&&p.grade>=3&&p.grade<6&&yearAt(t)>=1995?[{label:'廳級提拔培訓（劇本）',value:p.training+' / 12 個月'}]:[]),
+    {label:'在職人數',value:count.toLocaleString('zh-TW')+' 人'},
+    {label:'領導空缺',value:open.length+' 席，'+open.filter(s=>holder(w,s)).length+' 席限期代理'},
+    {label:'一年接班估計',value:w.supply.matched+' / '+w.supply.demand+' 席可接續'},
+    ...open.filter(s=>t-s.opening!.since>=24).map(s=>({
+      label:'久懸未補',value:label(s,t)+'，已空缺 '+Math.floor((t-s.opening!.since)/2)+' 個月，'+
+        (s.opening!.contest?'考察交接中':'尚無可到任人選，等待再議')
+    })),
+    {label:'跨省調動',value:stats.crossed+' 人次'},
+    {label:'退休人數',value:stats.retired+' 人'},
+    {label:'新進人數',value:(stats.hired-w.seats.length+(w.player===null?0:1))+' 人'}
+  ]
+}

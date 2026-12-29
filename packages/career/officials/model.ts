@@ -1,0 +1,141 @@
+// 1979 年一月上旬為第 0 期。任期一律左閉右開，對外展示截止當期。
+export interface Term {
+  seat:number
+  from:number
+  to?:number
+  reason:string
+  /** 接續同一席位前任的編號。只存事實，交接不代表提拔。 */
+  predecessor?:number
+  by?:number
+  assessed?:number
+  decided?:number
+}
+export interface Tour {
+  place:number
+  from:number
+  until:number
+  kind:'借調'|'掛職'
+  /** 接收單位的帶教職位，並非暫借人員取得該職。 */
+  seat:number
+}
+export type LinkKind='推薦'|'獲薦'|'共事'|'競逐'|'指導'|'受教'
+export interface Person {
+  id:number
+  name:string
+  birth:number
+  sex:'男'|'女'
+  home:number
+  entered:number
+  education:string
+  party:boolean
+  partyFrom?:number
+  field:string
+  training:number
+  /** 開放年份之前、沒有特定席位及職權的工作經歷。 */
+  early:string
+  seat:number|null
+  grade:number
+  merit:number
+  skill:number
+  trust:number
+  goal:string
+  ambition:number
+  integrity:number
+  retire:number
+  terms:Term[]
+  tours:Tour[]
+  assignment?:Tour
+  recommend?:{by:number;at:number}
+  discipline?:number
+  /** 資歷按實際歷任累計，平調不重置同一級別的起算年月。 */
+  inGrade:number
+  holdUntil:number
+  setbacks:number
+  links:[number,LinkKind,number][]
+}
+export interface Candidate {
+  id:number
+  score:number
+  reason:string
+  sponsor:number|null
+}
+export type Answer='accept'|'defer'|'refuse'
+export interface Contest {
+  since:number
+  decision:number
+  start:number
+  candidates:Candidate[]
+  procedure:string
+  winner?:number
+  answer?:Answer
+}
+export interface Opening {
+  since:number
+  next:number
+  previous:number
+  agent:number|null
+  expires:number
+  contest?:Contest
+  viaExchange?:boolean
+}
+export interface Seat {
+  id:number
+  place:number
+  title:string
+  grade:number
+  person:number|null
+  field:string
+  /** 主官、分管領導或一般業務職務。 */
+  chief:boolean
+  opening?:Opening
+}
+export interface Offer {
+  seat:number
+  kind:'提拔'|'平調'|'借調'|'掛職'
+  reason:string
+  decision:number
+  start:number
+  until?:number
+  candidates:number[]
+}
+export interface Hooks {
+  family:(id:number)=>number
+  event:(msg:{text:string;people:number[];kind:string;seat?:number})=>void
+  newcomer:(p:Person)=>void
+}
+export interface Supply {
+  demand:number
+  qualified:number
+  matched:number
+  gaps:{place:number;grade:number;count:number}[]
+}
+export interface OfficeWorld {
+  seed:number
+  t:number
+  people:Person[]
+  seats:Seat[]
+  player:number|null
+  offer:Offer|null
+  nextOffer:number
+  pendingTour?:Offer
+  /** 按到期時間索引，不遍歷卸任者。 */
+  departures:Record<number,number[]>
+  /** 只排尚未完成交接的席位。 */
+  pending:number[]
+  totals:{
+    hired:number
+    retired:number
+    promoted:number
+    moved:number
+    crossed:number
+    exchanges:number
+    vacancies:number[]
+    maxActing:number
+    gaps:number
+  }
+  supply:Supply
+  shortage:Record<string,number>
+  /** 壓力場景可在測試器裡指定暫停補充的期限。正常局不設定。 */
+  suspendHiringUntil?:number
+}
+export type Entry={name:string;birth:number;sex:'男'|'女';home:number;education:string;party:boolean;skill:number;trust:number;field?:string}

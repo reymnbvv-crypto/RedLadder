@@ -8,6 +8,7 @@
   },
   "scripts": {
     "data": "node tools/history/build.ts",
+    "career:verify": "node tools/career/verify.ts",
     "benchmark": "node tools/history/benchmark.ts",
     "check": "tsc --noEmit",
     "test": "vitest run",

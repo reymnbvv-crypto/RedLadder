@@ -1,0 +1,118 @@
+import config from '../../../data/scenarios/officials.json' with {type:'json'}
+import type {Entry,OfficeWorld,Person,Seat} from './model.ts'
+import {clamp,pick,retireTick} from './appointments.ts'
+import {buildPosts,fields,index,places,yearAt} from './regions.ts'
+
+const names=new WeakMap<OfficeWorld,Set<string>>()
+function fullName(w:OfficeWorld,id:number,t:number,sex:Person['sex'],birth:number){
+  let used=names.get(w)
+  if(!used){
+    used=new Set([...config.reserve,...w.people.map(p=>p.name)])
+    names.set(w,used)
+  }
+  for(let i=0;i<320;i++){
+    const part=(letters:string,n:number)=>letters[pick(w.seed,id,t,100+3*i+n,letters.length)]
+    const generation=yearAt(birth)<1950?config.older:yearAt(birth)<1980?config.first:config.younger
+    const name=part(config.last,0)+part(generation,1)+part(sex==='女'?config.female:config.male,2)
+    if(!used.has(name)){
+      used.add(name)
+      return name
+    }
+  }
+  throw Error('虛構姓名候選不足')
+}
+export function scheduleRetirement(w:OfficeWorld,p:Person){
+  if(p.retire<=w.t)throw Error('取得新任職時已到退休年月')
+  const list=w.departures[p.retire]??=[]
+  list.push(p.id)
+}
+export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry){
+  if(s.person!==null)throw Error('名額已滿')
+  const id=w.people.length
+  const draw=(channel:number,n:number)=>pick(w.seed,id,t,channel+60,n)
+  const sex=entry?.sex??(draw(0,100)<(s.grade>=3?19:33)?'女':'男')
+  const home=entry?.home??(!initial||!s.chief?draw(1,3)===0&&s.place<places.length?s.place:draw(2,places.length):
+    (s.place+1+draw(1,places.length-1))%places.length)
+  const tenure=initial?draw(3,6*24):0
+  const from=t-tenure
+  const minimum=20+3*s.grade
+  const maxAge=(sex==='男'?59:54)-Math.ceil(tenure/24)
+  const age=initial?minimum+draw(4,1+maxAge-minimum):20+draw(4,5)
+  const birth=entry?.birth??Math.floor((from-24*age)/2)*2-draw(5,12)*2
+  const entered=entry?t:initial?birth+24*(18+draw(6,3)):t
+  const qualified=yearAt(entered)<1977?['中專','中專','大專']:age>=22?['大專','大學','大學']:['中專','大專']
+  const education=entry?.education??qualified[draw(7,qualified.length)]
+  const party=entry?.party??(s.grade>=3||draw(8,100)<40+10*s.grade)
+  const retire=retireTick(birth,sex,s.grade)
+  const field=entry?.field&&fields.includes(entry.field)?entry.field:s.field
+  const p:Person={
+    id,name:entry?.name??fullName(w,id,t,sex,birth),birth,entered,home,sex,education,party,
+    ...(party?{partyFrom:initial?entered:t}:{}),
+    early:entry?'報到':initial?config.early[draw(9,config.early.length)]:yearAt(t)<1994?'畢業分配':'公開招錄',
+    field,training:initial?draw(10,12):0,seat:s.id,grade:s.grade,
+    merit:entry?52:46+draw(11,32),skill:clamp(entry?.skill??(46+draw(12,34))),
+    trust:clamp(entry?.trust??(43+draw(13,34))),
+    goal:entry?'立足崗位':config.goals[draw(14,config.goals.length)],ambition:entry?78:15+draw(15,85),
+    integrity:68+draw(16,31),retire,terms:[{seat:s.id,from,reason:initial?'虛構前史':entry?'報到':yearAt(t)<1994?'畢業分配':'公開招錄'}],
+    tours:[],inGrade:from,holdUntil:from+24,setbacks:0,links:[]
+  }
+  w.people.push(p)
+  if(entry)names.get(w)?.add(p.name)
+  scheduleRetirement(w,p)
+  if(s.opening){
+    p.terms[0].predecessor=s.opening.previous
+    w.totals.vacancies.push(t-s.opening.since)
+    delete s.opening
+  }
+  s.person=id
+  w.totals.hired++
+  return p
+}
+
+export function initialize(seed:number,at:number):OfficeWorld{
+  const w:OfficeWorld={
+    seed,t:at,seats:buildPosts(),people:[],player:null,offer:null,nextOffer:0,departures:{},pending:[],
+    totals:{hired:0,retired:0,promoted:0,moved:0,crossed:0,exchanges:0,vacancies:[],maxActing:0,gaps:0},
+    supply:{demand:0,matched:0,qualified:0,gaps:[]},shortage:{}
+  }
+  for(const s of w.seats)enroll(w,at,s,true)
+  // 對外調的初始班子，從當時確有空窗的縣級業務席補建基層任期。
+  // 每個席位只有一條向前延伸的時間線，後任起日以前才可能接入前任。
+  const countySeats=w.seats.filter(s=>s.grade===0)
+  const next=countySeats.map(s=>w.people[s.person!])
+  for(const p of w.people){
+    if(w.seats[p.seat!].place<places.length)continue
+    const current=p.terms[0]
+    const remaining=p.entered+2*24
+    const offset=drawOffset(p.id)
+    let choice=-1,latest=-Infinity
+    for(let k=0;k<countySeats.length;k++){
+      const i=(k+offset)%countySeats.length
+      const nextFrom=next[i].terms[0].from
+      const end=Math.min(nextFrom,current.from)
+      if(end<remaining||end<=latest)continue
+      choice=i
+      latest=end
+      if(end===current.from)break
+    }
+    if(choice<0)throw Error('前史缺少不衝突的基層席位 '+p.id)
+    const seat=countySeats[choice]
+    p.terms.unshift({seat:seat.id,from:latest-2*24,to:latest,reason:'基層鍛鍊（虛構前史）'})
+    next[choice].terms[0].predecessor=p.id
+    next[choice]=p
+  }
+  function drawOffset(id:number){return pick(seed,id,at,96,countySeats.length)}
+  return w
+}
+export function addPlayer(w:OfficeWorld,t:number,entry:Entry){
+  if(t!==w.t||w.player!==null||!places[entry.home]||t-entry.birth<18*24)throw Error('入職時間或地點無法安排')
+  const rows=index(w).byPlace[entry.home].filter(s=>s.grade===0)
+  const base=rows.find(s=>entry.field===s.field)??rows[0]
+  // 劇本預留的一名報到員額，只在此局加入玩家時啟用。此後交回一般補缺程序。
+  const s:Seat={place:base.place,id:w.seats.length,grade:0,field:base.field,chief:false,title:base.title,person:null}
+  w.seats.push(s)
+  const p=enroll(w,t,s,false,entry)
+  w.player=p.id
+  w.nextOffer=t+24
+  return p
+}

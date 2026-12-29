@@ -118,18 +118,18 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   f.last=t
 }
 export const affordable=(f:Household,amount:number)=>f.cash<amount?'可動用存款不足':undefined
-export function expenses(f:Household,t:number):Option[]{
+export function expenses(f:Household,t:number,place?:number):Option[]{
   const [base,living]=rates(t)
   if(Math.floor(t/2)===Math.floor(f.lastSpend/2))return []
   const list=[{id:'parents',title:'給父母添家用',detail:money(living)+' · 本月多寄一筆生活費。',disabled:affordable(f,living)},
     {id:'gather',title:'邀同事聚餐',detail:money(base*2)+' · 自費宴客，有助往來，排場也會引起議論。',disabled:affordable(f,base*2)}]
   if(!f.assets&&year(t)>=1998)list.push({id:'home',title:'購置自住房',detail:'總價 '+money(38*base)+'，先付 '+money(18*base)+'，餘款按月還。',disabled:affordable(f,18*base)})
   if(f.debt>0)list.push({id:'repay',title:'提前還款',detail:'償還 '+money(Math.min(f.cash,f.debt,base*3)),disabled:affordable(f,1)})
-  if(f.spouse&&f.apart>0&&f.spouse.mobile)list.push({id:'move',title:'安排隨遷',detail:'搬家 '+money(rates(t)[2]*2)+'，配偶需重新求職。',disabled:affordable(f,rates(t)[2]*2)})
+  if(f.spouse&&f.home!==place&&f.apart>0&&f.spouse.mobile)list.push({id:'move',title:'安排隨遷',detail:'搬家 '+money(rates(t)[2]*2)+'，配偶需重新求職。',disabled:affordable(f,rates(t)[2]*2)})
   return list
 }
 export function spend(f:Household,t:number,id:string,place:number){
-  const option=expenses(f,t).find(o=>o.id===id)
+  const option=expenses(f,t,place).find(o=>o.id===id)
   if(!option||option.disabled)throw Error('家計已經變動，請重新查閱')
   const [base,living]=rates(t)
   if(id==='move')relocate(f,place,t)
@@ -166,6 +166,6 @@ export function familyView(p:Member,f:Household,t:number,place:number):FamilyVie
       ...(s?[{label:'配偶月薪',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)},{label:'配偶個人積蓄',value:money(s.reserve)}]:[]),
       {label:'日常生活',value:money(m.costs)},{label:'贍養與教育',value:money(m.tuition+m.care)},
       {label:'異地居住',value:money(m.housing)},{label:'每月還款',value:money(m.loan)}],
-    ledger,options:expenses(f,t)
+    ledger,options:expenses(f,t,place)
   }
 }

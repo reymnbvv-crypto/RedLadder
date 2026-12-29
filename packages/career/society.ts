@@ -1,0 +1,114 @@
+import {
+  createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
+  type OfficeWorld,type Hooks,type Person
+} from './officials.ts'
+import {household,settle,pressure,type Household} from './family.ts'
+import {limit,roll,ym} from './time.ts'
+
+export type Civic={budget:number;work:number;service:number;safety:number;support:number}
+export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string}
+export type Society={
+  w:OfficeWorld;families:Household[];locals:Civic[];circle:Contact[]
+  detail:number[];contacts:number[]
+}
+export const atWork=(w:OfficeWorld,p:Person)=>dutySeat(w,p)?.place??p.home
+export const me=(s:Society)=>s.w.people[s.w.player!]
+export const town=(s:Society)=>atWork(s.w,me(s))
+export const home=(s:Society)=>s.families[s.w.player!]
+export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
+  if(p.seat===null)return '已退休'
+  const seat=w.seats[p.seat]
+  return title(seat,t)+(p.assignment?' · '+p.assignment.kind+'（'+w.seats[p.assignment.seat].field+'）':'')
+}
+export function meet(s:Society,id:number,reason:string,change=0){
+  if(id===s.w.player||!s.w.people[id])return
+  let contact=s.circle.find(c=>c.id===id)
+  if(!contact){
+    contact={id,met:s.w.t,last:s.w.t,times:0,respect:40+roll(s.w.seed,id,0,31,20),reason}
+    s.circle.push(contact)
+  }
+  contact.last=s.w.t
+  contact.respect=limit(contact.respect+change)
+  if(change)contact.times++
+  contact.reason=reason
+}
+// 接觸範圍只決定誰保存月帳、誰出現在辦公桌。遠方人事與收支仍按相同規則執行。
+export function updateCircle(s:Society){
+  const w=s.w
+  if(w.player===null)return
+  const player=me(s),place=town(s),lead=boss(w,player.id)
+  const here=index(w).byPlace[place].flatMap(x=>x.person!==null&&x.person!==player.id?[w.people[x.person]]:[])
+  const order=(p:Person)=>(p.field===player.field?15:0)+p.grade
+  here.sort((a,b)=>order(b)-order(a)||a.id-b.id)
+  const recent=s.circle.filter(c=>c.times>0&&w.people[c.id].seat!==null).sort((a,b)=>b.last-a.last||b.times-a.times)
+  const nearby=[...new Set([...(lead?[lead.id]:[]),...recent.slice(0,6).map(c=>c.id),...here.map(p=>p.id)])]
+  s.contacts=nearby.slice(0,22)
+  if(lead&&!s.circle.some(c=>c.id===lead.id))meet(s,lead.id,'直屬上司')
+  const extended=nearby.flatMap(id=>w.people[id].links.slice(-3).map(l=>l[2]))
+  // 優先保留同事、實際有往來的人和上級機關，不把無關的遠方官員當成熟人。
+  const level=parentOf(place)
+  const regional=index(w).byPlace.flatMap((seats,i)=>i===level||parentOf(i)===level?
+    seats.flatMap(x=>x.person===null?[]:[x.person]):[])
+  s.detail=[...new Set([player.id,...nearby,...recent.map(c=>c.id),...extended,...regional])]
+    .filter(id=>w.people[id].seat!==null).slice(0,90)
+}
+export function newSociety(seed:number):Society{
+  const w=createOffices(seed)
+  const locals=regions.map(({id})=>{
+    const value=(c:number)=>42+roll(seed,id,0,c,22)
+    return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105)}
+  })
+  const families=w.people.map(p=>household(p,atWork(w,p),0,seed))
+  return {w,families,locals,circle:[],detail:[],contacts:[]}
+}
+export function hooks(s:Society,event:Hooks['event']):Hooks{
+  return {
+    family:id=>s.families[id]?pressure(s.families[id]):0,
+    newcomer:p=>{s.families[p.id]=household(p,atWork(s.w,p),s.w.t,s.w.seed)},
+    event
+  }
+}
+// 每地每季一項實際合作，雙方引用同一次經歷，單靠在同一機關任職不結盟。
+function localWork(s:Society,t:number){
+  const {w}=s
+  for(const [i,seats] of index(w).byPlace.entries()){
+    const rng=(channel:number)=>roll(w.seed,i,t,channel,seats.length)
+    const first=seats[rng(26)].person, second=seats[rng(27)].person
+    if(first===null||second===null||first===second||first===w.player||second===w.player)continue
+    const a=w.people[first],b=w.people[second]
+    if(a.assignment||b.assignment)continue
+    a.links.push([t,'共事',second]);b.links.push([t,'共事',first])
+    const q=s.locals[i], worked=a.skill+b.skill>105+roll(w.seed,i,t,22,42)
+    const metric=(['work','service','safety','support'] as const)[rng(23)%4]
+    q[metric]=limit(q[metric]+(worked?1:-1))
+    q.budget=limit(q.budget+(q.work>60?1:q.work<40?-1:0))
+  }
+}
+export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{}){
+  const w=s.w
+  if(t!==w.t+1||w.offer)throw Error('本期仍有未完成的人事程序')
+  staffStep(w,t,hooks(s,event))
+  if(t%6===0)localWork(s,t)
+  if(t%2===1){
+    const full=new Set(s.detail)
+    for(const seat of w.seats){
+      if(seat.person===null)continue
+      const p=w.people[seat.person]
+      settle(p,s.families[p.id],t,p.assignment?.place??seat.place,w.seed,full.has(p.id),p.id===w.player)
+    }
+  }
+}
+export function postHistory(w:OfficeWorld,p:Person){
+  const rows=p.terms.map(term=>{
+    const seat=w.seats[term.seat]
+    const prev=term.predecessor===undefined?undefined:w.people[term.predecessor]
+    return {at:term.from,label:ym(term.from)+' – '+(term.to===undefined||term.to>w.t?'至今':ym(term.to)),
+      value:placeName(seat.place,term.from)+' · '+title(seat,term.from)+'（'+term.reason+'）'+(prev?'，前任 '+prev.name:'')}
+  })
+  for(const tour of p.assignment?[...p.tours,p.assignment]:p.tours){
+    if(tour.from<=w.t)rows.push({at:tour.from,label:ym(tour.from)+' – '+(tour.until>w.t?'在任':ym(tour.until)),
+      value:placeName(tour.place,tour.from)+' · '+tour.kind+'，保留人事關係'})
+  }
+  if(p.early)rows.push({at:p.entered,label:ym(p.entered),value:p.early+'（虛構前史）'})
+  return rows.sort((a,b)=>b.at-a.at).map(({label,value})=>({label,value}))
+}
