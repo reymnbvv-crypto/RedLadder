@@ -49,19 +49,20 @@
 - 0.9 試玩頁提供出工簿、交接清冊、廠址草圖、人事、時報與結案回顧。自動檔、手動檔、匯入匯出、版本核對、離線重載及兩筆交接前測例見 [第三批驗收](README.md#第三批驗收)。
 - 第三批本機通過型別、發布包重建、42 項 Vitest 與 16 項 Playwright，包含斷網後重載、兩分頁競寫、缺舊版保護、舊資料和新局隔離。規則 0.9，世界版 `d9c361537685a23d`。
 - 確認第一階段的遊戲重心、半月節奏、首個可玩版本範圍 B 及四批兩次人工驗收。已整理 0.9 審查，尚未修復或實作第一階段。
+- 已確認[試點、家庭財務及其他官員的生涯](DECISIONS.md#1a-與-1b-的試點和家庭)。安徽與福建跨省交流，配偶保有獨立財產與意願並共同負擔部分家計。虛構官員持續生活，按互動程度保留不同深度的細節。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 試玩採 1978 年 12 月報刊作背景，1979 年 1 月與 1991 年 7 月開局。完整玩法待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
-4. 第一階段已寫 [1A、1B 提案](PLAN_PHASE_ONE.md)。先定試點地區和一個班子的職位與程序，討論共同前史、五十年接班、玩家去留與家庭收支。1B、1D 做主要人工驗收，詳見[已定案設計](DECISIONS.md#第一階段與第一個可玩版本)。
+4. [1A、1B 提案](PLAN_PHASE_ONE.md)的試點與家庭範圍以[最新決策](DECISIONS.md#1a-與-1b-的試點和家庭)為準。接著討論陌生官員調來任上司時的家庭、人際及財務連續性，選定一個地方班子，驗證五十年接班、手機效能與本機存檔容量。1B、1D 做主要人工驗收。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
 - [《仕途》遊戲企劃書](PLAN_GAME_DESIGN.md) · [四批驗收](PLAN_GAME_DESIGN.md#第零階段與第一階段) · [0.9 審查紀錄](REVIEW_0_9.md)
-- [1A 共用世界](PLAN_PHASE_ONE.md#02-1a-共用的世界與日程) · [開局履歷](PLAN_PHASE_ONE.md#03-官員的第一份履歷從哪裡來) · [長期接班](PLAN_PHASE_ONE.md#04-官場如何連續運作五十年) · [1B 仕途](PLAN_PHASE_ONE.md#05-1b-怎麼讓玩家參與) · [金錢與調查](PLAN_PHASE_ONE.md#06-家庭財務與紀律線索)
+- [1A、1B 試點共識](DECISIONS.md#1a-與-1b-的試點和家庭) · [1A 共用世界](PLAN_PHASE_ONE.md#02-1a-共用的世界與日程) · [開局履歷](PLAN_PHASE_ONE.md#03-官員的第一份履歷從哪裡來) · [長期接班](PLAN_PHASE_ONE.md#04-官場如何連續運作五十年) · [1B 仕途](PLAN_PHASE_ONE.md#05-1b-怎麼讓玩家參與) · [金錢與調查](PLAN_PHASE_ONE.md#06-家庭財務與紀律線索)
 - [第零階段技術設計](PLAN_PHASE_ZERO.md) · [資料結構與時間](PLAN_PHASE_ZERO.md#02-資料結構與時間) · [遊戲讀取](PLAN_PHASE_ZERO.md#05-發布與遊戲讀取) · [十年提拔案例](PLAN_PHASE_ZERO.md#十年後的屆中任命) · [九步自動驗證](PLAN_PHASE_ZERO.md#08-交付與驗收)
 - [手動驗收與網頁部署](PLAN_PHASE_ZERO.md#09-手動驗收與網頁部署) · [全量採集與持續模式](PLAN_PHASE_ZERO.md#10-全量採集與持續模式)
 - [歷史資料與運行設計](PLAN_HISTORY_DATA.md) · [正定案例](PLAN_HISTORY_DATA.md#02-正定縣的兩條時間線) · [資料驗收](PLAN_HISTORY_DATA.md#05-第一批驗收)
