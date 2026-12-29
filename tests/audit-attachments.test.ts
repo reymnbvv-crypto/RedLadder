@@ -1,13 +1,17 @@
 import {expect,test} from 'vitest'
-import {casesTick,mergeFiles,seek,separateFile} from '../packages/career/cases.ts'
+import {household} from '../packages/career/family.ts'
+import {addPlayer,leave} from '../packages/career/officials.ts'
+import {casesTick,lodge,mergeFiles,scope,seek,separateFile} from '../packages/career/cases.ts'
 import {family,officer,readFile,record,unit} from '../packages/career/events.ts'
 import {contractor,transferBatch} from '../packages/career/finance.ts'
 import {initInspectionCareer} from '../packages/career/inspectionCareer.ts'
-import {newSociety} from '../packages/career/society.ts'
+import {newSociety,type Society} from '../packages/career/society.ts'
 import {syncTeam,teamDuty} from '../packages/career/taskforce.ts'
 
+const opening=JSON.stringify(newSociety(761))
+const fresh=():Society=>JSON.parse(opening)
 function audit(){
-  const g=newSociety(761)
+  const g=fresh()
   g.w.t=288
   initInspectionCareer(g)
   const [a,b]=g.w.people.filter(p=>p.seat!==null&&g.w.seats[p.seat].place===0&&p.grade<2&&
@@ -53,4 +57,33 @@ test('先併卷查帳再分案，逐人已核實的原收據及原編號隨本�
     seek(g,file,'查帳')
     expect(Object.values(g.book.files[file.id].pieces).filter(e=>e.kind==='原件')).toHaveLength(1)
   }
+})
+
+test('辭職後送交的審計移送依本人憑據日核權，別人收款與退款不能代替行為日，異日多筆仍待核',()=>{
+  const g=fresh(),place=0,at=g.w.t=(2021-1979)*24+6
+  const p=addPlayer(g.w,at,{home:place,birth:at-25*24,sex:'男',name:'陳國祐',education:'大學',skill:55,trust:60,party:false})
+  g.families[p.id]=household(p,place,at,g.w.seed)
+  const who=officer(p.id),from=contractor(g,place).id
+  const other=officer(g.w.people.find(q=>q.id!==p.id&&q.seat!==null)!.id)
+  transferBatch(g,[{id:'別人',from,to:other,cents:500,kind:'利益款項',text:'另一人的舊帳。'},
+    {id:'前次',from,to:who,cents:200,kind:'收受財物',text:'另一次收款。'}])
+  g.w.t++
+  transferBatch(g,[{id:'本人',from,to:who,cents:400,kind:'利益款項',text:'本人在任時收款。'}])
+  g.w.t++
+  leave(g.w,p)
+  p.resigned=g.w.t
+  p.departure={at:g.w.t,reason:'辭職'}
+  transferBatch(g,[{id:'退還',from:who,to:from,benefit:who,links:['本人'],cents:400,kind:'退還款項',text:'離職後退還。'}])
+  const audit=(id:string,links:string[])=>{
+    record(g,{id,kind:'審計移送',actors:[unit('審計組')],subject:p.id,at:g.w.t,text:'核對本人收付日期。',links})
+    return lodge(g,{subject:p.id,fact:id,at:g.w.t,place,cause:'審計',issue:'違規收受',mandatory:true},true)
+  }
+  const a=audit('單次',['別人','本人','退還']),j=scope(g,a)
+  expect(j.conductAt).toBe(at+1)
+  expect(j.status).toBe('離職')
+  expect(j.primary).toMatchObject({kind:'國家監察',power:'調查'})
+  expect(a.at).toBe(at+2)
+  expect(Object.values(g.book.files[a.id].pieces).map(m=>m.fact)).toEqual(['單次'])
+  expect(scope(g,audit('異日',['本人','前次'])).conductAt).toBe(at+2)
+  expect(scope(g,audit('無關',['別人','退還'])).conductAt).toBe(at+2)
 })

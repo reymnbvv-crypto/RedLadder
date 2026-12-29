@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
 import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
@@ -64,6 +64,33 @@ function Clock({view,act,busy}:Play){
   </div>
 }
 
+// 一年一段，沿用手動推進與存檔。每段交還介面，遇有待覆、任職或拘束變化即停。
+function Lifetime({view,busy,run}:Play){
+  const [running,toggle]=useState(false)
+  const pause=useRef(false)
+  useEffect(()=>()=>{pause.current=true},[])
+  async function forward(){
+    pause.current=false
+    toggle(true)
+    try{
+      let prev=view
+      while(!pause.current){
+        const next=await run({type:'act',action:{type:'advance',ticks:24}})
+        const v=next?.view
+        if(!v||next.dirty||v.t<=prev.t||v.ended||v.decision||v.active||v.confined!==prev.confined||
+          v.exit.records.length!==prev.exit.records.length||v.t-prev.t<24)return
+        prev=v
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+      }
+    }finally{toggle(false)}
+  }
+  return <div className="st-life-advance">
+    {running?<button type="button" className="st-quiet" onClick={()=>{pause.current=true}}>本段結束後暫停</button>:
+      <button type="button" disabled={busy} className="st-quiet" onClick={()=>void forward()}>推演餘生</button>}
+    <small aria-live="polite">{running?'已推演至 '+view.date+'。':'每年存檔，遇到本人決定或身分變化就停下來。'}</small>
+  </div>
+}
+
 export function Scores({view}:{view:View}){
   return <div className="st-scores">
     {([['實績',view.merit],['能力',view.skill],['評價',view.trust],['精力',view.energy]] as const).map(([text,value])=>
@@ -79,7 +106,7 @@ export function Desk(props:Play){
   const [edit,show]=useState(false)
   const net=family.income-family.expenses
   const recent=view.log.slice(0,4).filter(l=>d||l.text!==view.briefing).slice(0,3)
-  const adjust=!ended&&<button className="st-text" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
+  const adjust=view.active&&<button className="st-text" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
   return <>
     <header className="st-clockhead">
       <div><span><MapPin/>{me.place}</span><strong>{view.date}</strong></div>
@@ -89,8 +116,8 @@ export function Desk(props:Play){
     </header>
     <div className="st-grid">
       <section className="st-sheet st-dispatch">
-        <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:'辦公桌'}</span>
-          <small>{d?'待辦':(view.start.scenario?'接任 ':'入仕 ')+view.elapsed}</small></header>
+        <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:view.active?'辦公桌':'生活紀事'}</span>
+          <small>{d?'待辦':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small></header>
         <article key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
           {d?<>
             <h1 className={d.kind.startsWith('人事議事')?'st-appointment':undefined}>{d.title}</h1><p>{d.body}</p>
@@ -108,15 +135,22 @@ export function Desk(props:Play){
             </div>
             <Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
           </>:<>
-            <h1>{ended?'離開工作崗位':view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
-            <p>{view.briefing}</p>
-            {!ended&&<WorkNotice {...props}/>}
+            <h1>{ended?me.name+'的一生':!view.active?me.post:view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
+            <p>{ended?view.exit.detail[0]:view.briefing}</p>
+            {!view.active&&!ended&&<div className="st-quick">
+              <a className="st-text" href="#career/life/vitality">健康與醫療</a>
+              {!view.confined&&<><a className="st-text" href="#career/life/ventures">下海經商</a>
+                <a className="st-text" href="#career/life/legacy">故舊往來</a></>}
+              <a className="st-text" href="#career/life/estate">遺囑與家族</a>
+            </div>}
+            {view.active&&<WorkNotice {...props}/>}
             {view.objective&&<div className="st-note">{view.objective}</div>}
-            {!ended&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
-            {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">回顧履歷</a><a href="#career" className="st-primary">回到封面 <ArrowRight/></a></div>:
+            {view.active&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
+            {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
               <Clock key={view.t} {...props}/>}
           </>}
         </article>
+        {!view.active&&!ended&&!d&&<Lifetime {...props}/>}
         {recent.length>0&&<section className="st-digest">
           <div className="st-between"><h3>近期紀事</h3><a className="st-text" href="#career/journal">全部紀事<ChevronRight/></a></div>
           <Timeline lines={recent} inspect={inspect}/>
@@ -124,21 +158,22 @@ export function Desk(props:Play){
       </section>
       <div className="st-sheet st-summary">
         <section>
-          <div className="st-between"><h2><CalendarClock/>{ended?'離任總評':'工作安排'}</h2>
+          <div className="st-between"><h2><CalendarClock/>{ended?'人生回顧':view.active?'工作安排':'本人近況'}</h2>
             {adjust}
           </div>
-          <div className="st-plan"><b>{view.focus}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
-          {!ended&&<p className="st-muted">{view.schedule.length?view.schedule.join('／'):hints[focuses.indexOf(view.focus)]}</p>}
+          <div className="st-plan"><b>{view.active?view.focus:view.vitality.summary}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
+          {view.active&&<p className="st-muted">{view.schedule.length?view.schedule.join('／'):hints[focuses.indexOf(view.focus)]}</p>}
           {!d&&view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
           <Scores view={view}/>
           <p className={view.energy<30?'st-alert':'st-muted'}>{view.stamina}</p>
-          <p className="st-muted">{view.start.difficulty} · {view.preference}</p>
+          <p className="st-muted">{view.start.difficulty} · {view.active?view.preference:me.post}</p>
+          <a className="st-text" href="#career/life/exit">{view.active?'退離公職與年資':'交接及待遇'} <ChevronRight/></a>
           {view.relations.promises.length>0&&<Facts facts={view.relations.promises}/>}
           {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
         </section>
-        <Council {...props}/>
+        {view.active&&<><Council {...props}/>
         <Regional {...props}/>
-        <Policy {...props}/>
+        <Policy {...props}/></>}
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
           {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有直屬上司資料。</p>}

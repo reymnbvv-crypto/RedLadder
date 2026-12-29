@@ -26,10 +26,10 @@ export type Restriction={
 }
 export type SanctionEffect={
   source:string;from:number;corrected?:number
-  removal:boolean;dismissal:boolean;expelled:boolean;gradeLoss:number
+  removal:boolean;dismissal:boolean;expelled:boolean;gradeLoss:number;adjustPension?:boolean
 }
 export type Placement={source:string;from:number;former:number;grade:number;restored:boolean}
-export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'死亡'}
+export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'退職'|'死亡'}
 export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
 export interface Person {
   id:number
@@ -78,6 +78,10 @@ export interface Person {
   supervision?:{at:number;title:string}
   custody?:Custody
   probation?:{source:string;from:number;until:number;months:number}
+  vital?:import('../vitality.ts').VitalRecord
+  pension?:{from:number;permille:number;service:number}
+  retirementHeld?:number
+  handover?:number
   death?:{at:number;cause:string;source:string}
   /** 資歷按實際歷任累計，平調不重置同一級別的起算年月。 */
   inGrade:number

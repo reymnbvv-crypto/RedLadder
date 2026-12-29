@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
-import {mirrors,trials,backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {lifeRoutes,mortalities,mirrors,trials,backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import scenes from '../../../data/scenarios/careerScenes.json'
 import type {Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
@@ -94,6 +94,14 @@ export function Samples({data,busy,run}:Session){
         <small>{['查閱原件，逐項陳述或請求迴避。','一審判決已送達。二審會調得分標圖。',
           '事故損失未獲證實。核對有期徒刑與刑期。','從上訴期走到核准，留意兩年後的裁定。',
           '一審判死，仍須覆核與簽令。','已經核准。執行前查核出現疑點。','二審後等待覆核，查明發回結果。'][i]}</small>
+      </button>)}</div>
+    <h2>離開官場 · 一份申請</h2>
+    <p className="st-muted">同一位水利副縣長，已工作 36 年。交回職務以後，收入、故舊和家庭會有什麼變化？</p>
+    <div className="st-scenes st-cases">{lifeRoutes.map((scene,i)=>
+      <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
+        onClick={()=>void run({type:'sample',year:1991,scene},'life')}>
+        <span className="st-between"><b>{scene}</b><ArrowRight/></span>
+        <small>{i?'呈請辭去公職，交接後比較創業、合夥和受聘的限制。':'遞交提前退休申請，核對年資、待遇和舊部後來的去向。'}</small>
       </button>)}</div>
     <h2>為官一方 · 地方交接</h2>
     <button className="st-sheet st-inherit" type="button" aria-label="接過前任的帳本試玩" disabled={busy}
@@ -210,6 +218,10 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <p aria-live="polite" className="st-muted">{{寬鬆:'對手培養與跨區競逐較少。原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
             標準:'同省與外地後備幹部也會爭取職缺。主動核實消息，考察補件會用去一個工作時段，家庭安排由雙方協商。',
             寫實:'對手更積極培訓及準備材料，跨區競爭範圍更大。打聽消息需要交情，跨單位核實更看重既有歷練。'}[difficulty]}</p>
+        </div>
+        <div className="st-difficulty">
+          <Select label="非司法早逝風險" value={form.mortality??'標準'} options={mortalities} onChange={mortality=>edit({mortality})}/>
+          <p className="st-muted">影響本人因病或意外早逝的機會，與生涯難度分開。刑事裁判、死刑覆核及執行依案情處理。</p>
         </div>
         <p className="st-muted"><CalendarDays/>{birth} 年 {form.month} 月生。{form.education}起始年齡至少 {min} 歲。{!canMarry&&'未達本劇本結婚年齡。' }相同種子可重現初始官場。</p>
         <button type="submit" className="st-primary" disabled={busy||!form.name.trim()||!data.places.length}>

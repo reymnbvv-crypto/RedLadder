@@ -223,11 +223,13 @@ export function boss(w:OfficeWorld,id:number){
     let best=Infinity
     for(const s of byPlace[place]){
       if(s.grade<=work.grade||!!s.party!==!!work.party)continue
+      // 同權重沿用名冊第一位。不能優於已核定人選的席位，無須再查現任與代理資格。
+      const weight=s.grade+(s.field===work.field||s.chief&&!provincial(place)?0:4)
+      if(weight>=best)continue
       const manager=holder(w,s)
       if(!manager||manager===p||conflicts(w,id,manager.id))continue
-      // 省直各廳彼此平行，不能讓先列出的綜合廳長取代財政廳長。
-      const weight=s.grade+(s.field===work.field||s.chief&&!provincial(place)?0:4)
-      if(weight<best){best=weight;found=manager}
+      best=weight
+      found=manager
     }
     if(found||provincial(place))return found
     place=parentOf(place)

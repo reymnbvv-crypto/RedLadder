@@ -2,7 +2,7 @@ import type {Decision,RecordLine,Setup,View} from './api.ts'
 import type {Original} from './works.ts'
 import {type Civic,type Society,me,town,meet} from './society.ts'
 import {date,limit,roll,year,ym} from './time.ts'
-import {mayJoin} from './officials/model.ts'
+import {mayJoin,detained} from './officials/model.ts'
 import {boss,holder,placeName,recordResult} from './officials.ts'
 import {type Mandate,agendaField,policyStep,resolvePolicy} from './policy.ts'
 import {type Network,recordTie} from './network.ts'
@@ -13,6 +13,11 @@ type Project={
   capacity:number;host?:number;result?:string;serial:number;lead:boolean;amendment?:{at:number;action:string}
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'log'|'ended'> & {
+  vitality:import('./vitality.ts').Vitality
+  ventures:import('./ventures.ts').Ventures
+  estate:import('./estate.ts').Estate
+  legacy:import('./legacy.ts').Legacy
+  exit:import('./separation.ts').ExitFile
   kin:import('./kin.ts').KinBook
   holdings:import('./holdings.ts').Holdings
   enterprise:import('./enterprise.ts').EnterpriseBook
@@ -167,15 +172,18 @@ function review(g:Game,v:Project,t:number){
   note(g,'復核',result,now??undefined)
   if(!pass)enqueue(g,'舊案','「'+d[2]+'」的來函',result,[
     {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，消耗 8 精力，組織評價回升。'},
-    {id:'field',title:'聯繫原班子一起補救',detail:'協調受影響的一方。當地可以挽回部分民意。'}
+    {id:'field',title:'聯繫原班子一起補救',detail:'協調受影響的一方。當地可以挽回部分民意。',...(detained(p,t)?{disabled:'人身受限，可透過書面說明。'}:{})}
   ],[{label:'原任地',value:placeName(v.place,v.from)},{label:'登記時間',value:date(t)}],v.serial)
+}
+export function reviewProjects(g:Game){
+  for(const v of g.projects)if(!v.result&&v.due===g.w.t)review(g,v,g.w.t)
 }
 export function scheduleEvents(g:Game){
   const p=me(g),t=g.w.t
   policyStep(g)
-  for(const v of g.projects)if(!v.result&&v.due===t)review(g,v,t)
+  reviewProjects(g)
   if(!p.supervision&&t>=g.nextWork)newProject(g,t)
-  if(!g.start.scenario&&t===g.joined+24){
+  if(!g.start.scenario&&!g.start.route&&!g.start.mirror&&t===g.joined+24){
     p.trust=limit(p.trust+3)
     note(g,'考核','入職滿年。'+(g.start.year===1979?'單位確認留用，轉入正式幹部名冊。':'見習鑑定完成，正式定職。'))
   }

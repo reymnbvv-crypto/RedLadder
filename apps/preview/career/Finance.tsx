@@ -18,7 +18,7 @@ export function FinancePanel({view,busy,act}:Play){
     (mode==='贈與'&&!personal?v.joint:v.personal)
   const cents=/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0
   const invalid=cents<1||cents>1_000_000_000||(cap!==null&&cents>Math.round(cap*100))
-  const paused=busy||view.ended||!!view.decision||view.visits>=3||view.energy<2
+  const paused=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
   async function send(a:Omit<FinanceAction,'type'>){
     if(await act({type:'finance',...a},'家庭帳已更新'))input('')
   }
@@ -39,7 +39,7 @@ export function FinancePanel({view,busy,act}:Play){
           <div><dt>本人積蓄</dt><dd>{amount(v.personal)}</dd></div>
           <div><dt>未清本金</dt><dd>{amount(v.debt)}</dd></div>
         </dl>
-        {!view.ended&&<form onSubmit={e=>{
+        {!view.ended&&!view.confined&&<form onSubmit={e=>{
           e.preventDefault()
           if(!invalid&&!paused)void send({mode,cents,...(relative?{id:k?.id}:{}),...(mode==='贈與'?{personal}:{})})
         }}>

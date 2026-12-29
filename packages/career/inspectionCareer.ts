@@ -172,14 +172,14 @@ function mayStudyAsOfficer(s:Society,p:Person){
   return !!(post&&existing(post)||s.inspectionCareer?.profiles[p.id]?.terms.some(existing))
 }
 function canStaff(s:Society,p:Person,track:InspectionTrack,role:InspectionRole,place:number){
-  const t=s.w.t,{kind,stationed}=office(s,place,track)
-  if(!employed(s,p)||p.assignment||area(s,p)!==place||!mayHold(p,t,p.grade)||
+  const t=s.w.t,rank=level(place)
+  if(!p||p.seat===null||p.grade<settings.roles[role].grade[rank]||p.grade>[2,4,6][rank]||s.w.resignation?.person===p.id)return false
+  const seat=s.w.seats[p.seat]
+  if(!seat||seat.chief||seat.committee||!employed(s,p)||p.assignment||area(s,p)!==place||!mayHold(p,t,p.grade)||
     track==='紀檢'&&!mayVote(p,t)||role==='主管'&&!mayLead(p,t))return false
+  const {kind,stationed}=office(s,place,track)
   if(kind==='籌備'&&(track!=='紀檢'||role!=='承辦')||role==='派駐'&&!stationed)return false
-  if(trainingDue(s,kind)&&!mayStudyAsOfficer(s,p))return false
-  const seat=s.w.seats[p.seat!]
-  return !seat.chief&&!seat.committee&&p.grade>=settings.roles[role].grade[level(place)]&&
-    p.grade<=[2,4,6][level(place)]&&s.w.resignation?.person!==p.id
+  return !trainingDue(s,kind)||mayStudyAsOfficer(s,p)
 }
 function practice(s:Society,p:Person,role:InspectionRole){
   // 初編只折認足以查核的在職訓練和實際年資，不補造過往紀檢任期、考評或薪檔。
@@ -238,15 +238,21 @@ function appoint(s:Society,p:Person,track:InspectionTrack,role:InspectionRole,re
   payroll(s,p)
   return {...post}
 }
-function pool(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
-  const {w}=s,files=career(s)
-  return index(w).byPlace[place].flatMap(seat=>{
-    if(seat.person===null)return []
+function pool(s:Society,place:number,track:InspectionTrack,role:InspectionRole,fill=false){
+  const {w}=s,files=career(s),candidates:Person[]=[]
+  let best=-Infinity
+  for(const seat of index(w).byPlace[place]){
+    if(seat.person===null)continue
     const p=w.people[seat.person],post=files.active[p.id]
+    if(fill&&(p.id===w.player||post))continue
     if(post&&(post.track!==track||post.role!==role)||!canStaff(s,p,track,role,place)||!(post?.qualified||practice(s,p,role))||
-      files.profiles[p.id]?.course||(files.profiles[p.id]?.next??0)>w.t)return []
-    return [p]
-  }).sort((a,b)=>score(s,b)-score(s,a)||a.id-b.id)
+      files.profiles[p.id]?.course||(files.profiles[p.id]?.next??0)>w.t)continue
+    if(!fill){candidates.push(p);continue}
+    // 例行補員只取排行榜首人，角色選擇及職務競爭仍取完整名冊。
+    const points=score(s,p)
+    if(points>best||points===best&&p.id<candidates[0].id){candidates[0]=p;best=points}
+  }
+  return fill?candidates:candidates.sort((a,b)=>score(s,b)-score(s,a)||a.id-b.id)
 }
 // 僅供情境選角，不能以過往經歷或姓名替代即時資格。切換視角首選已在任者。
 export function inspectionSampleCandidates(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
@@ -262,16 +268,15 @@ export function assignInspectionSample(s:Society,id:number,track:InspectionTrack
   if(!employed(s,p)||!inspectionSampleCandidates(s,area(s,p),track,role).includes(id))throw denied()
   return inspectionPost(s,id)??appoint(s,p,track,role,'通過職前資格複核，參與本次專項工作。',true)
 }
-function staff(s:Society,place:number){
+function staff(s:Society,place:number,occupied:Set<string>){
   const w=career(s)
-  const occupied=new Set(Object.values(w.active).filter(p=>p.place===place&&p.tour===undefined).map(p=>p.track+p.role))
   if(w.travel?.origin.place===place)occupied.add(w.travel.origin.track+w.travel.origin.role)
   for(const track of tracks){
     const {kind,stationed}=office(s,place,track)
     if(track==='監察'&&kind==='籌備')continue
     for(const role of roles){
       if(kind==='籌備'&&role!=='承辦'||role==='派駐'&&!stationed||occupied.has(track+role))continue
-      const p=pool(s,place,track,role).find(p=>p.id!==s.w.player&&!w.active[p.id])
+      const p=pool(s,place,track,role,true)[0]
       if(p)appoint(s,p,track,role,'按現職、培訓和考察材料擇任。',true)
     }
   }
@@ -366,7 +371,13 @@ export function inspectionCareerTick(s:Society){
   }
   if(w.travel)travelStep(s,w.travel,changes)
   if(w.choices.length)w.choices=w.choices.filter(c=>contestStep(s,c,changes))
-  for(const place of changes)staff(s,place)
+  if(changes.size){
+    // 交接完成後一次清點本期缺額。補員限本地現任人員，且不會調離其他地區的在任者。
+    const occupied=new Map<number,Set<string>>()
+    for(const place of changes)occupied.set(place,new Set())
+    for(const post of Object.values(w.active))if(post.tour===undefined)occupied.get(post.place)?.add(post.track+post.role)
+    for(const [place,roles] of occupied)staff(s,place,roles)
+  }
   w.last=t
 }
 

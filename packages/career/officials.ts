@@ -221,7 +221,7 @@ function tours(w:OfficeWorld,t:number,h:Hooks){
 }
 function suggestTour(w:OfficeWorld,t:number,h:Hooks){
   const me=self(w)
-  if(!me||me.seat===null||w.offer||w.pendingTour||me.assignment||w.nextOffer>t||me.retire<=t+26)return
+  if(!me||me.seat===null||me.handover!==undefined||w.offer||w.pendingTour||me.assignment||w.nextOffer>t||me.retire<=t+26)return
   if(w.reunion&&w.reunion.until>t&&w.reunion.who!=='配偶')return
   if(t<(w.nextTour??0)&&w.preference!=='爭取交流')return
   const first=!me.tours.length&&me.terms.length===1

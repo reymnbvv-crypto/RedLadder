@@ -4,6 +4,7 @@ import {budgets,type Intent,type Dossier,type Officer,type RecordLine} from '../
 import {amount,Contact,Facts,Modal,Options,Timeline,type Play} from './ui.tsx'
 import {Relations} from './Relations.tsx'
 import type {Group} from '../../../packages/career/directory.ts'
+import {Later} from './Later.tsx'
 import {Scores} from './Desk.tsx'
 import {FinancePanel} from './Finance.tsx'
 import {HoldingsPanel} from './Holdings.tsx'
@@ -21,7 +22,7 @@ export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossi
     </div>
     {!!roles.size&&<div className="st-known-roles">{[...roles].map(role=><small key={role}>{role}</small>)}</div>}
     <p className="st-note">{p.relation}　{p.hint}</p>
-    {!view.ended&&!!p.actions.length&&<>
+    {view.active&&!!p.actions.length&&<>
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
         <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||!p.canVisit||!!o.disabled} onClick={async()=>{
@@ -184,9 +185,10 @@ export function Family(props:Play){
     </div>
     <nav className="st-family-nav" aria-label="家計分頁">
       {sections.map(s=><button className="st-quiet" key={s} aria-pressed={s===part} onClick={()=>show(s)}>{s}</button>)}
-      {!view.ended&&<span className="st-muted">剩餘 {3-view.visits} 個時段 · 精力 {view.energy}</span>}
+      {!view.ended&&!view.confined&&<span className="st-muted">剩餘 {3-view.visits} 個時段 · 精力 {view.energy}</span>}
     </nav>
-    {part!=='日常家計'&&!view.ended&&<div className="st-between st-house-order">
+    {view.confined&&<p className="st-note">人身受限期間只可查閱家庭帳。醫療和遺囑由「履歷」辦理，案件依送達文書處理。</p>}
+    {part!=='日常家計'&&!view.ended&&!view.confined&&<div className="st-between st-house-order">
       <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
         '本期時段或精力不足，仍可查閱。':'查閱不花時間。主動辦理每次占一個時段及兩點精力。'}</p>
       <Select label={domain+'委託'} options={meetingModes} value={view.orders[domain]} disabled={busy}
@@ -209,7 +211,7 @@ export function Family(props:Play){
           <h3>住處與家庭約定</h3>
           <Facts facts={f.agreements}/>
         </>}
-        {!view.ended&&<>
+        {!view.ended&&!view.confined&&<>
           <h3>生活安排</h3>
           <div className="st-filters">{budgets.map(budget=><button key={budget} disabled={busy} aria-pressed={budget===f.budget}
             onClick={()=>{if(f.budget!==budget)void act({type:'budget',budget},'家計已改為'+budget+'。')}}>{budget}</button>)}</div>
@@ -249,10 +251,13 @@ export function Family(props:Play){
     </>}
   </>
 }
-export function Life({view}:Play){
+export function Life(play:Play){
+  const {view}=play
   const {me,start}=view
+  const takeover=!!(start.scenario||start.route||start.mirror)
   return <>
-    <div className="st-heading"><h1>個人履歷</h1><p>{start.scenario?'接任':'入仕'} {view.elapsed}　·　{view.retire}</p></div>
+    <div className="st-heading"><h1>個人履歷</h1><p>{takeover?'接任':'入仕'} {view.elapsed}　·　{view.retire}</p></div>
+    <Later play={play}>
     <div className="st-grid">
       <section className="st-sheet">
         <div className="st-bio"><span className="st-id">{me.name.slice(0,1)}</span>
@@ -263,7 +268,7 @@ export function Life({view}:Play){
         <Facts facts={view.bio}/>
         <h3>任職年表</h3>
         <div className="st-dates"><Facts facts={me.terms}/></div>
-        <p className="st-muted">{start.scenario?'接任於 '+view.bio.find(b=>b.label==='接任日期')?.value:'起點 '+start.year+' 年'}　·　世界種子 {start.seed}</p>
+        <p className="st-muted">{takeover?'接任於 '+view.bio.find(b=>b.label==='接任日期')?.value:'起點 '+start.year+' 年'}　·　世界種子 {start.seed}</p>
       </section>
       <div className="st-sheet st-summary">
         <section>
@@ -273,6 +278,7 @@ export function Life({view}:Play){
         <section><h2><Users/>人事概況</h2><Facts facts={view.stats}/></section>
       </div>
     </div>
+    </Later>
   </>
 }
 export function Journal({view,inspect}:Play){

@@ -128,9 +128,9 @@ export function resignReason(g:Game){
 }
 export function coupleOptions(g:Game):Option[]{
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,away=f.home!==town(g)
-  if(s.officer===undefined||s.stage==='退休'||s.stage==='交接')return []
+  if(!s||s.officer===undefined||(w.people[s.officer].death?.at??Infinity)<=t||s.stage==='退休'||s.stage==='交接')return []
   if(!s.stage){
-    const options=away?transferOptions(g):[]
+    const options=away&&me(g).seat!==null?transferOptions(g):[]
     options.push({id:'resign-talk',title:'商量辭去公職'+(away?'並隨遷':''),detail:'先對照家計。確認後一個月辦交接，離崗後失去公職薪資與該職退休收入。',disabled:resignReason(g)})
     return options
   }
@@ -189,6 +189,7 @@ export function careerChoice(g:Game,id:string):string|undefined{
 
 // 退休基數跟最後任地，不跟著住處改變。辭職後的薪資只來自後來找到的工作。
 export function partnerIncome(q:Person,s:Partner,t:number,place:number){
+  if((q.death?.at??Infinity)<=t)return 0
   if(q.seat!==null)return salary(q,t,place)
   if(q.resigned===undefined)return Math.round(salary(q,t,place)*.65)
   if(s.stage!=='再就業'&&s.pension!=='再就業')return 0
@@ -197,6 +198,7 @@ export function partnerIncome(q:Person,s:Partner,t:number,place:number){
 }
 export function careerStep(g:Society){
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,q=partner(g),a=plan(g),here=town(g)
+  if(!q||!s||(q.death?.at??Infinity)<=t)return
   const exit=w.resignation
   if(exit&&t>=exit.at){
     if(q.resigned!==undefined){
@@ -220,6 +222,11 @@ export function careerStep(g:Society){
       '按再就業薪資的 65% 試算退休收入，原公職待遇不恢復。':'到齡時沒有工作，不再安排求職，無退休收入。'
     f.changes.push([t,q.name+'已退休。住所可以重新商量，'+detail])
     if(f.home!==here)a.review=t
+  }
+  if(w.reunion&&me(g).seat===null){
+    f.changes.push([t,'本人已離任，結束原團聚調動申請。'])
+    delete w.reunion
+    delete s.application
   }
   const r=w.reunion
   if(r){
@@ -253,6 +260,7 @@ export function careerStep(g:Society){
 }
 export function careerProposal(g:Game){
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,q=partner(g),a=plan(g)
+  if(!q||!s||(q.death?.at??Infinity)<=t)return false
   if((s.stage==='待業'||s.stage==='顧家')&&s.jobReview!==undefined&&s.jobReview<=t){
     const options=coupleOptions(g)
     delete s.jobReview;delete s.application

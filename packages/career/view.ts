@@ -1,3 +1,4 @@
+import {detained,mayServe} from './officials/model.ts'
 import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
@@ -19,7 +20,7 @@ import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
 import {policyView} from './policy.ts'
-import {careWarning} from './household.ts'
+import {livingParent,careWarning} from './household.ts'
 import {councilView} from './council.ts'
 import {careerGuidance,requestedPlace} from './officials/appointments.ts'
 import {familyView} from './family.ts'
@@ -79,27 +80,37 @@ export function dossier(g:Game,id:number):Dossier{
   for(const event of memories.slice(-12))links.unshift({label:ym(event.at)+' · '+event.kind,value:event.detail})
   const hint=visiting(g,id)
   return {...card(g,p,lead),bio,links,terms:postHistory(w,p),canVisit:!hint,canRecommend:canRecommend(w,id,t),
-    actions:self?[]:contactActions(g,id),hint:hint||(p.seat===null?'卸任後仍可透過舊識探詢消息，無正式任免權。':'請益可增進業務能力，合作會留下共事紀錄。')}
+    actions:self||g.ended||me(g).seat===null||!mayServe(me(g),t)?[]:contactActions(g,id),hint:hint||(p.seat===null?'卸任後仍可透過舊識探詢消息，無正式任免權。':'請益可增進業務能力，合作會留下共事紀錄。')}
 }
+import {vitalityView} from './vitality.ts'
+import {exitView} from './separation.ts'
+import {estateView,estateTime} from './estate.ts'
+import {venturesView} from './ventures.ts'
+import {legacyView} from './legacy.ts'
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
   const local=dossier(g,p.id)
-  const {goal,hints,need}=careerGuidance(w,p,t)
+  const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
+  if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
+  const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
+  const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result)
-  const relations=visibleNetwork(g),request=requestedPlace(w),kin=kinView(g)
+  const relations=visibleNetwork(g),request=requestedPlace(w)
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??5)+' 個時段，已完成 '+g.care+' 個。':
     !g.ended&&relations.promises.length?'承諾待辦 · '+relations.promises[0].value:g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
-  return {start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:(g.ended?'已退休 ':'預計退休 ')+ym(p.retire),ended:g.ended,
+  return {start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
+    active:p.seat!==null&&mayServe(p,t),confined:detained(p,t),
+    exit,vitality:vitalityView(g),legacy:legacyView(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[
       {label:'難度與去向',value:w.difficulty+' · '+w.preference},
       ...(request!==undefined&&w.follow?[{label:'跟隨意願',value:placeName(request,t)+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
-      ...(w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario?
+      ...(w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
         [{label:'接任日期',value:date(g.joined)},{label:'入仕時間',value:ym(p.entered)+' · 從業 '+span(t-p.entered)},{label:'學歷與業務',value:p.education+' · '+p.field+'（原專業未載）'}]:
         [{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major}]),
-      {label:'身分',value:g.ended?'退休':!g.start.scenario&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field},
+      {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field},
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
       ...hints,
@@ -115,6 +126,6 @@ export function display(g:Game,b:Bundle):View{
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
-    family:{...familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance),assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
+    family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed(),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
 }

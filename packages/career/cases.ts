@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {type Actor,type Exhibit,disclose,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
 import {type WatchWorld,newWatch,discover,follow} from './detection.ts'
-import {admitOrigin,evidenceOptions,findings,investigate,submitProof,type Channel,type Finding} from './evidence.ts'
+import {admitOrigin,evidenceOptions,findings,investigate,originConductAt,submitProof,type Channel,type Finding} from './evidence.ts'
 import {jurisdiction,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {me,type Society} from './society.ts'
@@ -79,12 +79,9 @@ function indexOrigin(s:Society,c:FileCase,o:Origin){
   if(o.work!==undefined)add(w.byWork[o.work]??=[],c.id)
   w.received[key(o)]=c.id
 }
-function conduct(s:Society,o:Origin){
-  return o.deal?s.deals.rows.find(d=>d.id===o.deal)?.at??s.book.facts[o.fact].at:s.book.facts[o.fact].at
-}
 export function scope(s:Society,c:FileCase,d=c.designation){
   const first=c.origins[0]
-  const ctx={conductAt:conduct(s,first),origin:first.place,major:c.escalated||c.subjects.length>1,
+  const ctx={conductAt:originConductAt(s,first),origin:first.place,major:c.escalated||c.subjects.length>1,
     afterServiceLink:!!first.deal,designation:d}
   return jurisdiction(s,first.subject,s.w.t,firstDay(s.w.t),ctx)
 }
@@ -344,6 +341,12 @@ function currentAgency(s:Society,c:FileCase){
   }
   if(agency(c).power!=='受理轉送')return true
   if(c.entries.at(-1)?.kind!=='待核權限')journal(s,c,'待核權限','管轄或交接日期尚待確認。原件列入待覆，不逕用後來制度。')
+  if(c.subjects.every(id=>s.w.people[id]?.death)){
+    c.stage='暫存'
+    closeTeam(s,c)
+    journal(s,c,'暫存','身後續查欠缺當期權限依據，保留原案至另有移交或新材料。')
+    return false
+  }
   c.next=s.w.t+2
   return false
 }

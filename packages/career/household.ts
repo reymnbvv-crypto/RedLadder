@@ -1,3 +1,4 @@
+import {detained} from './officials/model.ts'
 import type {Decision,Fact,Option} from './api.ts'
 import {
   affordable,credit,estimate,familyActions,introduction,maintenance,marriageAge,marriageType,
@@ -28,7 +29,7 @@ function match(g:Game){
     const f=g.families[q.id],distance=Math.abs(age(p.birth,t)-age(q.birth,t))
     if(f.spouse||f.children.length||distance>12||q.name===p.name||plan(g).previous.some(e=>e.partner.officer===q.id))continue
     const seat=w.seats[q.seat]
-    if(conflictsInPost(w,w.seats[p.seat!],seat,t)||boss(w,q.id)?.id===p.id)continue
+    if(p.seat!==null&&conflictsInPost(w,w.seats[p.seat],seat,t)||boss(w,q.id)?.id===p.id)continue
     if(p.assignment&&conflictsInPost(w,w.seats[p.assignment.seat],seat,t))continue
     const score=(known.has(q.id)?12:0)+(seat.place===here?24:regions[here].province===regions[seat.place].province?8:0)
       -distance*2+roll(w.seed,q.id,t,113,10)
@@ -65,12 +66,13 @@ function register(g:Game,q?:Person){
     other.linked=true
     other.home=there
     other.changes.push([t,'與'+p.name+'成家，保留個人帳，另撥家用。'])
-    f.changes.push([t,'與'+q.name+'成家，雙方各自任職。'])
+    f.changes.push([t,'與'+q.name+'成家，'+(p.seat===null?'配偶保留原職。':'雙方各自任職。')])
     f.nextMarriage=-1
     f.childDue=t+30+2*roll(w.seed,p.id,t,114,36)
     meet(g,q.id,'夫妻')
   }else marry(f,w.seed,t)
   if(age(p.birth,t)>=43||(q&&age(q.birth,t)>=43))f.childDue=-1
+  delete a.widowed
   a.trust=72;a.misses=0;a.contract='比例';a.warning=t+24;a.visits=f.home!==town(g)
   a.review=a.visits?t+12:-1
   if(q)syncPartner(g)
@@ -85,6 +87,7 @@ export function initHousehold(g:Game){
 function syncPartner(s:Society){
   const {w}=s,t=w.t,f=home(s),spouse=f.spouse!,a=plan(s)
   const q=w.people[spouse.officer!],other=s.families[q.id]
+  if((q.death?.at??Infinity)<=t)return
   const there=q.seat===null?f.home:atWork(w,q)
   const role=q.seat===null?spouse.job:personPost(w,q)
   if(there!==f.home||role!==spouse.job){
@@ -112,11 +115,12 @@ function syncPartner(s:Society){
 // 任免後、月結前接入當期任職。玩家共同帳以 estimate 同一計算取扶養費，對方帳在此記相反方向。
 export function syncHousehold(s:Society){
   const {w}=s,t=w.t
-  if(w.player===null||me(s).seat===null)return
+  if(w.player===null||me(s).death)return
   const f=home(s)
   if(w.spouse!==undefined)syncPartner(s)
   if(t%2===0||f.last>=t)return
   for(const ex of plan(s).previous){
+    if((ex.deceased??Infinity)<=t)continue
     const amount=maintenance(ex,t)
     const tuition=ex.guardian==='對方'?schooling(ex.children,t):0
     if(!amount&&!tuition&&(ex.partner.officer===undefined||w.people[ex.partner.officer].seat!==null))continue
@@ -300,7 +304,9 @@ export function familySpend(g:Game,id:string){
 
 export function reservedCare(g:Game,t:number){
   const a=plan(g)
+  if(detained(me(g),t))return false
   if(a.visits&&home(g).home!==town(g)&&t%6===5)return true
+  if(me(g).seat===null&&t%2===1&&(a.repair>=t&&a.careAt<6||g.promise>=t&&g.care<(a.careNeed??5)))return true
   if(g.w.difficulty!=='寫實'&&t%2===1&&a.repair>=t&&a.careAt<6)return true
   return g.w.difficulty==='寬鬆'&&g.promise>=t&&g.care<(a.careNeed??5)
 }
@@ -326,15 +332,17 @@ function promiseResult(g:Game,kept:boolean,description:string){
   }
   f.changes.push([g.w.t,description])
 }
+export const livingParent=(g:Game)=>g.kin.people.some(k=>(k.role==='父親'||k.role==='母親')&&k.dead===undefined)
 function careDecision(g:Game){
   const f=home(g),t=g.w.t,cost=3*rates(t)[1]
+  if(!livingParent(g))return
   const older=age(me(g).birth,t)>=45
   const helper=f.spouse&&['顧家','退休'].includes(f.spouse.stage??'')&&plan(g).trust>=45
   enqueue(g,'家事',older?'長輩身邊缺人照應':'家裡來了封急信',
     (older?'父母年事漸高，買菜、看診都得有人陪。':'老人出院後需要一段時間照護。')+
     (f.apart?'配偶和你住在兩地，回家輪班牽涉兩邊的日程。':'家裡希望你這半年多抽空回來。'),[
-    {id:'care',title:'答應回家輪班',detail:'半年內安排五個照顧家庭時段。'+(g.w.difficulty==='寬鬆'?'會優先安排空閒時段。':'可採照顧家庭方針或自己排入日程。')},
-    ...(helper?[{id:'care-pair',title:'與配偶分擔照護',detail:'配偶願意接手日常照護，你需在半年內安排兩個時段陪診。'}]:[]),
+    ...(!detained(me(g),t)?[{id:'care',title:'答應回家輪班',detail:'半年內安排五個照顧家庭時段。'+(g.w.difficulty==='寬鬆'?'會優先安排空閒時段。':me(g).seat===null?'每月留出一個空閒時段即可。':'可採照顧家庭方針或自己排入日程。')}]:[]),
+    ...(helper&&!detained(me(g),t)?[{id:'care-pair',title:'與配偶分擔照護',detail:'配偶願意接手日常照護，你需在半年內安排兩個時段陪診。'}]:[]),
     {id:'nurse',title:'與家人合請看護',detail:'支付 '+money(cost)+'，超出存款及借款額度的部分列為未付。'}
   ],[{label:'可動用存款',value:money(f.cash)},{label:'可借額度',value:money(credit(f,t))}])
   f.nextCare=t+120+2*roll(g.w.seed,me(g).id,t,12,48)
@@ -468,6 +476,11 @@ export function familyTick(g:Game,last:number){
       delete a.task
     }
   }
+  if(g.promise>=t&&!livingParent(g)){
+    g.promise=-1
+    delete a.careNeed
+    note(g,'家事','長輩已故，原照護約定結束。')
+  }
   if(t===g.promise){
     const kept=g.care>=(a.careNeed??5)
     promiseResult(g,kept,kept?'依約完成長輩照護，家人總算能喘口氣。':'你答應過這半年多回家，最後仍然失約。')
@@ -486,7 +499,7 @@ export function familyTick(g:Game,last:number){
   if(t>=f.nextCare)careDecision(g)
   if(g.agenda.length||w.offer)return
   if(w.resignation)return
-  if(!f.spouse&&f.nextMarriage!==-1&&t>=f.nextMarriage&&marriageAge(me(g),t))return propose(g)
+  if(!detained(me(g),t)&&!f.spouse&&f.nextMarriage!==-1&&t>=f.nextMarriage&&marriageAge(me(g),t))return propose(g)
   if(a.review!==-1&&t>=a.review&&f.spouse&&f.home!==town(g)){
     a.review=-1
     return negotiate(g)

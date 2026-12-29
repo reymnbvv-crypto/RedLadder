@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.6'
+export const edition='1C.7'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
@@ -8,6 +8,9 @@ export const scenarios=['study','race','arrival','finance','slate','retirement',
 export type Scenario=typeof scenarios[number]
 export const mirrors=['代付當事人','代付調查','代付審理','代付批准','舊案前任','舊案現查'] as const
 export type Mirror=typeof mirrors[number]
+export const mortalities=['緩和','標準','寫實'] as const
+export const lifeRoutes=['提前退休','辭職下海'] as const
+export type LifeRoute=typeof lifeRoutes[number]
 export const trials=['重案申辯','上訴改判','服刑','死緩','死刑覆核','停止執行','不予核准'] as const
 export type Trial=typeof trials[number]
 export const origins=[1979,1991] as const
@@ -25,6 +28,8 @@ export type Setup={
   audition?:'雙職家庭'
   trial?:Trial
   mirror?:Mirror
+  mortality?:typeof mortalities[number]
+  route?:LifeRoute
   inspection?:import('./inspectionCareer.ts').InspectionTrack
   scenario?:Scenario
   year:1979|1991;seed:number;name:string;sex:'男'|'女';age:number;month:number
@@ -35,6 +40,12 @@ export const defaults:Setup={year:1979,seed:1979,name:'沈明遠',sex:'男',age:
   education:'大學',major:'農業',place:0,party:false,married:false,difficulty:'標準',spouseType:'一般'}
 export const entryAge=(education:Setup['education'])=>[19,20,22,25][schools.indexOf(education)]
 export type Action=
+  |import('./vitality.ts').VitalityAction
+  |import('./ventures.ts').VenturesAction
+  |import('./estate.ts').EstateAction
+  |import('./legacy.ts').LegacyAction
+  |import('./separation.ts').ExitAction
+  |{type:'after';years:number}
   |import('./kin.ts').KinAction
   |import('./holdings.ts').AssetAction
   |import('./enterprise.ts').BusinessAction
@@ -76,6 +87,12 @@ export type View={
   finance:ReturnType<typeof import('./finance.ts').financeView>
   deals:ReturnType<typeof import('./deals.ts').dealsView>
   blocs:ReturnType<typeof import('./blocs.ts').blocsView>
+  vitality:ReturnType<typeof import('./vitality.ts').vitalityView>
+  ventures:ReturnType<typeof import('./ventures.ts').venturesView>
+  estate:ReturnType<typeof import('./estate.ts').estateView>
+  legacy:ReturnType<typeof import('./legacy.ts').legacyView>
+  exit:ReturnType<typeof import('./separation.ts').exitView>
+  active:boolean;confined:boolean;after:number
   duty:ReturnType<typeof import('./oversight.ts').deskView>
   justice:ReturnType<typeof import('./justice.ts').justiceView>
   cases:ReturnType<typeof import('./cases.ts').casesView>
@@ -97,16 +114,17 @@ export type Slot={key:string;mode:'自動'|'手動'|'決定前';time:number;name
 export type Request=
  |{type:'list'}
  |{type:'create';setup:Setup}
- |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'|Scenario|Trial|Mirror}
+ |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'|Scenario|Trial|Mirror|LifeRoute}
  |{type:'load'|'forget';key:string}
  |{type:'rename';key:string;label:string}
- |{type:'manual'|'current'}
+ |{type:'manual'|'current'|'biography'}
  |{type:'export';key?:string}
  |{type:'import';json:string}
  |{type:'act';action:Action}
  |{type:'person';id:number}
  |{type:'search';q:string}
 export type Result={
+  biography?:import('./biography.ts').Biography
   slots:Slot[];usage:{bytes:number;quota?:number;usage?:number};places:Place[];version:string
   view?:View;key?:string;json?:string;person?:Dossier;matches?:Officer[];error?:string;dirty?:boolean
 }

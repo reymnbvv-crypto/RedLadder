@@ -44,6 +44,24 @@ function office(w:OfficeWorld,place:number,field:string,skip:Set<number>){
   const grade=local(place)?2:4
   return index(w).byPlace[place].find(s=>!s.party&&s.grade===grade&&s.field===field&&available(w,s,skip))
 }
+// 兩種離職路線共用真實前史，接手同一位具備工作年限且仍未到齡的行政幹部。
+export function takeExitRole(s:Society,route:import('./api.ts').LifeRoute){
+  const {w}=s,skip=booked(w)
+  const options=w.seats.filter(v=>{
+    if(v.party||!local(v.place)||!available(w,v,skip))return false
+    const p=w.people[v.person!]
+    return w.t-p.entered>=720&&w.t-p.terms.at(-1)!.from>=24&&p.grade>=1&&s.families[p.id].cash>0
+  })
+  const seat=options.sort((a,b)=>s.families[b.person!].cash-s.families[a.person!].cash||a.id-b.id)[0]
+  if(!seat)throw Error('未找到符合離職試玩條件的原任幹部。')
+  const p=w.people[seat.person!]
+  w.player=p.id
+  w.nextOffer=w.t+12
+  w.joinedCounts={hired:w.totals.hired,retired:w.totals.retired,crossed:w.totals.crossed}
+  const setup:Setup={...defaults,year:1991,seed:scenes.seed,name:p.name,route,married:true,party:p.party,sex:p.sex,place:seat.place,
+    age:age(p.birth,w.t),month:month(p.birth),education:p.education as Setup['education'],major:'財經'}
+  return {setup,p}
+}
 export function takeRole(s:Society,id:Scenario){
   const {w}=s,skip=booked(w),seats=w.seats.filter(v=>available(w,v,skip))
   const player=()=>{

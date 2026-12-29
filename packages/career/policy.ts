@@ -111,7 +111,7 @@ function proposals(g:Game,seat:Seat){
   return chosen.sort((a,b)=>Number(b.field===seat.field)-Number(a.field===seat.field))
 }
 function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number){
-  if(g.ended||!seat)return '已辦理退休交接。'
+  if(g.ended||!seat)return '目前沒有在任職務。'
   if(me(g).supervision?.at===g.w.t)return '現任紀檢監察職務，原行政席位不再授予施政權。'
   if(me(g).assignment)return '回任後可再提案。'
   if(holder(g.w,seat,false)!==me(g))return '目前無此席位的正式職權。'

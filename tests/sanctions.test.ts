@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest'
 import type {Finding} from '../packages/career/evidence.ts'
 import {officer,record} from '../packages/career/events.ts'
+import {salary} from '../packages/career/family.ts'
 import {leave} from '../packages/career/officials.ts'
 import {enroll} from '../packages/career/officials/generation.ts'
 import {mayHold,mayJoin,mayLead,mayRecruit,mayServe,mayVote,payGrade,paySeniority} from '../packages/career/officials/model.ts'
@@ -171,7 +172,15 @@ test('已退休者仍受核查及財物處理，不再給在職政務處分或�
   expect(set).toMatchObject({removal:false,dismissal:false,administration:'無',refer:true,recovery:36000})
   expect(set.benefits).toContain('待遇')
   const before=structuredClone(w.pending)
-  impose(s,set)
+  p.pension={from:w.t-2,service:36,permille:900}
+  const original=salary(p,t,0),next=salary(p,t+2,0)
+  const state=impose(s,set)
+  expect(salary(p,t,0)).toBe(original)
+  expect(salary(p,t+2,0)).toBe(Math.round(next*.9))
+  w.t=t+2
+  correct(s,state,sanctions(s,p.id,[fact('澄清')],'更正退休舊案',{review:state}))
+  expect(salary(p,t+2,0)).toBe(Math.round(next*.9))
+  expect(salary(p,t+4,0)).toBe(next)
   expect(w.pending).toEqual(before)
   expect(p.departure?.reason).toBe('退休')
   expect(p.awaitingPost).toBeUndefined()

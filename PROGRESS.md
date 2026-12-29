@@ -13,6 +13,7 @@
 - `packages/career/{cases,detection,regimes,evidence}.ts`、`data/scenarios/regimes.json` — 案源、移送、調查、取證與個人卷宗。[制度來源和待核範圍](DISCIPLINE_SOURCES.md)。
 - `packages/career/{defense,justice,adjudication,sanctions,remedies,judiciary,sentencing,mortality,trial}.ts` — 申辯、處分、司法、執行與重案試玩。[刑事與救濟轉錄](JUSTICE_SOURCES.md)及[量刑窗口](data/scenarios/sentencing.json)。
 - `packages/career/{inspectionCareer,taskforce,oversight,visit,mirror}.ts`、`data/scenarios/inspectionCareer.json` — 紀檢分工與專業生涯、逐案委派、會商、巡視及同一案卷的多角色試玩。
+- `packages/career/{separation,vitality,legacy,ventures,mortality,estate,aftercare,biography}.ts` — 退離、健康、故舊、下海、死亡、繼承、關聯案件續核與傳記。參數見 `data/scenarios/{vitality,ventures}.json`。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
@@ -100,10 +101,11 @@
 - 1C.4 完成按年代轉辦、逐筆入卷、調查、揭露及補核。[同一事件的難度配對與來源限制](HANDOFF.md#1c-里程碑與並行分工)已記錄。交接、型別、287 項 Vitest、建置、34 項 Playwright 和本機發布核對通過。
 - 1C.5 完成[逐人申辯、處分、救濟及司法](tests/justice.test.ts)，可從七個程序節點試玩同一重案。交接、型別、352 項 Vitest、建置、35 項 Playwright 和本機發布核對通過。
 - 1C.6 完成[紀檢監察任職、辦案、巡視與同案分工](tests/oversight.test.ts)。交接、型別、406 項 Vitest、建置、36 項 Playwright 和本機發布核對通過。
+- 1C.7 完成[退離與晚年](LIFE_SOURCES.md)、經商、健康、家族及[人生傳記](tests/biography.test.ts)。交接、型別、489 項 Vitest、建置、38 項 Playwright 和本機發布核對通過。
 
 ## 進行中與待辦事項
 
-**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1～1C.5 已通過 Actions。1C.6 已通過本機驗證。接續 1C.7 退休、經商與人生結局。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
+**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1～1C.6 已通過 Actions。1C.7 已通過本機驗證。接續 1C.8 整合、長局與集中驗收。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
@@ -113,7 +115,7 @@
 
 ## 活躍文件導航
 
-- [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
+- [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [退離、待遇及人生模型](LIFE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
 
 - [1C 正式計畫與六輪共識](DECISIONS.md#1c-正式開發計畫) · [第六輪七項選擇](DECISIONS.md#1c-整合與交付) · [難度與案件發現強度 B](DECISIONS.md#難度與貪腐風險) · [開工前核對](HANDOFF.md#1c-開工前核對)
 - [1C 持續開發與里程碑](DECISIONS.md#1c-持續開發與里程碑) · [八批並行分工及驗證紀錄](HANDOFF.md#1c-里程碑與並行分工)

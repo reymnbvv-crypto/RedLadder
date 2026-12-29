@@ -16,7 +16,7 @@ type Asset={
   id:string;number?:number;product:Product;at:number;region:string;account:Actor
   price:number;value:number;valued:number;titles:Title[];events:string[]
   upkeep?:{id:string;agent:Actor;cap:number};dispute?:{former:Actor;name:string;percent:number}
-  closed?:number
+  inherited?:boolean;closed?:number
 }
 export type Holdings={items:Asset[];serial:number;dwelling:number;housing:string[];reviewed?:number}
 export const newHoldings=():Holdings=>({items:[],serial:0,dwelling:0,housing:[]})
@@ -89,7 +89,7 @@ export function syncHoldings(g:Game){
   }
   if(!previous.length)return
   for(const item of h.items){
-    if(!current(g,item)||item.dispute||owners(item).length<2)continue
+    if(!current(g,item)||item.dispute||item.inherited||owners(item).length<2)continue
     const other=owners(item).find(s=>s.owner!==person)!.owner
     const ex=previous.findLast(x=>x.until>=item.at&&partnerId(f.id,x.partner)===other)
     if(!ex)continue
@@ -136,7 +136,7 @@ function acquire(g:Game,product:Product,account:Actor,kin?:Kin){
 }
 
 function choices(g:Game,item:Asset):Choice[]{
-  if(!current(g,item))return []
+  if(!current(g,item)||item.inherited)return []
   const d=item.dispute,proceeds=net(item),spec=market.items[item.product]
   const make=(mode:AssetAction['mode'],detail:string,disabled?:string):Choice=>({
     action:{type:'asset',mode,id:item.id},label:mode,detail,disabled
@@ -297,7 +297,7 @@ export function holdingsView(g:Game){
   const items=h.items.filter(item=>current(g,item)).map(item=>{
     const d=item.dispute,portion=owners(item).find(x=>x.owner===person)!.percent
     return {id:item.id,number:item.number!,name:item.product,at:ym(item.at),place:placeName(regionId(item.region),item.at),
-      value:item.value/100,price:item.price/100,portion,owner:d?'與'+d.name+'待分割':portion===100?'本人獨有':'夫妻共有',
+      value:item.value/100,price:item.price/100,portion,owner:d?'與'+d.name+'待分割':portion===100?'本人獨有':item.inherited?'其他繼承人共有，待協議':'夫妻共有',
       share:(item.value-shareOf(item.value,100-portion))/100,
       review:ym(item.valued+24),cap:item.upkeep?item.upkeep.cap/100:undefined,disputed:!!d,
       actions:choices(g,item),history:lines(item.events).reverse()}

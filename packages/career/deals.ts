@@ -87,6 +87,8 @@ function willing(s:Society,d:Deal){
 }
 function pay(s:Society,d:Deal,secret=false){
   if(d.paid)return true
+  // 經手結果可晚於死亡日，保留既有給付，不再補發財物或兌現引薦。
+  if((s.w.people[d.actor].death?.at??Infinity)<=s.w.t)return false
   const trader=employer(s,d)
   if(trader.cash<d.cents)return false
   const id=d.id+'/paid',text=trader.name+'交付'+offer(d)+'。'
@@ -345,7 +347,7 @@ function brokers(g:Game){
 }
 function companies(g:Game){
   const places=new Set([town(g),...me(g).terms.map(r=>g.w.seats[r.seat].place)])
-  return g.finance.traders.filter(c=>places.has(c.place)).map(c=>({id:c.id,name:c.name}))
+  return g.finance.traders.filter(c=>!c.id.startsWith('firm:venture-')&&places.has(c.place)).map(c=>({id:c.id,name:c.name}))
 }
 function available(g:Game){
   const {deals,w}=g,p=me(g),t=w.t

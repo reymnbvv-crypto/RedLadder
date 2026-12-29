@@ -15,7 +15,7 @@ export function HoldingsPanel({view,busy,act}:Play){
   const [pending,confirm]=useState<{option:Option;subject:string}>()
   const spec=v.quotes.find(row=>row.name===market)??v.quotes[0]
   const active=v.items.find(x=>x.id===focus)??v.items[0]
-  const paused=busy||view.ended||!!view.decision||view.visits>=3||view.energy<2
+  const paused=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
   const value=v.items.reduce((sum,x)=>sum+x.value,0)
   const rights=v.items.reduce((sum,x)=>sum+x.share,0)
   const actions=(options:Option[],subject:string)=><div className="st-asset-actions">
@@ -39,7 +39,7 @@ export function HoldingsPanel({view,busy,act}:Play){
           <div><dt>共同帳可用</dt><dd>{amount(v.joint)}</dd></div>
           <div><dt>本人積蓄</dt><dd>{amount(v.own)}</dd></div>
         </dl>
-        {!view.ended&&<>
+        {!view.ended&&!view.confined&&<>
           <div className="st-filters" aria-label="本期可買項目">
             {v.quotes.map(q=><button key={q.name} type="button" aria-pressed={q.name===spec.name}
               onClick={()=>selectMarket(q.name)}>{q.name}</button>)}
@@ -78,7 +78,7 @@ export function HoldingsPanel({view,busy,act}:Play){
           ...(active.cap?[{label:'保養委託',value:(v.delegated?'已授權':'暫停執行')+' · 每年上限 '+amount(active.cap)}]:[])
         ]}/>
         {active.disputed&&<p className="st-note">分割協議持續有效。可用本人積蓄承接全部產權，也可變賣後分別入帳。</p>}
-        {!view.ended&&actions(active.actions,'第 '+active.number+' 號 · '+active.at+' 購置的'+active.name)}
+        {!view.ended&&!view.confined&&actions(active.actions,'第 '+active.number+' 號 · '+active.at+' 購置的'+active.name)}
         <details key={active.id}><summary>查本筆產權與估值紀錄</summary><Timeline lines={active.history}/></details>
         </>:<p className="st-note">尚未在市場購置資產。轉售或結清後仍可查閱下方憑據。</p>}
       </section>

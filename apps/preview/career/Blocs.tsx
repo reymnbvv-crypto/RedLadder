@@ -8,7 +8,7 @@ export function BlocsPanel({view,busy,act}:Play){
   const {items,history}=view.blocs
   const [selected,select]=useState('')
   const row=items.find(x=>x.id===selected)??items[0]
-  const held=view.decision?'請先到辦公桌處理「'+view.decision.title+'」。':view.visits>=3?'本半月已無空閒時段。':
+  const held=!view.active?'原職已交回或暫停，僅供查閱。':view.decision?'請先到辦公桌處理「'+view.decision.title+'」。':view.visits>=3?'本半月已無空閒時段。':
     view.energy<2?'請先休息，恢復精力。':''
   return <div className="st-grid st-blocs">
     <section className="st-sheet">

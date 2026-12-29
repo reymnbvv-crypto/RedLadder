@@ -18,7 +18,7 @@ export function link(w:OfficeWorld,a:number,b:number,kind:LinkKind,other:LinkKin
 }
 export function retireTick(birth:number,sex:Person['sex'],grade:number){
   // 2015 年後縣處級女幹部按 60 歲試算（特殊組別的延退待核）。
-  if(sex==='女'&&grade>=3&&yearAt(birth+55*24)>=2015)return birth+60*24
+  if(sex==='女'&&grade>=3&&birth+55*24>=(2015-1979)*24+4)return birth+60*24
   const original=birth+24*(sex==='男'?60:55)
   const elapsed=original-24*(2025-1979)
   return original+(elapsed<0?0:2*Math.min(36,1+Math.floor(elapsed/8)))
@@ -28,8 +28,8 @@ const currentRules=(t:number)=>{
   for(let i=config.rules.length-1;i>0;i--)if(config.rules[i].from<=y)return config.rules[i]
   return config.rules[0]
 }
-export function recommendReason(w:OfficeWorld,id:number,t:number){
-  const me=w.player===null?undefined:w.people[w.player]
+export function recommendReason(w:OfficeWorld,id:number,t:number,by=w.player){
+  const me=by===null?undefined:w.people[by]
   const target=w.people[id]
   if(!me||!target||me.seat===null||target.seat===null)return '雙方須在職'
   if(conflicts(w,me.id,id))return '配偶考察須迴避'
@@ -78,7 +78,7 @@ export function eligibility(w:OfficeWorld,id:number,seat:number,t:number):string
 function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false):string{
   const p=w.people[id],s=w.seats[seat]
   if(!p||!s||p.seat===null||p.seat===seat||p.entered>t||p.retire<=t)return '不在職或已到齡'
-  if(w.resignation?.person===id)return '辭職交接中'
+  if(w.resignation?.person===id||p.handover!==undefined)return '離職交接中'
   if(s.closedAt!==undefined&&t>=s.closedAt)return '原席已撤銷'
   if(!mayHold(p,t,s.grade)||s.grade>0&&!mayLead(p,t))return '考察暫停'
   if(p.assignment&&p.assignment.until>t)return '交流至 '+ym(p.assignment.until)+'，回任後再審'
@@ -541,14 +541,15 @@ export function gradeForecast(w:OfficeWorld,t:number,pressure:(id:number)=>numbe
 }
 export function mentor(w:OfficeWorld,p:Person,t:number){
   if(p.grade<1||p.seat===null)return
-  const juniors=index(w).byPlace[w.seats[p.seat].place].flatMap(s=>{
-    if(s.person!==null&&s.grade===p.grade-1){
-      const target=w.people[s.person]
-      if(!target.recommend&&target.id!==w.player&&!conflicts(w,p.id,target.id)&&boss(w,target.id)===p)return [target]
-    }
-    return []
-  })
-  const target=juniors.sort((a,b)=>b.merit-a.merit||a.id-b.id)[0]
+  // 同一地區只取下一級候選人，按實績降冪、編號升冪取一位，不建立完整排序。
+  let target:Person|undefined
+  for(const s of index(w).byPlaceGrade[w.seats[p.seat].place][p.grade-1]){
+    if(s.person===null)continue
+    const junior=w.people[s.person]
+    if(junior.recommend||junior.id===w.player||conflicts(w,p.id,junior.id))continue
+    if(target&&(target.merit>junior.merit||target.merit===junior.merit&&target.id<junior.id))continue
+    if(boss(w,junior.id)===p)target=junior
+  }
   if(!target)return
   target.recommend={at:t,by:p.id}
   link(w,p.id,target.id,'推薦','獲薦')

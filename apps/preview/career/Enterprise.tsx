@@ -13,7 +13,7 @@ export function EnterprisePanel({view,busy,act}:Play){
   const [replied,show]=useState(false)
   const person=v.contacts.find(k=>k.id===who)??v.contacts.find(k=>!k.disabled)??v.contacts[0]
   const company=v.firms.find(c=>c.manager===focus)??v.firms.find(c=>c.amount!==undefined)??v.firms[0]
-  const paused=busy||view.ended||!!view.decision||view.visits>=3||view.energy<2
+  const paused=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
   const r=company?.annual
   async function discuss(){
     if(!person||person.disabled||paused)return
@@ -31,7 +31,7 @@ export function EnterprisePanel({view,busy,act}:Play){
     <section className="st-sheet">
       <div className="st-between"><h2><Handshake/>與家人商議</h2><span className="st-tag">共同帳 {amount(v.joint)}</span></div>
       <p>可詢問創業意願，也能再談現有事業。親屬自行決定是否以個人積蓄起步，動用共同帳須另行確認。</p>
-      {!view.ended&&person&&<>
+      {!view.ended&&!view.confined&&person&&<>
         <div className="st-enterprise-talk">
           <Select label="選擇親屬" options={v.contacts.map(k=>k.id)} value={person.id} disabled={busy}
             format={id=>v.contacts.find(k=>k.id===id)!.label} onChange={id=>{select(id);show(false)}}/>
@@ -58,7 +58,7 @@ export function EnterprisePanel({view,busy,act}:Play){
           <Facts facts={[{label:'營業收入',value:amount(r.sales)},{label:'成本及稅費',value:amount(r.cost)},
             {label:'本年盈虧',value:amount(r.profit)},{label:'已分紅',value:amount(r.distributed)}]}/>
         </>}
-        {!view.ended&&company.choices.map(c=><div className="st-enterprise-choice" key={c.label}>
+        {!view.ended&&!view.confined&&company.choices.map(c=><div className="st-enterprise-choice" key={c.label}>
           <button type="button" className="st-quiet" disabled={paused||!!c.disabled} onClick={()=>confirm(c)}>{c.label}</button>
           <span><small>{c.detail}</small>{c.disabled&&<small className="st-alert">{c.disabled}</small>}</span>
         </div>)}

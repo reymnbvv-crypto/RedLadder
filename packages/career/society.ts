@@ -33,6 +33,9 @@ export const home=(s:Society)=>s.families[s.w.player!]
 export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
   if(p.death&&p.death.at<=t)return '已故'
   if(p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity))return p.custody.kind
+  if(p.seat===null&&p.departure?.reason==='退職')return '因病退職'
+  if(p.seat===null&&p.departure?.reason==='病退')return '因病退休'
+  if(p.seat===null&&p.departure?.reason==='提前退休')return '提前退休'
   if(p.seat===null&&p.awaitingPost)return '卸任待職'
   if(p.seat===null&&p.departure?.reason==='開除')return '已開除公職'
   if(p.seat===null)return p.resigned!==undefined?'已辭職':'已退休'
@@ -115,7 +118,7 @@ function localWork(s:Society,t:number){
     q.budget=limit(q.budget+(q.work>60?1:q.work<40?-1:0))
   }
 }
-export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},player?:{evidence:Hooks['evidence'];sync:()=>void},
+export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},player?:{evidence:Hooks['evidence'];sync:()=>void;departure?:()=>void},
   preset?:'1AB 試玩前史'){
   const w=s.w
   if(t!==w.t+1||w.offer)throw Error('本期仍有未完成的人事程序')
@@ -123,6 +126,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   if(player)h.evidence=player.evidence
   staffStep(w,t,h)
   sanctionTick(s)
+  player?.departure?.()
   if(s.inspectionCareer)inspectionCareerTick(s)
   player?.sync()
   for(const task of dueWork(s)){
@@ -134,6 +138,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   }
   if(t%24===0)expireHelp(s)
   if(t%2===1){
+    if(w.player!==null&&me(s).seat===null&&!me(s).death)settle(me(s),home(s),t,town(s),w.seed,true,true)
     const full=new Set(s.detail)
     for(const seat of w.seats){
       if(seat.person===null)continue

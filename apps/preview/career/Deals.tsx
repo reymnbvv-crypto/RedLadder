@@ -42,7 +42,7 @@ function Terms({play,row,done,back}:{play:Play;row?:Row;done:()=>void;back?:()=>
   const demand=form==='承諾'?'事成酬謝':timing
   const cents=form==='代付'?v.medical:form==='承諾'?0:/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0
   const invalid=!benefit||form!=='承諾'&&(cents<=0||cents>5_000_000_000)
-  const held=busy||view.ended||!!view.decision||view.visits>=3||view.energy<2
+  const held=busy||!view.active||!!view.decision||view.visits>=3||view.energy<2
   if(!row&&(!company||!request))return <div className="st-note">
     <p>當下沒有能經手的請託。</p>
     <p>須有實際經管的工程、設備或人事議案，或有願意接洽的在任熟人。借調不會取得接收單位的簽署權。</p>
@@ -121,9 +121,9 @@ export function Deals(play:Play){
     <div className="st-heading"><h1>利益往來</h1><p>{count?count+' 筆未結清':'目前沒有未結清的約定'}</p></div>
     <nav className="st-family-nav" aria-label="往來分頁">
       {tabs.map(t=><button className="st-quiet" key={t} aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
-      {!view.ended&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}
+      {view.active&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}
     </nav>
-    {!view.ended&&<div className="st-between st-house-order">
+    {view.active&&<div className="st-between st-house-order">
       <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
         '本期時段或精力不足，仍可查閱。':'每次主動交涉占一個時段及兩點精力。'}</p>
       <Select label="人際委託" options={meetingModes} value={view.orders.人際} disabled={busy}

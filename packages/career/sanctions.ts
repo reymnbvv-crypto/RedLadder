@@ -194,7 +194,7 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
   }
   if(party&&admin>=5&&partyLaw>='2024-01-01')party=Math.max(party,3)
   if(!active){
-    if(admin>=4&&retired&&iso>='2007-06-01')result.benefits='按原任待遇另核調整'
+    if(living&&admin>=4&&retired&&iso>='2007-06-01')result.benefits='按原任待遇另核調整'
     if(admin)reasons.push('已退休、離職或死亡，保留認定與財物處理，不再作在職處分。')
     admin=0
   }
@@ -329,7 +329,7 @@ function apply(s:Society,p:Person,set:SanctionSet):SanctionState{
   const state:SanctionState={decision:structuredClone(set),before:snapshot(p),changes:[],executedAt:s.w.t}
   const t=s.w.t
   ;(p.sanctionEffects??=[]).push({source:set.source,from:t,removal:set.removal,dismissal:set.dismissal,
-    expelled:set.expelled,gradeLoss:set.gradeLoss})
+    expelled:set.expelled,gradeLoss:set.gradeLoss,...(set.benefits!=='無'?{adjustPension:true}:{})})
   if(set.effects.length){
     ;(p.restrictions??=[]).push(...structuredClone(set.effects))
     state.changes.push('各線限制分別起算，重疊期間不累加。')
@@ -344,7 +344,7 @@ function apply(s:Society,p:Person,set:SanctionSet):SanctionState{
     state.changes.push('按撤職決定降低職級。')
   }
   if(set.removal)vacate(s,p,set,state)
-  if(set.benefits!=='無')state.changes.push(set.benefits+'，原退休紀錄保留。')
+  if(set.benefits!=='無')state.changes.push(set.benefits+'，原退休紀錄保留。待遇試算自次月起按原額九折，重疊期間只計一次。')
   return state
 }
 export function impose(s:Society,set:SanctionSet){
@@ -459,6 +459,7 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
   }
   if(next.conclusion!=='處理')changes.push('撤銷原處分，在原公布範圍恢復名譽。')
   else changes.push('變更原處分，按新決定調整身分及待遇。')
+  if(stamp.adjustPension&&next.benefits==='無')changes.push('次月起解除本案待遇調整，另案仍有效，過去差額另核。')
   if(previous.recovery>next.recovery)changes.push('錯誤追繳的差額按實收返還。')
   if(previous.gradeLoss>next.gradeLoss||previous.removal&&!next.removal)changes.push('原待遇損失另核補償。')
   state.changes.unshift(...changes)

@@ -156,11 +156,15 @@ export function syncKin(g:Game){
     kinship(g,id,birth,{from,role:'子女',guardian})
   }
   for(const ex of f.arrangement!.previous){
+    if((ex.deceased??Infinity)<=t)continue
     partner(ex.partner,ex.until)
     if(ex.guardian==='對方')for(const birth of ex.children)child(birth,partnerId(f.id,ex.partner),ex.until)
   }
   if(f.spouse)partner(f.spouse)
-  for(const birth of f.children)child(birth,officer(p.id),birth)
+  for(const birth of f.children){
+    const moved=f.arrangement!.previous.find(ex=>ex.deceased!==undefined&&ex.guardian==='對方'&&ex.children.includes(birth))
+    child(birth,officer(p.id),moved?.deceased??birth)
+  }
 }
 
 const deceased=(k:Kin,t:number)=>k.dead!==undefined&&k.dead<=t
@@ -303,7 +307,7 @@ export function kinView(g:Game){
       .concat(messages.get(k.id)??[]).reverse().sort((a,b)=>b.at-a.at).map(r=>r.line)
     const holder=k.ties.at(-1)?.guardian
     const dead=deceased(k,t),years=age(k.birth,dead?k.dead!:t)
-    const residence=k.role==='子女'?(years>=22?'已獨立生活':holder===player?'本戶':'隨前配偶'):
+    const residence=dead?'已故':k.role==='子女'?(years>=22?'已獨立生活':holder===player?'本戶':'隨前配偶'):
       k.role==='配偶'?(together(g,k)?'同住':'兩地生活'):'另戶生活'
     const disclosed=k.statement&&k.knownAt!==undefined&&k.knownAt<=t&&k.knownCash!==undefined&&
       known(g,player,k.statement).some(r=>r.by===k.id&&r.how==='告知')

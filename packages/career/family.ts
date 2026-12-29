@@ -4,7 +4,7 @@ import {age,limit,roll,year,ym} from './time.ts'
 import {backgrounds,type Setup,type FamilyView,type Option} from './api.ts'
 import {local,placeName} from './officials/regions.ts'
 
-export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'|'inspectionPay'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
+export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'|'inspectionPay'|'pension'|'sanctionEffects'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
 export type Expense={at:number;id:string;amount:number;reason:string;source:string;beneficiary:string;place:number}
 export type Partner={
   id:string;name:string;job:string;from:number;rate:number;reserve:number;resume:number;mobile:boolean
@@ -15,14 +15,14 @@ export type Partner={
   target?:string;application?:string;jobReview?:number;courseAt?:number
 }
 export type PreviousHome={
-  partner:Partner;until:number;children:number[];guardian:'本人'|'對方'
+  partner:Partner;until:number;deceased?:number;children:number[];guardian:'本人'|'對方'
   // 離婚當時分得的財產。官員前配偶的往後餘額仍按人物編號查原帳。
   cash:number;assets:number;debt:number;unpaid:number;balance:number;paid:number;received:number
 }
 export type Arrangement={
   contract:'比例'|'定額'|'分項';fixed:number;trust:number;misses:number;own:number
   visits:boolean;review:number;warning:number;relief:number;matchAfter:number;repair:number;careAt:number
-  lastCare:number;previous:PreviousHome[]
+  lastCare:number;previous:PreviousHome[];widowed?:number
   school?:number[];careerTerm?:number;awayReview?:number;task?:string;careNeed?:number
 }
 export type Household={
@@ -88,12 +88,20 @@ export function pressure(f:Household){
 const localRate=(place:number)=>local(place)?1:1.12
 export function salary(p:Member,t:number,place:number,grade=p.grade){
   if(p.death&&p.death.at<=t||p.custody&&t>=p.custody.from&&t<(p.custody.until??Infinity)||
-    p.departure&&p.departure.at<=t&&['開除','辭職','死亡'].includes(p.departure.reason))return 0
+    p.departure&&p.departure.at<=t&&['開除','辭職','退職','死亡'].includes(p.departure.reason))return 0
+  if(p.pension&&p.departure&&['提前退休','退休','病退'].includes(p.departure.reason)){
+    const a=p.pension
+    // 以當月開始前的有效決定為準。更正保留生效期間，歷史收據不重算。
+    const beginning=t-t%2
+    const adjusted=p.sanctionEffects?.some(s=>s.adjustPension&&s.from<beginning&&(s.corrected??Infinity)>=beginning)
+    const normal=Math.round(rates(t)[0]*(1+payGrade(p,t)*.125+Math.min(35,a.service)*.009)*localRate(place)*a.permille/1000)
+    return t<a.from?0:adjusted?Math.round(normal*.9):normal
+  }
   const adjusted=Math.max(0,grade-p.grade+payGrade(p,t))
   const factor=1+(p.inspectionPay?.at===t?p.inspectionPay.permille:0)/1000
   return Math.round(rates(t)[0]*(1+adjusted*.125+Math.min(35,age(p.entered,paySeniority(p,t)))*.009)*localRate(place)*factor)
 }
-export const maintenance=(ex:PreviousHome,t:number)=>ex.children.filter(b=>age(b,t)<18).length*Math.round(rates(t)[1]*.28)
+export const maintenance=(ex:PreviousHome,t:number)=>(ex.deceased??Infinity)<=t?0:ex.children.filter(b=>age(b,t)<18).length*Math.round(rates(t)[1]*.28)
 export const schooling=(children:number[],t:number,living=rates(t)[1])=>children.reduce((v,b)=>
   v+Math.round(living*(age(b,t)<15?.33:age(b,t)<22?.69:0)),0)
 export const credit=(f:Household,t:number)=>Math.max(0,rates(t)[0]*6-f.debt)
@@ -222,7 +230,7 @@ function close(f:Household,t:number,detail:boolean,income:number,out:number){
   f.last=t
 }
 export function settle(p:Member,f:Household,t:number,place:number,seed:number,detail:boolean,player=false){
-  if(t<=f.last||t%2===0)return
+  if((p.death?.at??Infinity)<=t||t<=f.last||t%2===0)return
   if(f.contributions){
     const {pay,shared}=f.contributions
     const loan=Math.min(f.debt,pay-shared,Math.round(rates(t)[0]*.21))
@@ -308,7 +316,7 @@ export function spend(f:Household,t:number,id:string,place:number,guest='同事'
 export function familyActions(p:Member,f:Household,t:number,place:number):Option[]{
   const a=f.arrangement
   if(!a)return []
-  if(!f.spouse)return marriageAge(p,t)?[{id:'match',title:a.previous.length?'商量再婚':'請人介紹對象',
+  if(!f.spouse)return marriageAge(p,t)?[{id:'match',title:a.previous.length||a.widowed!==undefined?'商量再婚':'請人介紹對象',
     detail:'先了解雙方工作、居住地與意願，仍可婉拒。',disabled:t<a.matchAfter?'先安頓生活，'+ym(a.matchAfter)+' 後可再談':undefined}]:[]
   const options:Option[]=[
     {id:'split',title:'協商家用分攤',detail:'目前採'+a.contract+'分攤，可比較定額、比例或分項負擔。'},
@@ -343,15 +351,15 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
   const studying=(b:number)=>age(b,t)>=18&&age(b,t)<22
   const children=f.children.map(b=>ym(b)+' 生，'+age(b,t)+' 歲'+(studying(b)?'，本戶負擔教育費至滿 22 歲':''))
   const former=(a?.previous??[]).map(ex=>{
-    if(ex.guardian==='對方')for(const b of ex.children)children.push(ym(b)+' 生，'+age(b,t)+' 歲，隨'+ex.partner.name+'生活'+
+    if(ex.guardian==='對方'&&ex.deceased===undefined)for(const b of ex.children)children.push(ym(b)+' 生，'+age(b,t)+' 歲，隨'+ex.partner.name+'生活'+
       (studying(b)?'，對方負擔教育費至滿 22 歲':''))
-    return {label:'前配偶 '+ex.partner.name,value:ym(ex.partner.from)+' 至 '+ym(ex.until)+
-      (ex.children.length?'，'+ex.guardian+'照顧，扶養費累計'+(ex.guardian==='本人'?'收取 '+money(ex.paid):'支付 '+money(ex.received)):'')}
+    return {label:'前配偶 '+ex.partner.name,value:ym(ex.partner.from)+' 至 '+ym(ex.until)+(ex.deceased===undefined?'':'，已於 '+ym(ex.deceased)+' 去世，扶養費停止')+
+      (ex.children.length?'，'+(ex.deceased===undefined?'':'原由')+ex.guardian+'照顧，扶養費累計'+(ex.guardian==='本人'?'收取 '+money(ex.paid):'支付 '+money(ex.received)):'')}
   })
   return {
     spouseId:s?.officer,
     spouse:s?s.name+' · '+(s.resume>t?'待業至 '+ym(s.resume):s.job)+' · '+
-      (s.officer!==undefined?(s.stage?s.stage==='退休'?(s.pension==='無'?'無退休收入':s.pension==='再就業'?'再就業退休收入':'保留退休收入'):s.stage==='交接'?'辭職交接中':'已辭去公職':'獨立任職與調動'):(willing(f,t)?'願意隨遷':'希望留任')):former.length?'離婚後單身':'未婚',
+      (s.officer!==undefined?(s.stage?s.stage==='退休'?(s.pension==='無'?'無退休收入':s.pension==='再就業'?'再就業退休收入':'保留退休收入'):s.stage==='交接'?'辭職交接中':'已辭去公職':'獨立任職與調動'):(willing(f,t)?'願意隨遷':'希望留任')):a?.widowed!==undefined?'喪偶':former.length?'離婚後單身':'未婚',
     children:children.join('、')||'尚無子女',
     note:[f.pressure?'家計吃緊，可用周轉額度 '+money(credit(f,t))+'，短缺超額部分列為未付。':'',
       '本月預算按當年幣值估算，月結含大額往來。'+(year(t)<1998?'單位住房與實物供應已反映在基本開銷中。':'')].join(''),

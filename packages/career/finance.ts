@@ -194,6 +194,7 @@ export function financeTick(g:Game){
 export function tradeTick(g:Society){
   // 營業資金來自外部業務，定期按劇本物價調整。不以家庭支付沖抵公共資源。
   if(g.w.t%24===23)for(const trader of g.finance.traders){
+    if(trader.id.startsWith('firm:venture-'))continue
     const margin=roll(g.w.seed,trader.place,g.w.t,734,31)-8
     trader.cash=Math.max(0,Math.min(rates(g.w.t)[0]*350,trader.cash+margin*rates(g.w.t)[0]))
   }

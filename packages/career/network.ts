@@ -86,8 +86,8 @@ const current=(w:OfficeWorld,p:Person)=>p.seat!==null&&holder(w,w.seats[p.seat],
 function competing(s:Society,a:Person,b:number){
   if(reserved(s,a.id,b))return true
   for(let i=a.links.length-1;i>=0&&i>=a.links.length-8;i--){
-    const [at,k,x]=a.links[i]
-    if(k==='競逐'&&x===b&&s.w.t-at<48)return true
+    const row=a.links[i]
+    if(row[1]==='競逐'&&row[2]===b&&s.w.t-row[0]<48)return true
   }
   return false
 }
@@ -158,19 +158,22 @@ export function localDelegation(s:Society,place:number){
   const rounds=network(s).rounds??={},prev=rounds[place]
   const fields=[['service','民生'],['work','生產'],['safety','安全']] as const
   const [metric,topic]=fields.reduce((a,b)=>q[a[0]]<=q[b[0]]?a:b)
-  const staff=index(w).byPlace[place].flatMap(v=>{
+  const staff:Person[]=[],chairs:Person[]=[]
+  for(const v of index(w).byPlace[place]){
     const p=holder(w,v,false)
-    return p&&p.id!==w.player?[p]:[]
-  })
-  const chairs=staff.filter(p=>w.seats[p.seat!].chief||w.seats[p.seat!].committee)
+    if(!p||p.id===w.player)continue
+    staff.push(p)
+    if(v.chief||v.committee)chairs.push(p)
+  }
   if(!chairs.length)return
   const chair=chairs.find(p=>p.id===prev?.lead&&prev.pass&&roll(w.seed,p.id,t,211,6)!==0)??
     chairs[roll(w.seed,place,t,212,chairs.length)]
+  // 主持與協辦在同次派工選出，兩次都要通過的競爭迴避只查一次。
+  const eligible=staff.filter(p=>p.grade<chair.grade&&!competing(s,chair,p.id)&&!competing(s,p,chair.id))
   const choose=(channel:number,host?:Person)=>{
     let best:Person|undefined,score=-Infinity
-    for(const p of staff){
-      if(p.grade>=chair.grade||p===host||competing(s,chair,p.id)||competing(s,p,chair.id)||
-        host&&(competing(s,host,p.id)||competing(s,p,host.id)))continue
+    for(const p of eligible){
+      if(host&&(p===host||competing(s,host,p.id)||competing(s,p,host.id)))continue
       // 熟手較容易受邀，也可能為了主持自己的案子而婉拒。
       const former=prev?.pass&&prev.lead===chair.id&&(p.id===prev.host||p.id===prev.aide)
       if(host&&p.goal==='爭取主政'&&p.ambition>host.ambition&&roll(w.seed,p.id,t,216,3)===0)continue

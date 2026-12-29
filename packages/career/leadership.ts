@@ -259,7 +259,7 @@ function messenger(g:Game,v:Work){
     .find(b=>b.grade<p.grade&&(x.assigned===b.id||g.circle.some(c=>c.id===b.id&&c.times>0)))
 }
 function effects(g:Game,v:Work,blocked:boolean){
-  const p=me(g),here=town(g)===v.place,active=!v.done&&!g.ended&&!isRecused(g,p.id,v.id)
+  const p=me(g),here=town(g)===v.place,active=p.seat!==null&&!p.supervision&&!v.done&&!g.ended&&!isRecused(g,p.id,v.id)
   const direct=active&&here&&canDirect(g,v,p)
   const authority=direct&&v.manager===p.id
   const contact=active?messenger(g,v):undefined
@@ -367,7 +367,7 @@ export function regionView(g:Game){
   const place=town(g),rows=g.works.filter(v=>v.place===place||v.player),open=rows.filter(v=>!v.done)
   const closed=rows.filter(v=>v.done&&(v.player||v.place===place)).reverse()
   const blocked=!!me(g).supervision||!!g.agenda.length||!!g.w.offer||!!reviewOptions(g.w).length||hasMeeting(g.w)
-  return {role:g.ended?'已離任':role(g),total:open.length,major:g.works.filter(v=>v.player?.consulted).length,daily:g.projects.length,
+  return {role:g.ended||me(g).seat===null?'已離任':role(g),total:open.length,major:g.works.filter(v=>v.player?.consulted).length,daily:g.projects.length,
     cards:[...open.reverse(),...closed].map(v=>card(g,v,blocked))}
 }
 export type RegionView=ReturnType<typeof regionView>

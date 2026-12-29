@@ -108,6 +108,20 @@ export function relay(s:Society,c:FileCase,piece:string,by:Actor,investigator?:n
 
 const benefits=new Set(['第三方代付','利益款項','收受財物'])
 const refunds=new Set(['退還代付','退還款項','退還實物'])
+// 到件日仍決定現行程序。僅以同一當事人、行為期間明確的原收據核對當時職務，不能認定已知情。
+export function originConductAt(s:Society,o:Origin){
+  const f=s.book.facts[o.fact]
+  if(o.deal)return s.deals.rows.find(d=>d.id===o.deal)?.at??f.at
+  if(o.work!==undefined||!referrals.has(f.kind)||!['來源核對','違規收受','利益交換'].includes(o.issue))return f.at
+  let at:number|undefined
+  for(const id of [...(f.links??[]),...(o.extra??[])]){
+    const r=s.book.facts[id]
+    if(!r?.payment||r.deal||r.work!==undefined||r.at>o.at||refunds.has(r.kind)||receiptSubject(r)!==o.subject)continue
+    if(at!==undefined&&at!==r.at)return f.at
+    at=r.at
+  }
+  return at??f.at
+}
 const lawful=new Set(['銀行借款','親屬贈與','定存收回','自費進修','醫療支出','家計','轉入家計','合法來源'])
 const favorable=new Set(['工程追蹤','申報迴避','婉拒','拒絕','撤回','澄清','更正','反證','合法來源'])
 const dialogue=new Set(['達成約定','知情','主動索求','請託','政治引薦'])

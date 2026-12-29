@@ -132,7 +132,11 @@ const project=(q:Assignment,p:InspectionPost)=>p.role==='派駐'||p.place!==q.ag
 const capacity=(p:InspectionPost)=>p.role==='主管'?3:p.role==='承辦'||p.role==='派駐'?1:2
 function workload(s:Society,id:number){
   let n=0
-  for(const file of s.cases.active)if(duty(s,file,id))n++
+  const who=officer(id),t=s.w.t
+  for(const file of s.cases.active){
+    if(!s.book.files[file]?.grants.some(g=>g.office.holder===who&&g.from<=t&&t<g.until))continue
+    if(duty(s,file,id))n++
+  }
   return n
 }
 function free(s:Society,c:FileCase,q:Assignment,p:InspectionPost){

@@ -10,7 +10,7 @@ export function KinPanel({view,act,busy}:Play){
   const k=people.find(p=>p.id===selected)??people[0]
   if(!k)return <p className="st-muted">目前沒有親屬紀錄。</p>
   const reply=k.letters.find(l=>l.date===view.date&&l.kind==='家庭商議')
-  const held=view.decision?'請先到辦公桌處理「'+view.decision.title+'」。':view.visits>=3?'本半月時段已用完。':
+  const held=view.confined?'人身受限，暫時不能自行處理。':view.decision?'請先到辦公桌處理「'+view.decision.title+'」。':view.visits>=3?'本半月時段已用完。':
     view.energy<2?'精力不足，請先休息。':''
   return <div className="st-grid st-kin">
     <section className="st-sheet">

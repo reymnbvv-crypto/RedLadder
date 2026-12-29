@@ -36,10 +36,14 @@ export const inOffice=(s:Society,id:number,place:number)=>{
   const {w}=s,p=w.people[id],a=p?.seat==null?null:w.seats[p.seat]
   return !!a&&p.supervision?.at!==w.t&&a.place===place&&holder(w,a,false)===p
 }
-export const localTeam=(s:Society,place:number)=>index(s.w).byPlace[place].flatMap(seat=>{
-  const p=holder(s.w,seat,false)
-  return p&&p.supervision?.at!==s.w.t?[p]:[]
-})
+export function localTeam(s:Society,place:number){
+  const team:Person[]=[]
+  for(const seat of index(s.w).byPlace[place]){
+    const p=holder(s.w,seat,false)
+    if(p&&p.supervision?.at!==s.w.t)team.push(p)
+  }
+  return team
+}
 export const isRecused=(s:Society,id:number,work:number)=>!!s.works[work]?.recusals?.some(r=>r.id===id)
 export function recuseWork(s:Society,id:number,work:number,source:string){
   const v=s.works[work],fact=s.book.facts[source]
@@ -126,9 +130,15 @@ export function launch(s:Society,place:number,topic:number,author:Person,plan:nu
 }
 function propose(s:Society,place:number){
   const {w}=s,t=w.t,q=s.locals[place]
-  const staff=localTeam(s,place).filter(p=>p.id!==w.player&&p.grade>=(local(place)?2:4))
-  const score=(p:Person)=>p.ambition/4+(p.goal==='爭取主政'?11:0)+roll(w.seed,p.id,t,313,60)
-  const author=staff.sort((a,b)=>score(b)-score(a)||a.id-b.id)[0]
+  const minimum=local(place)?2:4
+  let author:Person|undefined,best=-Infinity
+  for(const seat of index(w).byPlace[place]){
+    if(seat.person===null||seat.person===w.player)continue
+    const p=w.people[seat.person]
+    if(p.grade<minimum||p.supervision?.at===t||holder(w,seat,false)!==p)continue
+    const score=p.ambition/4+(p.goal==='爭取主政'?11:0)+roll(w.seed,p.id,t,313,60)
+    if(score>best||score===best&&author&&p.id<author.id){author=p;best=score}
+  }
   if(!author)return
   const i=selectTopic(s,place,author)
   if(i===undefined)return

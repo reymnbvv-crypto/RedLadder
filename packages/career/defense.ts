@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {FileCase} from './cases.ts'
 import {duty,family,known,officer,tenure,withdraw,type Actor,type Exhibit,type Fact} from './events.ts'
-import {findings,investigate,paymentKnownAt,personalProofs,statement,submitProof,type Channel} from './evidence.ts'
+import {findings,investigate,originConductAt,paymentKnownAt,personalProofs,statement,submitProof,type Channel} from './evidence.ts'
 import {conflicts} from './officials/regions.ts'
 import {jurisdiction,recusalDecision} from './regimes.ts'
 import type {Society} from './society.ts'
@@ -114,7 +114,7 @@ export function disputes(s:Society,c:FileCase,subject:number):Dispute[]{
 function recuse(s:Society,c:FileCase,q:Submission){
   const first=c.origins[0],folder=s.book.files[c.id],judicial=c.stage==='司法'
   const deals=c.origins.flatMap(o=>o.deal?s.deals.rows.filter(d=>d.id===o.deal):[])
-  const conductAt=deals.find(d=>d.id===first.deal)?.at??s.book.facts[first.fact].at
+  const conductAt=originConductAt(s,first)
   const j=jurisdiction(s,first.subject,s.w.t,q.day,{conductAt,origin:first.place,major:c.escalated||c.subjects.length>1,
     afterServiceLink:!!first.deal,criminal:judicial})
   const kind=judicial?'司法':c.routes.at(-1)?.agency.kind??j.primary.kind

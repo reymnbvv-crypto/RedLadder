@@ -1,3 +1,4 @@
+import {settlePartnerDeath} from './estate.ts'
 import {family,officer,record,unit,unschedule} from './events.ts'
 import {type Game,note} from './life.ts'
 import {leave} from './officials.ts'
@@ -24,6 +25,7 @@ export function death(s:Society,id:number,cause:string,source:string,day=firstDa
   if(w.reassignments)w.reassignments=w.reassignments.filter(x=>x!==id)
   delete p.awaitingPost
   for(const task of s.book.calendar.slice())if(task.personal===who)unschedule(s,task.id)
+  if(w.player!==null&&w.player!==id&&'estate' in s)settlePartnerDeath(s as Game,id)
   if(w.player===id&&'agenda' in s){
     const g=s as Game
     w.offer=null

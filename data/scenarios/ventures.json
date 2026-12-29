@@ -1,0 +1,19 @@
+{
+  "notes":[
+    "以交接後的實際任期、經辦地與業務判斷。半月生效日採本期第一天。地方業務邊界、早期制度、經營規模及估值均為虛構試點。",
+    "1993 年以前合規要求另核。1993 年暫行條例僅按行政機關任職試算。2006 年舊法按 2017 年修正文本第 102、107 條。黨紀及政務處分另由實際案件程序核定。",
+    "個體經營自 1987 年 9 月起沿用家族企業口徑。合夥及有限責任事業採試點起點，無法推認個案真實登記或法定津貼。"
+  ],
+  "rules":{
+    "temporary":{"from":"1993-10-01","title":"國家公務員暫行條例","articles":"31、73、88","source":"https://github.com/LawRefBook/Laws/blob/8d57497a5ccc2961de01be76bde61f8a34dd3589/行政法规/国家公务员暂行条例%281993-08-14%29.md"},
+    "old":{"from":"2006-01-01","title":"公務員法（2017 年修正）","articles":"53、102、107","source":"https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国公务员法（2017）.md"},
+    "current":{"from":"2019-06-01","title":"公務員法（2018 年修訂）","articles":"59、107、113","source":"https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国公务员法.md"},
+    "sanction":{"from":"2020-07-01","title":"公職人員政務處分法","articles":"27、36、67、68","source":"https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国公职人员政务处分法.md"},
+    "resignation":{"from":"2020-12-28","title":"公務員辭去公職規定","articles":"13、16～18、22","source":"https://github.com/lawtext/cpc/blob/6d979b318e952a3734eafa6b0992eee5c346d85c/content/党规/规定/公务员辞去公职规定.md"},
+    "supervisor":{"from":"2022-01-01","title":"監察官法","articles":"22、49","source":"https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国监察官法.md"},
+    "party":{"from":"2024-01-01","title":"紀律處分條例（2023 年修訂）","articles":"103、105～107、158","source":"https://github.com/lawtext/cpc/blob/6d979b318e952a3734eafa6b0992eee5c346d85c/content/党规/条例/中国共产党纪律处分条例（2023年修订）.md"}
+  },
+  "business":{"atHome":"商業","remote":"工業","operations":["技術服務","物資經銷","農機修配","物流倉儲","書刊印製"]},
+  "opening":{"sole":"1987-09-01","partner":"1988-07-01","limited":"1994-07-01"},
+  "names":["新益","安遠","興達","恒通","順利","春華","成裕","萬和","聯興","寶豐"]
+}
