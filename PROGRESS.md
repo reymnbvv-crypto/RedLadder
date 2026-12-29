@@ -92,7 +92,7 @@
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.3。暫緩 1C，討論 1AB.4 的議事責任、接任資料、分職施政與跨任後果、精力、家庭和雙職團聚。尚未開始實作。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
+4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.3。暫緩 1C，討論 1AB.4 的議事責任、接任資料、分職施政與跨任後果、精力和家庭。雙職團聚納入[配偶辭職隨遷及單薪家計](DECISIONS.md#皖閩篇第三輪複核後)。尚未開始實作。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
