@@ -56,7 +56,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
             <button className="st-quiet" disabled={busy} onClick={()=>void run({type:'export',key:s.key})}><Download/>匯出</button>
             <button className="st-quiet" disabled={busy||(current&&dirty)} title="刪除存檔" onClick={()=>{
               if(confirm((current?'這會關閉正在遊玩的生涯。':'')+'要刪除 '+(s.label||s.name)+' 的這一份'+s.mode+'存檔嗎？此操作無法復原。'))
-                void run({type:'forget',key:s.key},undefined,'已刪除此存檔。')
+                void run({type:'forget',key:s.key,stamp:s.stamp},undefined,'已刪除此存檔。')
             }}><Trash2/>刪除</button>
             <button className="st-primary" disabled={busy||version!==s.version} onClick={()=>{
               if(current)location.hash='#career/desk'
@@ -68,7 +68,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
       <p className="st-muted">僅儲存在本機瀏覽器。各檔案共用相同資料段，換裝置前請先匯出備份。支援 8 MiB 以內的生涯 JSON。{usage.quota!=null&&'瀏覽器估計此網站可用額度約 '+bytes(usage.quota)+'。'}</p>
     </div>
     {edit&&<Modal title="重新命名" close={()=>rename(undefined)}>
-      <form onSubmit={e=>{e.preventDefault();void run({type:'rename',key:edit.key,label},undefined,'已更新存檔名稱。');rename(undefined)}}>
+      <form onSubmit={e=>{e.preventDefault();void run({type:'rename',key:edit.key,label,stamp:edit.stamp},undefined,'已更新存檔名稱。');rename(undefined)}}>
         <label className="st-input"><span>存檔名稱</span><input placeholder={edit.name} maxLength={24} value={label} onChange={e=>type(e.target.value)}/></label>
         <button type="submit" className="st-primary">儲存名稱</button>
       </form>

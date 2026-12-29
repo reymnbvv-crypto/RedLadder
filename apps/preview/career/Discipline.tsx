@@ -91,13 +91,21 @@ function Personal(play:Play){
     <section className="st-sheet">
       <h2><Files/>准予查閱</h2>
       <p className="st-muted">{help} 閱卷及行使申辯權利不占主動時段。</p>
+      {view.start.difficulty==='寬鬆'&&!!f.documents.length&&<div className="st-note">
+        <b>按收件日整理</b>
+        {[...new Set(f.documents.map(d=>d.date))].map(date=>{
+          const documents=f.documents.filter(d=>d.date===date)
+          return <p key={date}>{date} · {documents.length} 件 · {[...new Set(documents.map(d=>d.kind))].join('、')}</p>
+        })}
+        {!!f.options.length&&<p>另有 {f.options.length} 件本人材料可選擇送核。</p>}
+      </div>}
       <Timeline lines={f.documents} empty="目前尚無另行送達的材料。"/>
     </section>
   </div></>
 }
 export function Discipline(play:Play){
   const {view}=play
-  const [tab,go]=useState<typeof tabs[number]>(view.decision?.kind==='辦案'||view.duty.files.length&&
+  const [tab,go]=useState<typeof tabs[number]>(view.decision?.kind==='辦案'||(view.duty.files.length||view.duty.dispatch.length)&&
     !view.cases.files.length?'承辦卷宗':view.duty.career.post&&!view.cases.files.length?'紀檢仕途':'本人卷宗')
   return <div className="st-discipline">
     <div className="st-heading"><h1>紀律與監督</h1><p>{view.cases.when}　·　{view.cases.agency}</p></div>

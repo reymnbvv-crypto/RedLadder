@@ -250,6 +250,7 @@ export function answerMeeting(w:OfficeWorld,id:string,h:Hooks,visits:number[]){
   if(cmd.startsWith('name-')){q.nominee=Number(cmd.slice(5));q.stage='協調';return}
   if(cmd==='auto'||cmd==='delay'){
     q.method=cmd==='delay'?'擱置':'授權'
+    if(cmd==='auto')h.event({kind:'人事委託',seat:s.id,people:[q.member],text:label(w,s)+' · 本案親自選擇依組織意見辦理，由會務組彙整考察材料。'})
   }else if(q.stage==='協調'){
     if(cmd==='verify'){visits.push(-2);q.evidence=true}
     if(cmd==='yield'){q.nominee=q.other;q.adopted=true}
@@ -365,6 +366,8 @@ export function ballot(w:OfficeWorld,s:Seat,c:Contest,pool:Candidate[],h:Hooks):
     if(pool.some(r=>r.id===w.player))h.event({kind:'落選',seat:s.id,people:[w.player!],text:message+'暫未表決，重新考察。原職保留。'})
     return
   }
+  if(!q&&attendance.some(v=>v.id===w.player))
+    h.event({kind:'人事委託',seat:s.id,people:[w.player!],text:message+' · 會務組彙整考察材料，出席成員各自表態。'})
   const scored=new Map(board.map(v=>[v.id, pool.map(a=>inclination(w,s,v,a,h))]))
   const initial=(v:Person)=>{
     const points=scored.get(v.id)!

@@ -32,7 +32,7 @@ function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:bo
     <div className="st-filters">{policy.funds.map(f=>
       <button key={f.id} disabled={f.cost>policy.budget} aria-pressed={f.id===fund.id} type="button"
         onClick={()=>setFund(f)}>{f.name} · {f.cost}</button>)}</div>
-    <p className="st-muted" aria-live="polite">{fund.hint}按原案通過後剩餘 {policy.budget-fund.cost} 點。提案需六點精力。</p>
+    <p className="st-muted" aria-live="polite">{fund.hint}按原案通過後剩餘 {policy.budget-fund.cost} 點。提案占一個時段，消耗六點精力。答覆送議結果不另占時段。</p>
     <p className="st-muted">每半年核對進度，驗收時需完成 100%。{policy.collective?
       '每半年實際主持工作滿六個時段有助推進，十二個時段以上效果更好。對口案卷達標、具名分工與應急經費有助降低風險。':
       policy.funds[0].cost===0?'實地調研或主持工作都有幫助。':'主持工作、對口案卷達標都有幫助。'}調任後由接任者續辦。</p>

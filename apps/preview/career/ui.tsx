@@ -17,6 +17,7 @@ export type Play=Session & {
   view:View
   act:(action:Action,success?:string)=>Promise<boolean>
   inspect:(id:number)=>void
+  forward:(span:number|'餘生')=>void
 }
 export const url=(page:Page)=>page==='start'?'#career':'#career/'+page
 export const base=import.meta.env.BASE_URL

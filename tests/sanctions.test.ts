@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest'
+import {criminalInput} from '../packages/career/adjudication.ts'
+import {lodge,newCases} from '../packages/career/cases.ts'
 import type {Finding} from '../packages/career/evidence.ts'
-import {officer,record} from '../packages/career/events.ts'
+import {newBook,officer,record,unit} from '../packages/career/events.ts'
 import {salary} from '../packages/career/family.ts'
 import {leave} from '../packages/career/officials.ts'
 import {enroll} from '../packages/career/officials/generation.ts'
@@ -332,4 +334,23 @@ test('申訴不得加重，拒絕前保持原狀。減輕時扣除已執行期�
   expect(payGrade(p,w.t)).toBe(p.grade)
   expect(mayHold(p,t+11)).toBe(false)
   expect(mayHold(p,t+12)).toBe(true)
+})
+
+test.each(['1988-01-20','1988-01-21'])('依已核原件 %s 區分本期刑法版本，後報日期與其他當事人不可覆蓋',iso=>{
+  const {s,p,fact,t,office}=sample('1988-01-31')
+  s.book=newBook()
+  s.cases=newCases()
+  const day=civilDay(iso),person=officer(p.id),other=unit('經手人')
+  record(s,{id:'原款',at:t,day,subject:p.id,actors:[person,other],kind:'利益款項',text:'原款。',
+    payment:{from:other,to:person,cents:1200000}},[person,other])
+  const report=civilDay('1988-01-25')
+  record(s,{id:'另人收款',at:t,day:report,subject:p.id+1,actors:[other],kind:'利益款項',text:'他人收款。'},[other])
+  record(s,{id:'正式舉報',at:t,day:report,subject:p.id,actors:[other],kind:'正式反映',text:'報告日期在後。',
+    issue:'利益交換',links:['原款']},[other])
+  const c=lodge(s,{fact:'正式舉報',at:t,subject:p.id,place:office.place,cause:'舉報',issue:'利益交換',mandatory:true})
+  const row=fact('收受',{proceeds:1200000,facts:['原款','正式舉報','另人收款']})
+  const {input}=criminalInput(s,c,p.id,[row],civilDay('1988-01-31'))
+  expect(input.acts).toHaveLength(1)
+  expect(input.acts[0].day).toBe(day)
+  expect(input.acts[0].day>=civilDay('1988-01-21')).toBe(iso==='1988-01-21')
 })

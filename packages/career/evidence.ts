@@ -4,7 +4,20 @@ import {accountOwner,collect,duty,family,known,officer,readFile,receive,tenure,t
 import type {RequestTarget} from './influence.ts'
 import {conflicts,local,provincial,regionKey} from './officials.ts'
 import type {Society} from './society.ts'
+import {firstDay} from './time.ts'
 import {topicOf} from './works.ts'
+
+// 已取得的原件若有實際日，應按該日的版本。舉報日期、調卷日期及後來的退款不能取代行為日。
+export function eventDay(s:Society,r:Finding){
+  let day=firstDay(r.conductAt)
+  for(const ref of r.facts){
+    const f=s.book.facts[ref]
+    if(f?.at!==r.conductAt||f.day===undefined||f.subject!==undefined&&f.subject!==r.subject)continue
+    if(['職權干預','關說','簽辦','達成約定','第三方代付','主動索求','挪取公款','利益款項','收受財物','政治引薦','違規經商',
+      '私下施壓','干預案件','工程事故','工程未達標','任後回查','隱患未報'].includes(f.kind))day=Math.max(day,f.day)
+  }
+  return day
+}
 
 export type Channel='查帳'|'談話'|'職權'|'現場'|'反證'
 export type Conduct={
@@ -23,6 +36,7 @@ export type Finding={
   proceeds:number;returned:number;loss:number;conductAt:number;grave:boolean
   group:string;references:{piece:string;fact:string;at:number;source:string}[]
   disputed:string[];excluded:string[]
+  receipts?:{fact:string;proceeds:number;returned:number}[]
   benefits:Actor[];knownAt?:number;intervention?:string;disposition?:string;outcome?:boolean
 }
 
@@ -379,7 +393,7 @@ function repay(d:Document,payments:Document[],subject:number){
   for(const row of returned){
     const refund=row.fact.payment
     if(row.fact.kind==='退還實物'&&f.kind==='收受財物'&&row.fact.actors.includes(p.from))return p.cents
-    if(refund?.to===p.from&&refund.benefit===p.benefit&&
+    if(refund?.to===p.from&&(refund.benefit??refund.from)===(p.benefit??p.to)&&
       (personal(subject,refund.from)||refund.from===p.to||refund.from===p.benefit))cents+=amount(refund.cents)
   }
   return Math.min(cents,p.cents)
@@ -436,8 +450,10 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
     receivedAt=Math.max(receivedAt,f.at)
     if(spent.has(f.id))continue
     spent.add(f.id)
-    result.proceeds+=amount(p.cents)
-    result.returned+=repay(doc,docs,subject)
+    const proceeds=amount(p.cents),returned=repay(doc,docs,subject)
+    ;(result.receipts??=[]).push({fact:f.id,proceeds,returned})
+    result.proceeds+=proceeds
+    result.returned+=returned
   }
   const introduced=own.find(d=>d.fact.kind==='政治引薦'&&d.fact.actors.includes(who))
   if(introduced&&agreed){

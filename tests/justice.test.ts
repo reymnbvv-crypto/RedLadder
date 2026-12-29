@@ -9,7 +9,7 @@ import {hearings,justiceView} from '../packages/career/justice.ts'
 import {answerAppeal,releaseDue} from '../packages/career/judiciary.ts'
 import type {Game} from '../packages/career/life.ts'
 import {death} from '../packages/career/mortality.ts'
-import {mayHold,mayServe} from '../packages/career/officials/model.ts'
+import {detained,mayHold,mayServe} from '../packages/career/officials/model.ts'
 import {home,me} from '../packages/career/society.ts'
 import {firstDay} from '../packages/career/time.ts'
 import {trialNext} from '../packages/career/trial.ts'
@@ -51,6 +51,9 @@ test('特別劇本不混入正常起局，鑑定、他人爭點、期限與刑�
   expect(()=>assess(g,c,h.person,c.origins[0].fact,'來源非核實原件',{extreme:true})).toThrow()
   expect(()=>assess(g,c,h.person+1,c.trial!.paid,'錯人',{excluded:true})).toThrow()
   const view=justiceView(g)
+  expect(view[0].file).toBe(casesView(g).files[0].id)
+  expect(JSON.stringify([pending(g),view])).not.toContain(c.id)
+  expect(()=>step(g,{...a,file:c.id,mode:'陳述',topic:0,index:0})).toThrow()
   journal(g,c,'僅內部流轉','不送達的第三方線索')
   expect(justiceView(g)).toEqual(view)
   expect(JSON.stringify(casesView(g))).not.toContain('不送達的第三方線索')
@@ -216,3 +219,41 @@ test.each([true,false])('由非試玩專項核實連接簽辦與真實事故，�
   expect(c.reports?.length??0).toBe(earlier?1:0)
   if(earlier)expect(c.reports![0]).toMatchObject({subject,about:d.paid,assessment:{extreme:true,immediateNecessary:false}})
 })
+
+test('前案無期不因後案有期而覆寫。分別到期及死亡均只變更適用的拘束',()=>{
+  const g=preview('服刑'),p=me(g),c=file(g),h=hearing(g)
+  const previous={kind:'服刑' as const,from:g.w.t-2,source:'另案已生效無期'}
+  p.custody=previous
+  walk(g,()=>c.stage==='結案')
+  expect(p.custody).toEqual(previous)
+  expect(p.additionalCustody).toMatchObject([{kind:'服刑',source:h.id}])
+  expect(c.entries.some(e=>e.kind==='併執行待核')).toBe(true)
+  const release=p.additionalCustody![0].until!
+  expect(release).toBeGreaterThan(g.w.t)
+  const other:Game=JSON.parse(JSON.stringify(g))
+  const alt=me(other),at=other.w.t
+  death(other,alt.id,'病故',court(other).judgments[0].source)
+  expect(alt.custody!.until).toBe(at)
+  expect(alt.additionalCustody![0].until).toBe(at)
+  expect(detained(alt,at)).toBe(false)
+  g.w.t=release
+  releaseDue(g)
+  releaseDue(g)
+  const log=casesView(g).files[0].log
+  expect(log.filter(e=>e.kind==='本案刑期屆滿')).toHaveLength(1)
+  expect(log.some(e=>e.kind==='刑滿釋放')).toBe(false)
+  expect(detained(p,release)).toBe(true)
+  expect(()=>step(g,{type:'plan',focus:'主持工作',schedule:[]})).toThrow()
+},30000)
+
+test('本案已核羈押可折抵完整刑期時，當期辦理釋放且不漏發或重發通知',()=>{
+  const g=preview('服刑'),p=me(g),c=file(g),h=hearing(g),q=court(g)
+  q.custody=g.w.t-q.judgments.at(-1)!.months*2
+  answerAppeal(g,c,h,'服判')
+  walk(g,()=>c.stage==='結案')
+  expect(detained(p,g.w.t)).toBe(false)
+  releaseDue(g)
+  const log=casesView(g).files[0].log
+  expect(log.filter(e=>e.kind==='刑滿釋放')).toHaveLength(1)
+  expect(log.some(e=>e.text.includes('已無餘刑'))).toBe(true)
+},30000)

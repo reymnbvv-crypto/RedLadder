@@ -46,9 +46,13 @@ export function biography(g:Game):Biography{
   const entries=(heading:Heading,kind:string,items:{at:number;text:string;source?:string}[],register=kind)=>{
     for(const entry of items){
       if(entry.at>t)continue
-      const k=entry.source?known(g,who,entry.source).findLast(v=>v.how!=='傳聞'):undefined
-      if(entry.source&&!k)continue
-      add(heading,date(entry.at),kind,entry.text,register,k?k.how+' · '+date(k.at)+' · '+k.text:entry.text)
+      if(!entry.source){add(heading,date(entry.at),kind,entry.text,register);continue}
+      // 一份原件可能先有傳聞，後來才有局部通知。文字與日期都取自同一份可見記錄。
+      const k=known(g,who,entry.source).findLast(v=>v.how!=='傳聞')
+      if(!k)continue
+      const fact=g.book.facts[entry.source]
+      const when=k.how==='親歷'&&fact?.at===k.at&&fact.day!==undefined?dayLabel(fact.day):date(k.at)
+      add(heading,when,kind,k.text,register,k.how+' · '+when+' · '+k.text)
     }
   }
   entries('生平','診療',g.vitality.records.filter(v=>g.book.facts[v.source]?.subject===p.id),'本人健康紀錄')
@@ -83,8 +87,13 @@ export function biography(g:Game):Biography{
   if(specialist)entries('仕途履歷','紀檢監察',specialist.history,'專職分工及考評')
 
   const performance:number[]=[],checked=g.works.filter(v=>v.player&&v.done!==undefined&&v.done<=t)
-  for(const job of g.projects)performance.push(add('政績與責任',date(job.from),'經辦材料',appraisalCase(job),'日常卷宗第 '+job.serial+' 號',
-    placeName(job.place,job.from)+' · '+appraisalCase(job)+'預定 '+ym(job.due)+' 回查。'))
+  for(const job of g.projects){
+    if(job.from>t)continue
+    const issued=appraisalCase({...job,result:undefined}),register='日常卷宗第 '+job.serial+' 號'
+    performance.push(add('政績與責任',date(job.from),'經辦材料',issued,register,
+      placeName(job.place,job.from)+' · '+issued+'預定 '+ym(job.due)+' 回查。'))
+    if(job.result&&job.due<=t)performance.push(add('政績與責任',date(job.due),'經辦材料回查',appraisalCase(job),register+'回查'))
+  }
   for(const v of g.works.filter(v=>v.player)){
     const at=v.done??v.player!.from
     const status=v.done===undefined?'尚未驗收，責任待核。':(v.pass?'達標。':'未達標。')+responsibility(v)+'。'
@@ -94,8 +103,12 @@ export function biography(g:Game):Biography{
     if(v.done!==undefined&&v.later!==undefined&&v.done+48<=t)
       add('歷史影響',date(v.done+48),story(v).name,story(v).after+(v.later?'表現穩定。':'仍有缺口。'),'兩年後回查')
   }
-  for(const m of g.mandates??[])performance.push(add('政績與責任',date(m.from),'任期目標',placeName(m.place,m.from)+' · '+m.status,
-    '任期會商及執行紀錄',m.record.map(a=>a.label+' '+a.value).join(' ')||m.status))
+  for(const m of g.mandates??[]){
+    if(m.from>t)continue
+    const through=m.status==='達標'||m.status==='未達標'?Math.min(t,m.due):t
+    performance.push(add('政績與責任',date(m.from)+(through>m.from?' 至 '+date(through):''),'任期目標',
+      placeName(m.place,m.from)+' · '+m.status,'任期會商及執行紀錄',m.record.map(a=>a.label+' '+a.value).join(' ')||m.status))
+  }
   const appraisal=add('政績與責任',date(t),'最後評語',g.appraisal,'本人收到的考核記錄')
   for(const [at,kind,id] of p.links)if(at<=t)
     add('政治關係',date(at),kind,w.people[id].name+'，依當時登記列出。','本人任職往來')
@@ -111,22 +124,35 @@ export function biography(g:Game):Biography{
     add('家庭與財富',String(year(at))+' 年','家計年結','存款 '+money(cash)+'，未清債務 '+money(debt)+'。','當年家計總帳',
       '收入 '+money(income)+'，支出 '+money(expenses)+'，年末存款 '+money(cash)+'，負債 '+money(debt)+'。')
   entries('家庭與財富','經商',g.ventures.records,'企業交接簿')
-  const property=estateView(g)
-  const family=add('家庭與財富',date(t),death?'遺產清冊':'資產及家計',property.summary,death?'遺產管理人報表':'當期資產清單',
-    property.detail.join(' ')+' 家庭和睦 '+f.harmony+'，分居累計 '+f.apart+' 期。')
-  const after:number[]=[]
-  // 僅使用遺產管理人公開給本家的紀錄。身後發展另有時間，絕不改寫本人任期或生前判決。
-  for(const r of property.records){
-    if(r.at>end)continue
-    const beyond=r.at>t
-    const kind=g.estate.facts[r.source]?.kind
-    const legal=kind==='身後核結'||kind==='身後待核'||kind==='遺產續核'
-    const ref=add(legal?'紀律紀錄':beyond?'歷史影響':'家庭與財富',date(r.at),
-      legal?kind:beyond?'身後家族追記':'家庭財產',r.text,legal?'遺產管理人收件':'家族續記')
-    if(beyond)after.push(ref)
+  const s=g.estate.settlement,household='家庭和睦 '+f.harmony+'，分居累計 '+f.apart+' 期。'
+  let family:number
+  if(s){
+    // 清冊取死亡當日的結算與登記。現行儀表也有身後執行、調解進度，不能寫入原件。
+    const receipt=g.book.facts[s.source]
+    const original=[
+      receipt.text,'已分出配偶存款 '+money(s.spouse.cash)+'、住房權益 '+money(s.spouse.housing)+'、共同負債及未付款 '+money(s.spouse.debt+s.spouse.unpaid)+'。',
+      '本人帳與定存 '+money(s.personal+s.deposit)+'，應分共同存款 '+money(s.common)+'、住房權益 '+money(s.housing)+'、其他產權 '+money(s.property)+'、企業持份淨值 '+money(s.company+s.venture)+'。',
+      '先前已執行追繳 '+money(s.priorRecovery)+'，本次清償 '+money(s.paid)+'，變現費用 '+money(s.fees)+'，可分配 '+money(s.net)+'。',
+      ...s.charges.map(q=>q.kind+'應付 '+money(q.due)+'，實付 '+money(q.paid)+'。')
+    ]
+    if(s.limitedDebt)original.push('公司淨值已計入有限責任債務 '+money(s.limitedDebt)+'。')
+    if(s.reserved)original.push('保留必要生活份額 '+money(s.reserved)+'。')
+    if(s.shortfall)original.push('遺產不足 '+money(s.shortfall)+'，未向其他家人收取。')
+    family=add('家庭與財富',dayLabel(receipt.day??firstDay(s.at)),'遺產清冊',
+      '遺產清冊 '+money(s.gross)+'，清償和變現後可分配 '+money(s.net)+'。','遺產管理人報表',original.join(' ')+' '+household)
+  }else{
+    const property=estateView(g)
+    family=add('家庭與財富',date(t),'資產及家計',property.summary,'當期資產清單',property.detail.join(' ')+' '+household)
+  }
+  for(const r of g.estate.records){
+    if(r.at>t||r.source===s?.source)continue
+    const day=g.book.facts[r.source]?.day
+    add('家庭與財富',day===undefined?date(r.at):dayLabel(day),'家庭財產',r.text,'家族續記')
   }
   const legal:number[]=[]
-  for(const file of casesView(g).files){
+  // 登記身故與首次到職可能在同一期。空收件簿無須回推任職前的案件管轄。
+  const received=g.cases.notified[p.id]?.length?casesView(g).files:[]
+  for(const file of received){
     for(const e of file.log.toReversed()){
       const ref=add('紀律紀錄',e.date,e.kind,e.text,'本人收件與送件 · '+file.name)
       if(['處理決定','更正決定','重查答覆'].includes(e.kind))legal.push(ref)
@@ -142,6 +168,17 @@ export function biography(g:Game):Biography{
   const impact=add('歷史影響',date(t),'任後查驗',checked.length?
     '經手專案已驗收 '+checked.length+' 件，其中達標 '+passed+' 件，未達標 '+miss+' 件。':'目前尚無經手專案的驗收結果。',
     '經手專案驗收目錄',checked.map(v=>story(v).name+' · '+(v.pass?'達標':'未達標')).join('，')||'尚無已驗收專案。')
+  // 先編完當事人生前及死亡日的原件，再按管理人實際公開的順序附上身後續報，保留既有索引。
+  const after:number[]=[]
+  for(const r of g.estate.records){
+    if(r.at<=t||r.at>end)continue
+    const fact=g.estate.facts[r.source]
+    if(!fact||fact.at!==r.at)continue
+    const {kind}=fact,legal=kind==='身後核結'||kind==='身後待核'||kind==='遺產續核'
+    const division=kind==='分割調解'
+    after.push(add(legal?'紀律紀錄':division?'家庭與財富':'歷史影響',date(r.at),
+      legal||division?kind:'身後家族追記',r.text,legal||division?'遺產管理人續報':'家族續記'))
+  }
   const views=[
     {title:'組織鑑定',text:'歷任 '+p.terms.length+' 職。'+g.appraisal+(legal.length?'另有已送達的正式處理或裁判，沿革依文書列示。':''),
       refs:[latest,appraisal,...legal.slice(-2)]},

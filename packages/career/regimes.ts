@@ -30,6 +30,8 @@ export type Measure='核閱'|'談話'|'函詢'|'限時地說明'|'詢問'|'查�
 type Measures=Partial<Record<Kind,Measure[]>>
 function instruments(iso:string,admin:Administration,transition:Transition){
   const list:Measures={'黨紀':['核閱','談話'],'主管':['核閱','談話']}
+  // 只模擬檢察機關在偵查權範圍內核閱已取得的原件。機關交接待核時保留收件。
+  if(since(iso,'proc80')&&admin!=='監察委員會'&&transition!=='交接待核')list.司法=['核閱']
   if(inUse(iso,'party94'))list.黨紀!.push('調取','限時地說明','鑑定','封存','查詢存款','通知暫停支付')
   if(since(iso,'super16'))list.黨紀!.push('函詢')
   if(since(iso,'party19'))list.黨紀!.push('調取','勘驗檢查','鑑定','封存')
@@ -426,7 +428,10 @@ export function measureDecision(j:Jurisdiction,kind:Kind,measure:Measure,q:Measu
   const reasons:string[]=[],notes:string[]=[],basis:Source[]=a?.basis.slice()??[]
   const require=(condition:unknown,reason:string)=>{if(!condition)reasons.push(reason)}
   const after=q.phase==='立案'
-  require(a?.power==='調查','須先確定該機關有調查權。')
+  if(kind==='司法'){
+    require(a?.power==='偵查'&&r.criminal==='檢察院'&&q.role==='承辦'&&q.phase!=='線索'&&measure==='核閱',
+      '只限有本案偵查權的檢察機關承辦人核閱已有材料。')
+  }else require(a?.power==='調查','須先確定該機關有調查權。')
   require(r.measures[kind]?.includes(measure),'當時制度或該身分不提供這項措施。')
   require(q.authorized&&!q.conflict,'缺少本案授權或有應迴避情形。')
   require(q.role==='承辦'||q.role==='派駐'||q.role==='借調','巡視、巡察及審理職責不授予調查權。')

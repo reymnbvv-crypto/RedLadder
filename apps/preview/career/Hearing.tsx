@@ -28,6 +28,17 @@ function Answer({row,view,busy,act}:{row:Entry}&Pick<Play,'view'|'busy'|'act'>){
     {subject&&<section className="st-sheet">
       <h2><MessageSquareText/>逐項申辯</h2>
       <p className="st-muted">可分次送出，已交意見逐筆保留。送交審理前請核對答覆。</p>
+      {items.length>1&&view.start.difficulty!=='寫實'&&<div className="st-note">
+        <b>已送達 {items.length-1} 項爭點</b>　共 {items.reduce((n,d)=>n+d.detail.length,0)} 件可供核對。
+        {view.start.difficulty==='寬鬆'&&<>
+          <p>先核對承辦分工，再按爭點逐件檢查。收件日和當時的任職日期可能不同。</p>
+          <ol>{items.slice(1).map((d,i)=><li key={i}>
+            <button className="st-text" type="button" aria-pressed={d===subject}
+              onClick={()=>{pick(i+1);select(0)}}>{d.title}（{d.detail.length} 件）</button>
+            {d.options.some(o=>o.label==='提交本人取得的材料')&&' · 本人有材料可提交'}
+          </li>)}</ol>
+        </>}
+      </div>}
       <Select label="選擇爭點" value={items.indexOf(subject)} options={items.map((_,i)=>i)}
         format={i=>items[i].title} onChange={n=>{pick(n);select(0)}}/>
       <div className="st-proof">{subject.detail.map((text,i)=><p key={i}>{text}</p>)}</div>
@@ -79,7 +90,7 @@ export function Hearing({file,...props}:Play&{file:string}){
   const {view,busy,act}=props
   const row=view.justice.find(r=>r.file===file)
   const decision=view.decision?.kind==='紀律'&&view.decision.options.some(o=>
-    o.id.startsWith('right-'+file+'-p')||o.id==='inquiry-ok-'+file)?view.decision:null
+    row&&o.id.startsWith('right-'+file+'-r'+row.round+'-')||o.id==='inquiry-ok-'+file)?view.decision:null
   return <div className="st-grid st-hearing">
     {row&&<Answer key={file+'-'+row.round} row={row} {...props}/>}
     {decision&&<section className="st-sheet st-answer">

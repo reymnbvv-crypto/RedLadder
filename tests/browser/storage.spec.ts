@@ -9,6 +9,7 @@ declare global{
   interface Window{
     careerStorageTest:(version?:string,deferSnapshots?:boolean)=>Instance
     careerBlockCount:()=>Promise<number>
+    breakPart:(key:string,part:'world'|'checkpoint'|'chapter',corrupt?:boolean)=>Promise<void>
   }
 }
 
@@ -33,6 +34,26 @@ async function install(page:Page){
       },
       summary:s=>({name:s.names[0],date:String(s.tick),year:1979+Math.floor(s.tick/24),post:'農業技術員'})
     })
+    window.breakPart=(key,part,corrupt)=>new Promise((resolve,reject)=>{
+      const r=indexedDB.open('shitu-career')
+      r.onerror=()=>reject(r.error)
+      r.onsuccess=()=>{
+        const tx=r.result.transaction(['journals','blocks'],'readwrite')
+        const journal=tx.objectStore('journals').get(key),blocks=tx.objectStore('blocks')
+        tx.oncomplete=()=>{r.result.close();resolve()}
+        tx.onabort=()=>{r.result.close();reject(tx.error)}
+        journal.onsuccess=()=>{
+          const j=journal.result,id=part==='chapter'?j.chapters[0].id:j[part].id
+          if(!corrupt){blocks.delete(id);return}
+          const read=blocks.get(id)
+          read.onsuccess=()=>{
+            const row=read.result
+            new Uint8Array(row.body).fill(0)
+            blocks.put(row,id)
+          }
+        }
+      }
+    })
     window.careerBlockCount=()=>new Promise(resolve=>{
       const r=indexedDB.open('shitu-career')
       r.onsuccess=()=>{
@@ -53,7 +74,8 @@ test('年結、覆蓋決定前備份、手動分支共享、跨版隔離及安�
     await repo.act(s,14,true)
     const pre=(await repo.list()).find(slot=>slot.mode==='決定前')!
     const hand=await repo.manual(s)
-    await repo.rename(hand.key,'首次調任')
+    const named=(await repo.list()).find(slot=>slot.key===hand.key)!
+    await repo.rename(hand.key,'首次調任',named.stamp)
     const beforeLoad=await window.careerBlockCount()
     const branch=await repo.load(hand.key)
     const shared=await window.careerBlockCount()
@@ -67,10 +89,11 @@ test('年結、覆蓋決定前備份、手動分支共享、跨版隔離及安�
     const mismatch=await repo.load(archived.slot.key).then(()=>false,()=>true)
     const portable=await repo.exportFile(archived.slot.key)
     const restored=await old.importFile(portable)
-    for(const slot of await repo.list())if(slot.key!==branch.slot.key)await repo.forget(slot.key)
+    for(const slot of await repo.list())if(slot.key!==branch.slot.key)await repo.forget(slot.key,slot.stamp)
     const retained=(await repo.load(branch.slot.key)).state.tick
     const usage=await repo.usage()
-    await repo.forget(branch.slot.key)
+    const [last]=await repo.list()
+    await repo.forget(branch.slot.key,last.stamp)
     return {initial,incremental,beforeLoad,shared,backup,main:update.state.tick,stored,
       origin:hand.key,shareParent,label:branch.slot.label,mismatch,other:restored.state.names[0],
       retained,bytes:usage.bytes,final:await window.careerBlockCount()}
@@ -82,6 +105,39 @@ test('年結、覆蓋決定前備份、手動分支共享、跨版隔離及安�
   expect(report.shareParent).toBe(report.origin)
   expect(report).toMatchObject({backup:25,main:27,label:'首次調任',mismatch:true,other:'陳林',retained:24,final:0})
   expect(report.bytes).toBeGreaterThan(0)
+})
+
+test('改名和刪除核對畫面當時的版本，重新列出、輪替備份及同時改名不會放行舊操作',async({page})=>{
+  const r=await page.evaluate(async()=>{
+    const a=window.careerStorageTest(),b=window.careerStorageTest()
+    const game=await a.create('陸河')
+    await a.act(game,10,true)
+    const key=game.slot.key,list=await b.list()
+    const shown=list.find(s=>s.key===key)!,prior=list.find(s=>s.mode==='決定前')!
+    await a.act(game,5,true)
+    const fresh=await b.list() // 背景請求已取得新清單，確認畫面仍握有舊識別碼。
+    const message=(p:Promise<void>)=>p.then(()=>'',(e:unknown)=>String(e))
+    const errors=[
+      await message(b.rename(key,'舊畫面',shown.stamp)),
+      await message(b.forget(key,shown.stamp)),
+      await message(b.forget(prior.key,prior.stamp))
+    ]
+    const latest=fresh.find(s=>s.key===key)!,rotated=fresh.find(s=>s.key===prior.key)!
+    errors.push(await message(b.forget(key,rotated.stamp)))
+    const racing=await Promise.all([message(a.rename(key,'第一頁',latest.stamp)),message(b.rename(key,'第二頁',latest.stamp))])
+    const changed=(await b.list()).find(s=>s.key===key)!
+    errors.push(await message(b.forget(key,latest.stamp)))
+    await a.act(game,1)
+    const stored=(await b.list()).find(s=>s.key===key)!
+    return {errors,racing,stamp:shown.stamp,retained:stored.label===changed.label,
+      changed:latest.stamp!==changed.stamp&&changed.stamp!==stored.stamp,
+      tick:(await b.load(key)).state.tick,backup:(await b.load(prior.key)).state.tick}
+  })
+  for(const error of r.errors)expect(error).toContain('重新核對')
+  expect(r.racing.filter(Boolean)).toHaveLength(1)
+  expect(r.racing.find(Boolean)).toContain('重新核對')
+  expect(r.stamp).toMatch(/^[a-f0-9-]{36}$/)
+  expect(r).toMatchObject({retained:true,changed:true,tick:16,backup:10})
 })
 
 test('分頁衝突與容量不足不改原檔。保留未存進度供匯出、另存及重播',async({page})=>{
@@ -206,4 +262,47 @@ test('年度壓縮被中斷仍可恢復，完成後合併的快照和未壓縮�
   expect(result.current).toBe(result.saved)
   expect(result.before+1).toBe(result.saved)
   expect(result.exported).toBe(result.saved)
+})
+
+test('本機少了世界、決定前快照或年度舊章，任何關聯存檔都不部分覆寫，仍可由記憶體另存',async({page})=>{
+  const results=await page.evaluate(async()=>{
+    const repo=window.careerStorageTest(),out=[]
+    for(const kind of ['world','checkpoint','chapter'] as const){
+      const s=await repo.create('測試'+kind),key=s.slot.key
+      if(kind==='chapter')await repo.act(s,24)
+      const snapshot=JSON.stringify(await repo.list()),at=s.state.tick
+      await window.breakPart(key,kind)
+      const clean=await repo.manual(s).then(()=>'',String)
+      const n=kind==='checkpoint'?24:1
+      const error=await repo.act(s,n,true).then(()=>'',String)
+      const intact=JSON.stringify(await repo.list())===snapshot,dirty=s.dirty
+      const file=await repo.exportFile(s),branch=await repo.manual(s)
+      const live=await repo.load(branch.key),replayed=await repo.importFile(file)
+      out.push({kind,clean,error,dirty,intact,live:live.state.tick,replayed:replayed.state.tick,expected:at+n,
+        original:kind!=='world'||(await repo.load(key)).state.tick===0})
+    }
+    return out
+  })
+  for(const row of results){
+    expect(row.error).toContain('缺少存檔資料段')
+    expect(row.clean).toContain('缺少存檔資料段')
+    expect(row).toMatchObject({dirty:true,intact:true,original:true,live:row.expected,replayed:row.expected})
+  }
+})
+
+test('同內容可信新段修復毀損，兩個分頁同時保存同一局僅一份變更可生效',async({page})=>{
+  const result=await page.evaluate(async()=>{
+    const a=window.careerStorageTest(),b=window.careerStorageTest(),first=await a.create('甘川'),key=first.slot.key
+    await window.breakPart(key,'world',true)
+    const damaged=await b.load(key).then(()=>false,()=>true)
+    const [left,right]=await Promise.all([a.create('甘川'),b.create('甘川')])
+    const fixed=await Promise.all([key,left.slot.key,right.slot.key].map(k=>b.load(k)))
+    const count=await window.careerBlockCount()
+    const writes=await Promise.allSettled([a.act(first,3,true),b.act(fixed[0],5,true)])
+    const current=await a.load(key),before=(await a.list()).find(s=>s.mode==='決定前')!
+    return {damaged,count,fixed:fixed.length,ok:writes.filter(r=>r.status==='fulfilled').length,
+      current:current.state.tick,previous:(await a.load(before.key)).state.tick,dirty:[first,fixed[0]].filter(s=>s.dirty).length}
+  })
+  expect(result).toMatchObject({damaged:true,count:2,fixed:3,ok:1,previous:0,dirty:1})
+  expect([3,5]).toContain(result.current)
 })

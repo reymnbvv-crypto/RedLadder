@@ -31,6 +31,7 @@ export type SanctionEffect={
 export type Placement={source:string;from:number;former:number;grade:number;restored:boolean}
 export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'退職'|'死亡'}
 export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
+export type Probation={source:string;from:number;until:number;months:number}
 export interface Person {
   id:number
   name:string
@@ -77,7 +78,9 @@ export interface Person {
   inspectionPay?:{at:number;permille:number}
   supervision?:{at:number;title:string}
   custody?:Custody
-  probation?:{source:string;from:number;until:number;months:number}
+  additionalCustody?:Custody[]
+  probation?:Probation
+  additionalProbation?:Probation[]
   vital?:import('../vitality.ts').VitalRecord
   pension?:{from:number;permille:number;service:number}
   retirementHeld?:number
@@ -90,10 +93,11 @@ export interface Person {
   links:[number,LinkKind,number][]
 }
 const applies=(r:Restriction,t:number)=>r.from<=t&&t<(r.until??Infinity)
-export const detained=(p:Person,t:number)=>!!p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity)
+const serving=(c:Custody|Probation,t:number)=>c.from<=t&&t<(c.until??Infinity)
+export const detained=(p:Person,t:number)=>!!p.custody&&serving(p.custody,t)||!!p.additionalCustody?.some(c=>serving(c,t))
 const free=(p:Person,t:number)=>(p.death?.at??Infinity)>t&&!detained(p,t)
 function permitted(p:Person,t:number,scope:'履職'|'任用',grade=Infinity){
-  if(p.probation&&p.probation.from<=t&&t<p.probation.until||(p.discipline??-Infinity)>t||!free(p,t))return false
+  if(p.probation&&serving(p.probation,t)||p.additionalProbation?.some(c=>serving(c,t))||(p.discipline??-Infinity)>t||!free(p,t))return false
   return !p.restrictions?.some(r=>(r.scope===scope&&(r.ceiling===undefined||grade>r.ceiling)||r.scope==='公職')&&applies(r,t))
 }
 export const mayHold=(p:Person,t:number,grade?:number)=>permitted(p,t,'任用',grade)

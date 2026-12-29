@@ -13,7 +13,8 @@ export function compare(setup:Setup,route:number,stay=false){
   step(g,{type:'plan',focus:training?'進修培訓':final,schedule:[]})
   if(stay)step(g,{type:'preference',value:'留在本地'})
   const grades=Array(7).fill(0) as number[]
-  while(!g.ended){
+  // 舊升遷對照僅統計在職期間，晚年與再任另用 sample.ts 推演。
+  while(!g.ended&&p.seat!==null){
     const d=pending(g)
     if(d){
       if(++choices>600)throw Error('待辦未解決')
@@ -26,8 +27,8 @@ export function compare(setup:Setup,route:number,stay=false){
       const o=w.offer
       if(o){
         ask++
-        if(route===7&&f.home!==w.seats[o.seat].place){
-          choice=d.options.find(x=>x.id==='defer')!
+        if(route===7&&f.home!==w.seats[o.seat].place&&d.options.some(x=>x.id==='defer'&&!x.disabled)){
+          choice=d.options.find(x=>x.id==='defer'&&!x.disabled)!
           defers++
         }
         if(choice.id==='accept'&&(o.kind==='平調'||o.kind==='提拔')){
@@ -53,7 +54,7 @@ export function compare(setup:Setup,route:number,stay=false){
   }
   const complete=g.projects.filter(x=>x.result)
   const win=contests.filter(c=>p.terms.some(row=>row.from===c.at&&row.seat===c.seat))
-  return {year:setup.year,seed:setup.seed,route,stay,courses,grade:gradeName(p.grade,w.t),grades,choices,ask,defers,
+  return {year:setup.year,seed:setup.seed,route,stay,end:p.departure?.reason??'離任',courses,grade:gradeName(p.grade,w.t),grades,choices,ask,defers,
     rank:counts(contests),win:counts(win),repeated:g.projects.length-new Set(g.projects.map(a=>a.id)).size,
     corrected:complete.filter(x=>x.result==='限期整改').length,reviewed:complete.length,low,zero,debt,
     merit:p.merit,skill:p.skill,trust:p.trust,training:p.training}

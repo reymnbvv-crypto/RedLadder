@@ -6,6 +6,8 @@ import {topicOf,story} from './works.ts'
 import {alignment,recordTie} from './network.ts'
 import {blocSpeaker} from './blocs.ts'
 import {hasMeeting} from './council.ts'
+import {officer} from './events.ts'
+import {delegated} from './orders.ts'
 import {limit,roll,year,ym} from './time.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import dossiers from '../../data/scenarios/portfolios.json' with {type:'json'}
@@ -110,7 +112,7 @@ function proposals(g:Game,seat:Seat){
   const chosen=list.filter(a=>!narrow||a.field===seat.field||a.field==='綜合'||seat.party&&a.field==='組織')
   return chosen.sort((a,b)=>Number(b.field===seat.field)-Number(a.field===seat.field))
 }
-function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number){
+function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number,waiting:boolean){
   if(g.ended||!seat)return '目前沒有在任職務。'
   if(me(g).supervision?.at===g.w.t)return '現任紀檢監察職務，原行政席位不再授予施政權。'
   if(me(g).assignment)return '回任後可再提案。'
@@ -118,18 +120,19 @@ function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number)
   const last=g.mandates?.findLast(m=>current(g,m))
   if(last&&last.status!=='退回')return '本任已有一項重點。'
   if(last&&g.w.t<last.from+12)return '退回後可於 '+ym(last.from+12)+' 重新提案。'
-  if(g.w.offer||g.agenda.length||reviewOptions(g.w).length||hasMeeting(g.w))return '先處理辦公桌上的待辦。'
+  if(waiting||g.w.offer||g.agenda.length||reviewOptions(g.w).length||hasMeeting(g.w))return '先處理辦公桌上的待辦。'
+  if(g.visits.length>=3)return '本半月時段已滿，仍可查閱卷宗。'
   if(boardLevel(seat)&&members.length<3)return '扣除空缺與迴避，至少需三人到會。'
   if(g.locals[seat.place].budget<minimum)return '本期地方財力不敷最低支出。'
   if(g.energy<6)return '提案需六點精力。'
   return ''
 }
-export function policyView(g:Game){
+export function policyView(g:Game,waiting=false){
   const {w}=g,p=me(g),seat=p.seat===null?undefined:w.seats[p.seat]
   const collective=!!seat&&boardLevel(seat)
   const members=seat&&collective&&!p.assignment?board(g,seat.place):[]
   const funds=budget(seat)
-  const blocked=eligibility(g,seat,members,funds[0]?.cost??0)
+  const blocked=eligibility(g,seat,members,funds[0]?.cost??0,waiting)
   const leads=seat&&!blocked?officers(g,seat):[]
   const history=(g.mandates??[]).toReversed().map(m=>{
     const issue=subject(m)
@@ -164,8 +167,8 @@ function concerns(person:Person,issue:Topic,available:number,cost:number){
   if(person.field===issue.field)return '關注本職工作進度'
   return '要求明列驗收標準'
 }
-export function proposePolicy(g:Game,a:MandateAction){
-  const view=policyView(g)
+export function proposePolicy(g:Game,a:MandateAction,waiting=false){
+  const view=policyView(g,waiting)
   if(view.blocked)throw Error(view.blocked)
   const issue=view.topics.find(s=>s.id===a.topic)
   const lead=view.leads.find(p=>p.id===a.lead)
@@ -202,6 +205,8 @@ export function proposePolicy(g:Game,a:MandateAction){
     }
   }
   options.push({id:'mandate-share-'+id,title:m.lead===p.id?'主動承諾入戶回訪':'讓承辦人具名匯報',detail:m.lead===p.id?'多花四點精力補訪，核驗時有原始資料可供查證。':'多花四點精力向承辦人交底。由他分享成果，也要一同承擔失敗責任。'})
+  // 提案和送議後的答覆合計占一次。日後實際主持另依半月日程核算。
+  g.visits.push(-1)
   g.energy-=6
   enqueue(g,m.collective?'班子議事':'任內分工',issue.name+' · '+view.role,body,options,facts)
   append(g,m,'提案',scope(seat)+'，擬由'+lead.name+'承辦。')
@@ -314,8 +319,11 @@ export function resolvePolicy(g:Game,id:string){
     }
     append(g,m,'分工','承辦單位負責後續匯報，依實際接手人登記成果。',person?.id)
   }else{
-    append(g,m,'督辦','維持原定計畫，保存精力處理其他任務。')
+    followPlan(g,m)
   }
+}
+function followPlan(g:Game,m:Mandate){
+  append(g,m,'督辦','維持原定計畫，保存精力處理其他任務。')
 }
 
 // 回到原席和接任前職是不同事件。未正式到任者不代替原任作政策決定。
@@ -412,10 +420,20 @@ export function policyStep(g:Game){
       (link?'對口公文'+link.result+'，影響本期進度。':'')+
       works.map(v=>'「'+story(v).name+'」'+(v.pass?'驗收通過，進度加三。':'驗收未過，進度減三。')).join('')
     m.record.push({label:ym(w.t)+' 進度',value:progress})
+    const routine=!delay&&!m.handover&&q.budget>=20&&m.progress>=50&&
+      (!link||link.result==='達標')&&works.every(v=>v.pass)
     m.slots=0;m.handover=false
     if(w.t>=m.due){finish(g,m);continue}
     if(here&&elapsed===36&&m.collective&&m.progress<100){
       const delegate=operator&&operator.id!==p.id
+      // 只接受原具名承辦人的例行匯報，原案、預算和責任都不變。改派、落後或出現警訊仍送本人。
+      if(g.orders.施政==='委託日常'&&routine&&m.shared&&operator&&operator.id===m.lead&&!operator.supervision&&
+        !mandateBlock(g,m,'staff')){
+        followPlan(g,m)
+        delegated(g,'施政','mandate-'+i+'-'+w.t,officer(operator.id),operator.name+'按原分工匯報「'+issue.name+
+          '」半程進度 '+m.progress+'%，依原案續辦。')
+        continue
+      }
       enqueue(g,'任中評議',issue.name+' · 半程核對',progress+issue.risk+'。',[
         {id:'mandate-field-'+i,title:'親自督辦',detail:'投入八點精力，帶隊核對進度。'+(m.progress<50?'落後過半目標，可集中補救。':'目前進度已過半，能追回的工期有限。')},
         ...(delegate?[{id:'mandate-staff-'+i,title:'交給'+operator.name+'匯報',detail:'培養接手人選，對口經驗有助趕上進度，結案時由雙方分享成果。'}]:[]),

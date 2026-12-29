@@ -55,11 +55,33 @@ export function meet(s:Society,id:number,reason:string,change=0){
   if(change)contact.times++
   contact.reason=reason
 }
-// 接觸範圍只決定誰保存月帳、誰出現在辦公桌。遠方人事與收支仍按相同規則執行。
+// 詳細記帳及健康跟進的範圍不授予知情權。辦公桌只列工作接觸，不能據此猜出未公開的關係或辦案人。
+function involved(s:Society){
+  const w=s.w,p=w.player!,result:number[]=[]
+  if(w.spouse!==undefined)result.push(w.spouse)
+  for(const r of home(s).arrangement?.previous??[])if(r.partner.officer!==undefined)result.push(r.partner.officer)
+  for(const k of s.blocs.byOfficer[p]??[]){
+    const c=s.blocs.groups[k]
+    if(c)result.push(...Object.keys(c.members).map(Number))
+  }
+  for(const k of s.cases.active){
+    const c=s.cases.files[k]
+    const team=c.team?.members.filter(m=>m.from<=w.t&&w.t<m.until).map(m=>m.person)??[]
+    if(c.subjects.includes(p)||team.includes(p))result.push(...c.subjects,...team)
+  }
+  return result
+}
 export function updateCircle(s:Society){
   const w=s.w
   if(w.player===null)return
   const player=me(s),place=town(s),lead=boss(w,player.id)
+  if(player.seat===null){
+    // 離任後仍保留實際往來舊識，不能從戶籍地無端取得一批新同事。
+    s.contacts=s.contacts.filter(id=>w.people[id].seat!==null)
+    s.detail=[...new Set([...s.contacts,...involved(s),...s.circle.slice(-22).map(c=>c.id),...s.detail])]
+      .filter(id=>w.people[id].seat!==null).slice(0,90)
+    return
+  }
   const here=index(w).byPlace[place].flatMap(x=>x.person!==null&&x.person!==player.id?[w.people[x.person]]:[])
   const order=(p:Person)=>(p.field===player.field?15:0)+p.grade
   here.sort((a,b)=>order(b)-order(a)||a.id-b.id)
@@ -72,7 +94,7 @@ export function updateCircle(s:Society){
   const level=parentOf(place)
   const regional=index(w).byPlace.flatMap((seats,i)=>i===level||parentOf(i)===level?
     seats.flatMap(x=>x.person===null?[]:[x.person]):[])
-  s.detail=[...new Set([player.id,...nearby,...recent.map(c=>c.id),...extended,...regional])]
+  s.detail=[...new Set([player.id,...s.contacts,...involved(s),...nearby,...recent.map(c=>c.id),...extended,...regional])]
     .filter(id=>w.people[id].seat!==null).slice(0,90)
 }
 export function newSociety(seed:number,protectedCities?:readonly string[]):Society{

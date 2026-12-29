@@ -131,9 +131,14 @@ test('當事人只能就已送達事項說情，受理機關另核干預原件�
   expect(legacyView(g).options.some(o=>o.action.mode==='說情')).toBe(false)
   notice(g,c,p.id,'收件通知','請核對有關材料。',firstDay(w.t)+2)
   const a=action(g,'說情',q.id)
+  expect(a).toMatchObject({notice:'receipt-1-1'})
+  expect(JSON.stringify(legacyView(g))).not.toContain(c.id)
+  const original=c.entries.at(-1)!.source!
+  if(a.mode==='說情')expect(()=>legacyAction(g,{...a,notice:original})).toThrow()
   expect(JSON.stringify(legacyView(g))).not.toContain('非公開筆錄')
   legacyAction(g,a)
   const pressure=legacyView(g).records[0].source!
+  expect(g.book.facts[pressure].links).toContain(original)
   expect(g.book.facts[pressure].office).toBeUndefined()
   expect(g.book.facts[pressure].day).toBe(firstDay(w.t)+2)
   expect(JSON.stringify(legacyView(g))).not.toContain('提交親歷')

@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {Decision} from './api.ts'
+import {receiptOf} from './cases.ts'
 import {known,officer,record,tenure,unit,type Fact} from './events.ts'
 import {note,type Game} from './life.ts'
 import {recordTie} from './network.ts'
@@ -98,8 +99,9 @@ function delivered(g:Game,p:Person){
   for(const key of (g.cases.notified[p.id]??[]).slice().reverse()){
     const c=g.cases.files[key]
     if(!c?.subjects.includes(p.id)||['結案','合併','司法','執行'].includes(c.stage))continue
-    const n=c.entries.findLast(e=>e.source&&known(g,who,e.source).some(r=>r.how==='通知'))
-    if(n?.source)return n.source
+    const received=c.entries.filter(e=>e.source&&g.book.facts[e.source]?.subject===p.id&&known(g,who,e.source).some(r=>r.how==='通知'))
+    const source=received.at(-1)?.source
+    if(source)return {source,receipt:receiptOf(g,p.id,key)+'-'+received.length}
   }
 }
 function canRefer(g:Game,elder:Person,by:Person,junior:Person){
@@ -109,7 +111,7 @@ function canRefer(g:Game,elder:Person,by:Person,junior:Person){
   return (old?.[3]??-Infinity)<=g.w.t&&!junior.links.some(([at,k,id])=>k==='獲薦'&&id===by.id&&g.w.t-at<48)
 }
 function choices(g:Game,p:Person,rows:Contact[]){
-  const t=g.w.t,notice=delivered(g,p),result:Choice[]=[]
+  const t=g.w.t,notice=delivered(g,p)?.receipt,result:Choice[]=[]
   const juniors=rows.filter(r=>r.junior&&r.standing>0&&serving(g,r.person)&&
     (g.legacy.memory[pair(p.id,r.person.id)]?.pause??-Infinity)<=t)
   for(const r of rows){
@@ -191,9 +193,11 @@ function act(g:Game,p:Person,r:Contact,a:LegacyAction){
     referral(g,request,!rival&&b.merit>=35&&chance(3)<credit)
     return
   }
+  const original=delivered(g,p)
+  if(!original||original.receipt!==a.notice)throw denied()
   m.pressure=t
   const source=write(g,'私下施壓',p.name+'請'+q.name+'設法拖延已通知自己的案件。',people,
-    {subject:p.id,place:space(g,p),links:[a.notice],issue:'干預案件',conduct:{role:'施壓'}})
+    {subject:p.id,place:space(g,p),links:[original.source],issue:'干預案件',conduct:{role:'施壓'}})
   const request:Request={source,kind:'說情',from:p.id,to:q.id}
   if(q.id===w.player){g.legacy.queue.push(request);return}
   replyPressure(g,request,q.integrity>=75?'送交':q.integrity<35&&chance(4)<r.standing*9?'附和':'拒絕')
@@ -343,6 +347,10 @@ export function legacyTick(g:Game){
     if(id!==w.player)autonomous(g,p,rows)
   }
   delete l.due[t]
+}
+export function legacySummary(g:Game){
+  const v=legacyView(g)
+  return {...v,records:v.records.map(({at,text})=>({at,text}))}
 }
 export function legacyView(g:Game){
   const p=me(g),who=officer(p.id)

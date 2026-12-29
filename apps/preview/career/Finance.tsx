@@ -87,7 +87,7 @@ export function FinancePanel({view,busy,act}:Play){
         {!v.course&&!v.repair&&<p className="st-muted">本期暫無新的開支提案。</p>}
         {!!v.bills.length&&<><h3><BookOpenCheck/>已知代付</h3>{v.bills.map(b=><div key={b.id} className="st-note">
           <small>{b.date} 付款 · {b.heard} 知情</small><p>{b.text}</p>
-          {b.returned?<strong>已退還原付款人</strong>:<button className="st-quiet" disabled={paused||v.joint<b.price}
+          {b.returned?<strong>已退還原付款人</strong>:b.blocked?<strong>{b.blocked}</strong>:<button className="st-quiet" disabled={paused||v.joint<b.price}
             onClick={()=>void send({mode:'退還代付',id:b.id})}>共同帳退還 {amount(b.price)}</button>}
         </div>)}</>}
       </section>

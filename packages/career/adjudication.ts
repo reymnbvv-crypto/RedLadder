@@ -1,7 +1,8 @@
 import type {FileCase} from './cases.ts'
-import type {Finding} from './evidence.ts'
+import {eventDay,type Finding} from './evidence.ts'
 import {disclose,known,officer,receive,record,unit} from './events.ts'
 import {cashOf,transfer} from './finance.ts'
+import {principal,trackClaim} from './proceeds.ts'
 import {money} from './family.ts'
 import type {Society} from './society.ts'
 import type {Game} from './life.ts'
@@ -105,7 +106,7 @@ export function criminalInput(s:Society,c:FileCase,id:number,rows:Finding[],day:
     if(a.particularlyBadImpact)aggravated.push('惡劣影響或嚴重後果')
     const refunded=material.some(f=>f.kind==='退還款項'&&paid&&f.links?.includes(paid.id)&&f.at===paid.at)
     acts.push({id:paid?.id??r.group,offense:a.publicFunds?'貪污':a.influence?'利用影響力受賄':'受賄',
-      day:firstDay(r.conductAt),cents:r.proceeds,received:!!paid,official,usedOffice,
+      day:eventDay(s,r),cents:r.proceeds,received:!!paid,official,usedOffice,
       intent:!!agreement||solicited||!!a.publicFunds,forBenefit:!!agreement||!!intervene,solicited,
       improper:!!intervene,mediated:intervene?.kind==='關說',influence:a.influence,priorArrangement:a.priorArrangement,
       publicProperty:a.publicFunds,returnedPromptly:refunded&&!agreement&&!intervene,
@@ -127,7 +128,7 @@ export function criminalInput(s:Society,c:FileCase,id:number,rows:Finding[],day:
 // 收繳只按辨識出的原給付計算，按來源防止並案、再審及刑事執行重複收取。
 export type Collection={
   id:string;person:number;original:string;charged:number;taken:number;kind:'追繳'|'罰金'|'沒收';items:string[]
-  property?:string;active:boolean;last?:number
+  property?:string;active:boolean;last?:number;orders?:Record<string,number>
 }
 type PaymentBook={charges:Record<string,Collection>;serial:number}
 export const treasury=():PaymentBook=>({charges:{},serial:0})
@@ -135,19 +136,27 @@ const isMine=(s:Society,id:number):s is Game=>id===s.w.player&&'holdings' in s
 export function obligation(s:Society,id:number,original:string,cents:number,kind:Collection['kind']='追繳'){
   if(!Number.isSafeInteger(cents)||cents<0||!s.w.people[id]||!s.book.facts[original])throw Error('金額或追繳來源待核。')
   const charges=s.cases.treasury.charges,key=id+'/'+kind+'/'+original
-  const a:Collection=charges[key]??={id:key,person:id,original,kind,taken:0,charged:cents,items:[],active:true}
-  a.active=true
+  if(kind==='追繳')cents=Math.min(cents,principal(s,original,id))
+  const a:Collection=charges[key]??={id:key,person:id,original,kind,taken:0,charged:cents,items:[],active:cents>0}
+  if(kind==='追繳')trackClaim(s,original,key)
+  if(a.taken>cents)restorePayment(s,a,cents)
+  a.active=cents>0
   a.charged=cents
   return a
 }
-export function collectPayment(s:Society,a:Collection,voluntary=false){
-  if(!a.active||a.taken>=a.charged||s.w.people[a.person].death)return 0
-  const who=officer(a.person),treasure=unit('財政專戶'),id='collection-'+(++s.cases.treasury.serial)
-  const due=a.charged-a.taken,at=s.w.t,f=s.book.facts[a.original]
-  const asset=isMine(s,a.person)?s.holdings.items.find(v=>v.closed===undefined&&v.events[0]===a.original&&
-    v.titles.at(-1)!.shares.some(h=>h.owner===who&&h.percent===100)):undefined
-  if(asset&&due===f.payment?.cents&&!voluntary){
-    record(s,{id,kind:'原物追繳',at,actors:[who,treasure],text:'經核實的原物已交付。',links:[a.original]},[who,treasure])
+export function collectPayment(s:Society,a:Collection,voluntary=false,limit=a.charged){
+  const book=s.cases.treasury
+  if(book.charges[a.id]!==a||!Number.isSafeInteger(limit)||!a.active||a.taken>=a.charged||s.w.people[a.person].death)return 0
+  const who=officer(a.person),treasure=unit('財政專戶'),id='collection-'+(book.serial+1)
+  const cap=a.kind==='追繳'?principal(s,a.original,a.person):a.charged
+  const due=Math.min(a.charged,cap,limit)-a.taken,at=s.w.t,f=s.book.facts[a.original]
+  if(due<=0)return 0
+  const asset=a.kind==='追繳'&&!a.taken&&!voluntary&&due===f.payment?.cents&&isMine(s,a.person)?
+    s.holdings.items.find(v=>v.closed===undefined&&v.events[0]===a.original&&
+      v.titles.at(-1)!.shares.some(h=>h.owner===who&&h.percent===100)):undefined
+  if(asset){
+    if(!record(s,{id,kind:'原物追繳',at,actors:[who,treasure],text:'經核實的原物已交付。',links:[a.original]},[who,treasure]))return 0
+    book.serial++
     asset.closed=at
     asset.events.push(id)
     a.property=asset.id
@@ -160,47 +169,80 @@ export function collectPayment(s:Society,a:Collection,voluntary=false){
   const cents=Math.max(0,Math.min(due,cashOf(s,who),isMine(s,a.person)?Infinity:traceable-a.taken))
   if(!cents)return 0
   const text=(voluntary?'主動繳回':a.kind)+' '+money(cents)+'，限本人財產。'
-  transfer(s,{id,from:who,to:treasure,cents,kind:voluntary?'主動繳回':a.kind,text,links:[a.original]})
+  if(!transfer(s,{id,from:who,to:treasure,cents,kind:voluntary?'主動繳回':a.kind,text,links:[a.original]}))return 0
+  book.serial++
   a.items.push(id);a.taken+=cents;a.last=at
   return cents
 }
 export function restorePayment(s:Society,a:Collection,cents=0){
+  const book=s.cases.treasury
+  if(book.charges[a.id]!==a||!Number.isSafeInteger(cents)||cents<0||cents>a.charged)throw Error('請核對更正的原單和金額。')
   const diff=a.taken-cents
+  let returned=false
   if(diff>0){
-    const who=officer(a.person),from=unit('財政專戶'),id='restitution-'+(++s.cases.treasury.serial)
-    const asset=isMine(s,a.person)?s.holdings.items.find(v=>v.id===a.property&&v.closed!==undefined):undefined
-    if(asset&&cents===0){
-      record(s,{id,kind:'發還原物',at:s.w.t,actors:[who,from],text:'更正後發還原物。',links:[...a.items]},[who,from])
+    const who=officer(a.person),from=unit('財政專戶'),id='restitution-'+(book.serial+1)
+    if(a.property){
+      // 原物不能分割。改判部分追繳時先發還整件，再只按改判餘額收款，不另付現金差額。
+      const asset=isMine(s,a.person)?s.holdings.items.find(v=>v.id===a.property&&v.closed!==undefined):undefined
+      if(!asset){
+        // 身後續核只重建機關資料。實物清冊不隨案轉移，須另核繼承權，不能折算成個人存款。
+        if(s.w.people[a.person].death)return
+        throw Error('待核對原物及交付紀錄。')
+      }
+      if(!record(s,{id,kind:'發還原物',at:s.w.t,actors:[who,from],text:'更正後發還原物。',links:[...a.items]},[who,from]))return
       delete asset.closed
       delete a.property
       asset.events.push(id)
-    }else transfer(s,{id,from,to:who,cents:diff,kind:'退還追繳',text:'更正後退還 '+money(diff)+'。',links:a.items.slice()})
-    a.taken-=diff
+      returned=true
+    }else if(!transfer(s,{id,from,to:who,cents:diff,kind:'退還追繳',text:'更正後退還 '+money(diff)+'。',links:a.items.slice()}))return
+    book.serial++
+    a.taken=returned?0:cents
     a.items.push(id)
   }
   a.charged=cents
   a.active=cents>0
+  if(returned&&cents>0)collectPayment(s,a)
 }
-export function recovery(s:Society,person:number,rows:Finding[],previous:string[],limit:number,voluntary=false){
-  const keys:string[]=[]
+
+// 認定按已調得的證據計算。執行另核原件，即使機關尚未取得退還憑證，也不對同一給付再收一次。
+export function recoverable(s:Society,person:number,rows:Finding[],limit=Number.MAX_SAFE_INTEGER){
+  const lines:{source:string;key:string;amount:number;taken:number}[]=[]
   for(const r of rows){
-    if(r.subject!==person||r.proceeds<=r.returned||limit<=0||['澄清','未證實'].includes(r.liability))continue
+    if(r.subject!==person||r.proceeds<=r.returned||limit<=0||!['收受','利益交換'].includes(r.liability))continue
     let outstanding=r.proceeds-r.returned
-    for(const source of r.facts){
+    const receipts=r.receipts??r.facts.map(fact=>({fact,proceeds:s.book.facts[fact]?.payment?.cents??0,returned:0}))
+    for(const {fact:source,proceeds,returned} of receipts){
+      if(outstanding<=0||limit<=0)break
       const f=s.book.facts[source]
-      if(!f.payment||!['利益款項','收受財物','第三方代付','挪取公款'].includes(f.kind))continue
+      if(!f?.payment||!['利益款項','收受財物','第三方代付','挪取公款'].includes(f.kind))continue
       const key=person+'/追繳/'+source
-      if(keys.includes(key))continue
-      const amount=Math.min(outstanding,limit,f.payment.cents)
-      if(amount<=0)break
-      const a=obligation(s,person,source,amount)
-      if(a.taken>amount)restorePayment(s,a,amount)
-      collectPayment(s,a,voluntary)
-      keys.push(a.id)
+      if(lines.some(x=>x.key===key))continue
+      const amount=Math.min(outstanding,limit,proceeds-returned,principal(s,source,person))
+      if(amount<=0)continue
+      lines.push({source,key,amount,taken:Math.min(amount,s.cases.treasury.charges[key]?.taken??0)})
       outstanding-=amount
       limit-=amount
     }
   }
-  if(!voluntary)for(const key of previous)if(!keys.includes(key))restorePayment(s,s.cases.treasury.charges[key])
+  return lines
+}
+// 同人同單有數卷時，按各卷仍有效的最高額執行一次。重查只替換本卷，不能撤回另卷尚有效的追繳。
+export function recovery(s:Society,person:number,rows:Finding[],previous:string[],limit:number,voluntary=false,file?:string){
+  const keys:string[]=[],charges=s.cases.treasury.charges
+  for(const {source,amount,key} of recoverable(s,person,rows,limit)){
+    const orders={...charges[key]?.orders}
+    if(file)orders[file]=voluntary?Math.max(orders[file]??0,amount):amount
+    const a=obligation(s,person,source,Math.max(amount,...Object.values(orders)))
+    if(file)a.orders=orders
+    collectPayment(s,a,voluntary,amount)
+    keys.push(a.id)
+  }
+  for(const key of previous)if(!keys.includes(key)){
+    // 重查中主動繳回另一筆，不得在正式更正前丟失舊單或提前發還。
+    if(voluntary){keys.push(key);continue}
+    const a=charges[key]
+    if(file&&a.orders)delete a.orders[file]
+    restorePayment(s,a,Math.max(0,...Object.values(a.orders??{})))
+  }
   return keys
 }

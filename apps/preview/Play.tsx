@@ -120,9 +120,11 @@ export function Trial({section}:{section:string}){
   const files=<GameFiles busy={busy} records={list} resume={resume}
     erase={r=>task(async()=>{
       if(!confirm('從本機刪除 '+r.value.progress.name+' 的這筆'+r.mode+'存檔？'))return
-      await forget(r.key)
+      await forget(r)
+      const active=live&&r.mode==='自動'&&r.value.format===2&&r.value.progress.id===live.s.id&&r.value.checksum===live.previous
+      if(active)put({...live,s:{...live.s,id:crypto.randomUUID()},previous:undefined,unsaved:true})
       read(await slots())
-      tell('已刪除此存檔')
+      tell(active?'已刪除此存檔。繼續推進目前開啟的本局時，將另存為新局。':'已刪除此存檔')
     })}
     upload={file=>task(async()=>{
       if(file.size>1024*1024)throw Error('存檔大於 1 MB，無法讀取。')

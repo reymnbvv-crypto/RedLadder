@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {delegated} from './orders.ts'
 import {visitBusinessBarred} from './visit.ts'
 import {family,firm,inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
 import {cashOf,transfer,transferBatch,type Transfer} from './finance.ts'
@@ -193,12 +194,13 @@ function annual(g:Game,c:Company){
   c.last=t
   delete c.offer
   const text='年營收 '+money(sales)+'，成本 '+money(cost)+'，'+(profit<0?'虧損 ':'獲利 ')+money(Math.abs(profit))+'，已分紅 '+money(distributed)+'。'
-  statement(g,c,text,txs.map(tx=>tx.id),{sales,cost,distributed})
+  const report=statement(g,c,text,txs.map(tx=>tx.id),{sales,cost,distributed})
   const owner=stake(g,c)
   if(!owner)return
   // 到任與年度結算可能在同一半月。更新尚未答覆的退資報價，不另開第二張來文。
   const pending=g.agenda.some(q=>q.options[0]?.id==='business-保留-'+c.id)
   if(pending||g.orders['企業']==='逐案親議'||portion(c,owner,Math.abs(profit))>=base)review(g,c,'年度結算',text)
+  else if(g.orders.企業==='委託日常')delegated(g,'企業',report,c.manager,k.name+'交回「'+c.name+'」年報，依原約定結算。',[report])
 }
 
 function voluntary(g:Game,c:Company):Choice[]{

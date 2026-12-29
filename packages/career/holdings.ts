@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {orderLinks} from './orders.ts'
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
 import {family,inform,known,officer,record,unit,type Actor} from './events.ts'
 import {money,rates} from './family.ts'
@@ -255,7 +256,7 @@ function revalue(g:Game,item:Asset){
   if(auth&&g.orders['財產']==='委託日常'&&cashOf(g,item.account)>=auth.cap+rates(t)[0]*2){
     const id='asset-'+item.id+'-care-'+t
     const text='保養行依年度委託辦理'+description(item)+'保養，支出 '+money(auth.cap)+'。'
-    const links=[...new Set([auth.id,...trace(item)])]
+    const links=[...new Set([auth.id,...orderLinks(g,'財產'),...trace(item)])]
     if(!transfer(g,{id,from:item.account,to:auth.agent,cents:auth.cap,kind:'委託保養',text,witnesses:actors,links}))throw unavailable()
     item.events.push(id)
     gain+=spec.benefit

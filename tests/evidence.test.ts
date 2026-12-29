@@ -239,15 +239,17 @@ test('同案分別核對收款人和受託者。受託者婉拒或署名分開�
 })
 
 test('保留移入原卷的舊號與缺號，補件不碰撞，重複原件及同一人陳述只保留最早取得的引用',()=>{
-  const g=fresh(),id=me(g).id,owner=officer(id),payer=contractor(g).id
+  const g=fresh(),id=g.w.seats.find(s=>s.place===town(g)&&s.person!==null&&!s.party&&s.grade===0)!.person!
+  const owner=officer(id),payer=contractor(g).id
   transfer(g,{id:'paid',from:payer,to:owner,benefit:owner,kind:'利益款項',text:'獨立付款。',cents:6000})
-  const first=inquiry(g,'paid',{issue:'違規收受'}),folder=g.book.files[first.id]
+  const first=inquiry(g,'paid',{subject:id,issue:'違規收受'}),folder=g.book.files[first.id]
   const old=Object.values(folder.pieces)[0],kept=first.id+'/evidence/2'
   receive(g,first.id,{...old,id:kept,kind:'轉述',via:old.id})
   const early=check(g,first)
   expect(folder.pieces[kept].via).toBe(old.id)
   g.w.t++
   const second=lodge(g,{...first.origins[0],at:g.w.t,issue:'利益交換'},true)
+  expect(first.designation??second.designation).toBeUndefined()
   second.stage='初核'
   expect(check(g,second).proceeds).toBe(6000)
   mergeFiles(g,second,first)

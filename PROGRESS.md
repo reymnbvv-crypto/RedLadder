@@ -5,7 +5,7 @@
 - `AGENTS.md` — 儲存庫協作、驗證、提交與文件維護規範。
 - [換對話交接](HANDOFF.md) · [已定案設計](DECISIONS.md) · [資料進度](DATA_PROGRESS.md) · [候選接續](COLLECTION.md)
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
-- [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
+- [README.md](README.md) — 公開網頁、四組生涯試玩、歷史試點、執行指令與本機裁決說明。
 - `packages/career/{api,time,family,household,couple}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/career/{kin,finance,holdings,enterprise}.ts`、`data/scenarios/holdings.json` — 親屬自主成家與知情、收付款、投資估值、資產分割、企業經營與利益衝突。
 - `packages/career/{deals,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
@@ -14,6 +14,7 @@
 - `packages/career/{defense,justice,adjudication,sanctions,remedies,judiciary,sentencing,mortality,trial}.ts` — 申辯、處分、司法、執行與重案試玩。[刑事與救濟轉錄](JUSTICE_SOURCES.md)及[量刑窗口](data/scenarios/sentencing.json)。
 - `packages/career/{inspectionCareer,taskforce,oversight,visit,mirror}.ts`、`data/scenarios/inspectionCareer.json` — 紀檢分工與專業生涯、逐案委派、會商、巡視及同一案卷的多角色試玩。
 - `packages/career/{separation,vitality,legacy,ventures,mortality,estate,aftercare,biography}.ts` — 退離、健康、故舊、下海、死亡、繼承、關聯案件續核與傳記。參數見 `data/scenarios/{vitality,ventures}.json`。
+- `packages/career/{orders,interests,proceeds,finality}.ts` — 七領域委託、知情與關聯、按款對帳、同款跨卷核對。驗收工具與指令見[1C 整合驗收](CAREER_1C_VALIDATION.md)。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
@@ -102,15 +103,16 @@
 - 1C.5 完成[逐人申辯、處分、救濟及司法](tests/justice.test.ts)，可從七個程序節點試玩同一重案。交接、型別、352 項 Vitest、建置、35 項 Playwright 和本機發布核對通過。
 - 1C.6 完成[紀檢監察任職、辦案、巡視與同案分工](tests/oversight.test.ts)。交接、型別、406 項 Vitest、建置、36 項 Playwright 和本機發布核對通過。
 - 1C.7 完成[退離與晚年](LIFE_SOURCES.md)、經商、健康、家族及[人生傳記](tests/biography.test.ts)。交接、型別、489 項 Vitest、建置、38 項 Playwright 和本機發布核對通過。
+- 1C.8 完成[整合與試玩入口](CAREER_1C_VALIDATION.md)。七項委託、案件回溯及分工、分包與離線存讀接通。交接、型別、599 項 Vitest、建置、48 項 Playwright 和本機發布核對通過。
 
 ## 進行中與待辦事項
 
-**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1～1C.6 已通過 Actions。1C.7 已通過本機驗證。接續 1C.8 整合、長局與集中驗收。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
+**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已進入集中驗收。** 1C.1～1C.7 通過 Actions。1C.8 候選版續驗兩起點 200 局、無玩家長局、完整餘生、操作負擔及實際等待時間。通過[里程碑](HANDOFF.md#1c-里程碑與並行分工)檢查後再部署 Pages。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [1AB.4.1 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)保留作接續基準。1C 先驗同一筆代付的帳目、權限、知情時間與重播，再接入利益往來、調查、司法、紀檢仕途及完整晚年。1D 整合完整生涯、省部級、中央交流及高層路徑。兩批合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。
+4. [1C 集中驗收](CAREER_1C_VALIDATION.md)與[1AB.4.1 對照](CAREER_LOCAL_VALIDATION.md)均保留。1D 接續完整生涯、省部級、中央交流及高層路徑，合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模史料收集及持續採集留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航

@@ -6,7 +6,7 @@ import {Facts,Modal,Options,Select,Timeline,type Play} from './ui.tsx'
 import './supervision.css'
 
 type Operation={label:string;action:Action;description?:string;detail?:string}
-function Actions({play,items}:{play:Play;items:Operation[]}){
+function Actions({play,items,register}:{play:Play;items:Operation[];register?:string}){
   const {view,act,busy}=play
   const [confirm,ask]=useState<Operation>()
   if(!items.length)return null
@@ -29,6 +29,7 @@ function Actions({play,items}:{play:Play;items:Operation[]}){
       {o.action.type==='oversight'&&o.action.mode==='調閱'?<FileSearch/>:<small>{o.description??o.detail}</small>}
     </button>)}
     {confirm&&<Modal title={confirm.label} close={()=>ask(undefined)}>
+      {register&&<p className="st-note">{register}</p>}
       <p>{confirm.description??confirm.detail}</p>
       <div className="st-actions">
         <button type="button" className="st-quiet" disabled={busy} onClick={()=>ask(undefined)}>再想一想</button>
@@ -81,29 +82,53 @@ function Delegation(play:Play){
   const selected=rows.find(r=>r.id===file)??rows[0]
   if(!selected)return null
   const agent=selected.actions.find(m=>m.person===person)??selected.actions[0]
-  return <section className="st-sheet st-supervise">
+  const entry=(id:string)=>{
+    const index=rows.findIndex(r=>r.id===id)
+    return (rows.length>1?'第 '+(index+1)+' 件 · ':'')+rows[index].name
+  }
+  const register=entry(selected.id)
+  return <section className="st-sheet st-supervise st-dispatch">
     <h2><Users/>分配調查工作</h2>
-    <p>交由已獲委派的成員先查一個方向。分工表只列收件及進度，核簽前另有閱卷程序。</p>
+    <p>分工表只列收件及進度，核簽前另有閱卷程序。</p>
     <Select label="收件及階段" value={selected.id} options={rows.map(r=>r.id)}
-      format={id=>rows.find(r=>r.id===id)!.name} onChange={choose}/>
+      format={entry} onChange={choose}/>
+    <p className="st-current-entry" aria-live="polite">{register}</p>
+    {selected.plans.length>0&&<>
+      <h3>初核範圍</h3>
+      <p>只依收件登記核對關聯。維持現狀可直接推進，立案後不再調整分卷。</p>
+      <Actions key={selected.id} play={play} items={selected.plans} register={register}/>
+    </>}
+    <h3>指定核查方向</h3>
+    <p>交由已獲委派的成員先查一個方向。</p>
     <Select label="調查成員" value={agent.person} options={selected.actions.map(m=>m.person)}
       format={id=>selected.actions.find(m=>m.person===id)!.name} onChange={assign}/>
-    <Actions play={play} items={agent.choices}/>
+    <Actions key={selected.id+'-'+agent.person} play={play} items={agent.choices} register={register+'。交辦給'+agent.name+'。'}/>
   </section>
 }
 export function Assignments(play:Play){
   const {view,act,busy}=play,{files}=view.duty
   const [selected,choose]=useState('')
   const file=files.find(r=>r.id===selected)??files.find(r=>r.mandatory)??files[0]
+  const dispatchOnly=!file&&view.duty.dispatch.length>0
   const d=view.decision?.kind==='辦案'&&file&&view.decision.options.some(o=>o.id.startsWith('inspect-'+file.id+'-'))?view.decision:null
   return <div className="st-grid st-posting">
     <div className="st-register">
+      {dispatchOnly&&<Delegation {...play}/>}
       <section className="st-sheet"><h2><Files/>承辦卷宗</h2>
       {!file?<p className="st-note">本期沒有獲得授權的承辦卷宗。結案、迴避、任期或分工異動時收回原權限。</p>:<>
         <Select label="選擇承辦卷宗" value={file.id} options={files.map(o=>o.id)}
           format={id=>{const f=files.find(r=>r.id===id)!;return f.title+' · '+f.stage}} onChange={choose}/>
         <Facts facts={[{label:'承辦機關',value:file.agency},{label:'本案分工',value:file.role+' · '+file.stage},
           {label:'交回期限',value:file.until},{label:'同組',value:file.members.join('、')}]}/>
+        {view.start.difficulty==='寬鬆'&&<div className="st-note">
+          <b>本期辦案整理</b>
+          <p>手上共 {files.length} 件，{files.filter(f=>f.mandatory).length} 件待本人答覆。{file.mandatory?'請先處理本案待辦。':''}</p>
+          <p>本案現可閱 {file.materials.length} 份，可見 {file.replies.length} 項答覆。本期尚有 {3-view.visits} 個時段。</p>
+          {file.role==='調查'&&<p>{file.options.some(o=>o.action.mode==='調閱')?
+            '可另行'+file.options.filter(o=>o.action.mode==='調閱').map(o=>o.label).join('、')+'。請一併核對有利與不利材料。':
+            '本期無其他可調閱項目，請核對已入卷材料。'}</p>}
+          {file.role!=='調查'&&<p>核對當事人意見和程序依據後再簽辦。材料不足時，依權限退補或呈請覆核。</p>}
+        </div>}
         <h3>授權材料</h3>
         <Timeline lines={file.materials} empty="尚無獲准調閱的材料。"/>
         <details open={file.role!=='調查'}><summary>認定、申辯及程序依據</summary>
@@ -120,9 +145,10 @@ export function Assignments(play:Play){
       {d?<section className="st-sheet st-answer"><h2><BookMarked/>{d.title}</h2>
         <p>{d.body}</p><Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
       </section>:<section className="st-sheet"><h2><Landmark/>權限提示</h2>
-        <p>{file?'僅可處理現有委派的程序，未分工的事項交相應機關。':'先在紀檢仕途核對職前訓練、轉任及當期資格。'}巡視來件與案件調查須另行分工，法院獨立裁判。</p>
+        <p>{file?'僅可處理現有委派的程序，未分工的事項交相應機關。':dispatchOnly?
+          '本期可依收件登記分配工作。核准閱卷後，才會顯示材料與當事人答覆。':'先在紀檢仕途核對職前訓練、轉任及當期資格。'}巡視來件與案件調查須另行分工，法院獨立裁判。</p>
         <a className="st-text" href="#career/desk">回辦公桌</a></section>}
-      <Delegation {...play}/>
+      {!dispatchOnly&&<Delegation {...play}/>}
       <Initiative {...play}/>
     </div>
   </div>

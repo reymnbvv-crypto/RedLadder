@@ -7,6 +7,7 @@ import {Deals} from './Deals.tsx'
 import {Discipline} from './Discipline.tsx'
 import {Register,Samples,Start} from './Start.tsx'
 import {Files} from './Files.tsx'
+import {download,Recovery} from './Recovery.tsx'
 import {Desk} from './Desk.tsx'
 import {Family,Journal,Life,Person,Team} from './Records.tsx'
 import './paper.css'
@@ -20,14 +21,6 @@ function remember(key:string){
 }
 function lastKey(){
   try{return sessionStorage.getItem(pin)||localStorage.getItem(pin)}catch{return null}
-}
-function download(json:string){
-  const object=URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'}))
-  const a=document.createElement('a')
-  a.href=object
-  a.download='仕途-生涯-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(object),2000)
 }
 function screen():Page{
   const page=location.hash.split('/')[1]
@@ -84,6 +77,11 @@ export function Career(){
   const [person,show]=useState<Dossier>()
   const state=useRef<Result>(blank)
   const lock=useRef(false)
+  const [travel,report]=useState('')
+  const [reading,progress]=useState<{done:number;total:number}>()
+  function replay(done:number,total:number){progress({done,total})}
+  const pause=useRef(false)
+  useEffect(()=>()=>{pause.current=true},[page])
   const positions=useRef<Partial<Record<Page,number>>>({})
   const {view,dirty}=data
   const active=inGame(page)&&view
@@ -92,16 +90,46 @@ export function Career(){
     if(view?.me.id===id){location.hash=url('life');return}
     void run({type:'person',id}).then(res=>{if(res?.person)show(res.person)})
   }
+  // 整段期間維持同一把操作鎖。每年各自保存，在通知、交職、拘束改變及存檔失敗時交回玩家。
+  async function forward(span:number|'餘生'){
+    if(!view||lock.current||dirty||view.ended||view.decision||span==='餘生'&&view.active)return
+    let previous=view
+    const until=span==='餘生'?Infinity:view.t+span
+    pause.current=false
+    lock.current=true;working(true);warn('');tell('')
+    positions.current={};window.scrollTo(0,0)
+    try{
+      while(previous.t<until&&!pause.current){
+        const ticks=Math.min(until-previous.t,24)
+        if(span==='餘生'||previous.t>view.t)report('已推演至 '+previous.date)
+        const next=await send({type:'act',action:{type:'advance',ticks}})
+        const current=next.view
+        if(current&&next.key&&!next.dirty)remember(next.key)
+        state.current=next
+        update(next)
+        if(next.error)throw Error(next.error)
+        if(!current||next.dirty||current.ended||current.decision||screen()!=='desk'||
+          current.t-previous.t!==ticks||current.active!==previous.active||current.confined!==previous.confined||
+          current.exit.records.length!==previous.exit.records.length)return
+        previous=current
+      }
+      if(pause.current&&previous.t<until)tell('已暫停於 '+previous.date+'。')
+    }catch(e){
+      warn(e instanceof Error?e.message:'推演中斷，請核對最後一次存檔。')
+    }finally{
+      report('');working(false);lock.current=false
+    }
+  }
   async function run(request:Request,panel?:Page,success?:string){
     if(lock.current)return
     if(state.current.dirty&&['create','sample','load','import'].includes(request.type)&&!confirm(lost))return
     lock.current=true;working(true);warn('');tell('')
     try{
-      let next=await send(request)
+      let next=await send(request,replay)
       if(request.type==='list'&&inGame(screen())&&!next.view&&!next.error){
         const key=lastKey()
         const saved=next.slots.find(s=>s.key===key&&s.mode==='自動'&&s.version===next.version)??next.slots.find(s=>s.mode==='自動'&&s.version===next.version)
-        if(saved)next=await send({type:'load',key:saved.key})
+        if(saved)next=await send({type:'load',key:saved.key},replay)
         else location.replace('#career')
       }
       if(next.json){
@@ -131,7 +159,7 @@ export function Career(){
       return next
     }catch(e){
       warn(e instanceof Error?e.message:'未能完成操作，請稍後重試。')
-    }finally{working(false);lock.current=false}
+    }finally{progress(undefined);working(false);lock.current=false}
   }
   useLayoutEffect(()=>{
     show(undefined)
@@ -157,7 +185,7 @@ export function Career(){
     return !!result
   }
   const session={data,busy,run}
-  const play:Play={...session,view:view!,busy:busy||!!dirty,act,inspect}
+  const play:Play={...session,view:view!,busy:busy||!!dirty,act,inspect,forward}
   const save=()=>void run({type:'manual'},undefined,'已另存手動檔。')
   const warning=<div className="st-toast" role={alert||dirty?'alert':'status'}>
     {dirty||alert?<><span>{alert} {dirty&&'尚未保存，請先手動另存或匯出。'}</span>
@@ -189,6 +217,13 @@ export function Career(){
         {page!=='start'&&page!=='files'&&<a href="#career/files"><FolderOpen/>存檔簿</a>}
       </div>
     </div></header>
+    {reading&&<div className="st-toast st-replay" role="status">
+      <span>{reading.done===reading.total?'已重播，正在核對存檔':'重播本局操作'}　{reading.done}／{reading.total}</span>
+      <progress value={reading.done} max={reading.total} aria-label="重播進度"/>
+    </div>}
+    {travel&&<div className="st-toast" role="status"><span>{travel}</span>
+      <button type="button" disabled={pause.current} onClick={()=>{pause.current=true;report('本段完成後暫停')}}>本段結束後暫停</button>
+    </div>}
     <div className="st-content" aria-busy={busy}>
       {busy&&<div className="st-progress" aria-hidden="true"/>}
       {(alert||notice||dirty)&&warning}
@@ -196,7 +231,7 @@ export function Career(){
         <span>{changed?'網站與本頁版本不同。':'離線資料與本頁版本不同。'}{dirty?'請先另存或匯出本局。':'請連線後重新整理，讓兩者同步。'}</span>
         <button className="st-quiet" type="button" disabled={busy||dirty} onClick={()=>location.reload()}>重新整理</button>
       </div>}
-      {page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
+      {alert&&!data.version&&!view&&!busy?<Recovery/>:page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
         page==='files'?<Files {...session}/>:page==='samples'?<Samples {...session}/>:active?<main className="st-wrap">
           {page!=='desk'&&<div className="st-context">
             <a href="#career/desk"><ChevronLeft/>回辦公桌</a>

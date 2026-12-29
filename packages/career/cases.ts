@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {type Actor,type Exhibit,disclose,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
 import {type WatchWorld,newWatch,discover,follow} from './detection.ts'
 import {admitOrigin,evidenceOptions,findings,investigate,originConductAt,submitProof,type Channel,type Finding} from './evidence.ts'
-import {jurisdiction,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
+import {jurisdiction,regime,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {me,type Society} from './society.ts'
 import {mayServe} from './officials/model.ts'
@@ -33,9 +33,10 @@ export type FileCase={
   designation?:Designation
   team?:CaseTeam;handling?:FileWork;recheck?:number
   current?:string[];reports?:Report[];trial?:TrialFile
-  archived?:{at:number;findings:Finding[]}[];into?:string
+  archived?:{at:number;findings:Finding[]}[];into?:string;splitFrom?:string
 }
 export type CaseWorld={
+  judicialByPerson?:Record<number,string[]>
   hearings:Record<string,Hearing>;treasury:ReturnType<typeof treasury>;releases:Record<number,{person:number;source:string}[]>
   files:Record<string,FileCase>;active:string[];watch:WatchWorld
   byPerson:Record<number,string[]>;byDeal:Record<string,string[]>;byWork:Record<number,string[]>;byFact:Record<string,string[]>
@@ -84,6 +85,19 @@ export function scope(s:Society,c:FileCase,d=c.designation){
   const ctx={conductAt:originConductAt(s,first),origin:first.place,major:c.escalated||c.subjects.length>1,
     afterServiceLink:!!first.deal,designation:d}
   return jurisdiction(s,first.subject,s.w.t,firstDay(s.w.t),ctx)
+}
+// 同卷核實以當期聯合權限為限。共同移交、同地任職或案卷已有委派都不能擴張另一人的管轄。
+export function jointAuthority(s:Society,c:FileCase){
+  if(c.subjects.length<2)return true
+  const a=agency(c)
+  return c.subjects.every(subject=>{
+    const origins=c.origins.filter(o=>o.subject===subject)
+    if(!origins.length)return false
+    if(a.designation&&!origins.some(o=>s.book.facts[a.designation!]?.links?.includes(o.fact)))return false
+    const j=scope(s,{...c,origins})
+    return j.channels.some(v=>v.name===a.name&&v.region===a.region&&v.kind===a.kind&&v.place===a.place&&
+      v.power===a.power&&v.designation===a.designation)
+  })
 }
 function referral(s:Society,c:FileCase,reason:string){
   const t=s.w.t
@@ -211,7 +225,9 @@ function copyEvidence(s:Society,from:FileCase,to:FileCase,filter:(piece:Exhibit)
   }
 }
 export function mergeFiles(s:Society,a:FileCase,b:FileCase){
-  if(a.id===b.id||!preDecision(a)||!preDecision(b)||a.primary!==b.primary||
+  // 指定提辦只對該次移交有效，即使上級機關同名也不能把另一件的授權借來使用。
+  if(a.id===b.id||!preDecision(a)||!preDecision(b)||a.primary!==b.primary||a.designation||b.designation||
+    agency(a).kind!==agency(b).kind||agency(a).region!==agency(b).region||agency(a).power!==agency(b).power||
     !a.origins.some(o=>b.origins.some(q=>same(s,o,q))))throw denied()
   closeTeam(s,a);closeTeam(s,b)
   copyEvidence(s,b,a,()=>true)
@@ -234,6 +250,7 @@ export function separateFile(s:Society,c:FileCase,id:number){
   if(!preDecision(c)||c.subjects.length<2||!selected.length)throw denied()
   closeTeam(s,c)
   const child=create(s,selected[0])
+  child.splitFrom=c.id
   for(const o of selected.slice(1)){
     child.origins.push(structuredClone(o))
     indexOrigin(s,child,o)
@@ -266,11 +283,38 @@ export function separateFile(s:Society,c:FileCase,id:number){
   return child
 }
 
+// 初核分卷保留兩份原件的受理結果。分案不重新抽查，也不能以另一人的證據代為立案。
+export function splitInquiry(s:Society,c:FileCase,id:number,reason:string){
+  if(c.stage!=='初核'||c.filed!==undefined||id===c.subjects[0])throw denied()
+  const child=separateFile(s,c,id)
+  child.stage='初核'
+  c.next=child.next=s.w.t+1
+  journal(s,child,'分卷續核',reason)
+  journal(s,c,'分卷續核',reason)
+  return child
+}
+function detachInquiries(s:Society,c:FileCase,reason:string){
+  for(const id of c.subjects.slice(1))splitInquiry(s,c,id,reason)
+}
+
+// 受理卷號包含第一位對象及收件期。本人用自己的送達次序，併卷、調案和讀檔不重排。
+export function receiptOf(s:Society,person:number,file:string){
+  const i=s.cases.notified[person]?.indexOf(file)??-1
+  if(i<0)throw denied()
+  return 'receipt-'+(i+1)
+}
+export function receivedFile(g:Game,receipt:string){
+  if(!/^receipt-[1-9]\d*$/.test(receipt))throw denied()
+  const id=g.cases.notified[me(g).id]?.[Number(receipt.slice(8))-1]
+  if(!id||!g.cases.files[id])throw denied()
+  return g.cases.files[id]
+}
+
 // 送達的是可向該人揭露的摘要。案件進度與名冊本身不傳給前端。
 export function notice(s:Society,c:FileCase,person:number,kind:string,text:string,day=firstDay(s.w.t),alert=true){
   const actor=officer(person),issuer=unit(c.primary),at=s.w.t,id=c.id+'/notice/'+c.entries.length
   if(!c.subjects.includes(person)||!s.w.people[person]||s.w.people[person].death)return
-  record(s,{id,at,day,kind,text,actors:[issuer,actor],links:[ref(c)]},[issuer])
+  record(s,{id,at,day,kind,text,subject:person,actors:[issuer,actor],links:[ref(c)]},[issuer])
   inform(s,id,actor,'通知',text,issuer)
   add(s.cases.notified[person]??=[],c.id)
   journal(s,c,kind,text,undefined,id,day)
@@ -378,7 +422,7 @@ function traceSignatures(s:Society,c:FileCase){
   }
 }
 export function seek(s:Society,c:FileCase,channel:Channel,investigator?:number){
-  if(terminal(c)||agency(c).power==='受理轉送'||investigator!==undefined&&duty(s,c.id,investigator)!=='調查')throw denied()
+  if(terminal(c)||!jointAuthority(s,c)||agency(c).power==='受理轉送'||investigator!==undefined&&duty(s,c.id,investigator)!=='調查')throw denied()
   const a=agency(c),j=scope(s,c)
   // 自動流程只核閱已有憑據、回覆和現場紀錄。限制人身、凍結財產等均不由選擇查帳推定。
   const check=measureDecision(j,a.kind,'核閱',{phase:c.filed===undefined?'初核':'立案',role:'承辦',authorized:true})
@@ -395,15 +439,26 @@ export function seek(s:Society,c:FileCase,channel:Channel,investigator?:number){
 function preliminary(s:Society,c:FileCase){
   s.cases.stats.preliminary++
   c.stage='初核'
-  const o=c.origins[0]
-  const channel:Channel=o.issue==='失職'?'現場':o.issue==='干預案件'?'職權':'查帳'
-  seek(s,c,channel)
-  seek(s,c,'反證')
-  if(o.deal){seek(s,c,'談話');seek(s,c,'職權')}
+  const checks=new Set<Channel>()
+  for(const o of c.origins){
+    checks.add(o.issue==='失職'?'現場':o.issue==='干預案件'?'職權':'查帳')
+    checks.add('反證')
+    if(o.deal){checks.add('談話');checks.add('職權')}
+  }
+  for(const channel of checks)seek(s,c,channel)
+  if(c.subjects.length>1){
+    // 保留共同原件和委派歷史。報批、補核、送達與離職限制都從各自的程序開始。
+    detachInquiries(s,c,'共同初核完成。按本人材料及現管轄分卷，分別核定立案條件。')
+    return
+  }
   const clear=findings(s,c),j=scope(s,c)
   const facts=clear.some(r=>r.facts.length>0)
   const grounds=clear.some(r=>!['未證實','澄清'].includes(r.liability)||
-    r.liability==='未證實'&&r.facts.some(f=>['主動索求','職權干預','關說','達成約定'].includes(s.book.facts[f].kind)))
+    r.liability==='未證實'&&r.facts.some(key=>{
+      const f=s.book.facts[key]
+      return (f.subject===r.subject||f.office?.holder===officer(r.subject))&&
+        ['主動索求','職權干預','關說','達成約定'].includes(f.kind)
+    }))
   const q={checkable:!!c.origins.length,facts,liability:grounds,major:c.escalated,approved:false,
     criminal:clear.some(r=>r.liability==='利益交換'&&r.proceeds>0)}
   let decision=filingDecision(j,agency(c).kind,q)
@@ -454,12 +509,16 @@ function verification(s:Society,c:FileCase){
     if(!playing(s)||s.w.player!==id||me(s).death)continue
     const body=c.primary+'送來核對材料。到「紀律」查閱本人卷宗，可另送已知材料。'
     enqueue(s,'紀律','核對調查材料',body,[
-      {id:'inquiry-ok-'+c.id,title:'簽收並查閱',detail:'簽收僅確認收到，仍可提交材料。'},
-      {id:'inquiry-more-'+c.id,title:'申請補充調查',detail:'請調查人員核對其他來源和可能有利的反證。'}
+      {id:'inquiry-ok-'+receiptOf(s,id,c.id),title:'簽收並查閱',detail:'簽收僅確認收到，仍可提交材料。'},
+      {id:'inquiry-more-'+receiptOf(s,id,c.id),title:'申請補充調查',detail:'請調查人員核對其他來源和可能有利的反證。'}
     ],[{label:'收件時間',value:dayLabel(firstDay(s.w.t))},{label:'承辦機關',value:c.primary}])
   }
 }
 function proceed(s:Society,c:FileCase){
+  if(c.stage==='初核'&&!jointAuthority(s,c)){
+    detachInquiries(s,c,'管轄已分開。先收回原委派，分送各自有權機關再查。')
+    return
+  }
   if(terminal(c)||c.next>s.w.t)return
   if(c.hold!==undefined&&c.hold>s.w.t)return
   const t=s.w.t
@@ -478,6 +537,10 @@ function proceed(s:Society,c:FileCase){
     return
   }
   if(!currentAgency(s,c))return
+  if(c.stage==='初核'&&!jointAuthority(s,c)){
+    detachInquiries(s,c,'受理機關變動，重新分卷核對權限。')
+    return
+  }
   if(c.team&&processDesk(s,c))return
   if(c.stage==='初核')return preliminary(s,c)
   if(c.stage==='立案'||c.stage==='調查'){
@@ -517,40 +580,58 @@ export type CaseAction=z.infer<typeof caseSchema>
 function submitted(c:FileCase,person:number){
   return c.entries.some(e=>e.kind==='補查申請'&&e.actor===person&&e.at>=(c.served??c.at))
 }
+// 每一份親歷、轉告或通知在本人的知情簿中佔一個固定位置。提交後不重排後續代號。
+function availableProofs(g:Game,c:FileCase,id:number){
+  const numbers=new Map(Object.keys(g.book.heard[officer(id)]??{}).map((key,i)=>[key,i+1]))
+  return evidenceOptions(g,c,id).map(({id:source,label})=>{
+    const number=numbers.get(source)
+    if(!number)throw denied()
+    return {id:'paper-'+number,label,source}
+  })
+}
 function ownReceipts(g:Game){
   const subject=me(g).id,who=officer(subject)
   const eligible=['第三方代付','利益款項','收受財物','銀行借款','親屬贈與','醫療支出','政治引薦']
-  return Object.entries(g.book.heard[who]??{}).flatMap(([id,list])=>{
+  return Object.entries(g.book.heard[who]??{}).flatMap(([id,list],i)=>{
     const f=g.book.facts[id],k=list.find(r=>r.at<=g.w.t&&r.how!=='傳聞')
     if(!k||!eligible.includes(f.kind)||f.subject!==undefined&&f.subject!==subject||g.book.facts['explain-'+subject+'-'+id])return []
-    return [{id,label:k.text,when:date(k.at)}]
+    return [{id:'paper-'+(i+1),source:id,label:k.text,when:date(k.at)}]
   }).reverse()
 }
 const receiving=(g:Game,c:FileCase,id:number)=>c.stage==='核對'||c.stage==='申辯'&&!!
   c.current?.some(k=>g.cases.hearings[k].person===id&&g.cases.hearings[k].answered===undefined)
 export function caseAction(g:Game,a:CaseAction){
-  const p=me(g),c=g.cases.files[a.id]
+  const p=me(g)
   if(a.mode==='自行說明'){
-    const f=g.book.facts[a.id],who=officer(p.id)
-    if(!f||p.death||!ownReceipts(g).some(r=>r.id===a.id))throw denied()
+    const paper=ownReceipts(g).find(r=>r.id===a.id)
+    if(p.death||!paper)throw denied()
+    const f=g.book.facts[paper.source],who=officer(p.id)
     const actors=[who,unit('受理機關')],text='主動說明本人已知的'+f.kind+'，提交憑據核對。'
-    record(g,{id:'explain-'+p.id+'-'+a.id,at:g.w.t,kind:'自報',subject:p.id,deal:f.deal,work:f.work,
-      place:f.place,actors,links:[a.id],text,issue:f.deal?'利益交換':'來源核對'},actors)
+    record(g,{id:'explain-'+p.id+'-'+paper.source,at:g.w.t,kind:'自報',subject:p.id,deal:f.deal,work:f.work,
+      place:f.place,actors,links:[paper.source],text,issue:f.deal?'利益交換':'來源核對'},actors)
     note(g,'自報',text)
     return
   }
-  if(!c||p.death||!g.cases.notified[p.id]?.includes(c.id)||!c.subjects.includes(p.id)||
+  const c=receivedFile(g,a.id)
+  if(p.death||!c.subjects.includes(p.id)||
     !receiving(g,c,p.id))throw denied()
   if(a.mode==='送件'){
-    if(!a.source||!evidenceOptions(g,c,p.id).some(o=>o.id===a.source))throw denied()
-    submitProof(g,c,p.id,a.source)
+    const paper=availableProofs(g,c,p.id).find(o=>o.id===a.source)
+    if(!paper)throw denied()
+    submitProof(g,c,p.id,paper.source)
     if(c.stage==='申辯')investigate(g,c,'反證')
-    journal(g,c,'本人送件','已提交本人掌握的材料。',p.id,a.source)
+    journal(g,c,'本人送件','已提交本人掌握的材料。',p.id,paper.source)
     note(g,'卷宗','已收件。調查人員另行查證，送件不代表意見已獲採納。')
   }else{
     if(c.stage!=='核對'||submitted(c,p.id))throw denied()
     c.more=g.w.t+1
     c.next=g.w.t+1
+    // 「紀律」頁也可先送出補查。保留原收件確認，不讓辦公桌再顯示同一項申請。
+    const request=g.agenda.find(d=>d.options.some(o=>o.id==='inquiry-more-'+a.id))
+    if(request){
+      request.options=request.options.filter(o=>o.id!=='inquiry-more-'+a.id)
+      request.facts.push({label:'補查申請',value:'已送出，待承辦機關核實。'})
+    }
     journal(g,c,'補查申請','請另查有利證據。',p.id)
     note(g,'卷宗','已申請補充核實。')
   }
@@ -558,8 +639,7 @@ export function caseAction(g:Game,a:CaseAction){
 export function caseResolve(g:Game,id:string){
   const more=id.startsWith('inquiry-more-')
   const file=id.slice(more?13:11)
-  const c=g.cases.files[file]
-  if(!c||!g.cases.notified[me(g).id]?.includes(file))throw denied()
+  receivedFile(g,file)
   if(more)caseAction(g,{type:'case',mode:'補查',id:file})
   else note(g,'卷宗','已簽收。到「紀律」可查閱獲准提供的部分並提交材料。')
 }
@@ -579,12 +659,15 @@ function personalFile(g:Game,c:FileCase,id:number){
   const served=c.entries.findLast(e=>e.source&&known(g,who,e.source).some(k=>k.how==='通知'))
   const agency=served?.source?known(g,who,served.source).find(k=>k.how==='通知')?.by?.slice(5):undefined
   return {
-    id:c.id,when:log[0]?.date??'',name:agency??'原受理機關',status:current?.kind??'已收件',
-    log:log.toReversed(),documents,options:eligible?evidenceOptions(g,c,id):[],more:eligible&&c.stage==='核對'&&!submitted(c,id)
+    id:receiptOf(g,id,c.id),when:log[0]?.date??'',name:agency??'原受理機關',status:current?.kind??'已收件',
+    log:log.toReversed(),documents,options:eligible?availableProofs(g,c,id).map(({id,label})=>({id,label})):[],more:eligible&&c.stage==='核對'&&!submitted(c,id)
   }
 }
 export function casesView(g:Game){
-  const subject=me(g).id,t=g.w.t,who=officer(subject),route=jurisdiction(g,subject)
+  const person=me(g),subject=person.id,t=g.w.t,who=officer(subject)
+  // 報到同一期即身故時沒有上一段任期。只展示已送達原件和當期制度，不替個案推定行為職務。
+  const firstAndLast=person.death?.at===t&&!person.terms.some(term=>term.from<t)
+  const route=firstAndLast?undefined:jurisdiction(g,subject)
   const received=g.cases.notified[subject]??[]
   const files=received.toReversed().map(id=>personalFile(g,g.cases.files[id],subject))
   const routine=g.start.difficulty==='寬鬆',detailed=g.start.difficulty!=='寫實'
@@ -596,9 +679,9 @@ export function casesView(g:Game){
     return [{date:ym(d.at),kind:d.target.kind,text:d.target.label+'。'+text+
       (routine?'可在往來簿選擇申報、迴避或另行退還。拒絕接洽不會自動退款。':'')}]
   })
-  return {files,warnings,when:date(t),place:placeName(route.place,t),agency:route.primary.name,
-    channels:route.channels.map(c=>({label:c.name,value:c.power})),notes:route.notes,
-    receipts:ownReceipts(g),system:route.regime,measures:route.regime.measures[route.primary.kind]??[],
-    rules:route.primary.basis.map(k=>regimeSource(k).title),help:routine?'材料按本人可知範圍整理。注意取得日期與原件差異。':
+  return {files,warnings,when:date(t),place:route?placeName(route.place,t):'報到首期',agency:route?.primary.name??'原任職務待核',
+    channels:route?.channels.map(c=>({label:c.name,value:c.power}))??[],notes:route?.notes??['本期尚無前段任期可比對。'],
+    receipts:ownReceipts(g).map(({id,label,when})=>({id,label,when})),system:route?.regime??regime(t),measures:route?.regime.measures[route.primary.kind]??[],
+    rules:route?.primary.basis.map(k=>regimeSource(k).title)??[],help:routine?'材料按本人可知範圍整理。注意取得日期與原件差異。':
       detailed?'可對照已送達材料與本人原件。':'請逐件核對送達的材料與時間。'}
 }

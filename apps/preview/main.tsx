@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { lazy,Suspense,useEffect,useState } from 'react'
 import { LayoutDashboard,UsersRound,LibraryBig,Map,Landmark,FileChartColumn,ChevronRight,Menu,X,
   CircleHelp,BookOpen,Search,Database,PanelLeft,LockKeyhole,GitFork,Scale } from 'lucide-react'
+import {Recovery} from './career/Recovery.tsx'
 import { readPack } from '../../packages/runtime/archive.ts'
 import { connect,db } from './shared.tsx'
 import { Home,Guide } from './Home.tsx'
@@ -134,5 +135,5 @@ if(import.meta.env.PROD&&'serviceWorker' in navigator){
 const root=createRoot(document.getElementById('root')!)
 readPack(import.meta.env.BASE_URL,__DATA__).then(data=>{connect(data);root.render(<App/>)}).catch(error=>{
   root.render(<div className="empty"><h1>暫時無法開啟資料庫</h1><p>{String(error)}</p>
-    <button className="text-button" onClick={()=>location.reload()}>重新載入</button></div>)
+    <button className="text-button" onClick={()=>location.reload()}>重新載入</button><Recovery/></div>)
 })

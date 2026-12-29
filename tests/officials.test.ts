@@ -232,7 +232,8 @@ test('黨務席依年代與職掌分開，班子以正式黨員為限，史料�
   expect(procedure(government,300)).toContain('補選')
   expect(procedure(seats[18].find(s=>s.chief&&!s.party)!,300)).not.toContain('補選')
   expect(seats[21].some(s=>s.chief&&s.party)).toBe(false)
-  const extra=initialize(51,0,['滁州市'])
+  expect(()=>initialize(51,0,['滁州市'])).toThrow('識別碼')
+  const extra=initialize(51,0,['ah-chuzhou'])
   expect(extra.seats.some(s=>s.party&&s.chief&&[18,21].includes(s.place))).toBe(false)
   expect(seats[24].some(s=>s.party&&s.title.includes('省委組織部'))).toBe(true)
   const junior=seats[0].find(s=>s.party&&s.grade===0)!

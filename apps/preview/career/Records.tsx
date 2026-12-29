@@ -171,12 +171,13 @@ export function Family(props:Play){
   const [part,show]=useState<typeof sections[number]>('日常家計')
   const domain:Domain=part==='企業'?'企業':part==='資產'||part==='收付'?'財產':'家事'
   const f=view.family
-  const guests=view.team.filter(p=>p.id!==f.spouseId&&p.post!=='已退休'&&p.post!=='已辭職')
+  const guests=view.team.filter(p=>p.id!==f.spouseId&&p.id!==view.me.id&&p.relation!=='已卸任')
   const [chosen,invite]=useState<number>()
   const guest=guests.find(o=>o.id===chosen)??guests[0]
   const net=f.income-f.expenses
   const isAgreement=(id:string)=>['separate','match','together','arrange','split'].includes(id)
   const expenses=f.options.filter(o=>!isAgreement(o.id))
+  const dinner=expenses.find(o=>o.id==='gather')
   const agreements=f.options.filter(o=>isAgreement(o.id))
   return <>
     <div className="st-heading">
@@ -216,9 +217,9 @@ export function Family(props:Play){
           <div className="st-filters">{budgets.map(budget=><button key={budget} disabled={busy} aria-pressed={budget===f.budget}
             onClick={()=>{if(f.budget!==budget)void act({type:'budget',budget},'家計已改為'+budget+'。')}}>{budget}</button>)}</div>
           <h3>額外收支</h3>
-          {guest&&expenses.some(o=>o.id==='gather')&&<div className="st-guests">
+          {guest&&dinner&&<div className="st-guests">
             <label className="st-input"><span>聚餐邀請對象</span>
-              <select value={guest.id} aria-label="聚餐邀請對象" onChange={e=>invite(Number(e.target.value))}>
+              <select value={guest.id} aria-label="聚餐邀請對象" disabled={busy||!!dinner.disabled} onChange={e=>invite(Number(e.target.value))}>
                 {guests.map(p=><option value={p.id} key={p.id}>{p.name} · {p.post}</option>)}
               </select>
             </label>

@@ -172,3 +172,27 @@ test('跨省人選須留給外省，增廣後同省人選只補本省，兩席�
   expect(api.gradeForecast(w,t,()=>45).gaps).toEqual([{place:32,grade:1,count:1}])
   expect(api.gradeForecast(w,t,id=>id===cross.id?44:45)).toEqual({demand:2,qualified:2,matched:2,gaps:[]})
 })
+
+test('正式保留席從核定寧德地區鍵進場，不封住另一省同名地市或容許未核映射',async()=>{
+  const config=scenario(),city=config.districts.find(d=>d.key==='nd')!
+  const other=config.districts.find(d=>d.provinceKey!==city.provinceKey)!
+  other.city=city.city
+  const {regionId,buildPosts}=await load(config)
+  const {protection}=await import('../packages/career/history.ts')
+  const {release}=await import('../tools/history/release.ts')
+  const {approved,rebuild}=await import('../tools/history/library.ts')
+  const bundle=release(rebuild(approved()))
+  for(const year of [1979,1991] as const){
+    const reserved=protection(bundle,year)
+    expect(reserved).toEqual([city.key])
+    const posts=buildPosts(reserved)
+    const hasChief=(key:string)=>posts.some(s=>s.place===regionId(key)&&s.party&&s.chief)
+    expect(hasChief(city.key)).toBe(false)
+    expect(hasChief(other.key)).toBe(true)
+  }
+  expect(()=>buildPosts([city.city])).toThrow('識別碼')
+  expect(()=>buildPosts([city.provinceKey])).toThrow('地市')
+  const wrong=structuredClone(bundle)
+  wrong.archive.seats.find(s=>s.id==='nd-s')!.place=other.key
+  expect(()=>protection(wrong,1991)).toThrow()
+},30000)

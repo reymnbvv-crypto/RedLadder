@@ -145,6 +145,56 @@ test('分頁衝突保留上一份自動檔，另可匯出',async({page:p,context
   await expect(p.locator('.paper h1')).toHaveText('留下挨戶補訪')
 })
 
+test('舊存檔簿不能刪除另一頁同日剛寫入的新決定',async({page:p,context})=>{
+  await p.goto('./#play')
+  await button(p,'從 1979 年開始').click()
+  await expect(p.getByRole('status')).toHaveText('已自動保存')
+  const q=await context.newPage()
+  await q.goto('./#play/saves')
+  await expect(q.locator('.slot')).toHaveCount(1)
+  await choose(p,'留下挨戶補訪')
+  await expect(p.getByRole('status')).toHaveText('已自動保存')
+  q.once('dialog',d=>d.accept())
+  await button(q,'刪除').click()
+  await expect(q.getByRole('alert')).toContainText('存檔已更新或刪除')
+  await q.reload()
+  await button(q,'讀取').click()
+  await expect(q.locator('.paper h1')).toHaveText('留下挨戶補訪')
+})
+
+test('刪除正在玩的自動檔後，舊頁不可重建，刪除頁可繼續另存新局',async({page:p,context})=>{
+  const exportId=async()=>{
+    const getting=p.waitForEvent('download')
+    await button(p,'匯出').click()
+    return JSON.parse(await readFile(await (await getting).path(),'utf8')).progress.id
+  }
+  await p.goto('./#play')
+  await button(p,'從 1979 年開始').click()
+  await expect(p.getByRole('status')).toHaveText('已自動保存')
+  const id=await exportId()
+  const q=await context.newPage()
+  await q.goto('./#play')
+  await q.getByRole('button',{name:/繼續上次/}).click()
+  await expect(q.locator('.paper h1')).toContainText('工日')
+  await button(p,'存檔簿').click()
+  p.once('dialog',d=>d.accept())
+  await button(p,'刪除').click()
+  await expect(p.getByRole('status')).toContainText('另存為新局')
+  await expect(p.locator('.slot')).toHaveCount(0)
+  await choose(q,'按原表上交')
+  await expect(q.getByRole('alert')).toContainText('另一個視窗已更新或刪除')
+  await expect(button(q,'匯出')).toBeEnabled()
+  await button(q,'存檔簿').click()
+  await expect(q.locator('.blank-note')).toContainText('尚無本機存檔')
+  await button(p,'返回本局').click()
+  await choose(p,'留下挨戶補訪')
+  await expect(p.getByRole('status')).toHaveText('已自動保存')
+  expect(await exportId()).not.toBe(id)
+  await p.reload()
+  await p.getByRole('button',{name:/繼續上次/}).click()
+  await expect(p.locator('.paper h1')).toHaveText('留下挨戶補訪')
+})
+
 test('舊局按原版讀取，缺少原包時保留檔案，新局沿用發布版',async({page:p})=>{
   // 用一份舊版報刊索引模擬更新，不變動伺服器、核定檔案或其他玩家的資料。
   const json=async(name:string)=>JSON.parse(await readFile('dist/archive/'+name+'.json','utf8'))

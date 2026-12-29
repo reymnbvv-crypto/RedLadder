@@ -1,16 +1,16 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults,mirrors,type Mirror} from '../packages/career/api.ts'
-import {casesView} from '../packages/career/cases.ts'
-import {known,officer,readFile} from '../packages/career/events.ts'
+import {casesTick,casesView,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
+import {known,officer,readFile,record,unit} from '../packages/career/events.ts'
 import {financeView} from '../packages/career/finance.ts'
 import {parseAction,parseSetup,pending,start,step} from '../packages/career/game.ts'
-import {inspectionPost} from '../packages/career/inspectionCareer.ts'
+import {initInspectionCareer,inspectionPost} from '../packages/career/inspectionCareer.ts'
 import {hearings} from '../packages/career/justice.ts'
 import type {Game} from '../packages/career/life.ts'
 import {mirrorNext} from '../packages/career/mirror.ts'
 import {deskView,type DeskAction} from '../packages/career/oversight.ts'
 import {me} from '../packages/career/society.ts'
-import {teamDuty} from '../packages/career/taskforce.ts'
+import {syncTeam,teamDuty} from '../packages/career/taskforce.ts'
 
 const saved:Partial<Record<Mirror,string>>={}
 let allocation:string
@@ -83,6 +83,9 @@ test('同一筆代付從四個位置進入，巡視移交不等於本人知情�
 test('先調閱、查證及會商。舊版次拒送，時段用罄仍能迴避，交回後不再可閱',()=>{
   const g=fresh('代付調查'),c=subject(g),id=me(g).id
   const first=option(g,'調閱','查帳')
+  expect(first.file).toMatch(/^docket-\d+$/)
+  expect(JSON.stringify([deskView(g).files,pending(g)])).not.toContain(c.id)
+  expect(()=>step(g,{...first,file:c.id})).toThrow()
   const before=g.energy
   step(g,parseAction(first))
   expect(g.energy).toBe(before-2)
@@ -114,10 +117,13 @@ test('主動監督核對轄區和對象，無法用相同半月反覆探查或�
 
 test('主管僅分配案件，取得核簽授權前不看原件、不得直接取證或調入外人',()=>{
   const g:Game=JSON.parse(allocation),c=subject(g)
-  const work=deskView(g).dispatch.find(o=>o.id===c.id)!
+  const work=deskView(g).dispatch[0]
+  expect(work.id).toMatch(/^dispatch-\d+$/)
+  expect(JSON.stringify(deskView(g).dispatch)).not.toContain(c.id)
   expect(work.actions.length).toBeGreaterThan(0)
   const action=work.actions[0].choices[0].action
   expect(deskView(g).files.some(o=>o.id===c.id)).toBe(false)
+  expect(()=>step(g,{...action,file:c.id})).toThrow()
   expect(()=>step(g,{...action,person:c.subjects[0]})).toThrow()
   expect(()=>step(g,{...action,mode:'調閱',person:undefined})).toThrow()
   step(g,action)
@@ -181,10 +187,215 @@ test('十年前同一件舊案只改交件決定。新證據改變責任，原�
   const c=subject(a)
   expect(c.reopening).toBe(true)
   expect(a.book.facts['mirror-reopen'].at-a.book.facts['mirror-incident'].at).toBe(240)
-  expect(casesView(a).files[0].options[0].id).toBe('mirror-receipt')
-  step(a,{type:'case',mode:'送件',id:c.id,source:'mirror-receipt'})
+  const file=casesView(a).files[0],source=file.options[0].id
+  expect(source).toMatch(/^paper-\d+$/)
+  expect(()=>step(a,{type:'case',mode:'送件',id:file.id,source:'mirror-receipt'})).toThrow()
+  step(a,{type:'case',mode:'送件',id:file.id,source})
+  expect(c.entries.at(-1)!.source).toBe('mirror-receipt')
   expect(close(a)).toEqual(['澄清'])
   expect(close(b)).toEqual(['失職'])
   expect(c.archived).toEqual(subject(b).archived)
   for(const id of ['mirror-incident','mirror-receipt','mirror-report','mirror-reopen'])expect(a.book.facts[id]).toEqual(b.book.facts[id])
 },20000)
+
+test('同一代付案的調閱精力依難度為一至三點，授權材料及當事人程序相同',()=>{
+  const results=[]
+  for(const [index,difficulty] of (['寬鬆','標準','寫實'] as const).entries()){
+    const g=fresh('代付調查')
+    g.start.difficulty=g.w.difficulty=difficulty
+    const cost=index+1,before=deskView(g)
+    expect(before.cost).toBe(cost)
+    const read=option(g,'調閱','查帳')
+    g.energy=cost-1
+    expect(()=>step(g,read)).toThrow('精力不足')
+    expect(deskView(g).files).toEqual(before.files)
+    g.energy=cost
+    step(g,read)
+    expect(g.energy).toBe(0)
+    results.push({files:deskView(g).files,served:g.cases.notified})
+  }
+  expect(results[0]).toEqual(results[1])
+  expect(results[1]).toEqual(results[2])
+})
+
+test('主管按兩份初核登記併案和分卷，原調查委派收回，分卷不再抽查或反覆合併',()=>{
+  const g=fresh('代付分工'),c=subject(g),id=me(g).id
+  const second=g.cases.files[c.related[0]],other=second.subjects[0]
+  const work=deskView(g).dispatch.flatMap(r=>r.plans)
+  expect(work).toHaveLength(1)
+  const a=work[0].action
+  expect(a.mode).toBe('併案')
+  expect(a.related).toMatch(/^dispatch-\d+$/)
+  const summary=JSON.stringify(work)
+  for(const secret of [c.id,second.id,g.w.people[other].name,'mirror-bill','7,200'])expect(summary).not.toContain(secret)
+  expect(()=>step(g,{...a,related:second.id})).toThrow()
+  expect(()=>step(g,{...a,relatedVersion:a.relatedVersion!+1})).toThrow()
+  expect(()=>step(g,{...a,related:undefined})).toThrow()
+  expect(()=>step(g,{...a,person:id})).toThrow()
+  const clerk=c.team!.members[0].person,energy=g.energy
+  expect(teamDuty(g,c,clerk)).toBe('調查')
+  const stale=deskView(g).dispatch[0].actions[0].choices[0].action
+  step(g,parseAction(a))
+  expect(c.subjects).toHaveLength(2)
+  expect(c.entries.at(-1)?.kind).toMatch(/併案|移交|協查/)
+  expect(second).toMatchObject({stage:'合併',into:c.id})
+  expect(g.energy).toBe(energy-2)
+  expect(g.visits).toHaveLength(1)
+  expect(teamDuty(g,c,clerk)).toBeUndefined()
+  expect(()=>readFile(g,c.id,id)).toThrow()
+  expect(()=>step(g,stale)).toThrow()
+  expect(()=>step(g,a)).toThrow()
+  step(g,{type:'advance',ticks:1})
+  const joint=JSON.parse(JSON.stringify(g)) as Game
+  const split=deskView(g).dispatch.flatMap(r=>r.plans).find(r=>r.action.mode==='分案')!
+  expect(split).toBeDefined()
+  const branch=JSON.parse(JSON.stringify(g)) as Game
+  for(const state of [g,branch])step(state,parseAction(split.action))
+  expect(JSON.stringify(g.cases)).toBe(JSON.stringify(branch.cases))
+  const child=Object.values(g.cases.files).find(v=>v.splitFrom===c.id)!
+  expect(child).toMatchObject({stage:'初核',subjects:[other]})
+  expect(c.subjects).not.toContain(other)
+  expect(child.entries.filter(e=>e.kind==='分案')).toHaveLength(1)
+  expect(child.entries.find(e=>e.kind==='分案批示')?.actor).toBe(id)
+  expect(()=>step(g,split.action)).toThrow()
+  expect(()=>readFile(g,child.id,id)).toThrow()
+  for(let i=0;i<12;i++){
+    expect(deskView(g).dispatch.flatMap(r=>r.plans)).toHaveLength(0)
+    next(g)
+  }
+  expect(child.entries.filter(e=>e.kind==='暫存')).toHaveLength(0)
+  expect(c.entries.some(e=>e.kind==='立案')).toBe(true)
+  close(joint)
+  const linked=Object.values(joint.cases.files).find(v=>v.splitFrom===c.id)!
+  expect(linked.filed).toBeUndefined()
+  expect(linked.entries.some(e=>e.kind==='立案通知')).toBe(false)
+  expect(joint.cases.byPerson[other]).not.toContain(c.id)
+  expect(joint.cases.notified[other]??[]).not.toContain(c.id)
+  const verdicts=[...joint.cases.files[c.id].result!,...linked.result!].map(r=>r.liability)
+  for(let i=0;i<45&&(c.stage!=='結案'||child.stage!=='結案');i++)next(g)
+  expect([c.stage,child.stage]).toEqual(['結案','結案'])
+  expect(verdicts).toEqual(['利益交換','未證實'])
+  expect([...c.result!,...child.result!].map(r=>r.liability)).toEqual(verdicts)
+  expect(child.result![0].subject).toBe(other)
+},30000)
+
+test('同批審計原件下的獨立收據不足以授權併案',()=>{
+  const g=fresh('代付分工'),c=subject(g),b=g.cases.files[c.related[0]]
+  expect(deskView(g).dispatch.flatMap(r=>r.plans)).toHaveLength(1)
+  b.origins[0]={...b.origins[0],fact:c.origins[0].fact,work:undefined}
+  const before=deskView(g).dispatch
+  expect(before).toHaveLength(2)
+  expect(before.flatMap(r=>r.plans)).toHaveLength(0)
+  g.w.player=null
+  for(let n=0;n<4;n++){g.w.t++;casesTick(g)}
+  expect(b.into).toBeUndefined()
+  expect(c.subjects).toHaveLength(1)
+})
+
+test('主管為自治人物時，同筆約定可合辦初核，查明另一責任類型後分卷，不以重併拖延',()=>{
+  const g=fresh('代付分工'),c=subject(g),b=g.cases.files[c.related[0]],chief=me(g).id
+  // 合成兩份來函均指向同一約定的對照。其餘任期、授權和證據保持不變。
+  b.origins[0].deal=c.origins[0].deal
+  g.book.facts[b.origins[0].fact].deal=c.origins[0].deal
+  g.cases.byDeal[c.origins[0].deal!].push(b.id)
+  g.w.player=null
+  for(let n=0;n<4;n++){g.w.t++;casesTick(g)}
+  expect(b.stage).toBe('合併')
+  expect(c.entries.filter(e=>e.kind==='併案')).toHaveLength(1)
+  expect(c.entries.filter(e=>e.kind==='分案')).toHaveLength(1)
+  expect(c.entries.find(e=>e.kind==='併案批示')?.actor).toBe(chief)
+  expect(c.entries.find(e=>e.kind==='分案批示')?.actor).toBe(chief)
+  expect(c.stage).toBe('立案')
+  const child=Object.values(g.cases.files).find(v=>v.splitFrom===c.id)!
+  expect(child.subjects).toEqual(b.subjects)
+})
+
+test('承辦、失去職權或另一卷正在受干預時，不得靠分工號取得調卷權',()=>{
+  const g=fresh('代付分工'),c=subject(g),id=me(g).id
+  const other=g.cases.files[c.related[0]]
+  const a=deskView(g).dispatch.flatMap(r=>r.plans)[0].action
+  const clerk=c.team!.members[0].person
+  g.w.player=clerk
+  expect(()=>step(g,a)).toThrow()
+  g.w.player=id
+  other.pressure='mirror-other'
+  expect(deskView(g).dispatch.flatMap(d=>d.plans)).toHaveLength(0)
+  expect(()=>step(g,a)).toThrow()
+  delete other.pressure
+  me(g).discipline=g.w.t+3
+  expect(()=>step(g,a)).toThrow()
+  expect(c.subjects).toHaveLength(1)
+  expect(g.visits).toHaveLength(0)
+})
+
+test('失職函先到仍查另一人的帳目、談話與任期。無實證者不因同卷收到立案通知',()=>{
+  const g=fresh('代付分工'),c=subject(g),b=g.cases.files[c.related[0]]
+  const main=c.subjects[0],other=b.subjects[0]
+  mergeFiles(g,b,c)
+  for(let i=0;i<30&&b.stage!=='結案';i++)next(g)
+  const child=Object.values(g.cases.files).find(f=>f.splitFrom===b.id)!
+  expect(child.subjects).toEqual([main])
+  expect(b.filed).toBeUndefined()
+  expect(b.entries.some(r=>r.kind==='立案通知')).toBe(false)
+  expect(g.cases.byPerson[other]).not.toContain(child.id)
+  expect(b.result?.map(r=>r.liability)).toEqual(['未證實'])
+  expect(child.filed).toBeDefined()
+  for(const ch of ['現場','查帳','談話','職權'])
+    expect(b.entries.some(e=>e.kind==='核實'&&e.text.startsWith(ch))).toBe(true)
+},20000)
+
+test.each([2011,2021])('%s 次位對象跨省調任，以當期制度決定原機關續查或收回委派分送兩地',year=>{
+  const g=fresh('代付分工')
+  let c:FileCase
+  if(year===2011){
+    c=subject(g)
+    step(g,deskView(g).dispatch.flatMap(r=>r.plans)[0].action)
+    step(g,{type:'advance',ticks:1})
+  }else{
+    // 另造 2021 年核定管轄的收件情境。沿用席位，清除前一組來函與職務分工。
+    const w=g.w
+    w.player=null
+    g.cases=newCases()
+    w.t=1020
+    delete g.inspectionCareer
+    initInspectionCareer(g)
+    const place=0
+    const [a,b]=w.people.filter(p=>p.seat!==null&&w.seats[p.seat].place===place&&!w.seats[p.seat].party&&
+      p.retire>w.t+3&&!g.inspectionCareer!.active[p.id]&&p.grade<=1&&!p.assignment)
+    const actors=[unit('核對移送')]
+    record(g,{id:'cross',at:w.t,kind:'正式反映',actors,text:'關聯線索'})
+    const make=(subject:number)=>lodge(g,{at:w.t,subject,place,fact:'cross',cause:'舉報',issue:'失職',mandatory:true})
+    c=make(a.id)
+    mergeFiles(g,c,make(b.id))
+    syncTeam(g,c)
+    w.t++
+  }
+  expect(jointAuthority(g,c)).toBe(true)
+  const clerk=c.team!.members.find(m=>teamDuty(g,c,m.person)==='調查')!.person
+  const p=g.w.people[c.subjects[1]],slot=g.w.seats[p.seat!]
+  const other=g.w.seats.find(s=>s.place===9&&s.grade===slot.grade&&s.party===slot.party&&s.person!==null&&g.w.people[s.person].retire>g.w.t)!
+  const q=g.w.people[other.person!]
+  for(const [who,dest] of [[p,other],[q,slot]] as const){
+    who.terms.at(-1)!.to=g.w.t
+    who.terms.push({from:g.w.t,seat:dest.id,reason:'平調'})
+    who.seat=dest.id
+    dest.person=who.id
+  }
+  if(year===2011){
+    // 行政監察按行為時職務定位，原機關續辦，不能直接套後來的管理權限規則。
+    expect(jointAuthority(g,c)).toBe(true)
+    expect(teamDuty(g,c,clerk)).toBe('調查')
+    expect(deskView(g).dispatch.flatMap(x=>x.plans)[0].action.mode).toBe('分案')
+    return
+  }
+  expect(jointAuthority(g,c)).toBe(false)
+  expect(teamDuty(g,c,clerk)).toBeUndefined()
+  expect(()=>seek(g,c,'查帳',clerk)).toThrow()
+  expect(()=>seek(g,c,'查帳')).toThrow()
+  g.book.signals=[]
+  casesTick(g)
+  const child=Object.values(g.cases.files).find(f=>f.splitFrom===c.id)!
+  expect(child.subjects).toEqual([p.id])
+  expect(c.subjects).not.toContain(p.id)
+  expect(child.primary).not.toBe(c.primary)
+})

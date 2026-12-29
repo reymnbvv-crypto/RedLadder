@@ -4,6 +4,8 @@ import {type Civic,type Society,me,town,meet} from './society.ts'
 import {date,limit,roll,year,ym} from './time.ts'
 import {mayJoin,detained} from './officials/model.ts'
 import {boss,holder,placeName,recordResult} from './officials.ts'
+import {officer} from './events.ts'
+import {delegated,officeAssistant} from './orders.ts'
 import {type Mandate,agendaField,policyStep,resolvePolicy} from './policy.ts'
 import {type Network,recordTie} from './network.ts'
 import dossiers from '../../data/scenarios/portfolios.json' with {type:'json'}
@@ -150,6 +152,29 @@ function file(g:Game,id:number,method:number){
   note(g,'立卷','「'+task[2]+'」'+(lead?'議定':'單位採納你的建議')+'「'+task[4+method]+'」。地方預算指標減 '+cost+'，'+
     benefit+'、'+sacrifice+'。'+ym(due)+' 回查'+task[7]+'。',who?.id)
 }
+// 只協助低階職員擬具例行報告。待同一期的重大來文都排定才辦，不改變原本的立卷順序。
+// 選案只看可見的條件及已揭示的調研結果，不讀隱藏的執行品質或尚未查明的隱患。
+export function fileRoutine(g:Game){
+  const a=g.agenda[0],{w}=g,p=me(g)
+  if(g.orders.施政!=='委託日常'||a?.kind!=='施政'||g.agenda.length!==1||g.energy<30||
+    p.grade>1||p.assignment||p.seat===null||p.supervision)return
+  const seat=w.seats[p.seat]
+  if(seat.chief||!boss(w,p.id))return
+  const agent=officeAssistant(g)
+  if(!agent)return
+  for(const opt of a.options){
+    const [,id,method]=/^work-(\d+)-(\d+)$/.exec(opt.id)??[]
+    if(!id||opt.disabled)continue
+    const {plan,fits,need,short,cost}=estimate(g,+id,+method)
+    if((plan.route!=='核查'&&plan.route!=='分期')||!fits||need<40||short||cost>3||
+      a.facts.some(f=>f.label==='實地調研 · 已核實'&&f.value.startsWith(plan.finding+'。')))continue
+    file(g,+id,+method)
+    g.agenda.shift()
+    delegated(g,'施政',String(g.projects.length),officer(agent.id),agent.name+'協助擬具「'+a.title+'」的「'+
+      opt.title+'」報告送核。仍按原分工列入本人考核，預算、精力及日後回查照計。')
+    return
+  }
+}
 function review(g:Game,v:Project,t:number){
   const p=me(g),q=g.locals[v.place],d=dossiers[v.id]
   const plan=plans(v.id)[v.method]
@@ -170,6 +195,9 @@ function review(g:Game,v:Project,t:number){
   p.merit=limit(p.merit+(pass?4:-7));p.trust=limit(p.trust+(pass?2:-4))
   recordResult(p,t,String(d[8]),pass,v.lead)
   note(g,'復核',result,now??undefined)
+  if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d[2]+'」查驗結果',result,[
+    {id:'reviewed-work',title:'收悉查驗結果',detail:'留存原案及查驗結果，不另占用主動時段。'}
+  ],[],v.serial)
   if(!pass)enqueue(g,'舊案','「'+d[2]+'」的來函',result,[
     {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，消耗 8 精力，組織評價回升。'},
     {id:'field',title:'聯繫原班子一起補救',detail:'協調受影響的一方。當地可以挽回部分民意。',...(detained(p,t)?{disabled:'人身受限，可透過書面說明。'}:{})}
@@ -213,11 +241,16 @@ export function resolve(g:Game,id:string){
       g.exam=t+24;g.energy=limit(g.energy-8)
       note(g,'組織','支部已收件，將於 '+ym(g.exam)+' 進行考察。');break
     case 'wait':g.partyReview=t+72;note(g,'組織','暫緩申請，保留精力投入業務。');break
+    case 'file-receipt':
     case 'field':
     case 'correct': {
       const v=g.projects.find(a=>a.serial===g.agenda[0]?.file)
       if(!v||v.amendment||v.result!=='限期整改')throw Error('舊卷已處理或案號不符。')
       v.amendment={at:t,action:id}
+      if(id==='file-receipt'){
+        note(g,'舊案','已簽收「'+dossiers[v.id][2]+'」來函，未補交材料，按原卷核對。')
+        break
+      }
       if(id==='field'){
         const q=g.locals[v.place]
         q.support=limit(q.support+4)
@@ -229,6 +262,7 @@ export function resolve(g:Game,id:string){
       note(g,'補件',placeName(v.place,v.from)+'「'+dossiers[v.id][2]+'」收到'+(id==='field'?'補救方案':'補充說明')+'，原始經手責任仍保留。')
       break
     }
+    case 'reviewed-work':note(g,'施政復核',g.agenda[0].title+'，回執已存卷。');break
     case 'ack':note(g,'交接','交接清單已讀。新公文按本期分工送達，過去簽署的文件仍可追查。');break
     default:throw Error('找不到對應的決定')
   }

@@ -1,5 +1,7 @@
 import {z} from 'zod'
+import {orderLinks} from './orders.ts'
 import {family,firm,known,newBook,officer,record,relative,tenure,unit,type Actor,type Fact} from './events.ts'
+import {refundBlock,refundSource,trackRefund,type Adjustment} from './proceeds.ts'
 import {credit,estimate,money,post,rates} from './family.ts'
 import {kinCash,changeKin,partnerId} from './kin.ts'
 import {enqueue,type Game,note} from './life.ts'
@@ -11,6 +13,7 @@ type Deposit={id:string;at:number;end:number;principal:number;rate:number;owner:
 export type Trader={id:Actor;name:string;cash:number;place:number;trust:number;leverage:number}
 export type Bill={id:string;patient:Actor;payer:Actor;at:number;cents:number;refund?:string}
 export type Finance={
+  adjustments?:Record<string,Adjustment>
   deposits:Deposit[];traders:Trader[];bills:Bill[];serial:number
   support:Record<string,number>;lastStudy?:number;lastCare?:number;lastRepair?:number
 }
@@ -72,9 +75,12 @@ export function transferBatch(g:Society,txs:Transfer[]){
   if(!txs.length||new Set(txs.map(t=>t.id)).size!==txs.length)throw Error('請核對收付單號。')
   const staged={w:g.w,book:{...newBook(),facts:Object.create(g.book.facts) as Record<string,Fact>}}
   const balances=new Map<string,number>(),updates:(()=>void)[]=[]
+  const batch=new Map<string,number>()
   for(const tx of txs){
     const {fact,witnesses}=describe(g,tx)
     if(!record(staged,fact,witnesses))continue
+    const original=refundSource(g,fact,staged.book.facts,batch)
+    if(original)updates.push(()=>trackRefund(g,original,tx.id))
     const debit=account(g,tx.from),creditor=account(g,tx.to)
     if(debit.key===creditor.key)throw Error('不能轉給同一帳戶。')
     for(const [a,delta] of [[debit,-tx.cents],[creditor,tx.cents]] as const){
@@ -143,6 +149,8 @@ export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'�
 export function reimburse(g:Game,id:string){
   const p=me(g),bill=g.finance.bills.find(b=>b.id===id)
   if(!bill||!g.kin.people.some(k=>k.id===bill.patient)||bill.refund||!bill.payer.startsWith('firm:')||!known(g,officer(p.id),id).some(k=>k.how!=='傳聞'))throw Error('沒有可核對的代付憑據。')
+  const blocked=refundBlock(g,id,p.id)
+  if(blocked)throw Error(blocked)
   const text='已將住院代付款 '+money(bill.cents)+' 退還原付款人。原件與退還日分列。'
   const refund=id+'-return'
   if(!transfer(g,{id:refund,from:family(p.id),to:bill.payer,benefit:bill.patient,cents:bill.cents,
@@ -185,9 +193,10 @@ export function financeTick(g:Game){
     }else if(forecast.delta<0&&f.budget!=='節儉'){
       const actor=officer(p.id),agent=f.spouse?partnerId(p.id,f.spouse):family(p.id)
       const text=(f.spouse?.name??'家庭帳')+'依年末家事委託，將入不敷出的日常預算改為節儉。可隨時在家庭帳重訂。'
-      record(g,{id:'home-budget-'+t,kind:'委託家事',at:t,actors:[actor,agent],text},[actor,agent])
+      record(g,{id:'home-budget-'+t,kind:'委託家事',at:t,actors:[actor,agent],text,links:orderLinks(g,'家事')},[actor,agent])
       f.budget='節儉'
       note(g,'家計',text)
+      g.log.at(-1)!.source='home-budget-'+t
     }
   }
 }
@@ -307,7 +316,7 @@ export function financeView(g:Game){
     deposits:s.deposits.filter(d=>d.closed===undefined&&d.owner===mine).map(d=>({id:d.id,end:ym(d.end),principal:d.principal/100,rate:(d.rate/100).toFixed(2)})),
     bills:s.bills.flatMap(b=>{
       const k=known(g,mine,b.id).find(x=>x.how!=='傳聞')
-      return k&&g.kin.people.some(kin=>kin.id===b.patient)&&b.payer.startsWith('firm:')?[{id:b.id,text:k.text,date:ym(b.at),heard:ym(k.at),price:b.cents/100,returned:!!b.refund}]:[]
+      return k&&g.kin.people.some(kin=>kin.id===b.patient)&&b.payer.startsWith('firm:')?[{id:b.id,text:k.text,date:ym(b.at),heard:ym(k.at),price:b.cents/100,returned:!!b.refund,blocked:b.refund?undefined:refundBlock(g,b.id,p.id)}]:[]
     }),
     history:history.toReversed()
   }

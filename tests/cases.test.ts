@@ -10,7 +10,7 @@ import {intervene,targets} from '../packages/career/influence.ts'
 import {canDirect,localTeam} from '../packages/career/works.ts'
 import type {Game} from '../packages/career/life.ts'
 import {regionKey,leave,index,province} from '../packages/career/officials.ts'
-import {home,me,meet,town} from '../packages/career/society.ts'
+import {home,me,meet,town,updateCircle} from '../packages/career/society.ts'
 import {firstDay} from '../packages/career/time.ts'
 
 let base:string
@@ -89,28 +89,46 @@ test('未涉案同事和單純借款不因關係受罰，家庭主動說明一�
   expect(casesView(g).files[0].status).toBe('核查結果')
   expect(JSON.stringify(casesView(g))).not.toContain('立案通知')
 })
+test('同一省廳提辦兩人仍須逐案授權，併卷遭拒不更動原卷或委派',()=>{
+  const g=fresh(),d=deal(g),a=lodge(g,report(g,d))
+  const b=g.w.seats.filter(v=>v.place===town(g)&&v.person!==null&&v.person!==d.actor)
+    .map(v=>lodge(g,report(g,d,v.person!,'舉報',2),true)).find(v=>v.primary===a.primary&&v.designation)!
+  expect(a.designation?.source).toBeTruthy()
+  expect(b.designation?.source).toBeTruthy()
+  expect(b.designation?.source).not.toBe(a.designation?.source)
+  expect(a.related).toContain(b.id)
+  const [staff,local]=clerks(g)
+  const c=lodge(g,report(g,d,local,'關聯案件',3),true)
+  expect(c.primary).not.toBe(a.primary)
+  delegate(g,a.id,staff,'調查',g.w.t+15)
+  const prior=JSON.stringify([g.cases,g.book])
+  expect(()=>mergeFiles(g,a,b)).toThrow()
+  expect(()=>mergeFiles(g,b,a)).toThrow()
+  expect(()=>mergeFiles(g,a,c)).toThrow()
+  expect(duty(g,a.id,staff)).toBe('調查')
+  expect(JSON.stringify([g.cases,g.book])).toBe(prior)
+})
+// 接任者本人的卷須另行提辦。以下用同縣兩名一般辦事員驗證普通管轄下的合併及分案。
+function clerks(g:Game){
+  const pair=g.w.seats.filter(s=>s.place===town(g)&&s.person!==null&&!s.party&&s.grade===0)
+    .slice(0,2).map(s=>s.person!)
+  expect(new Set(pair).size).toBe(2)
+  return pair
+}
 test('同源分併卷保留舊件與收件日，終止授權。另一當事人不能讀取原來的卷宗',()=>{
-  const g=fresh(),d=deal(g),x=g.works[d.target.work!].executor
-  const s=g.w.seats.find(a=>a.person!==null&&a.place===town(g)&&a.grade===me(g).grade&&!a.party&&a.person!==me(g).id)
-    ??g.w.seats.find(a=>a.person!==null&&a.place===town(g)&&a.person!==me(g).id)
-  const other=s?.person??x
-  const a=lodge(g,report(g,d)),b=lodge(g,report(g,d,other,'舉報',2),true)
+  const g=fresh(),d=deal(g),[first,other]=clerks(g)
+  const a=lodge(g,report(g,d,first)),b=lodge(g,report(g,d,other,'舉報',2),true)
   expect(a.related).toContain(b.id)
   const prior=JSON.stringify(g.book.files[b.id].pieces)
-  const third=g.w.seats.find(v=>v.person!==null&&v.person!==other&&v.person!==me(g).id)!.person!
+  const third=g.w.seats.find(v=>v.person!==null&&v.person!==first&&v.person!==other&&v.person!==me(g).id)!.person!
   delegate(g,a.id,third,'調查',g.w.t+15)
-  if(a.primary!==b.primary){
-    expect(()=>mergeFiles(g,a,b)).toThrow()
-    // 另選同一管轄機關受理的關聯卷。
-    const otherFile=g.w.seats.filter(v=>v.person!==null&&v.person!==other&&v.person!==me(g).id&&v.place===town(g))
-      .map(v=>lodge(g,report(g,d,v.person!,'關聯案件',3),true)).find(f=>f.primary===a.primary)!
-    mergeFiles(g,a,otherFile)
-  }else mergeFiles(g,a,b)
+  expect(a.primary).toBe(b.primary)
+  mergeFiles(g,a,b)
   expect(a.subjects).toHaveLength(2)
   expect(duty(g,a.id,third)).toBeUndefined()
   const person=a.subjects[1],separated=separateFile(g,a,person)
   expect(separated.subjects).toEqual([person])
-  expect(a.subjects).toEqual([d.actor])
+  expect(a.subjects).toEqual([first])
   expect(Object.values(g.book.files[a.id].pieces).some(e=>e.evidence?.subject===person)).toBe(false)
   expect(Object.values(g.book.files[separated.id].pieces).some(e=>e.evidence?.subject===person)).toBe(true)
   expect(()=>delegate(g,separated.id,third,'審理',g.w.t+9)).toThrow()
@@ -200,14 +218,64 @@ test('本人可查卷與申請補證，申請不扣主動時段，未知他人�
   const v=casesView(g).files[0]
   expect(v.documents.length).toBeGreaterThan(0)
   const spent=g.visits.length
-  expect(()=>step(g,{type:'case',mode:'送件',id:c.id,source:'someone-else'})).toThrow()
-  step(g,{type:'choose',id:'inquiry-more-'+c.id})
-  expect(c.more).toBe(g.w.t+1)
+  expect(()=>step(g,{type:'case',mode:'送件',id:v.id,source:'someone-else'})).toThrow()
+  expect(v.id).toMatch(/^receipt-\d+$/)
+  expect(JSON.stringify([v,pending(g)])).not.toContain(c.id)
+  expect(()=>step(g,{type:'choose',id:'inquiry-more-'+c.id})).toThrow()
   expect(()=>caseAction(g,{type:'case',id:c.id,mode:'補查'})).toThrow()
+  const second=structuredClone(g)
+  step(second,{type:'case',mode:'補查',id:v.id})
+  expect(pending(second)?.options.map(o=>o.id)).toEqual(['inquiry-ok-'+v.id])
+  step(second,{type:'choose',id:'inquiry-ok-'+v.id})
+  step(g,{type:'choose',id:'inquiry-more-'+v.id})
+  expect(c.more).toBe(g.w.t+1)
+  expect(()=>caseAction(g,{type:'case',id:v.id,mode:'補查'})).toThrow()
   const item=v.options[0]
-  step(g,{type:'case',mode:'送件',id:c.id,source:item.id})
+  step(g,{type:'case',mode:'送件',id:v.id,source:item.id})
   expect(g.visits.length).toBe(spent)
-  expect(()=>caseAction(g,{type:'case',mode:'送件',id:c.id,source:item.id})).toThrow()
+  expect(()=>caseAction(g,{type:'case',mode:'送件',id:v.id,source:item.id})).toThrow()
   tick(g)
   expect(c.stage).toBe('核對')
+})
+
+test('同源併卷時只用本人的收件次序。未送達的收件期、主案人及全局序號不進本人操作',()=>{
+  const g=fresh(),d=deal(g),[first,otherClerk]=clerks(g)
+  g.w.player=otherClerk
+  const p=me(g),place=town(g),at=g.w.t,issuer=unit('受理機關')
+  const fact='protected-referral'
+  record(g,{id:fact,at,kind:'正式反映',text:'未向當事人披露的原始指控',actors:[issuer],issue:'利益交換'},[issuer])
+  const petition=(subject:number):Origin=>({subject,fact,at,cause:'舉報',issue:'利益交換',place,mandatory:true})
+  const sub=lodge(g,petition(p.id),true)
+  const main=lodge(g,petition(first),true)
+  mergeFiles(g,main,sub)
+  notice(g,main,p.id,'立案通知','收到立案通知。')
+  const original=casesView(g).files[0]
+  expect(original).toMatchObject({id:'receipt-1',status:'立案通知',documents:[]})
+  expect(JSON.stringify(original)).not.toContain(main.id)
+  expect(JSON.stringify(original)).not.toContain('未向當事人披露')
+  expect(known(g,officer(p.id),fact)).toEqual([])
+  const other=lodge(g,report(g,d,p.id),true)
+  notice(g,other,p.id,'收件','另件已收。')
+  const saved=JSON.parse(JSON.stringify(g)) as Game
+  expect(casesView(saved).files.map(v=>v.id)).toEqual(['receipt-2','receipt-1'])
+  expect(casesView(saved).files[1]).toEqual(original)
+  for(const id of [main.id,sub.id,'receipt-0','receipt-3','receipt-01','receipt--1'])
+    expect(()=>caseAction(saved,{type:'case',mode:'補查',id})).toThrow()
+})
+test('跨區當事人跟進月帳但不擠入工作圈，離任後不會自動認識戶籍地同僚',()=>{
+  const g=fresh(),p=me(g),d=deal(g),c=lodge(g,report(g,d))
+  updateCircle(g)
+  const contacts=g.contacts.slice(),stranger=g.w.people.find(o=>o.seat!==null&&!g.detail.includes(o.id))!
+  const prior=g.circle.map(o=>o.id)
+  c.subjects.push(stranger.id)
+  updateCircle(g)
+  expect(g.detail).toContain(stranger.id)
+  expect(g.detail.length).toBeLessThanOrEqual(90)
+  expect(g.contacts).toEqual(contacts)
+  expect(g.circle.map(o=>o.id)).toEqual(prior)
+  leave(g.w,p)
+  updateCircle(g)
+  expect(g.detail).toContain(stranger.id)
+  expect(g.contacts.every(n=>contacts.includes(n))).toBe(true)
+  expect(g.circle.map(o=>o.id)).toEqual(prior)
 })

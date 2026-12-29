@@ -58,11 +58,14 @@ export async function sha256(text:string){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
   return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')
 }
-export async function verifiedText(base:string,path:string,hash:string,bytes?:number){
-  const r=await fetch(base+'archive/'+path+'?v='+encodeURIComponent(hash))
-    .catch(()=>{throw Error('資料未載入，請連線後重試。原進度已保留。')})
+export async function archiveText(base:string,path:string,key:string){
+  const retry=():never=>{throw Error('資料未載入，請連線後重試。原進度已保留。')}
+  const r=await fetch(base+'archive/'+path+'?v='+encodeURIComponent(key)).catch(retry)
   if(!r.ok)throw Error('資料缺漏，請連線後重新載入。原進度已保留。')
-  const str=await r.text()
+  return r.text().catch(retry)
+}
+export async function verifiedText(base:string,path:string,hash:string,bytes?:number){
+  const str=await archiveText(base,path,hash)
   if(bytes!==undefined&&new TextEncoder().encode(str).length!==bytes||await sha256(str)!==hash)
     throw Error('世界資料校驗失敗，請重新載入。')
   return str
@@ -77,13 +80,37 @@ export async function readManifest(base:string,version:string,expected:string):P
 export async function readTimeline(base:string,manifest:Release):Promise<World>{
   const file=manifest.files.world
   const world:World=JSON.parse(await verifiedText(base,'world.json',file.sha256,file.bytes))
-  if(world.cutoff!==manifest.cutoff||JSON.stringify(manifest.starts)!==JSON.stringify(origins))
-    throw Error('劇本日程與版本不符')
+  const invalid=()=>Error('劇本起點或日程與核定資料不符，請重新載入。')
+  if(!world||!validDay(world.cutoff)||world.cutoff!==manifest.cutoff||
+    JSON.stringify(manifest.starts)!==JSON.stringify(origins)||!world.openings||
+    Object.keys(world.openings).length!==Object.keys(origins).length||
+    !Array.isArray(world.county?.observations)||!Array.isArray(world.bulletins)||
+    world.bulletins.length!==manifest.coverage?.press)throw invalid()
+  for(const origin of Object.keys(origins) as Origin[]){
+    const day=origins[origin]
+    if(world.openings[origin]?.asOf!==(day>world.cutoff?world.cutoff:day))throw invalid()
+  }
+  const seen=new Set<string>()
+  let last=''
+  for(const n of world.bulletins){
+    if(!n?.id||seen.has(n.id)||!validDay(n.printed)||n.printed<last||n.printed>world.cutoff||
+      n.occurred!==undefined&&(!validDay(n.occurred)||n.occurred>n.printed))throw invalid()
+    seen.add(n.id)
+    last=n.printed
+  }
   return world
+}
+// 獨立校驗兩個檔案不能證明它們採用了同一組起點。履歷和屆次名冊須等跨區資料補齊才可核對。
+export function checkedBundle(archive:Pack,world:World,manifest:Release):Bundle{
+  for(const start of Object.keys(origins) as Origin[]){
+    if(JSON.stringify(world.openings[start])!==JSON.stringify(historyAt(archive,world,origins[start])))
+      throw Error('起點履歷、名冊或日程與核定資料不符，請重新載入。')
+  }
+  return {archive,world,manifest}
 }
 export async function readWorld(base:string,archive:Pack,expected:string):Promise<Bundle>{
   const manifest=await readManifest(base,archive.version,expected)
   if(await sha256(JSON.stringify(archive))!==manifest.files.data.sha256)throw Error('史料版本不相容')
   const world=await readTimeline(base,manifest)
-  return {archive,world,manifest}
+  return checkedBundle(archive,world,manifest)
 }

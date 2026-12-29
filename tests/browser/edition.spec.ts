@@ -84,3 +84,41 @@ test('舊頁面與控制器仍一致，離線可續玩，重連時網站換版�
   await expect(footer).toContainText('離線就緒')
   await expect(warning).toHaveCount(0)
 })
+
+test.describe('啟動時失去核定資料包',()=>{
+  test.use({serviceWorkers:'block'})
+  test('主庫與生涯分包各自缺失，能從本機獨立匯出原決定，不開放改寫',async({page:p,context})=>{
+    test.setTimeout(120000)
+    await p.setViewportSize({width:320,height:740})
+    const button=(name:string)=>p.getByRole('button',{name,exact:true})
+    await p.goto('./#career/new/1979')
+    await button('確認報到').click()
+    await expect(p.locator('.st-clockhead strong')).toBeVisible({timeout:40000})
+    const backup=async()=>{
+      const [file]=await Promise.all([p.waitForEvent('download'),button('匯出').click()])
+      const chunks:Buffer[]=[]
+      for await(const part of await file.createReadStream())chunks.push(Buffer.from(part))
+      return Buffer.concat(chunks).toString('utf8')
+    }
+    await p.locator('.st-nav a[href="#career/files"]').click()
+    await expect(p.locator('.st-files article')).toHaveCount(1)
+    const original=await backup()
+    expect(JSON.parse(original).setup.year).toBe(1979)
+    for(const path of ['**/archive/data.json*','**/archive/parts/**']){
+      await context.route(path,request=>request.abort('failed'))
+      await p.reload()
+      await expect(button('查看本機生涯存檔')).toBeVisible({timeout:30000})
+      await button('查看本機生涯存檔').click()
+      const shelf=p.locator('.career-recovery')
+      await expect(shelf.locator('article')).toHaveCount(1)
+      await expect(shelf).toContainText('1979 年')
+      await expect(shelf.getByRole('button',{name:/讀取|改名|刪除/})).toHaveCount(0)
+      expect(await backup()).toBe(original)
+      expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+      await context.unroute(path)
+    }
+    await p.reload()
+    await expect(p.locator('.st-files article')).toHaveCount(1,{timeout:30000})
+    expect(await backup()).toBe(original)
+  })
+})

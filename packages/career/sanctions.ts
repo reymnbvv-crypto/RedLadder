@@ -1,4 +1,4 @@
-import type {Finding} from './evidence.ts'
+import {eventDay,type Finding} from './evidence.ts'
 import {leave} from './officials.ts'
 import {scheduleRetirement} from './officials/generation.ts'
 import {mayHold,mayLead,mayRecruit,mayServe,mayVote,type Departure,type Person,type Placement,type Restriction,type Seat} from './officials/model.ts'
@@ -91,18 +91,6 @@ function adminBasis(iso:string,bribery:boolean){
   if(iso>='1993-10-01')return '國家公務員暫行條例第 32～37 條'
   return '1957 年獎懲暫行規定第 6～12 項。早期個別權限及處分期待核'
 }
-// 已取得的原件若有實際日，應按該日的版本。舉報日期、調卷日期及後來的退款不能取代行為日。
-function eventDay(s:Society,r:Finding){
-  let day=firstDay(r.conductAt)
-  for(const ref of r.facts){
-    const f=s.book.facts[ref]
-    if(f?.at!==r.conductAt||f.day===undefined||f.subject!==undefined&&f.subject!==r.subject)continue
-    if(['職權干預','關說','簽辦','達成約定','第三方代付','利益款項','收受財物','政治引薦','違規經商',
-      '私下施壓','干預案件','工程事故','工程未達標','任後回查','隱患未報'].includes(f.kind))day=Math.max(day,f.day)
-  }
-  return day
-}
-
 export function sanctions(s:Society,person:number,rows:Finding[],source:string,q:Circumstances={}):SanctionSet{
   const p=s.w.people[person],at=s.w.t,day=q.day??firstDay(at),served=q.servedDay??day,law=q.closedDay??day
   if(!p||!source.trim()||!fine(at)||!Number.isSafeInteger(day)||periodOf(day)!==at||served<day||
@@ -402,16 +390,24 @@ export function sanctionTick(s:Society){
 }
 
 // 同一處分的變更保留已經過的期間。其他案的處分、羈押、退休和接班一概不倒轉。
+const newJudgment=(previous:SanctionSet,next:SanctionSet)=>!!next.judicial&&next.judicial!==previous.judicial&&
+  !['無罪','證據不足'].includes(next.judicial)
+// 同一救濟不得因重新計算處境而加重任何一條處分。生效刑事裁判另有執行依據。
+export function aggravates(previous:SanctionSet,next:SanctionSet){
+  const partyRank=(d:SanctionSet)=>partyNames.indexOf(d.party.split('（')[0])
+  if(newJudgment(previous,next))return false
+  return adminNames.indexOf(next.administration)>adminNames.indexOf(previous.administration)||
+    partyRank(next)>partyRank(previous)||next.dismissal&&!previous.dismissal||next.removal&&!previous.removal||
+    next.gradeLoss>previous.gradeLoss||next.expelled&&!previous.expelled
+}
 export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新材料重查'|'救濟'='救濟'):SanctionState{
   const previous=old.decision,t=s.w.t
   if(old.corrected!==undefined||previous.person!==next.person||previous.at>t)throw invalid()
   const p=verify(s,next,previous.source)
   const stamp=p.sanctionEffects?.findLast(e=>e.source===previous.source&&e.corrected===undefined)
   if(!stamp||stamp.from!==previous.at)throw invalid()
-  const partyRank=(d:SanctionSet)=>partyNames.indexOf(d.party.split('（')[0])
-  const judgment=!!next.judicial&&next.judicial!==previous.judicial&&!['無罪','證據不足'].includes(next.judicial)
-  if(!judgment&&basis==='救濟'&&(adminNames.indexOf(next.administration)>adminNames.indexOf(previous.administration)||
-    partyRank(next)>partyRank(previous)||next.dismissal&&!previous.dismissal||next.removal&&!previous.removal))
+  const judgment=newJudgment(previous,next)
+  if(basis==='救濟'&&aggravates(previous,next))
     throw Error('不得因申訴加重原處分，另案行為須另行審理。')
   const {before}=old,other=p.sanctionEffects!.filter(e=>e!==stamp&&e.corrected===undefined)
   const changes:string[]=[]

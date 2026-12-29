@@ -6,7 +6,7 @@ import {initInspectionCareer,inspectors,inspectionSampleCandidates,assignInspect
 import {targets} from './influence.ts'
 import {note,type Game} from './life.ts'
 import {local,regionKey,province} from './officials.ts'
-import {supervisionPlan,regime} from './regimes.ts'
+import {supervisionPlan,regime,jurisdiction} from './regimes.ts'
 import {sceneWorld,takeRole} from './scenes.ts'
 import {me,societyStep,type Society} from './society.ts'
 import {syncTeam,teamDuty,type CaseRole} from './taskforce.ts'
@@ -96,14 +96,29 @@ function staff(s:Society,c:FileCase){
   const team=(role:InspectionRole)=>inspectors(s,a.place,role).find(p=>p.kind===a.kind&&p.qualified&&!c.subjects.includes(p.person))
   return {調查:seats.find(m=>m.role==='調查')?.person,審理:team('審理')?.person,批准:team('主管')?.person}
 }
+// 主管初核入口沿用原代付款，增列同一工程的獨立來函。來件沒有聲稱第二人收錢。
+function additionalLetter(s:Society,c:FileCase){
+  const o=c.origins[0],a=agency(c),at=s.w.t,{place,work}=o
+  const target=s.w.people.find(p=>p.seat!==null&&!c.subjects.includes(p.id)&&!s.inspectionCareer?.active[p.id]&&
+    [place,a.place].includes(s.w.seats[p.seat].place)&&p.grade>=2&&p.retire>at+12&&
+    jurisdiction(s,p.id,at,undefined,{conductAt:at,origin:place}).primary.name===c.primary)
+  if(!target||work===undefined)throw invalid()
+  const actors=[unit('工程審計組')],fact='mirror-other',subject=target.id
+  record(s,{id:fact,at,actors,subject,kind:'審計移送',place:regionKey(place),issue:'失職',work,
+    text:'同項工程另有審計來函，請核對現場驗收的責任歸屬。'},actors)
+  const second=lodge(s,{at,place,work,cause:'審計',issue:'失職',mandatory:true,subject,fact})
+  if(second.primary!==c.primary||!c.related.includes(second.id))throw invalid()
+  second.next=c.next
+}
 function roleOf(m:Mirror):CaseRole|undefined{
   if(m==='代付調查'||m==='舊案現查')return '調查'
   if(m==='代付審理')return '審理'
-  if(m==='代付批准')return '批准'
+  if(m==='代付批准'||m==='代付分工')return '批准'
 }
 export function takeMirror(s:Society,mirror:Mirror){
   const {w}=s,{c,p}=mirror.startsWith('代付')?payment(s):archive(s)
   const team=staff(s,c),role=roleOf(mirror)
+  if(mirror==='代付分工')additionalLetter(s,c)
   const id=role?team[role]:p.id
   if(id===undefined)throw Error(c.primary+'沒有符合條件的'+role+'人員。')
   const player=w.people[id],seat=w.seats[player.seat!]
@@ -116,13 +131,15 @@ export function takeMirror(s:Society,mirror:Mirror){
 }
 export function introduce(g:Game,m:Mirror){
   const role=roleOf(m)
-  if(role)note(g,'到任','現任'+me(g).name+'。先核對當期職責。收到委派後才能查閱授權案卷。')
+  if(m==='代付分工')note(g,'初核分工','同一工程先後有兩份來函。可在承辦卷宗分配工作、併案初核，或維持分卷。')
+  else if(role)note(g,'到任','現任'+me(g).name+'。先核對當期職責。收到委派後才能查閱授權案卷。')
   else note(g,'到任','接任原來的職務、家庭與既有檔案。收到正式通知後才可在紀律頁查閱本人卷宗。')
 }
 export function mirrorNext(g:Game,d:Decision|null):Action|null{
   const m=g.start.mirror!,role=roleOf(m),id=me(g).id
   const c=Object.values(g.cases.files).find(v=>v.origins.some(o=>o.fact===(m.startsWith('代付')?'mirror-bill':'mirror-reopen')))!
   if(!c||g.ended||c.stage==='結案')throw Error('試玩在'+(c?.stage??'交接')+'未抵達'+m+'。')
+  if(m==='代付分工'&&c.stage==='初核'&&!d)return null
   if(role?teamDuty(g,c,id)===role&&(role==='調查'?c.stage==='初核'&&(!d||d.kind==='辦案'):role==='審理'?c.stage==='審理':c.stage==='批准'):
     m==='代付當事人'?d?.options.some(o=>o.id.startsWith('contact-')):c.stage==='核對')return null
   const first=d?.options.find(o=>!o.disabled)

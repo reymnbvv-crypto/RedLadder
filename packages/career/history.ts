@@ -1,4 +1,5 @@
-import {archiveBook,officeAt,seatOf} from '../domain/offices.ts'
+import {getRoster} from '../domain/index.ts'
+import {archiveBook,officeAt} from '../domain/offices.ts'
 import {endOfDay,getDueEvents} from '../runtime/calendar.ts'
 import {enter,type Bundle} from '../runtime/world.ts'
 import type {RecordLine,Setup} from './api.ts'
@@ -8,15 +9,15 @@ import history from '../../data/scenarios/careerHistory.json' with {type:'json'}
 // 只帶入可用的劇本映射。未核月的交接、無名與未核程序都不生成替身。
 export function protection(bundle:Bundle,year:Setup['year']){
   const opening=enter(bundle,year===1979?'spring':'south')
-  const book=archiveBook(bundle.archive)
-  return history.protected.flatMap(({seat,city,org,post})=>{
-    const mapped=seatOf(book,seat)
+  return history.protected.flatMap(({seat,place,org,post})=>{
+    // 開局清單沿用名冊的「已記載」。正式任職對人物鍵，代理對逐件授權鍵，同名不互換。
+    const row=getRoster(bundle.archive,place,opening.asOf).find(r=>r.seat.id===seat)
     const item=opening.seats.find(s=>s.id===seat)
-    const status=officeAt(book,seat,opening.asOf)
-    if(!item||item.status!==status.status||mapped.org!==org||mapped.post!==post||
-      item.holders.join('|')!==status.current.map(t=>t.person).join('|'))throw Error('歷史職務或交接對應失效 '+seat)
+    if(!item||!row||item.status!==row.status||row.seat.place!==place||row.seat.org!==org||row.seat.post!==post||
+      item.holders.join('|')!==row.current.map(t=>t.person).join('|')||
+      item.agents.join('|')!==row.agents.map(g=>g.id).join('|'))throw Error('歷史職務或交接對應失效 '+seat)
     // 即使已核空缺，仍須有明確的生成權及任用程序。本批均未開放。
-    return [city]
+    return [place]
   })
 }
 const books=new WeakMap<Bundle,ReturnType<typeof archiveBook>>()

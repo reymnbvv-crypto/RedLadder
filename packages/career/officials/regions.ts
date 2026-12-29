@@ -64,7 +64,9 @@ export const regionalReforms=(t:number)=>districts.flatMap(d=>t===(d.change-1979
 // 試點席次與史料席次隔離。同級別的黨務與行政班子分開登記。
 export function buildPosts(protectedCities:readonly string[]=config.reservedFirstSecretary):Seat[]{
   const seats:Seat[]=[]
-  for(const {id:place,key,city} of regions){
+  const protectedKeys=new Set([...config.reservedFirstSecretary,...protectedCities])
+  for(const key of protectedKeys)if(regions[regionId(key)].level!=='prefecture')throw Error('保留席須對應地市識別碼')
+  for(const {id:place,key} of regions){
     const ordinals=new Map<string,number>()
     function postKey(field:string,post:string){
       const unit=field+'/'+post
@@ -144,7 +146,7 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
         party(field,5,office+(field==='綜合'?'主任':'部長'),true)
       }
       party('綜合',5,'市委副書記',true)
-      if(!protectedCities.includes(city)&&!protectedCities.includes(key)&&!config.reservedFirstSecretary.includes(key))party('綜合',6,'市委書記',true,true)
+      if(!protectedKeys.has(key))party('綜合',6,'市委書記',true,true)
     }
   }
   return seats

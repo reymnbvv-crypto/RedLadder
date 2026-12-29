@@ -90,7 +90,7 @@ function Log({play}:{play:Play}){
   const [selected,pick]=useState('')
   const [edit,change]=useState(false)
   const row=rows.find(o=>o.id===selected)??rows[0]
-  const held=busy||!!view.decision||view.visits>=3||view.energy<2
+  const held=busy||view.confined||view.ended||!!view.decision||view.visits>=3||view.energy<2
   if(!row)return <div className="st-sheet"><h2><FileText/>往來簿</h2><p className="st-note">尚未收到請託，也沒有親自提出的條件。</p></div>
   return <div className="st-grid">
     <section className="st-sheet">
@@ -116,13 +116,17 @@ function Log({play}:{play:Play}){
 export function Deals(play:Play){
   const {view,busy,act}=play,v=view.deals
   const count=v.rows.filter(d=>d.open).length
-  const [tab,go]=useState<typeof tabs[number]>(count?'往來簿':'接洽')
+  const [current,go]=useState<typeof tabs[number]>(count||!view.active?'往來簿':'接洽')
+  const tab=!view.active&&current==='接洽'?'往來簿':current
   return <div className="st-deals">
     <div className="st-heading"><h1>利益往來</h1><p>{count?count+' 筆未結清':'目前沒有未結清的約定'}</p></div>
     <nav className="st-family-nav" aria-label="往來分頁">
-      {tabs.map(t=><button className="st-quiet" key={t} aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
-      {view.active&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}
+      {tabs.filter(t=>t!=='接洽'||view.active).map(t=><button className="st-quiet" key={t} aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
+      {!view.confined&&!view.ended&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}
     </nav>
+    {!view.active&&<p className="st-muted">{view.confined||view.ended?'目前僅供查閱。':
+      view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?'本期時段或精力不足，仍可查閱。':
+      '現已離開原職或暫停履職。仍可退還符合條件的財物或具名反映線索，每次占一個時段及兩點精力。'}</p>}
     {view.active&&<div className="st-between st-house-order">
       <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
         '本期時段或精力不足，仍可查閱。':'每次主動交涉占一個時段及兩點精力。'}</p>

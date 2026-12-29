@@ -29,7 +29,8 @@ test('同日交接順序、未核空缺及史料保留席',()=>{
   expect(mandate(null,0)).toBe(0)
   expect(canTransfer(undefined,null,0)).toBe(false)
   expect(canTransfer(null,null,0)).toBe(true)
-  expect(protection(archive,1979)).toEqual(['寧德市'])
+  expect(protection(archive,1979)).toEqual(['nd'])
+  expect(protection(archive,1991)).toEqual(['nd'])
   expect(historyFacts(archive,9*24)[0].value).toContain('交接待考')
   expect(historyFacts(archive,10*24)[0].value).toContain('習近平')
   const protectedPost=historyFacts(archive,14*24)[0]

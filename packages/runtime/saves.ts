@@ -79,9 +79,17 @@ export const slots=()=>transaction<Slot[]>('readonly',(tx,done)=>{
   const req=tx.objectStore('slots').getAll()
   req.onsuccess=()=>done((req.result as Slot[]).sort((a,b)=>b.time-a.time))
 })
-export const forget=(key:string)=>transaction<void>('readwrite',(tx,done)=>{
-  tx.objectStore('slots').delete(key)
-  done()
+export const forget=(shown:Slot)=>transaction<void>('readwrite',(tx,done,fail)=>{
+  const records=tx.objectStore('slots')
+  const read=records.get(shown.key)
+  read.onsuccess=()=>{
+    // 轉換前的舊格式沒有 checksum。連同鍵、保存時間和內容核對畫面選定的一筆。
+    if(!read.result||canonical(read.result)!==canonical(shown)){
+      fail(Error('存檔已更新或刪除。請重新開啟存檔簿核對。'));return
+    }
+    records.delete(shown.key)
+    done()
+  }
 })
 export async function persist(b:Bundle,s:Game,manual=false,previous?:string,backup?:Save){
   if(s.revision!==b.manifest.revision)throw Error('世界資料不相容')
@@ -93,8 +101,10 @@ export async function persist(b:Bundle,s:Game,manual=false,previous?:string,back
     const read=records.get(slot.key)
     read.onsuccess=()=>{
       const prior:Slot|undefined=read.result
-      if(prior&&(prior.value.format!==2||prior.value.checksum!==previous)){
-        fail(Error('另一個視窗已更新此局。請另存或重新讀取。'));return
+      // 有前一份快照才能覆寫同一局，另一頁已經刪除時不可當作新局寫回。
+      if(previous===undefined?!!prior:!prior||prior.mode!==slot.mode||prior.value.format!==2||
+        prior.value.progress.id!==s.id||prior.value.revision!==s.revision||prior.value.checksum!==previous){
+        fail(Error('另一個視窗已更新或刪除此局。請另存或重新讀取。'));return
       }
       // 歷史包、轉換前備份、自動檔與待辦一起提交。失敗時仍有舊檔。
       if(backup)records.add({key:'prior-'+crypto.randomUUID(),mode:'轉換前',time:slot.time-1,value:backup})

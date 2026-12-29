@@ -3,7 +3,7 @@ import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
 import type {Dossier,Fact,Officer,RecordLine,View} from './api.ts'
-import {pending,visiting} from './game.ts'
+import {gathering,pending,visiting} from './game.ts'
 import {financeView} from './finance.ts'
 import {dealsView} from './deals.ts'
 import {blocsView} from './blocs.ts'
@@ -86,12 +86,17 @@ import {vitalityView} from './vitality.ts'
 import {exitView} from './separation.ts'
 import {estateView,estateTime} from './estate.ts'
 import {venturesView} from './ventures.ts'
-import {legacyView} from './legacy.ts'
+import {legacySummary} from './legacy.ts'
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
   const local=dossier(g,p.id)
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
+  const decision=pending(g),dinner=family.options.find(o=>o.id==='gather')
+  if(dinner){
+    dinner.detail+=' 宴請占一個時段。'
+    dinner.disabled??=gathering(g).disabled
+  }
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
   const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result)
@@ -102,7 +107,7 @@ export function display(g:Game,b:Bundle):View{
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
   return {start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
     active:p.seat!==null&&mayServe(p,t),confined:detained(p,t),
-    exit,vitality:vitalityView(g),legacy:legacyView(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
+    exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[
       {label:'難度與去向',value:w.difficulty+' · '+w.preference},
@@ -121,11 +126,11 @@ export function display(g:Game,b:Bundle):View{
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     careWarning:g.ended?'':careWarning(g),council:councilView(w),
-    relations,preference:w.preference??'服從安排',policy:policyView(g),
-    focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision:pending(g),
+    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),
+    focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
     family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
-    log:g.log.toReversed(),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
+    log:g.log.toReversed().map(({source,...entry})=>entry),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
 }

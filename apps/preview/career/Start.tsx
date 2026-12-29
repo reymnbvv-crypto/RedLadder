@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
-import {lifeRoutes,mortalities,mirrors,trials,backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {lifeRoutes,mortalities,mirrors,trials,backgrounds,defaults,difficulties,reviewCost,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import scenes from '../../../data/scenarios/careerScenes.json'
 import type {Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
@@ -40,7 +40,7 @@ export function Start({data,busy,run}:Session){
           <Eras selected={year} change={change}/>
           <a className="st-primary" href={'#career/new/'+year} aria-label="建立人物">建立人物 <ArrowRight/></a>
           <div className="st-subnav">
-            <a href="#career/samples"><Forward/>調任試玩</a>
+            <a href="#career/samples"><Forward/>情境試玩</a>
             <a href="#career/files"><FolderOpen/>存檔簿</a>
             <button onClick={()=>read(true)}><CircleHelp/>玩法</button>
           </div>
@@ -49,7 +49,7 @@ export function Start({data,busy,run}:Session){
     </div>
     {guide&&<Modal close={()=>read(false)} title="第一次入仕">
       <div className="st-explanation">
-        <h3>報到</h3><p>選擇入仕年代和第一個縣。出身帶來不同的家計與牽掛，晉升還要看職缺、年資和實績。想先試一次抉擇，可以從「調任試玩」進入。</p>
+        <h3>報到</h3><p>選擇入仕年代和第一個縣。出身帶來不同的家計與牽掛，晉升還要看職缺、年資和實績。想先試一次抉擇，可以從「情境試玩」進入。</p>
         <h3>辦公桌</h3><p>訂下長期方針，或自行安排三個時段。每回合半個月。推進至下一件事，遇到需要你表態的要緊事就會停下。</p>
         <h3>精力和調研</h3><p>主持工作消耗較大，持續過勞會壓低健康上限。安排一格休養，或調整整個半月的方針。實地調研能帶回線索，用來查閱卷宗原件。</p>
         <h3>地方專案</h3><p>交接簿保留原議、借款和歷次分工。掌握職權後可親自督辦或選派下屬，異常來文要看清責任。離任後只能透過熟悉的舊部表達意見。驗收兩年後再查成效。</p>
@@ -57,8 +57,11 @@ export function Start({data,busy,run}:Session){
         <h3>任期目標</h3><p>從辦公桌的任期目標提出計畫。經辦人可調研，主管能挑選承辦幹部，進入地方領導班子後還要爭取議事支持。調離後仍會收到舊案回查。</p>
         <h3>去向與人脈</h3><p>在「調整方針」表達交流或黨務意願。人事名冊可以查消息來源、主動爭取推薦或公開表態。難度會改變對手的培養投入與跨區競爭範圍，考察時要留意補件期限。</p>
         <h3>班子用人</h3><p>任職後，從人事議事簿查本地任免權限。重點案件會送到桌前。提議後先看不同意見，再考慮補核分工、改議或交換支持。多席同批討論，表決與交接逐席進行。</p>
+        <h3>委託與回執</h3><p>辦公桌的「日常委託」可以分別設定七類事務。接手人和授權範圍留有回執。收到的通知、重大利益、迴避及本人權利仍請自行答覆。</p>
+        <h3>收付與紀律</h3><p>家人收受代付，你何時知情、是否答應條件、是否動用職權，會留下不同紀錄。從家庭帳核實款項，到「紀律」查閱通知、提交材料或申辯。紀檢監察人員也從這裡依分工承辦。</p>
+        <h3>離開官場</h3><p>從「履歷」查年資、申請退離、照顧健康及安排家業。交接後仍可推演餘生，遇重要選擇會暫停。身故後可查遺產、續讀家族發展，或匯出人生傳記。</p>
         <h3>試玩與存檔</h3><p>從「調任試玩」可直接接手前任留下的堤防專案，或參與一次人事調整。建議在出現異議時手動存檔，之後可讀回比較其他做法。</p>
-        <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。</p>
+        <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。舊版進度可另行匯出，同版規則與資料才能重播。</p>
       </div>
     </Modal>}
   </main>
@@ -66,11 +69,19 @@ export function Start({data,busy,run}:Session){
 export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
-    <div className="st-heading"><h1>一紙調令</h1>
-      <p>每段試玩另開一局。可接續當時的處境，或從存檔簿回到「決定前」比較選擇。辦案時請從「紀律」查閱獲准接手的卷宗。</p></div>
-    <h2>同一筆代付 · 四個位置</h2>
+    <div className="st-heading"><h1>情境試玩</h1>
+      <p>每段試玩另開一局。可從存檔簿回到「決定前」比較選擇。承辦案件時，在「紀律」查閱獲准接手的卷宗。</p></div>
+    <nav className="st-sample-nav" aria-label="跳到試玩情境">
+      {[['pay','代付'],['old','舊案'],['justice','判決'],['life','退離'],['office','調任']].map(([key,name])=>
+        <button type="button" key={key} onClick={()=>{
+          const title=document.getElementById('sample-'+key)
+          title?.focus({preventScroll:true})
+          title?.scrollIntoView({block:'start'})
+        }}>{name}<ChevronDown/></button>)}
+    </nav>
+    <h2 tabIndex={-1} id="sample-pay" className="st-sample-title">同一筆代付 · 四個位置</h2>
     <p className="st-muted">工程行已代付家人的住院費。誰在付款時知情，誰曾簽辦，誰有權調查？</p>
-    <div className="st-scenes st-cases">{mirrors.slice(0,4).map((scene,i)=>
+    <div className="st-scenes st-cases st-roles">{mirrors.slice(0,4).map((scene,i)=>
       <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
         onClick={()=>void run({type:'sample',year:1991,scene},i===0?'desk':'discipline')}>
         <span className="st-between"><b>{['當事官員','調查人員','審理人員','分管主管'][i]}</b><ArrowRight/></span>
@@ -78,32 +89,36 @@ export function Samples({data,busy,run}:Session){
           '從巡視移交入手，核對帳目、職權及有利資料。','核對補證、陳述和程序，決定是否退補。',
           '是否簽署呈報，或退回重新審理？'][i]}</small>
       </button>)}</div>
-    <h2>十年前的舊案 · 一張回執</h2>
-    <div className="st-scenes st-cases">{mirrors.slice(4).map((scene,i)=>
+    <p><button type="button" className="st-quiet" aria-label="代付分工試玩" disabled={busy}
+      onClick={()=>void run({type:'sample',year:1991,scene:'代付分工'},'discipline')}>
+      主管初核 · 同一工程又來一封信</button></p>
+    <p className="st-muted">另加一份失職來函。先試併案，推進半個月後比較分卷續辦。這時只能分工，還不能看原件。</p>
+    <h2 tabIndex={-1} id="sample-old" className="st-sample-title">十年前的舊案 · 一張回執</h2>
+    <div className="st-scenes st-cases st-pair">{mirrors.slice(4,6).map((scene,i)=>
       <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
         onClick={()=>void run({type:'sample',year:1991,scene},'discipline')}>
         <span className="st-between"><b>{i?'現任承辦人':'原督辦人'}</b><ArrowRight/></span>
         <small>{i?'核對舊職和移交資料，回應過問案件的人。':'十年前監督的項目出現新材料。查找當年留存的回執。'}</small>
       </button>)}</div>
-    <h2>判決後的人生 · 工程款重案</h2>
+    <h2 tabIndex={-1} id="sample-justice" className="st-sample-title">判決後的人生 · 工程款重案</h2>
     <p className="st-muted">同一筆一萬二千元的工程請託。從案卷追查重大損失的證據，試著改變申辯或上訴選擇。情節、鑑定與責任全為虛構。</p>
-    <div className="st-scenes st-cases">{trials.map((scene,i)=>
+    <div className="st-scenes st-cases st-trials">{trials.map((scene,i)=>
       <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
         onClick={()=>void run({type:'sample',year:1991,scene},'discipline')}>
         <span className="st-between"><b>{scene}</b><ArrowRight/></span>
-        <small>{['查閱原件，逐項陳述或請求迴避。','一審判決已送達。二審會調得分標圖。',
-          '事故損失未獲證實。核對有期徒刑與刑期。','從上訴期走到核准，留意兩年後的裁定。',
-          '一審判死，仍須覆核與簽令。','已經核准。執行前查核出現疑點。','二審後等待覆核，查明發回結果。'][i]}</small>
+        <small>{['查閱原件，逐項陳述或請求迴避。','一審判決已送達。要不要上訴、請求複核原件？',
+          '事故損失未獲證實。核對有期徒刑與刑期。','核對兩年考驗期，追蹤之後的裁定。',
+          '一審判死，仍須覆核與簽令。','已經核准。查看執行前的最後查核。','二審後等待覆核，追蹤審查結果。'][i]}</small>
       </button>)}</div>
-    <h2>離開官場 · 一份申請</h2>
+    <h2 tabIndex={-1} id="sample-life" className="st-sample-title">離開官場 · 一份申請</h2>
     <p className="st-muted">同一位水利副縣長，已工作 36 年。交回職務以後，收入、故舊和家庭會有什麼變化？</p>
-    <div className="st-scenes st-cases">{lifeRoutes.map((scene,i)=>
+    <div className="st-scenes st-cases st-pair">{lifeRoutes.map((scene,i)=>
       <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
         onClick={()=>void run({type:'sample',year:1991,scene},'life')}>
         <span className="st-between"><b>{scene}</b><ArrowRight/></span>
         <small>{i?'呈請辭去公職，交接後比較創業、合夥和受聘的限制。':'遞交提前退休申請，核對年資、待遇和舊部後來的去向。'}</small>
       </button>)}</div>
-    <h2>為官一方 · 地方交接</h2>
+    <h2 tabIndex={-1} id="sample-office" className="st-sample-title">為官一方 · 地方交接</h2>
     <button className="st-sheet st-inherit" type="button" aria-label="接過前任的帳本試玩" disabled={busy}
       onClick={()=>void run({type:'sample',year:1991,scene:'takeover'},'desk')}>
       <span>縣長 · 1995</span><strong>接過前任的帳本</strong>
@@ -218,6 +233,8 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <p aria-live="polite" className="st-muted">{{寬鬆:'對手培養與跨區競逐較少。原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
             標準:'同省與外地後備幹部也會爭取職缺。主動核實消息，考察補件會用去一個工作時段，家庭安排由雙方協商。',
             寫實:'對手更積極培訓及準備材料，跨區競爭範圍更大。打聽消息需要交情，跨單位核實更看重既有歷練。'}[difficulty]}</p>
+          <p className="st-muted">{{寬鬆:'較少因例行監督或主動核查而被發現和追查。',標準:'例行發現和跟進視年代、職務及暴露程度而定。',寫實:'例行發現與追查機會較高，請自行核對已知材料。'}[difficulty]}本人和其他幹部適用相同規則。必辦線索、證據要求、救濟與量刑不因難度改變。</p>
+          <p className="st-muted">{{寬鬆:'按收件日及爭點整理可見材料。承辦有辦案摘要，',標準:'提示爭點及材料總數，',寫實:'自行比對在卷材料，'}[difficulty]}主動調閱或提請監督每次耗 {reviewCost(difficulty)} 點精力。</p>
         </div>
         <div className="st-difficulty">
           <Select label="非司法早逝風險" value={form.mortality??'標準'} options={mortalities} onChange={mortality=>edit({mortality})}/>

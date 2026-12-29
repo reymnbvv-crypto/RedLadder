@@ -286,3 +286,17 @@ test('審理、調查、複查分工與迴避分開。申請待決及已確認�
   expect(recusalDecision(now,'國家監察',{role:'複查',reviewed:true}).conflict).toBe(true)
   expect(recusalDecision(now,'國家監察',{role:'調查',head:true,requested:true}).decidedBy).toContain('上級')
 })
+
+test('舊制檢察機關偵查可核閱已有材料，收件、迴避、審查起訴及強制處置不能借用偵查權',()=>{
+  const file=fixture('2009-03-01').resolve({criminal:true})
+  const request={phase:'初核',role:'承辦',authorized:true} as const
+  expect(file.primary.power).toBe('偵查')
+  expect(measureDecision(file,'司法','核閱',request).allowed).toBe(true)
+  expect(measureDecision(file,'司法','核閱',{...request,phase:'立案'}).allowed).toBe(true)
+  for(const change of [{conflict:true},{authorized:false},{role:'派駐'},{role:'巡視'},{phase:'線索'}] as const)
+    expect(measureDecision(file,'司法','核閱',{...request,...change}).allowed).toBe(false)
+  for(const measure of ['訊問','凍結','查詢存款','談話','調取','留置'] as const)
+    expect(measureDecision(file,'司法',measure,{...request,phase:'立案',approved:true}).allowed).toBe(false)
+  for(const day of ['1979-01-01','2018-01-01','2018-03-20','2024-06-01'])
+    expect(measureDecision(fixture(day).resolve({criminal:true}),'司法','核閱',request).allowed).toBe(false)
+})

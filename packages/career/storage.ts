@@ -6,9 +6,32 @@ import {
 
 export type {CareerSlot} from './storage/library.ts'
 export {maxFileBytes} from './storage/codec.ts'
+async function unpack(key:string,withSnapshot:boolean){
+  const raw=await read(key,withSnapshot)
+  const {journal,chapters}=raw
+  const actions:unknown[]=[]
+  for(const [i,ref] of journal.chapters.entries()){
+    const page=await decode<unknown[]>(ref,chapters[i])
+    if(!Array.isArray(page)||actions.length+page.length>maxActions)throw Error('生涯決定紀錄錯誤。')
+    for(const a of page)actions.push(a)
+  }
+  actions.push(...journal.tail)
+  if(actions.length>maxActions)throw Error('生涯紀錄過長。')
+  return {...raw,actions}
+}
+
+// 開局所需的世界資料無法取得時，仍可獨立讀取經過校驗的決定紀錄。不還原快照或推演人物。
+export async function exportStored(key:string,expected?:string){
+  const {header,journal,actions}=await unpack(key,false)
+  if(expected!==undefined&&(header.renameToken??header.token)!==expected)
+    throw Error('該存檔已更新，請重新列出本機存檔。')
+  return portable({version:journal.version,world:journal.world.id,setup:journal.setup,actions})
+}
+
 export type Session<S,Setup,Action>={
   state:S;slot:CareerSlot;dirty:boolean;setup:Setup;actions:Action[]
 }
+export type ReplayProgress=(done:number,total:number)=>void
 
 export type Rules<S,Setup,Action>={
   version:string;world?:unknown;deferSnapshots?:boolean;packSnapshot?:typeof compress
@@ -62,11 +85,25 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     try{return await fn(record)}finally{busy.delete(game)}
   }
 
-  function replay(setup:Setup,actions:Action[]){
-    const state=rules.start(structuredClone(setup))
-    for(const action of actions)rules.step(state,structuredClone(action))
+  // 只計算此次實際重播的指令。完成數不代表已成功寫入，仍須等候正常交易結束。
+  function apply(state:S,actions:Action[],first:number,progress?:ReplayProgress){
+    const total=actions.length-first
+    let next=0
+    if(progress&&total){
+      progress(0,total)
+      next=performance.now()+50
+    }
+    for(let i=first;i<actions.length;i++){
+      rules.step(state,structuredClone(actions[i]))
+      if(progress&&(i+1===actions.length||performance.now()>=next)){
+        progress(i-first+1,total)
+        next=performance.now()+50
+      }
+    }
     return state
   }
+  const replay=(setup:Setup,actions:Action[],progress?:ReplayProgress)=>
+    apply(rules.start(structuredClone(setup)),actions,0,progress)
 
   async function compatible(version:string,digest:string){
     if(version!==rules.version||digest!==(await world()).ref.id)
@@ -80,7 +117,7 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
 
   // 新局、外部匯入及衝突後「另存」不依賴其他存檔是否仍然存在。
   async function fresh(
-    state:S,setup:Setup,actions:Action[],parent?:string,repair=false
+    state:S,setup:Setup,actions:Action[],parent?:string
   ){
     const archive=await world()
     const checkpoint=await encode(state)
@@ -93,13 +130,13 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
       key:autoKey(),mode:'自動',parent,version:rules.version,time:Date.now(),...rules.summary(state)
     },journal)
     const manual=parent?await mark(record.header.slot,'手動',journal):null
-    await commit(manual?[record,manual]:[record],[archive,checkpoint,...pages],undefined,false,repair)
+    await commit(manual?[record,manual]:[record],[archive,checkpoint,...pages])
     return {record,manual}
   }
 
-  async function open(setup:Setup,actions:Action[],repair=false){
-    const state=replay(setup,actions)
-    const {record}=await fresh(state,setup,actions,undefined,repair)
+  async function open(setup:Setup,actions:Action[],progress?:ReplayProgress){
+    const state=replay(setup,actions,progress)
+    const {record}=await fresh(state,setup,actions)
     return remember({state,setup,actions,slot:record.header.slot,dirty:false},record)
   }
 
@@ -186,27 +223,19 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
         remember(game,record)
         return manual!.header.slot
       }
-      const copy=await mark(header.slot,'手動',journal)
-      await commit([copy],[],header)
+      // 只把已完成的年度快照帶入這份手動檔，不等壓縮、不推進或改寫自動檔。
+      // 快照完成前可能已有新決定，保留其後的尾段。下次自動保存仍可採用同一份快照。
+      const prepared=preparing.get(game)
+      const blocks=prepared?.blocks
+      const branch=prepared&&blocks?{...journal,chapters:[...journal.chapters,blocks[0].ref],
+        checkpoint:blocks[1].ref,tail:journal.tail.slice(prepared.length)}:journal
+      const copy=await mark(header.slot,'手動',branch)
+      await commit([copy],blocks??[],header)
       return copy.header.slot
     })
   }
 
-  async function unpack(key:string,withSnapshot:boolean){
-    const raw=await read(key,withSnapshot)
-    const {journal,chapters}=raw
-    const actions:unknown[]=[]
-    for(const [i,ref] of journal.chapters.entries()){
-      const page=await decode<unknown[]>(ref,chapters[i])
-      if(!Array.isArray(page)||actions.length+page.length>maxActions)throw Error('生涯決定紀錄錯誤。')
-      for(const a of page)actions.push(a)
-    }
-    actions.push(...journal.tail)
-    if(actions.length>maxActions)throw Error('生涯紀錄過長。')
-    return {...raw,actions}
-  }
-
-  async function load(key:string){
+  async function load(key:string,progress?:ReplayProgress){
     const raw=await unpack(key,true)
     const {header,journal}=raw
     await compatible(journal.version,journal.world.id)
@@ -214,7 +243,7 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     const setup=rules.parseSetup(journal.setup)
     const actions=raw.actions.map(a=>rules.parseAction(a))
     const state=await decode<S>(journal.checkpoint,raw.checkpoint)
-    for(let i=actions.length-journal.tail.length;i<actions.length;i++)rules.step(state,structuredClone(actions[i]))
+    apply(state,actions,actions.length-journal.tail.length,progress)
     const summary=rules.summary(state)
     if(summary.date!==header.slot.date||summary.name!==header.slot.name||summary.year!==header.slot.year||
       summary.post!==header.slot.post)throw Error('生涯摘要與讀檔結果不符，請保留原檔。')
@@ -228,20 +257,17 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
 
   async function exportFile(source:Game|string){
     // 即使快照損毀或規則已更新，仍能救回已核對的決定紀錄。
-    if(typeof source==='string'){
-      const {journal,actions}=await unpack(source,false)
-      return portable({version:journal.version,world:journal.world.id,setup:journal.setup,actions})
-    }
+    if(typeof source==='string')return exportStored(source)
     const {journal}=current(source)
     return portable({version:journal.version,world:journal.world.id,setup:source.setup,actions:source.actions})
   }
 
-  async function importFile(json:string){
+  async function importFile(json:string,progress?:ReplayProgress){
     const p=await parsePortable(json)
     await compatible(p.version,p.world)
     const setup=rules.parseSetup(p.setup)
     const actions=p.actions.map(a=>rules.parseAction(a))
-    return open(setup,actions,true)
+    return open(setup,actions,progress)
   }
 
   return {create,scenario,load,act,manual,exportFile,importFile,list,rename,forget,usage}

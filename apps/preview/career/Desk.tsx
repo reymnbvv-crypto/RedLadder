@@ -1,9 +1,9 @@
-import {useEffect,useRef,useState} from 'react'
+import {useState} from 'react'
 import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
 import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
 import {Policy} from './Policy.tsx'
-import {focuses,preferences,type View} from '../../../packages/career/api.ts'
+import {domains,focuses,meetingModes,preferences,type Domain,type View} from '../../../packages/career/api.ts'
 import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
 
@@ -36,14 +36,44 @@ function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;clos
     }}>確認安排 <ArrowRight/></button>
   </Modal>
 }
-function Clock({view,act,busy}:Play){
+const subjects:Record<Domain,string>={
+  人事:'班子照常討論一般任免。要職、分歧與原有承諾仍送本人表態。',
+  施政:'同組承辦人可依原議辦理日常查驗。重大選擇、追加預算及風險仍須親議。',
+  家事:'年末預算估計不足時可改採節儉支出。婚姻和離職須由當事人決定。',
+  財產:'按逐件授權與上限辦理保養。買賣、贈與和分割需另作決定。',
+  企業:'經營人日常結算。重大盈虧、分戶或利益衝突另議。',
+  辦案:'同案且有權的同事可協助例行核閱。本人核簽、迴避和私下施壓另行處理。',
+  人際:'代為婉拒小額設備請託，普通來信留在往來簿。重要條件自行答覆。'
+}
+function Orders({view,act,busy,close}:Play&{close:()=>void}){
+  const [area,select]=useState<Domain|'全部'>('全部')
+  const recent=view.log.filter(r=>r.kind==='委託'?(area==='全部'||r.text.startsWith(area)):
+    area==='全部'?r.kind.endsWith('委託'):r.kind===area+'委託')
+  return <Modal title="日常委託" close={close}>
+    <p className="st-muted">逐案親議會收到更多例行來文，重點親議只請你決定要事。下列說明列出委託日常的範圍。調整立即存檔，保留已送達的通知。</p>
+    <p className="st-note">已有的職權才可委託。沒有人能代你認罪、放棄救濟、批准重大處分或作出重大醫療決定。</p>
+    <div className="st-orders">{domains.map(area=>{
+      const stopped=!view.active&&['人事','施政','辦案'].includes(area)
+      return <div key={area}>
+        <Select label={area+'委託'} value={view.orders[area]} options={meetingModes} disabled={busy||stopped}
+          onChange={mode=>void act({type:'order',area,mode})}/>
+        <small>{stopped?'已離開職務或暫停履職，原委託不授予職權。':subjects[area]}</small>
+      </div>
+    })}</div>
+    <h3>交代與回執</h3>
+    <div className="st-filters">{(['全部',...domains] as const).map(v=>
+      <button type="button" key={v} aria-pressed={area===v} onClick={()=>select(v)}>{v}</button>)}</div>
+    <Timeline key={area} lines={recent} take={5} empty="本局尚無這類委託紀錄。"/>
+  </Modal>
+}
+function Clock({view,forward,busy}:Play){
   const next=view.t+1
   const [y,setYear]=useState(year(next))
   const [m,setMonth]=useState(month(next))
   const [h,setHalf]=useState(next%2)
   const [custom,expand]=useState(false)
   const ticks=(y-1979)*24+(m-1)*2+h-view.t
-  const advance=(n:number)=>void act({type:'advance',ticks:n})
+  const advance=(n:number)=>forward(n)
   return <div className="st-clock">
     <button className="st-primary" disabled={busy} onClick={()=>advance(240)}>推進至下一件事 <ChevronsRight/></button>
     <div className="st-fast">
@@ -60,34 +90,14 @@ function Clock({view,act,busy}:Play){
         {(ticks<1||ticks>1200)&&<span className="st-alert">請選擇未來五十年內的日期。</span>}
       </>}
     </div>
-    <small>日常事務自動辦理，遇到任免和重要決定就會停下。</small>
+    <small>日常事務自動辦理，遇任免和重要決定會停下。跨年推演每年存檔，可中途暫停。</small>
   </div>
 }
 
-// 一年一段，沿用手動推進與存檔。每段交還介面，遇有待覆、任職或拘束變化即停。
-function Lifetime({view,busy,run}:Play){
-  const [running,toggle]=useState(false)
-  const pause=useRef(false)
-  useEffect(()=>()=>{pause.current=true},[])
-  async function forward(){
-    pause.current=false
-    toggle(true)
-    try{
-      let prev=view
-      while(!pause.current){
-        const next=await run({type:'act',action:{type:'advance',ticks:24}})
-        const v=next?.view
-        if(!v||next.dirty||v.t<=prev.t||v.ended||v.decision||v.active||v.confined!==prev.confined||
-          v.exit.records.length!==prev.exit.records.length||v.t-prev.t<24)return
-        prev=v
-        await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-      }
-    }finally{toggle(false)}
-  }
+function Lifetime({busy,forward}:Play){
   return <div className="st-life-advance">
-    {running?<button type="button" className="st-quiet" onClick={()=>{pause.current=true}}>本段結束後暫停</button>:
-      <button type="button" disabled={busy} className="st-quiet" onClick={()=>void forward()}>推演餘生</button>}
-    <small aria-live="polite">{running?'已推演至 '+view.date+'。':'每年存檔，遇到本人決定或身分變化就停下來。'}</small>
+    <button type="button" disabled={busy} className="st-quiet" onClick={()=>forward('餘生')}>推演餘生</button>
+    <small>每年存檔，遇到本人決定或身分變化就停下來。</small>
   </div>
 }
 
@@ -104,9 +114,10 @@ export function Desk(props:Play){
   const {view,inspect,act,busy}=props
   const {me,family,decision:d,ended}=view
   const [edit,show]=useState(false)
+  const [orders,arrange]=useState(false)
   const net=family.income-family.expenses
   const recent=view.log.slice(0,4).filter(l=>d||l.text!==view.briefing).slice(0,3)
-  const adjust=view.active&&<button className="st-text" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
+  const adjust=view.active&&<button className="st-text st-adjust" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
   return <>
     <header className="st-clockhead">
       <div><span><MapPin/>{me.place}</span><strong>{view.date}</strong></div>
@@ -167,7 +178,11 @@ export function Desk(props:Play){
           <Scores view={view}/>
           <p className={view.energy<30?'st-alert':'st-muted'}>{view.stamina}</p>
           <p className="st-muted">{view.start.difficulty} · {view.active?view.preference:me.post}</p>
-          <a className="st-text" href="#career/life/exit">{view.active?'退離公職與年資':'交接及待遇'} <ChevronRight/></a>
+          <div className="st-between">
+            <a className="st-text" href="#career/life/exit">{view.active?'退離公職與年資':'交接及待遇'} <ChevronRight/></a>
+            {!view.confined&&!ended&&<button type="button" className="st-text" disabled={busy}
+              onClick={()=>arrange(true)}><SlidersHorizontal/>日常委託</button>}
+          </div>
           {view.relations.promises.length>0&&<Facts facts={view.relations.promises}/>}
           {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
         </section>
@@ -187,6 +202,7 @@ export function Desk(props:Play){
         </section>
       </div>
     </div>
+    {orders&&<Orders {...props} close={()=>arrange(false)}/>}
     {edit&&<Plan {...props} close={()=>show(false)}/>}
   </>
 }

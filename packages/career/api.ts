@@ -1,12 +1,12 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.7'
+export const edition='1C.8'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
 export type Orders=Record<Domain,typeof meetingModes[number]>
 export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy'] as const
 export type Scenario=typeof scenarios[number]
-export const mirrors=['代付當事人','代付調查','代付審理','代付批准','舊案前任','舊案現查'] as const
+export const mirrors=['代付當事人','代付調查','代付審理','代付批准','舊案前任','舊案現查','代付分工'] as const
 export type Mirror=typeof mirrors[number]
 export const mortalities=['緩和','標準','寫實'] as const
 export const lifeRoutes=['提前退休','辭職下海'] as const
@@ -19,6 +19,7 @@ export const schools=['中專','大專','大學','研究生'] as const
 export const majors=['農業','工業','財經','中文','法律'] as const
 export const focuses=['實地調研','主持工作','進修培訓','經營人脈','照顧家庭','休養調整'] as const
 export const difficulties=['寬鬆','標準','寫實'] as const
+export const reviewCost=(d:typeof difficulties[number]='標準')=>({寬鬆:1,標準:2,寫實:3})[d]
 export const preferences=['服從安排','留在本地','爭取交流','爭取黨務','主動爭取'] as const
 export const spouseTypes=['一般','幹部','隨機'] as const
 export const intents=['請益','合作','推薦','探詢消息','爭取推薦','公開支持','承接要務','邀請協辦','跟隨調任','培養後進'] as const
@@ -90,7 +91,7 @@ export type View={
   vitality:ReturnType<typeof import('./vitality.ts').vitalityView>
   ventures:ReturnType<typeof import('./ventures.ts').venturesView>
   estate:ReturnType<typeof import('./estate.ts').estateView>
-  legacy:ReturnType<typeof import('./legacy.ts').legacyView>
+  legacy:ReturnType<typeof import('./legacy.ts').legacySummary>
   exit:ReturnType<typeof import('./separation.ts').exitView>
   active:boolean;confined:boolean;after:number
   duty:ReturnType<typeof import('./oversight.ts').deskView>
@@ -110,13 +111,14 @@ export type View={
   relations:import('./network.ts').KnownNetwork
 }
 export type Place={id:number;county:string;city:string;province:string;city1991?:string}
-export type Slot={key:string;mode:'自動'|'手動'|'決定前';time:number;name:string;date:string;post:string;year:number;bytes:number;version:string;label?:string;parent?:string}
+export type Slot={key:string;stamp:string;mode:'自動'|'手動'|'決定前';time:number;name:string;date:string;post:string;year:number;bytes:number;version:string;label?:string;parent?:string}
 export type Request=
  |{type:'list'}
  |{type:'create';setup:Setup}
  |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'|Scenario|Trial|Mirror|LifeRoute}
- |{type:'load'|'forget';key:string}
- |{type:'rename';key:string;label:string}
+ |{type:'load';key:string}
+ |{type:'forget';key:string;stamp:string}
+ |{type:'rename';key:string;label:string;stamp:string}
  |{type:'manual'|'current'|'biography'}
  |{type:'export';key?:string}
  |{type:'import';json:string}

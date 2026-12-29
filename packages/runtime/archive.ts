@@ -1,8 +1,10 @@
-import {keys,links,tables,type Archive,type Pack,type Table} from '../domain/schema.ts'
-import {getJurisdiction,getRoster,indexPublished} from '../domain/index.ts'
-import {archiveBook,validateOffices} from '../domain/offices.ts'
+import {keys,links,tables,type Action,type Archive,type Pack,type Table} from '../domain/schema.ts'
+import {lineageAt,type Lineage} from '../domain/lineage.ts'
+import {earliest,getJurisdiction,getRoster,indexPublished} from '../domain/index.ts'
+import {elections} from '../domain/events.ts'
+import {archiveBook,confirmedDay,validateOffices} from '../domain/offices.ts'
 import {validDay} from './calendar.ts'
-import {readManifest,readTimeline,regionalHistoryAt,sha256,verifiedText,type Bundle,type Release} from './world.ts'
+import {archiveText,checkedBundle,readManifest,readTimeline,regionalHistoryAt,sha256,verifiedText,type Bundle,type Release} from './world.ts'
 
 export type ArchiveCounts=Record<Table,number>
 export type Partition={
@@ -91,6 +93,42 @@ async function readPart(base:string,version:string,p:Partition):Promise<Archive>
   return rows
 }
 
+// 選包依據是發行時獨立核定的清單摘要。已取得的原件還須能重算清單標示的地區與起訖。
+// 未定月的離任年保留整年。事件的年、月、日精度只決定檢索區間，不補寫發生日。
+function checkRanges(index:Map<string,Partition>,parts:Map<string,Archive>,data:Archive){
+  const mismatch=()=>Error('史料分區清單的地區或期間與原件不符，請重新載入。')
+  const locations=new Map(data.seats.map(s=>[s.id,s.place]))
+  const complete=parts.size===index.size
+  const lists=complete?elections(data):[]
+  const ends=new Map(lists.map((e,i)=>[e.term,lists[i+1]?.when??null]))
+  for(const [id,rows] of parts){
+    const p=index.get(id)!
+    if(rows.seats.some(s=>s.place!==p.region||p.from!==null))throw mismatch()
+    let start:string|null=null,end:string|null=null
+    function span(region:string|null|undefined,from:string,until:string){
+      if(region!==p.region)throw mismatch()
+      const day=confirmedDay(earliest(from))
+      if(!start||day<start)start=day
+      if(!end||until>end)end=until
+    }
+    for(const a of rows.authorities)span(a.place,a.start,confirmedDay(a.end))
+    for(const c of rows.careers)span(c.seat?locations.get(c.seat):null,c.effective??c.start,c.relieved??confirmedDay(c.end))
+    for(const g of [...rows.grants,...rows.vacancies])span(locations.get(g.seat),g.from,g.until)
+    for(const e of rows.events)if('place' in e){
+      const next=new Date(confirmedDay(earliest(e.when)))
+      if(e.when.length===4)next.setUTCFullYear(next.getUTCFullYear()+1)
+      else if(e.when.length===7)next.setUTCMonth(next.getUTCMonth()+1)
+      else next.setUTCDate(next.getUTCDate()+1)
+      span(e.place,e.when,next.toISOString().slice(0,10))
+    }
+    const vote=rows.events.find(e=>e.kind==='當選')
+    if(vote){
+      // 下一屆的原件可能尚未載入，整包核對時才驗證換屆日。
+      if(start||p.region!==null||p.from!==vote.when||complete&&p.until!==ends.get(vote.term))throw mismatch()
+    }else if(p.from!==start||p.until!==end)throw mismatch()
+  }
+}
+
 // 依地域和生效區間取交集。一次查詢所需的跨區引用全部通過才替換已讀狀態。
 // 部分資料只提供按日查詢，不能交給需要完整 Pack 的存檔、快轉或回放。
 function reader(base:string,manifest:Release){
@@ -122,6 +160,7 @@ function reader(base:string,manifest:Release){
       // 與建庫時 SQLite 的 ASCII 識別碼順序相同，與回應先後及查閱順序無關。
       rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
     }
+    checkRanges(index,next,merged)
     validateOffices(archiveBook(merged))
     if(next.size===index.size){
       const raw=JSON.stringify({format:1,version:manifest.data,...merged})
@@ -146,6 +185,13 @@ function reader(base:string,manifest:Release){
     await load(select(region,day))
     return at(region,day)
   }
+  async function lineage(query:Lineage,day:string,action:Action){
+    // 批文可能早於交接數年。只另取相關地區的事件分包，不憑當期名冊推斷沿革。
+    const q=structuredClone(query),places=new Set([...q.before,...q.after].map(x=>x.place))
+    const evidence=[...index.values()].filter(p=>p.region&&places.has(p.region)&&p.counts.events)
+    await load([...evidence,...[...places].flatMap(place=>select(place,day))])
+    return lineageAt(data,q,day,action)
+  }
   async function openings(world:Bundle['world']){
     const first=Object.values(manifest.starts).sort()[0]
     await load([...regions].flatMap(id=>select(id,first,world.cutoff)))
@@ -159,12 +205,12 @@ function reader(base:string,manifest:Release){
     await load([...index.values()])
     return {format:1,version:manifest.data,...structuredClone(data)}
   }
-  return {at,regionAt,openings,complete}
+  return {at,regionAt,lineage,openings,complete}
 }
 
 export async function openArchive(base:string,version:string,expected:string){
-  const {at,regionAt,complete}=reader(base,await readManifest(base,version,expected))
-  return {at,regionAt,complete}
+  const {at,regionAt,lineage,complete}=reader(base,await readManifest(base,version,expected))
+  return {at,regionAt,lineage,complete}
 }
 
 export async function readPartitionedWorld(base:string,version:string,expected:string):Promise<Bundle>{
@@ -174,18 +220,19 @@ export async function readPartitionedWorld(base:string,version:string,expected:s
   if(manifest.partitions===undefined&&manifest.counts===undefined){
     const archive=await readPack(base,version)
     if(await sha256(JSON.stringify(archive))!==manifest.files.data.sha256)throw Error('史料版本不相容')
-    return {archive,world,manifest}
+    return checkedBundle(archive,world,manifest)
   }
   const chunks=reader(base,manifest)
   await chunks.openings(world)
   const archive=await chunks.complete()
-  return {archive,world,manifest}
+  return checkedBundle(archive,world,manifest)
 }
 
 export async function readPack(base:string,version:string) {
-  const response=await fetch(base+'archive/data.json?v='+version)
-  if (!response.ok) throw Error('找不到資料包')
-  const {format,version:actual,...data}=await response.json() as Pack
+  const raw=await archiveText(base,'data.json',version)
+  let dataFile:Pack
+  try{dataFile=JSON.parse(raw)}catch{throw Error('資料包不完整，請重新載入。')}
+  const {format,version:actual,...data}=dataFile
   if (format!==1 || version!==actual) throw Error('資料版本已變更，請重新整理')
   const hash=await sha256(JSON.stringify(data))
   if (!hash.startsWith(actual)) throw Error('資料校驗失敗，請重新載入')

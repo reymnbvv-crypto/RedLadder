@@ -8,7 +8,7 @@ import {parseAction,parseSetup,start,step,summary,pending} from './game.ts'
 import {type Game} from './life.ts'
 import {districtName,places} from './officials.ts'
 import type {compress} from './storage/codec.ts'
-import {makeStorage,type Session} from './storage.ts'
+import {makeStorage,type ReplayProgress,type Session} from './storage.ts'
 import {display,dossier,findPeople} from './view.ts'
 import type {Bundle} from '../runtime/world.ts'
 import {protection} from './history.ts'
@@ -70,16 +70,17 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
       return {type:'advance',ticks:240}
     })
   }
-  return async function dispatch(r:Request):Promise<Result>{
+  return async function dispatch(r:Request,progress?:ReplayProgress):Promise<Result>{
     const result:Result={version:config.version,slots:[],places:counties,usage:{bytes:0}}
     try{
       if(r.type==='create')game=await library.create(r.setup)
       else if(r.type==='sample')game=await audition(r.year,r.scene)
-      else if(r.type==='load')game=await library.load(r.key)
-      else if(r.type==='import')game=await library.importFile(r.json)
-      else if(r.type==='rename')await library.rename(r.key,r.label)
+      else if(r.type==='load')game=await library.load(r.key,progress)
+      else if(r.type==='import')game=await library.importFile(r.json,progress)
+      else if(r.type==='rename')await library.rename(r.key,r.label,r.stamp)
       else if(r.type==='forget'){
-        await library.forget(r.key)
+        if(game?.dirty&&game.slot.key===r.key)throw Error('尚有未保存的決定。請先手動另存或匯出。')
+        await library.forget(r.key,r.stamp)
         if(game?.slot.key===r.key)game=undefined
       }else if(r.type==='export'&&r.key)result.json=await library.exportFile(r.key)
       else if(r.type!=='list'&&r.type!=='current'){

@@ -3,12 +3,14 @@ import type {FileCase,Origin} from './cases.ts'
 import {inspectOrigins} from './detection.ts'
 import {delegate,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw,type Actor} from './events.ts'
 import {money} from './family.ts'
+import {originConflict,relatedOfficer} from './interests.ts'
 import {
   assignInspectionMission,eligibleInspectors,inspectionCredit,inspectionMission,inspectionPost,releaseInspectionMission,
   type InspectionKind,type InspectionPost
 } from './inspectionCareer.ts'
-import {conflicts,holder,index,local,placeName,prefecture,province,provincial,regionKey,regions} from './officials/regions.ts'
+import {holder,index,local,placeName,prefecture,province,provincial,regionKey,regions} from './officials/regions.ts'
 import {regime,supervisionPlan} from './regimes.ts'
+import type {Game} from './life.ts'
 import type {Society} from './society.ts'
 import {date,dayLabel,firstDay,limit,periodOf,roll} from './time.ts'
 
@@ -84,20 +86,6 @@ function responsible(s:Society,q:Scope){
     if(p&&!inspectionPost(s,p.id))return p.id
   }
 }
-function related(s:Society,id:number,who:number){
-  return id===who||conflicts(s.w,id,who)||s.families[id]?.spouse?.officer===who||s.families[who]?.spouse?.officer===id
-}
-function conflicted(s:Society,id:number,o:Origin){
-  if(related(s,id,o.subject))return true
-  const actors=s.book.facts[o.fact].actors
-  const personal=(a:Actor)=>{
-    const match=/^(?:officer|house|kin):(\d+)(?:$|:)/.exec(a)
-    return !!match&&related(s,id,+match[1])
-  }
-  if(actors.some(personal))return true
-  const d=o.deal&&s.deals.rows.find(x=>x.id===o.deal)
-  return !!d&&(personal(d.benefit)||personal(d.partner)||[d.actor,d.broker,d.signedBy].some(x=>x!==undefined&&related(s,id,x)))
-}
 function inScope(s:Society,q:Scope,o:Origin){
   if(o.place!==q.target||q.special&&o.work===undefined)return false
   if(!q.field)return true
@@ -118,7 +106,7 @@ function canRead(s:Society,v:Visit,m:Member){
   if(m.left!==undefined||m.folder!==v.folder||s.w.t>=m.until||!phaseActive(v))return false
   const id=m.person,mission=inspectionMission(s,id)
   return !avoidArea(s,v,id)&&!host(s,v,id)&&mission?.source===m.folder&&mission.post===m.post&&inspectionPost(s,id)?.id===m.post&&
-    duty(s,v.folder,id)==='巡視'&&v.leads.every(o=>!conflicted(s,id,o))
+    duty(s,v.folder,id)==='巡視'&&v.leads.every(o=>!originConflict(s,id,o))
 }
 const roster=(s:Society,v:Visit)=>v.team.filter(m=>canRead(s,v,m))
 const assignments=(s:Society,id:number)=>(s.patrol.byMember[id]??[]).map(k=>s.patrol.rows[k])
@@ -143,8 +131,8 @@ function members(s:Society,q:Scope,options:InspectionPost[],applicant?:number,v?
   if(chief===undefined)return []
   const candidates=options.filter(p=>p.kind===q.line&&p.qualified&&p.place===q.sender&&
     Math.min(p.until??Infinity,s.w.people[p.person].retire)>=s.w.t+(v?4:12)&&
-    !avoidArea(s,q,p.person)&&!v?.avoid.includes(p.person)&&!related(s,p.person,chief)&&!host(s,q,p.person)&&
-    !v?.leads.some(o=>conflicted(s,p.person,o)))
+    !avoidArea(s,q,p.person)&&!v?.avoid.includes(p.person)&&!relatedOfficer(s,p.person,chief)&&!host(s,q,p.person)&&
+    !v?.leads.some(o=>originConflict(s,p.person,o)))
   const rank=(p:InspectionPost)=>q.kind==='派駐'&&p.role==='派駐'?2:p.role==='主管'?1:0
   candidates.sort((a,b)=>rank(b)-rank(a)||s.w.people[b.person].grade-s.w.people[a.person].grade||a.person-b.person)
   if(candidates.length<2||!rank(candidates[0]))return []
@@ -267,7 +255,7 @@ function gather(s:Society,v:Visit,mode:Mode,id:number){
   const active=roster(s,v)
   const found=inspectOrigins(s,v.target,v.kind==='派駐'?'主動監督':'巡視',undefined,
     o=>inScope(s,v,o)&&(mode==='走訪工程'?o.work!==undefined:!v.special||o.work!==undefined)&&
-      !v.leads.some(x=>x.fact===o.fact)&&active.every(m=>!conflicted(s,m.person,o)))
+      !v.leads.some(x=>x.fact===o.fact)&&active.every(m=>!originConflict(s,m.person,o)))
   for(const o of found){
     const f=s.book.facts[o.fact]
     const text=date(f.at)+'，'+s.w.people[o.subject].name+'相關的'+f.kind+(f.payment?' · '+money(f.payment.cents):'')+
@@ -471,7 +459,7 @@ export function visitAction(s:Society,a:VisitAction,actor=s.w.player!){
 function schedule(s:Society,v:Visit){
   const t=s.w.t
   for(const m of v.team)if(m.left===undefined&&!canRead(s,v,m)){
-    if(v.leads.some(o=>conflicted(s,m.person,o)))v.avoid.push(m.person)
+    if(v.leads.some(o=>originConflict(s,m.person,o)))v.avoid.push(m.person)
     release(s,v,m)
     v.version++
   }
@@ -548,6 +536,42 @@ function due(v:Visit,member:boolean){
   if(!complete(v)&&v.correction!==undefined&&(v.reportDay===undefined||v.monitor!==undefined&&v.visits===0))items.push(v.calendar+' · '+dayLabel(v.correction))
   if(member&&v.progress!==undefined&&v.progressDay===undefined)items.push('移交回覆至 '+dayLabel(v.progress))
   return items.join('。')||undefined
+}
+// 報告、移交或整改新到本人手上時暫停推進。此後只有工作、授權或期限變化才再提醒。
+// 提醒本身不簽署、不代為支出，也不將巡視紀錄提供給受巡單位。
+export function patrolReminders(g:Game){
+  const {w,patrol}=g,at=w.t,id=w.player
+  if(g.ended||id===null||!patrol?.active.length)return 0
+  const p=w.people[id]
+  if(p.seat===null||p.death)return 0
+  const actor=officer(id),place=w.seats[p.seat].place,items:string[]=[]
+  for(const key of patrol.active){
+    const v=patrol.rows[key]
+    if(complete(v))continue
+    const m=v.team.find(x=>x.person===id&&head(x)&&canRead(g,v,x))
+    if(!m&&(v.phase!=='整改'||v.target!==place||v.reportDay!==undefined||responsible(g,v)!==id))continue
+    const end=m?firstDay(v.until)-1:v.correction
+    const last=end!==undefined&&end<=firstDay(at+1)
+    const task=actions(g,v,id,m).find(o=>['提出報告','移交','實地回訪','提交方案','報告整改'].includes(o.action.mode)||
+      last&&!!m&&o.action.mode!=='申請迴避')
+    if(!task)continue
+    const code=v.folder+'/duty/'+id+'/'+task.action.mode+'/'+(end??'未定期')
+    const old=g.book.facts[code]
+    if(old&&(end===undefined||!last||end<=firstDay(old.at+1)))continue
+    const source=old?code+'/last':code
+    if(g.book.facts[source])continue
+    const labelDate=end===undefined?'':(m?'授權至':(v.calendar??'期限')+' ')+dayLabel(end)+'。'
+    const text=label(v,at)+' · '+task.label+'。'+labelDate+(last?'請留意本期時限。':'')+'到「紀律」查閱本次分工。'
+    const issuer=org(v),parent=(m?v.minutes:v.public).findLast(ref=>known(g,actor,ref).length>0)
+    const links=parent?[parent]:[]
+    const day=Math.max(firstDay(at),parent?g.book.facts[parent].day??0:0)
+    record(g,{id:source,kind:'任務提醒',at,day,text,actors:[issuer,actor],links},[issuer])
+    inform(g,source,actor,'通知',text,issuer)
+    g.log.push({date:date(at),kind:'任務提醒',text,source})
+    items.push(text)
+  }
+  if(items.length)g.briefing=items.join(' ')
+  return items.length
 }
 export function visitView(s:Society,actor=s.w.player!):{offers:Option[];tasks:Task[]}{
   const tasks:Task[]=[],p=s.w.people[actor]

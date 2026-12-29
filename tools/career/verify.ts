@@ -3,7 +3,7 @@ import {availableParallelism} from 'node:os'
 import {newSociety,societyStep} from '../../packages/career/society.ts'
 import {coalition} from '../../packages/career/network.ts'
 import {age,date} from '../../packages/career/time.ts'
-import {holder,reconcileActing,placeName,gradeName,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
+import {holder,reconcileActing,placeName,gradeName,places,local,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
 import {gzipSync} from 'node:zlib'
 
 type Report=ReturnType<typeof simulate>
@@ -12,8 +12,17 @@ const stresses=['專業外流','鄰縣爭人','機關合併','多人受限'] as 
 type Stress=boolean|typeof stresses[number]
 type Shock={out:number;closed:number;affected:number;after:number}
 function audit(w:OfficeWorld,shock?:Shock){
-  if(w.totals.hired-w.totals.retired-(shock?.out??0)!==w.seats.length-w.pending.length-(shock?.closed??0))
-    throw Error('在職人數不守恆')
+  // 撤職、候任、死亡和再任都可能改變在職人數，不能把所有離席都歸為退休。
+  let absent=0,transferred=0
+  for(const p of w.people){
+    if(p.seat===null){
+      absent++
+      if(!p.departure&&!p.awaitingPost)transferred++
+      if(p.terms.at(-1)?.to===undefined)throw Error('離任缺任期終點 '+p.id)
+    }else if(w.seats[p.seat]?.person!==p.id||p.death)throw Error('席位未對應在世本人 '+p.id)
+  }
+  if(transferred!==(shock?.out??0)||w.totals.hired!==w.people.length||w.totals.retired>absent||
+    w.people.length-absent!==w.seats.length-w.pending.length-(shock?.closed??0))throw Error('在職人數不守恆')
   let empty=0
   const acting=new Set<number>(),reserved=new Set<number>()
   for(const s of w.seats){
@@ -42,6 +51,8 @@ function audit(w:OfficeWorld,shock?:Shock){
 // 調出按淨流出另計，不列退休。合併後舊編號只能查前史，新缺循同一提名程序。
 function inject(w:OfficeWorld,kind:Exclude<Stress,boolean>):Shock{
   const t=w.t
+  const near=new Set(places.slice(0,3).map(p=>p.id))
+  const limited=new Set(places.slice(0,9).map(p=>p.id))
   const shock:Shock={out:0,closed:0,affected:0,after:0}
   function depart(s:Seat){
     const p=w.people[s.person!]
@@ -55,17 +66,17 @@ function inject(w:OfficeWorld,kind:Exclude<Stress,boolean>):Shock{
   }
   const settled=w.seats.filter(s=>s.person!==null&&w.people[s.person].terms.at(-1)!.from<t)
   if(kind==='專業外流'){
-    for(const s of settled)if(w.people[s.person!].field==='工業'&&s.place<18)depart(s)
+    for(const s of settled)if(w.people[s.person!].field==='工業'&&local(s.place))depart(s)
   }else if(kind==='鄰縣爭人'){
-    for(const s of settled)if(s.place<3&&s.grade>=2)depart(s)
+    for(const s of settled)if(near.has(s.place)&&s.grade>=2)depart(s)
   }else if(kind==='多人受限'){
-    for(const s of settled)if(s.grade>=3&&s.place<9){
+    for(const s of settled)if(s.grade>=3&&limited.has(s.place)){
       w.people[s.person!].discipline=t+48
       shock.affected++
     }
     shock.after=48
   }else{
-    for(let place=0;place<18;place++){
+    for(const {id:place} of places){
       const pair=settled.filter(s=>s.place===place&&s.grade===2&&['工業','商業'].includes(s.field))
       if(pair.length!==2)continue
       const previous=pair[0].person!

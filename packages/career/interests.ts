@@ -1,0 +1,44 @@
+import type {Origin} from './cases.ts'
+import {accountOwner,officer,type Actor} from './events.ts'
+import type {Game} from './life.ts'
+import {conflicts} from './officials/regions.ts'
+import type {Society} from './society.ts'
+
+export function relatedOfficer(s:Society,id:number,other:number){
+  return id===other||conflicts(s.w,id,other)||s.families[id]?.spouse?.officer===other||
+    s.families[other]?.spouse?.officer===id
+}
+
+// 只回傳迴避判斷，不對外提供持股名冊或隱名身分。本人、家人和企業帳分別核對。
+// 委派及續查都採當時的持份。已退出者曾涉入的往來仍由當年原件、收付與簽辦另查。
+export function connections(s:Society,id:number){
+  const own=(a?:Actor)=>accountOwner(a)===id
+  const kin=(other:number)=>other!==id&&relatedOfficer(s,id,other)
+  const household=(a?:Actor)=>{
+    const owner=accountOwner(a)
+    return owner!==undefined&&relatedOfficer(s,id,owner)
+  }
+  const related=(a?:Actor)=>{
+    if(!a?.startsWith('firm:'))return household(a)
+    const g=s as Partial<Game>,t=s.w.t
+    const firm=g.enterprise?.firms.find(f=>f.id===a)
+    if(firm&&(household(firm.manager)||firm.shares.some(x=>x.units>0&&(household(x.owner)||household(x.via)))))return true
+    const company=g.ventures?.firms.find(f=>f.id===a&&f.from<=t&&(f.closed===undefined||t<f.closed))
+    if(company&&(household(company.manager)||company.owners.some(x=>x.units>0&&household(x.owner))))return true
+    return s.w.player!==null&&household(officer(s.w.player))&&
+      !!g.ventures?.jobs.some(j=>j.id===a&&j.from<=t&&(j.until===undefined||t<j.until))
+  }
+  return {own,kin,related}
+}
+
+// 主動監督與巡視都在取得材料前核對迴避，既有分工也要隨職權變化重驗。
+export function originConflict(s:Society,id:number,o:Origin){
+  if(relatedOfficer(s,id,o.subject))return true
+  const {related}=connections(s,id)
+  for(const key of [o.fact,...(o.extra??[])]){
+    const f=s.book.facts[key]
+    if(!f||f.at>s.w.t||f.actors.some(related)||related(f.office?.holder)||related(f.payment?.benefit))return true
+  }
+  const d=o.deal&&s.deals.rows.find(x=>x.id===o.deal)
+  return !!d&&(related(d.benefit)||related(d.partner)||[d.actor,d.broker,d.signedBy].some(x=>x!==undefined&&relatedOfficer(s,id,x)))
+}

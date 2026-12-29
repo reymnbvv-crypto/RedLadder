@@ -6,7 +6,7 @@ export type CareerSlot=Summary & {
   key:string;mode:'自動'|'手動'|'決定前';time:number;bytes:number;version:string;label?:string;parent?:string
 }
 // 「存檔簿」只讀該欄，不提取存檔本體、歷史事件或任何快照。
-export type Header={slot:CareerSlot;token:string;digest:string;refs:Part[];descriptor:number}
+export type Header={slot:CareerSlot;token:string;renameToken?:string;digest:string;refs:Part[];descriptor:number}
 export type Journal={
   version:string;world:Part;setup:unknown;checkpoint:Part
   chapters:Part[];tail:unknown[]
@@ -45,20 +45,29 @@ async function transaction<T>(stores:string[],write:boolean,body:(tx:IDBTransact
   }finally{db.close()}
 }
 
-export function list():Promise<CareerSlot[]>{
+// 這個識別碼只用於核對畫面上選定的那一筆，不含進度、人物或摘要。
+// 改名不推進遊戲，因此不改動自動存檔用的 token；舊版與新寫入的進度都沿用原 token。
+const stamp=(h:Header)=>h.renameToken??h.token
+export function list():Promise<(CareerSlot&{stamp:string})[]>{
   return transaction(['slots'],false,async tx=>{
     const headers:Header[]=await result(tx.objectStore('slots').getAll())
-    return headers.map(h=>h.slot).sort((a,b)=>b.time-a.time)
+    return headers.map(h=>({...h.slot,stamp:stamp(h)})).sort((a,b)=>b.time-a.time)
   })
 }
 
-export function rename(key:string,label:string){
+async function selected(tx:IDBTransaction,key:string,expected:string){
+  const header:Header|undefined=await result(tx.objectStore('slots').get(key))
+  if(!header||header.slot.key!==key||!expected||stamp(header)!==expected)
+    throw Error('存檔已更新、改名或刪除。請重新核對存檔簿。')
+  return header
+}
+export function rename(key:string,label:string,expected:string){
   if([...label].length>24)throw Error('存檔名稱限 24 字。')
   return transaction(['slots'],true,async tx=>{
     const slots=tx.objectStore('slots')
-    const header:Header|undefined=await result(slots.get(key))
-    if(!header)throw Error('找不到這份生涯存檔。')
+    const header=await selected(tx,key,expected)
     header.slot.label=label.trim()
+    header.renameToken=crypto.randomUUID()
     await result(slots.put(header,key))
   })
 }
@@ -94,8 +103,9 @@ async function collect(tx:IDBTransaction){
   for(const key of await result(blocks.getAllKeys()))if(!keep.has(String(key)))blocks.delete(key)
 }
 
-export function forget(key:string){
+export function forget(key:string,expected:string){
   return transaction(tables,true,async tx=>{
+    await selected(tx,key,expected)
     tx.objectStore('slots').delete(key)
     tx.objectStore('journals').delete(key)
     await collect(tx)
@@ -103,7 +113,7 @@ export function forget(key:string){
 }
 
 // 每次存檔以舊自動檔的 token 比對。手動檔和讀取後的新分支會檢查來源仍然存在。
-export function commit(writes:RecordPair[],blocks:Block[],previous?:Header,cleanup=false,repair=false){
+export function commit(writes:RecordPair[],blocks:Block[],previous?:Header,cleanup=false){
   return transaction(tables,true,async tx=>{
     const slots=tx.objectStore('slots'),journals=tx.objectStore('journals'),parts=tx.objectStore('blocks')
     if(previous){
@@ -111,11 +121,16 @@ export function commit(writes:RecordPair[],blocks:Block[],previous?:Header,clean
       if(!prior||prior.token!==previous.token)throw Error('另一個視窗已更新或刪除此局。請另存或重新讀取。')
       for(const {header} of writes)if(header.slot.key===prior.slot.key)header.slot.label=prior.slot.label
     }
-    for(const block of blocks){
-      // 僅在匯入已成功重播的備份時修復同內容的本機毀損段。
-      if(repair)parts.put(block,block.ref.id)
-      else if(await result(parts.getKey(block.ref.id))===undefined)parts.add(block,block.ref.id)
+    // 自動檔與「決定前」可能引用不同快照。只查兩者仍需沿用的鍵，不讀取大段內容。
+    const reused=new Set<string>()
+    for(const {journal} of writes)for(const ref of references(journal))reused.add(ref.id)
+    for(const block of blocks)reused.delete(block.ref.id)
+    if(reused.size){
+      const found=await Promise.all(Array.from(reused,id=>result(parts.getKey(id))))
+      if(found.some(key=>key===undefined))throw Error('本機缺少存檔資料段，未能保存。請先匯出目前進度，再匯入復原。')
     }
+    // 新段只來自本機編碼，以原文摘要定址。同鍵覆寫可一併修復其他分支共用的毀損段。
+    for(const block of blocks)parts.put(block,block.ref.id)
     for(const {header,journal} of writes){
       const key=header.slot.key
       slots.put(header,key)

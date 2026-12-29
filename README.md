@@ -1,12 +1,29 @@
 # 仕途 · 皖閩篇
 
-[建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play) · [開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
+[建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play) · [開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
 
-一份借調通知要你去外縣工作半年。答應之後，配偶願不願意搬家？若你留在原單位，下一個職缺會落到誰手上？《仕途》第一階段 1A、1B 開放安徽、福建兩省試點。從一縣報到，親歷考察、任免、同僚去留和家計變化。
+工程行替家人墊了住院費，你在工程驗收的前一天才聽說。退還款項、報告迴避、繼續簽辦，各會留下什麼紀錄？十年後再查，承辦人能找到哪些原件？
+
+《仕途》1C.8 開放安徽、福建兩省試點。可從 1979 年或 1991 年報到，親歷考察、任免、治理、家計與調查，交職後繼續推演人生。人物與遊戲案件均為虛構。制度按年代與身分取用，部分地方成立日、證據規則及裁量採有限模型，詳見[設計決議](DECISIONS.md#1c-正式開發計畫)和[驗收紀錄](CAREER_1C_VALIDATION.md)。
 
 ## 皖閩篇驗收
 
-**1AB.4.1 程式修正版**　請另開生涯或從試玩情境進入。核對[第四輪審查及修正紀錄](REVIEW_1AB_4.md)，這次可以集中看三件事。
+**集中試玩 1C.8**　先在網站頁尾核對生涯版本。主庫可能先於集中部署，詳見[交付狀態](HANDOFF.md#可以恢復的狀態)。從[試玩情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)進入，遇到分歧先手動存檔。每個入口另開新局。試玩只安排開始時的處境，後續依各自的行動、職權和世界狀態推演。
+
+| 從哪裡進入 | 可以比較的決定 |
+| --- | --- |
+| 同一筆代付 | 當事人先查家庭帳與往來簿，再改用調查、審理或批准的視角查「紀律」。對照誰何時得知代付，誰能調帳、退補或核簽。另有「主管初核」支線可把同一工程的兩份來函併案，推進半個月後試分卷續辦。 |
+| 十年前的舊案 | 從前任視角在「紀律」送交回執。讀回決定前再試不交，對照認定和原來的任期。換現任查卷，留意說情是否另留紀錄。 |
+| 判決後的人生 | 從重案申辯、上訴改判、服刑、死緩、死刑覆核、停止執行、不予核准七個節點進入。在「紀律」查裁判與期限，在「履歷」查後果。含重刑與死亡。 |
+| 離開官場 | 比較提前退休和辭職下海。查交接、待遇、經商與從業限制，再從辦公桌推演餘生。可在「履歷」查故舊、遺產與家族，編纂並匯出人生傳記。 |
+
+**正常報到**　[建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career)預設標準難度。寬鬆檔較少從例行監督發現並追查可裁量線索，寫實檔較多。已送達的必辦材料、申辯與上訴機會仍按同一程序處理。辦公桌「日常委託」分七個領域。每半月有三個主動時段，只閱讀已知材料不扣時段。
+
+回報問題時請保留生涯版本、起點或試玩名稱、世界種子、難度、遊戲日期與重現步驟。可以另存問題發生前的分支，便於比對。
+
+### 既有任免與家庭情境
+
+保留 [1AB.4.1 第四輪審查及修正紀錄](REVIEW_1AB_4.md)，可繼續核對先前的三項修正。
 
 - 在「接過前任的帳本」核對查驗條件，精力須達 30 才能查證，實扣 5 點。收到重大卷宗後查原件會立即回到同案。
 - 在「雙職家庭」看辭職確認的當期職稱、交接後的求職提示和搬遷費。原公職退休收入隨辭職終止。
@@ -48,7 +65,7 @@
 
 從「人事」找一位上級承接要務，可向相識的同級或下級同僚邀請協辦。每半月有三個時段，工作承諾要在**三個月內完成六個主持時段**。從往來關係圖核對誰參加、誰分功，或誰因失約受到牽連。私人往來限本局虛構人物。
 
-**想先試一次去留**，開[一紙調令](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)，選其中一個年代。兩份試玩都從已婚黨員沈明遠入仕後第一年的借調徵詢開始。手動存檔，接受徵詢後推進至下一件事。在任職通知核對分居或隨遷成本，從履歷看原職和交流期限。再從[存檔簿](https://reymnbvv-crypto.github.io/RedLadder/#career/files)讀回手動檔，改選暫緩。每次讀取手動檔都另開新局。
+**想先試一次去留**，開[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)，到「從入仕推演」選其中一個年代。兩份試玩都從已婚黨員沈明遠入仕後第一年的借調徵詢開始。手動存檔，接受徵詢後推進至下一件事。在任職通知核對分居或隨遷成本，從履歷看原職和交流期限。再從[存檔簿](https://reymnbvv-crypto.github.io/RedLadder/#career/files)讀回手動檔，改選暫緩。每次讀取手動檔都另開新局。
 
 **想自己走一段仕途**，從[封面](https://reymnbvv-crypto.github.io/RedLadder/#career)建立人物。可選或隨機分配至 18 個縣。難度預設標準，也可選寬鬆或寫實。已婚可選一般配偶、幹部或隨機。建議先走 10～15 年，再對照個人履歷、人事和紀事。
 
@@ -65,9 +82,9 @@
 
 任期中可主動選一項重點。基層經辦調研，部門主管安排專案，地方班子討論用額及人選。調任後可查看原案的承辦及接任紀錄。組織選派進修須實際出席，機會及考察結果取決於本局職缺、履歷和選擇。
 
-**存檔在本機瀏覽器。** 1AB.1～1AB.4 舊局保留，可從存檔簿匯出，進入 1AB.4.1 請另開新局。瀏覽器以 IndexedDB 共用世界資料與年度快照，逐步追加決定。每局自動保留最近一次重要決定前的備份，想留多個分支可手動存檔並改名。支援匯入 8 MiB 以內的生涯 JSON，核對版本與校驗後重播成新局。空間不足或分頁競寫時請先另存或匯出。換裝置或清除網站資料前請備份，匯入需要相容的劇本與規則。首次連線等頁尾顯示「離線就緒」後可斷網重載。鳳陽 0.9 沿用原入口、規則及獨立存檔。
+**存檔在本機瀏覽器。** 舊版生涯可從存檔簿單獨匯出，進入 1C.8 請另開新局。同版且世界資料相符時可讀回或匯入重播。瀏覽器以 IndexedDB 共用世界資料與年度快照，逐步追加決定。每局自動保留最近一次重要決定前的備份，想留多個分支可手動存檔並改名。支援匯入 8 MiB 以內的生涯 JSON，核對版本與校驗後重播成新局。空間不足或分頁競寫時請先另存或匯出。換裝置或清除網站資料前請備份，匯入需要相容的劇本與規則。首次連線等頁尾顯示「離線就緒」後可斷網重載。鳳陽 0.9 沿用原入口、規則及獨立存檔。
 
-**本批範圍。** 1,707 個模擬席位，含 361 個黨務席，另有一個玩家報到員額。縣級與地市級開放黨政兩線，另有省直機關。開放至正廳級，可繼續到到齡交接。地名及報刊提供歷史背景，人物、職缺、機關設置、區劃生效月份、收支和任免標準含劇本設定。尚未開放違紀調查、落馬、省部級、中央競逐及完整生涯結局。見[為官一方驗證紀錄](CAREER_LOCAL_VALIDATION.md)及[後續規劃](PLAN_PHASE_ONE.md)。
+**本批範圍。** 1,707 個模擬席位，含 361 個黨務席，另有一個玩家報到員額。縣級與地市級開放黨政兩線，另有省直機關。目前最高至正廳級，交接後仍可處理家事、舊案與晚年。地名及報刊提供歷史背景，人物、職缺、機關設置、區劃生效月份、收支和任免標準含劇本設定。省部級、中央交流、高層仕途與完整平衡另列 1D。見[為官一方驗證紀錄](CAREER_LOCAL_VALIDATION.md)及[後續規劃](PLAN_PHASE_ONE.md)。
 
 ## 第三批驗收
 
@@ -133,11 +150,15 @@
 | `npm run data` | 從核定檔重建 `.local/archive.sqlite` 及 `public/archive/` 下的 `data.json`、`manifest.json`、`world.json`，不動候選佇列。 |
 | `npm run check`、`npm test` | 型別、約束、時間、區劃、名單、來源、身分、裁決與固定試收、代理與任免回放、短篇存讀與歷史對照。 |
 | `npm run build` | 建立 `dist/`，再次從事實檔重建並逐字比對，檢查發布清單，產生離線快取程式、版本與授權檔。 |
+| `node tools/career/sample.ts --help` | 1C 生涯分片抽樣、委託配對、無玩家及餘生推演。重跑和效能量測見[本批驗收](CAREER_1C_VALIDATION.md)。 |
 | `npm run career:verify -- 100 --detail` | 兩個起點各 100 組長期人事推演，另跑集中退休及暫停招錄。省略數量時各跑 1 組。 |
 | `npm run career:verify -- --stress` | 專業外流、鄰縣爭人、機關合併、多人受限兩起點各一次。 |
 | `node tools/career/routes.ts 6` | 兩個年代、六個種子、八條路線走到退休。加 `--stay` 單獨對照顧家並留在本地的 12 局。 |
 | `npm run career:competition -- --seed=101,614` | 兩年代、三檔難度、六種玩法逐半月推演。支援 `--year`、`--difficulty`、`--strategy`。 |
-| `node tools/career/browser-turns.ts --details` | 先建置，再在本機 5298 埠從入仕按到退休，量測點擊至畫面可操作的時間。 |
+| `node tools/career/sample.ts plan` | 列出兩起點、五條路線與三檔難度的 200 局清單。改用 `run --trail --out 檔名.jsonl` 逐局執行，可分片、續跑和核對。 |
+| `node tools/career/discovery.ts --samples 1024` | 固定任期、事實與機會，核對三檔監督強度、不同身分和正式移送。 |
+| `node tools/career/browser-turns.ts --details --files` | 建置後在本機 5298 埠量測從報到到生涯結束的每次操作、手動存讀、匯入重播與用量。可加 `--step annual --width 320`。 |
+| `node tools/career/heavy.ts` | 在本機 5387 埠跑兩時期的集中換屆與 200 人案件。受測場次與 `acceptance.ts --strict` 的條件見[驗收紀錄](CAREER_1C_VALIDATION.md)。 |
 | `npm run career:bench -- --full` | 以 Chromium 和本機 5295 埠測量 50 年推演、快照、讀檔、1991 年試玩至退休及匯出重播。 |
 | `npm run benchmark` | 用一萬名合成人物和二十萬段任期量測建庫、查詢及排序與日程推進，結果不寫入試點包。 |
 | `npm run preview` | 在 127.0.0.1 的 4173 埠以 `/RedLadder/` 子路徑提供建置成品。 |

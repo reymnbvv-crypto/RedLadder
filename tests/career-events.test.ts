@@ -31,7 +31,7 @@ test('同一支付入帳一次，知情前後獨立，重送、同名及補入�
   const other=g.w.people[1]
   other.name=p.name
   expect(known(g,officer(other.id),event.id)).toEqual([])
-  expect(()=>record(g,{...event,actors:[...event.actors,'person:real' as never]})).toThrow()
+  expect(()=>record(g,{...event,id:'historical-entry',actors:[...event.actors,'person:real' as never]})).toThrow()
   expect(()=>record(g,{...event,payment:{...event.payment!,cents:9}})).toThrow()
   expect(()=>record(g,{...event,id:'bill:58',links:['missing']})).toThrow()
   expect(JSON.stringify(g.book)).toEqual(before)

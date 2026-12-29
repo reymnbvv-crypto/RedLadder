@@ -76,8 +76,8 @@ async function serviceBench(full:boolean){
     let view=created.result.view!
     const times:number[]=[],crossings:number[]=[],reviews:number[]=[]
     const firstTick=view.t
-    while(!view.ended){
-      if(times.length>=600)throw Error('到齡前未完成推演')
+    while(!view.ended&&view.active){
+      if(times.length>=600)throw Error('離任前未完成推演')
       const option=view.decision?.options.find(o=>!o.disabled)
       const action:Action=option?{type:'choose',id:option.id}:{type:'advance',ticks:240}
       const {result,ms}=await run({type:'act',action})
@@ -89,9 +89,9 @@ async function serviceBench(full:boolean){
     times.sort((a,b)=>a-b)
     const last=await run({type:'export'})
     const readBack=await run({type:'load',key:created.result.key!})
-    if(!last.result.json||JSON.stringify(readBack.result.view)!==JSON.stringify(view))throw Error('到齡後讀檔畫面有差異')
+    if(!last.result.json||JSON.stringify(readBack.result.view)!==JSON.stringify(view))throw Error('離任後讀檔畫面有差異')
     const imported=await run({type:'import',json:last.result.json})
-    if(JSON.stringify(imported.result.view)!==JSON.stringify(view))throw Error('到齡後重播畫面有差異')
+    if(JSON.stringify(imported.result.view)!==JSON.stringify(view))throw Error('離任後重播畫面有差異')
     const ms50=(list:number[])=>list.sort((a,b)=>a-b)[Math.floor(list.length/2)]??null
     return {createMs:created.ms,crossingMs:ms50(crossings),reviewMs:ms50(reviews),date:view.date,grade:view.me.grade,ticks:view.t-firstTick,
       actions:times.length,medianMs:times[Math.ceil(times.length*.5)-1],p95Ms:times[Math.ceil(times.length*.95)-1],

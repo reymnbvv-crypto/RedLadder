@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {delegated} from './orders.ts'
 import data from '../../data/scenarios/ventures.json' with {type:'json'}
 import type {Decision} from './api.ts'
 import {propose} from './deals.ts'
@@ -497,7 +498,11 @@ function results(g:Game,c:Company,cash:number,t:number){
 }
 function review(g:Game,c:Company,id:string,text:string,loss:number){
   const b=book(g),urgent=value(g,c)<=0,policy=g.orders.企業
-  if(c.manager!==mine(g)||!urgent&&policy!=='逐案親議'&&!(policy==='重點親議'&&loss>=rates(g.w.t)[0]))return
+  if(c.manager!==mine(g))return
+  if(!urgent&&policy!=='逐案親議'&&loss<rates(g.w.t)[0]*(policy==='重點親議'?1:2)){
+    if(policy==='委託日常')delegated(g,'企業',id,c.id,'「'+c.name+'」依既定經營方針完成年結，帳目已送回。',[id])
+    return
+  }
   b.pending=b.pending.filter(p=>p.firm!==c.id)
   b.pending.push({id,firm:c.id,reason:text+(urgent?'淨值已不足，請核對借款和經營方向。':'')})
 }

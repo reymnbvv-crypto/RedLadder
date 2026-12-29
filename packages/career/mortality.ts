@@ -14,7 +14,9 @@ export function death(s:Society,id:number,cause:string,source:string,day=firstDa
   record(s,{id:code,kind:'死亡',text,actors,at:t,day,subject:id,links:[source]},actors,()=>{
     if(p.seat!==null)leave(w,p,'死亡')
   })
-  if(p.custody&&t<(p.custody.until??Infinity))p.custody.until=t
+  for(const c of [p.custody,p.probation,...(p.additionalCustody??[]),...(p.additionalProbation??[])]){
+    if(c&&t<(c.until??Infinity))c.until=t
+  }
   if(p.assignment){
     p.tours.push({...p.assignment,until:Math.max(t,p.assignment.from+1)})
     delete p.assignment

@@ -26,7 +26,8 @@ export function simulate(job:Job){
   const lapse=(n:number)=>strategy==='失誤'&&roll(seed,0,w.t,7120+n,5)===0
   if(active(strategy))step(g,{type:'preference',value:'主動爭取'})
   if(strategy==='留任')step(g,{type:'preference',value:'留在本地'})
-  while(!g.ended){
+  // 升遷對照統計至首次離開職位，完整生涯與再任另用 sample.ts。
+  while(!g.ended&&p.seat!==null){
     if(w.t-g.joined>1500||choices>3000)throw Error('推演未結束 '+JSON.stringify(job))
     const d=pending(g)
     if(d){

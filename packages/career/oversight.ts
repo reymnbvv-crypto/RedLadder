@@ -1,13 +1,15 @@
 import {z} from 'zod'
-import type {Decision,Option} from './api.ts'
-import {agency,denied,interfere,journal,lodge,scope,seek,type FileCase} from './cases.ts'
+import {reviewCost,type Decision,type Option} from './api.ts'
+import {agency,denied,interfere,journal,lodge,mergeFiles,splitInquiry,scope,seek,type FileCase} from './cases.ts'
 import {inspectOrigins} from './detection.ts'
 import {findings,type Channel} from './evidence.ts'
 import {officer,readFile,record,tenure,unit} from './events.ts'
-import {inspectionCareerView,inspectionCredit,inspectionMission,inspectionPost,type InspectionPost} from './inspectionCareer.ts'
+import {inspectionCareerView,inspectionCredit,inspectionMission,inspectionPost,inspectors,type InspectionPost} from './inspectionCareer.ts'
 import {hearings,recommendation} from './justice.ts'
 import {note,type Game} from './life.ts'
-import {conflicts,index,parentOf,placeName,regionKey,regions} from './officials.ts'
+import {delegated,orderLinks} from './orders.ts'
+import {originConflict,relatedOfficer} from './interests.ts'
+import {index,parentOf,placeName,regionKey,regions} from './officials.ts'
 import {jurisdiction,measureDecision} from './regimes.ts'
 import {me,type Society} from './society.ts'
 import {leaveCase,management,syncTeam,teamDuty,teamRole,type CaseRole} from './taskforce.ts'
@@ -15,31 +17,35 @@ import {date,firstDay,roll} from './time.ts'
 import {visitView} from './visit.ts'
 
 const avenues=['查帳','談話','職權','現場','反證'] as const
-const actions=['調閱','交辦','會商','調取','談話','申請迴避','呈請督辦','選擇性處理','包庇','提請監督','整理報告','送覆核','退補','核簽','退回重審','登記干預','拒絕請託'] as const
+const actions=['併案','分案','調閱','交辦','會商','調取','談話','申請迴避','呈請督辦','選擇性處理','包庇','提請監督','整理報告','送覆核','退補','核簽','退回重審','登記干預','拒絕請託'] as const
 export const deskSchema=z.strictObject({
   type:z.literal('oversight'),mode:z.enum(actions),at:z.int().nonnegative(),
   file:z.string().min(1).max(100).optional(),version:z.int().nonnegative().optional(),
+  related:z.string().min(1).max(100).optional(),relatedVersion:z.int().nonnegative().optional(),
   channel:z.enum(avenues).optional(),place:z.int().nonnegative().optional(),person:z.int().nonnegative().optional()
 })
 export type DeskAction=z.infer<typeof deskSchema>
 type Mode=DeskAction['mode']
-type Disposition={key:string;person:number;mode:Mode;at:number;source:string;channel?:Channel;text:string}
+type Disposition={key:string;person:number;mode:Mode|'委託核閱';at:number;source:string;channel?:Channel;text:string}
 export type FileWork={
   actions:Disposition[];pressure?:{by:number;source:string;answer?:string}
   returned?:string;reviewed?:string;escalated?:boolean
 }
 const work=(c:FileCase):FileWork=>c.handling??={actions:[]}
 const epoch=(c:FileCase)=>[c.archived?.length??0,c.routes.length].join('/')
-const group=(c:FileCase,role:CaseRole)=>epoch(c)+'/'+role+'/'+(c.handling?.returned??'')
+const group=(c:FileCase,role:CaseRole)=>epoch(c)+'/'+role+'/'+(c.handling?.returned??'')+
+  (role==='審理'&&c.handling?.reviewed?'/重審'+c.handling.reviewed:'')
 const done=(c:FileCase,id:number,role:CaseRole)=>c.handling?.actions.some(a=>a.key===group(c,role)&&a.person===id&&
-  ['整理報告','送覆核','核簽'].includes(a.mode))
+  ['整理報告','送覆核','核簽','委託核閱'].includes(a.mode))
 const label:Record<Channel,string>={查帳:'核對收付帳目',談話:'查閱談話筆錄',職權:'核對任期及簽辦',現場:'調閱現場紀錄',反證:'查找有利材料'}
 const text:Record<Mode,string>={
+  併案:'兩件同屬本機關、涉及同一事項的線索合併初核。收回原委派，分別核對每個人的責任。',
+  分案:'把後併入的對象及材料交新卷，分別續辦。保留原件、調查歷史與迴避，不能藉此重抽發現機會。',
   交辦:'指定已獲委派的調查成員核對一項材料。僅回報進度，閱卷仍須另經分工。',
   會商:'和本案另一位受託成員對照缺漏，優先查找可能排除責任的材料。',
   調取:'循當時程序報請調取相關帳證，成員和文書齊備後才能執行。',
   談話:'報請當面核對當事人付款時是否知情。陳述仍須和原件交叉比對。',
-  調閱:'核閱已取得的材料。',申請迴避:'交回閱卷與處理權，由機關另行指定。',呈請督辦:'連同已知線索呈交上級。原有事實和責任仍按人核定。',
+  調閱:'依本案分工另查指定來源，須占用時段。查看已入卷材料不耗時段。',申請迴避:'交回閱卷與處理權，由機關另行指定。',呈請督辦:'連同已知線索呈交上級。原有事實和責任仍按人核定。',
   選擇性處理:'要求只查其中一方，留下自己的干預紀錄，可能另案受查。',包庇:'要求擱置原案。其他成員仍得報告，干預本身會留有紀錄。',
   提請監督:'按本期職責檢查有權調閱的資料，發現的事項須交接收機關另行初核。',
   整理報告:'列出各項已核實、待核與有利的資料，依權限報請決定。',送覆核:'核對取證與申辯，列明爭點，送交有權機關。',
@@ -48,7 +54,7 @@ const text:Record<Mode,string>={
   退回重審:'交原審理線重新核對材料、意見及時效。覆核後重新呈批。',
   登記干預:'將來文另行報告，申請排除干預，保留本案原件。',拒絕請託:'拒絕私下調整處理，記錄本人答覆。'
 }
-const labels:Record<Mode,string>={交辦:'交辦',會商:'組內會商',調取:'報請調取帳證',談話:'報請談話核對',調閱:'調閱',申請迴避:'申請迴避',呈請督辦:'呈請上級督辦',選擇性處理:'要求只查一方',
+const labels:Record<Mode,string>={併案:'併案初核',分案:'分案續辦',交辦:'交辦',會商:'組內會商',調取:'報請調取帳證',談話:'報請談話核對',調閱:'調閱',申請迴避:'申請迴避',呈請督辦:'呈請上級督辦',選擇性處理:'要求只查一方',
   包庇:'應允包庇',提請監督:'主動監督',整理報告:'提交調查報告',送覆核:'按卷證送批',退補:'退回補充核實',
   核簽:'同意並核簽呈報',退回重審:'退回重新審理',登記干預:'記錄干預並上報',拒絕請託:'拒絕私下請託'}
 function actorFiles(g:Game){
@@ -65,15 +71,34 @@ function pendingPressure(c:FileCase){
   return q&&!q.answer?q:undefined
 }
 const reported=(s:Society,c:FileCase)=>c.pressure&&s.book.facts[c.pressure]?.kind==='干預案件'
+const delivery=(c:FileCase,role:CaseRole,id:number)=>c.id+'/notice/'+group(c,role)+'/'+id
+function assigned(g:Game,c:FileCase,role:CaseRole='調查'){
+  return (c.team?.members??[]).filter(m=>m.role===role&&m.from<=g.w.t&&m.until>g.w.t&&teamDuty(g,c,m.person)===role)
+}
 function urgent(g:Game,c:FileCase,role:CaseRole){
   const id=me(g).id
   if(pendingPressure(c))return true
   if(done(c,id,role))return false
   const select=g.orders.辦案,serious=!!c.escalated||c.subjects.length>1||c.origins.some(o=>o.mandatory||o.issue==='干預案件')
-  if(role==='批准'&&c.stage==='批准')
-    return serious||select!=='委託日常'||hearings(g,c).some(h=>h.rows.some(r=>r.liability!=='未證實'&&r.liability!=='澄清'))
+  if(role==='批准')return c.stage==='批准'
   if(role==='審理'&&c.stage!=='審理'||role==='調查'&&c.stage!=='立案')return false
-  return select==='逐案親議'||select==='重點親議'&&serious
+  return select==='逐案親議'||select==='重點親議'&&serious||!!g.book.facts[delivery(c,role,id)]||
+    !assigned(g,c,role).some(m=>m.person!==id)
+}
+
+// 修改範圍只影響以後的來文。保留當期已送達、仍待本人核閱的案件，讀檔不會沖掉通知。
+export function preserveDesk(g:Game){
+  const id=me(g).id,at=g.w.t,owner=officer(id)
+  for(const {c,role} of actorFiles(g)){
+    if(role==='批准'||pendingPressure(c)||!urgent(g,c,role))continue
+    const key=delivery(c,role,id)
+    if(g.book.facts[key])continue
+    const grant=assigned(g,c,role).find(m=>m.person===id)!
+    const links=[grant.source,...orderLinks(g,'辦案')]
+    const day=Math.max(firstDay(at),g.book.facts[grant.source].day??firstDay(at))
+    record(g,{id:key,kind:'辦案待覆',actors:[owner,unit(c.primary)],at,day,links,
+      text:'「'+g.orders.辦案+'」期間已收到本案'+role+'來文，保留本人答覆。'},[owner])
+  }
 }
 function choices(c:FileCase,role:CaseRole):Mode[]{
   if(pendingPressure(c))return ['登記干預','拒絕請託','包庇','申請迴避']
@@ -84,8 +109,8 @@ function choices(c:FileCase,role:CaseRole):Mode[]{
 function prompt(g:Game){
   return actorFiles(g).find(({c,role})=>urgent(g,c,role))
 }
-function option(c:FileCase,mode:Mode):Option{
-  return {id:'inspect-'+c.id+'-'+mode,title:labels[mode],detail:text[mode]}
+function option(g:Game,c:FileCase,mode:Mode):Option{
+  return {id:'inspect-'+docket(g,c)+'-'+mode,title:labels[mode],detail:text[mode]}
 }
 export function deskDecision(g:Game):Decision|null{
   const row=prompt(g)
@@ -93,19 +118,20 @@ export function deskDecision(g:Game):Decision|null{
   const {c,role}=row,p=pendingPressure(c)
   return {kind:'辦案',title:p?'有人來說情':role==='批准'?'案件呈請核簽':role==='審理'?'審理意見待簽':'立案調查分工',
     body:p?g.w.people[p.by].name+'要求你擱置這起案件。可記錄上報，或交回本案。':
-      '請到「紀律」的「承辦卷宗」查閱本案材料。'+(role==='調查'?'可親自調閱後再提交報告，未完成的日常核閱交由同組辦理。':'本次須由你親自確認。'),
+      '請到「紀律」的「承辦卷宗」查閱本案材料。'+(role==='調查'?'可親自調閱後再提交報告。':'')+'本次須由你親自確認。',
     facts:[{label:'職責',value:c.primary+' · '+role},{label:'案由',value:title(g,c)},
       {label:'已入卷',value:readFile(g,c.id,me(g).id).length+' 件可閱材料'}],
-    options:choices(c,role).map(mode=>option(c,mode))}
+    options:choices(c,role).map(mode=>option(g,c,mode))}
 }
-function log(s:Society,c:FileCase,role:CaseRole,id:number,mode:Mode,body:string,channel?:Channel){
+function log(s:Society,c:FileCase,role:CaseRole,id:number,mode:Mode,body:string,channel?:Channel,worker?:number){
   const t=s.w.t,f=work(c),source=c.id+'/handling/'+f.actions.length
   const p=s.w.people[id],actors=[officer(id),unit(c.primary)]
-  const links=[c.origins[0].fact,...(c.team?.members.filter(m=>m.person===id&&m.from<=t&&t<m.until).map(m=>m.source)??[])]
+  if(worker!==undefined)actors.push(officer(worker))
+  const links=[c.origins[0].fact,...(c.team?.members.filter(m=>(m.person===id||m.person===worker)&&m.from<=t&&t<m.until).map(m=>m.source)??[])]
   const day=Math.max(firstDay(t),...links.map(k=>s.book.facts[k].day??firstDay(t)))
   record(s,{id:source,at:t,day,subject:id,actors,kind:mode,office:tenure(s.w,p),links,text:body},actors)
   f.actions.push({key:group(c,role),person:id,mode,at:t,source,channel,text:body})
-  journal(s,c,mode,body,id,source,day)
+  journal(s,c,mode==='併案'||mode==='分案'?mode+'批示':mode,body,id,source,day)
   return source
 }
 function decision(s:Society,c:FileCase,id:number,role:CaseRole,mode:Mode){
@@ -157,16 +183,31 @@ function decision(s:Society,c:FileCase,id:number,role:CaseRole,mode:Mode){
 export function answerDesk(g:Game,id:string){
   const row=prompt(g)
   if(!row)throw denied()
-  const {c,role}=row,mode=choices(c,role).find(m=>option(c,m).id===id)
+  const {c,role}=row,mode=choices(c,role).find(m=>option(g,c,m).id===id)
   if(!mode)throw denied()
   decision(g,c,me(g).id,role,mode)
   note(g,'辦案',labels[mode]+'。'+text[mode])
+}
+
+// 同組成員以自己的委派和署名辦理。委託人的分工留回執，不另替本人送覆核或簽署意見。
+function delegateReview(g:Game,c:FileCase,role:CaseRole){
+  const id=me(g).id,members=assigned(g,c,role)
+  const personal=members.find(m=>m.person===id),other=members.find(m=>m.person!==id)
+  if(!personal||!other||role==='批准')throw denied()
+  const rows=work(c).actions
+  const body=title(g,c)+'由同組'+role+'人員'+g.w.people[other.person].name+'依其原有委派核閱及具名。'
+  const source=delegated(g,'辦案',c.id+'-'+rows.length,officer(other.person),body,[personal.source,other.source])
+  const text=g.book.facts[source].text
+  rows.push({key:group(c,role),person:id,mode:'委託核閱',at:g.w.t,source,text})
+  journal(g,c,'委託核閱',text,other.person,source,g.book.facts[source].day)
+  inspectionCredit(g,id,source,'稱職')
 }
 
 // 自治承辦者使用同一案卷與資格檢查。普通的案情核閱由機關按查核表完成。
 export function processDesk(s:Society,c:FileCase){
   const role=teamRole(c)
   if(!role)return false
+  if(role==='調查'&&c.stage==='初核'&&autoArrange(s,c))return true
   const g='start' in s?s as Game:undefined
   const members=c.team!.members.filter(m=>m.role===role&&m.from<=s.w.t&&s.w.t<m.until&&teamDuty(s,c,m.person)===role)
   for(const {person} of members){
@@ -181,8 +222,8 @@ export function processDesk(s:Society,c:FileCase){
     }
     if((role==='調查'&&c.stage==='立案'||role==='審理'&&c.stage==='審理'||role==='批准')&&
       !done(c,person,role)&&teamDuty(s,c,person)===role){
-      if(person===s.w.player&&g)note(g,'辦案委託',title(s,c)+'依授權完成日常核閱。')
-      decision(s,c,person,role,role==='調查'?'整理報告':role==='審理'?'送覆核':'核簽')
+      if(person===s.w.player&&g)delegateReview(g,c,role)
+      else decision(s,c,person,role,role==='調查'?'整理報告':role==='審理'?'送覆核':'核簽')
     }
   }
   return false
@@ -211,7 +252,7 @@ function scopePlaces(g:Game,post?:InspectionPost){
 function directory(g:Game,post:InspectionPost){
   return scopePlaces(g,post).map(o=>{
     const people=index(g.w).byPlace[o.place].flatMap(v=>{
-      if(v.person===null||v.person===post.person||conflicts(g.w,v.person,post.person))return []
+      if(v.person===null||relatedOfficer(g,post.person,v.person))return []
       const p=g.w.people[v.person]
       return [{id:p.id,name:p.name+' · '+(p.supervision?.title??v.title)}]
     })
@@ -226,7 +267,7 @@ function inspect(g:Game,id:number,a:DeskAction){
   const marker='inspect-'+id+'-'+place+'-'+g.w.t
   if(g.book.facts[marker])throw Error('本期已核閱當地資料。再次核查請等候下一期。')
   const available=inspectOrigins(g,place,'主動監督',a.person,o=>{
-    if(!list.people.some(q=>q.id===o.subject))return false
+    if(!list.people.some(q=>q.id===o.subject)||originConflict(g,id,o))return false
     const j=jurisdiction(g,o.subject,g.w.t,firstDay(g.w.t),{conductAt:g.book.facts[o.fact].at})
     return j.channels.some(x=>x.place===p.place&&x.kind===p.kind&&x.power==='調查')
   })
@@ -237,9 +278,6 @@ function inspect(g:Game,id:number,a:DeskAction){
   for(const o of available)lodge(g,o)
   note(g,'主動監督',message)
   if(available.length)inspectionCredit(g,id,marker,'稱職')
-}
-function assigned(g:Game,c:FileCase){
-  return (c.team?.members??[]).filter(m=>m.from<=g.w.t&&m.until>g.w.t&&teamDuty(g,c,m.person)==='調查')
 }
 function permission(g:Game,c:FileCase,id:number,mode:'調取'|'談話'|'核閱'){
   const team=assigned(g,c),seat=team.find(m=>m.person===id),a=agency(c),post=inspectionPost(g,id)
@@ -252,6 +290,21 @@ function permission(g:Game,c:FileCase,id:number,mode:'調取'|'談話'|'核閱')
     task:seat?{subject:j.subject,region:a.region,kind:a.kind,fromDay:firstDay(seat.from),
       untilDay:firstDay(seat.until),measures:['核閱']}:undefined})
 }
+// 主管只看分工，不把含首位對象的內部卷號送往前端。以不重複的立卷序次編成主管自己的交辦號。
+// 代號不授權。每次接單重新檢查在職、迴避、當前清單、具名承辦人、案卷版本與措施。
+function docket(g:Game,c:FileCase){
+  return deskKey(g,c,me(g).id,'docket')
+}
+export function assignedFile(g:Game,key:string){
+  const rows=actorFiles(g).filter(({c})=>docket(g,c)===key)
+  if(rows.length!==1)throw denied()
+  return rows[0]
+}
+function deskKey(g:Society,c:FileCase,id:number,kind:'dispatch'|'docket'='dispatch'){
+  const serial=Number(c.id.split('-')[2])
+  if(!Number.isSafeInteger(serial)||serial<0)throw denied()
+  return kind+'-'+roll(g.w.seed,serial,kind==='dispatch'?0:1,1337+id,0x100000000)
+}
 function dispatch(g:Game,id:number){
   const post=inspectionPost(g,id)
   if(post?.role!=='主管'||!post.qualified||g.ended)return []
@@ -260,24 +313,102 @@ function dispatch(g:Game,id:number){
     if(c.handling?.actions.some(o=>o.mode==='交辦'&&o.at===g.w.t))return []
     const members=management(g,c,id)
     if(!members.length)return []
+    const ticket=deskKey(g,c,id)
     const actions=members.map(person=>{
       const p=g.w.people[person],job=inspectionPost(g,person)!
       const choices=avenues.map(channel=>({label:label[channel],description:text.交辦,action:{
-        type:'oversight',mode:'交辦',at:g.w.t,file:k,version:c.revision,channel,person
+        type:'oversight',mode:'交辦',at:g.w.t,file:ticket,version:c.revision,channel,person
       } satisfies DeskAction}))
       return {person,name:p.name+' · '+job.role+' · '+p.field,choices}
     })
-    return [{id:k,name:date(c.at)+'收件 · '+c.stage+' · '+c.origins[0].issue,actions}]
+    const plans=arrangements(g,c,id).map(other=>routingOrder(g,id,c,other))
+    return [{id:ticket,name:date(c.at)+'收件 · '+c.stage+' · '+c.origins[0].issue,actions,plans}]
   })
 }
+// 分管主管依兩份收件登記核定初核範圍。案件已立、已通知本人、舊案重查、干預待查或指定提辦均維持原程序。
+// 只由收件較早的一卷承接，分出時保留原來的首位。不得翻轉兩卷順序或反覆拆併來延後調查。
+function eligibleRegister(s:Society,c:FileCase){
+  return c.stage==='初核'&&c.filed===undefined&&!c.reopening&&!c.trial&&!c.splitFrom&&!c.archived?.length&&
+    !c.pressure&&!c.handling?.pressure&&!c.escalated&&!c.designation&&!c.hold&&
+    !c.entries.some(e=>e.kind==='分案')&&!c.origins.some(o=>o.issue==='干預案件'||o.cause==='自報')&&
+    !c.subjects.some(id=>s.cases.notified[id]?.includes(c.id))&&
+    !c.handling?.actions.some(a=>a.at===s.w.t)
+}
+function arrangements(s:Society,c:FileCase,id:number):(FileCase|undefined)[]{
+  if(!c.related.length||!eligibleRegister(s,c)||!management(s,c,id).length)return []
+  if(c.subjects.length===2)return c.entries.some(e=>e.kind==='併案'&&e.at<s.w.t)?[undefined]:[]
+  if(c.subjects.length!==1||c.entries.some(e=>e.kind==='併案'))return []
+  const a=agency(c),first=s.cases.active.indexOf(c.id)
+  return c.related.map(k=>s.cases.files[k]).filter(b=>{
+    if(!b||b.subjects.length!==1||b.subjects[0]===c.subjects[0]||s.cases.active.indexOf(b.id)<=first||
+      c.primary!==b.primary||!eligibleRegister(s,b))return false
+    const second=agency(b)
+    // 同一批審計封面下可能是兩百筆獨立收據。只用登記所指的同一給付、約定或工程。
+    // 未揭露的證言或人脈不作為選單提示。
+    return a.kind===second.kind&&a.region===second.region&&a.place===second.place&&
+      c.origins.some(o=>b.origins.some(q=>o.fact===q.fact&&!!s.book.facts[o.fact].payment||!!o.deal&&o.deal===q.deal||
+        o.work!==undefined&&o.work===q.work))&&!!management(s,b,id).length
+  })
+}
+function routingOrder(g:Game,id:number,c:FileCase,other?:FileCase){
+  const mode=other?'併案':'分案'
+  const action:DeskAction={type:'oversight',mode,at:g.w.t,file:deskKey(g,c,id),version:c.revision,
+    ...(other?{related:deskKey(g,other,id),relatedVersion:other.revision}:{})}
+  const label=labels[mode]+(other?' · '+date(other.at)+'收件 · '+other.origins[0].issue:'')
+  return {label,description:text[mode]+' 需一個時段與 2 點精力。',action}
+}
+function changeFiles(s:Society,id:number,c:FileCase,other?:FileCase){
+  const mode=other?'併案':'分案'
+  const body=other?'同一事項兩份來件併案初核，原委派收回後重新分工。':'後併來件另立新卷，兩件均續辦初核。'
+  const source=log(s,c,'批准',id,mode,body)
+  if(other){
+    journal(s,other,'移併批示',body,id,source)
+    mergeFiles(s,c,other)
+    c.next=s.w.t+2
+  }else{
+    const child=splitInquiry(s,c,c.subjects[1],body)
+    journal(s,child,'分案批示',body,id,source)
+  }
+  if(s.w.player===id&&'start' in s)note(s as Game,'案件分工',body)
+}
+function routeFiles(g:Game,id:number,a:DeskAction){
+  const permitted=dispatch(g,id).flatMap(r=>r.plans).filter(p=>p.action.mode===a.mode&&p.action.file===a.file&&
+    p.action.version===a.version&&p.action.related===a.related&&p.action.relatedVersion===a.relatedVersion)
+  if(permitted.length!==1)throw denied()
+  const registered=(key:string)=>{
+    const matches=g.cases.active.map(k=>g.cases.files[k]).filter(c=>deskKey(g,c,id)===key)
+    if(matches.length!==1)throw denied()
+    return matches[0]
+  }
+  const c=registered(a.file!),other=a.related?registered(a.related):undefined
+  changeFiles(g,id,c,other)
+}
+function autoArrange(s:Society,c:FileCase){
+  if(!c.related.length||!s.inspectionCareer||!eligibleRegister(s,c))return false
+  if(c.subjects.length===1&&!c.origins.some(o=>o.deal||o.work!==undefined||s.book.facts[o.fact].payment))return false
+  const supervisors=inspectors(s,agency(c).place,'主管')
+  for(const {person} of supervisors){
+    for(const other of arrangements(s,c,person)){
+      if(person===s.w.player||s.w.player!==null&&arrangements(s,c,s.w.player).includes(other))return false
+      // 合辦同款或同一工程的相同問題。後續發現涉及不同職責或屬地時，分卷續核。
+      if(other?!c.origins.some(o=>other.origins.some(q=>o.fact===q.fact&&!!s.book.facts[o.fact].payment||
+        o.deal!==undefined&&o.deal===q.deal||o.work!==undefined&&o.work===q.work&&o.issue===q.issue&&o.place===q.place)):
+        !c.origins.some(o=>o.subject!==c.subjects[0]&&(o.place!==c.origins[0].place||o.issue!==c.origins[0].issue)))continue
+      changeFiles(s,person,c,other)
+      return true
+    }
+  }
+  return false
+}
 function allocate(g:Game,a:DeskAction,id:number){
-  const c=a.file&&g.cases.files[a.file],worker=a.person
+  const matches=g.cases.active.map(key=>g.cases.files[key]).filter(c=>deskKey(g,c,id)===a.file)
+  const c=matches.length===1?matches[0]:undefined,worker=a.person
   if(!c||a.place!==undefined||c.revision!==a.version||worker===undefined||!a.channel||
-    !dispatch(g,id).some(v=>v.id===c.id&&v.actions.some(o=>o.person===worker))||
+    !dispatch(g,id).some(v=>v.id===a.file&&v.actions.some(o=>o.person===worker))||
     !permission(g,c,worker,'核閱').allowed)throw denied()
   const n=seek(g,c,a.channel,worker)
   const body='已交'+g.w.people[worker].name+label[a.channel]+'，'+(n?'補入 '+n+' 件原件或筆錄。':'沒有新增材料。')
-  const source=log(g,c,'批准',id,'交辦',body,a.channel)
+  const source=log(g,c,'批准',id,'交辦',body,a.channel,worker)
   if(n)inspectionCredit(g,worker,source,'稱職')
   note(g,'交辦',body)
   syncTeam(g,c)
@@ -286,7 +417,7 @@ function options(g:Game,c:FileCase,role:CaseRole){
   const id=me(g).id,actions:{label:string;description:string;action:DeskAction}[]=[]
   const state=c.handling
   const add=(mode:Mode,channel?:Channel)=>{
-    const action:DeskAction={type:'oversight',mode,at:g.w.t,file:c.id,version:c.revision,...(channel?{channel}:{})}
+    const action:DeskAction={type:'oversight',mode,at:g.w.t,file:docket(g,c),version:c.revision,...(channel?{channel}:{})}
     actions.push({label:channel?label[channel]:labels[mode],description:text[mode],action})
   }
   if(role==='調查'&&['初核','立案','調查'].includes(c.stage)){
@@ -311,23 +442,29 @@ function options(g:Game,c:FileCase,role:CaseRole){
   }
   return actions
 }
+// 只調整本人另行調閱及主動監督的精力。簽收、迴避、證據及法定程序三檔一致。
 export function deskAction(g:Game,a:DeskAction){
   const id=me(g).id,t=g.w.t
   if(g.ended||a.at!==t||!inspectionPost(g,id))throw denied()
   const q=prompt(g)
-  if(q&&q.c.id!==a.file||!q&&(g.w.offer||g.agenda.length))throw Error('請先處理本期的待辦。')
+  if(q&&docket(g,q.c)!==a.file||!q&&(g.w.offer||g.agenda.length))throw Error('請先處理本期的待辦。')
   const needs=a.mode!=='申請迴避'
-  const cost=(a.mode==='調閱'||a.mode==='提請監督')&&g.w.difficulty==='寫實'?3:2
+  const cost=a.mode==='調閱'||a.mode==='提請監督'?reviewCost(g.w.difficulty):2
   if(needs&&(g.visits.length>=3||g.energy<cost))throw Error('本期時段或精力不足。')
-  if(a.mode==='交辦'){
+  if(a.mode!=='併案'&&(a.related!==undefined||a.relatedVersion!==undefined))throw denied()
+  if(a.mode==='併案'||a.mode==='分案'){
+    if(q||a.channel!==undefined||a.person!==undefined||a.place!==undefined)throw denied()
+    routeFiles(g,id,a)
+  }else if(a.mode==='交辦'){
     if(q)throw denied()
     allocate(g,a,id)
   }else if(a.mode==='提請監督'){
     if(a.file||a.version!==undefined||a.channel)throw denied()
     inspect(g,id,a)
   }else{
-    const c=a.file&&g.cases.files[a.file],role=c&&teamDuty(g,c,id)
-    if(!c||!role||a.version!==c.revision||a.place!==undefined||a.person!==undefined||
+    if(!a.file)throw denied()
+    const {c,role}=assignedFile(g,a.file)
+    if(a.version!==c.revision||a.place!==undefined||a.person!==undefined||
       !options(g,c,role).some(r=>r.action.mode===a.mode&&r.action.channel===a.channel))throw denied()
     const ch=a.mode==='調閱'?a.channel:a.mode==='調取'?'查帳':a.mode==='談話'?'談話':a.mode==='會商'?'反證':undefined
     if(ch){
@@ -364,11 +501,11 @@ export function deskView(g:Game){
         [recommendation(g,c,h)]:[])
     const history=(c.handling?.actions??[]).filter(a=>a.person===id||['送覆核','整理報告','退補','退回重審'].includes(a.mode))
       .map(a=>({date:date(a.at),kind:a.mode,text:a.text}))
-    return {id:c.id,title:title(g,c),role,stage:c.stage,until:date(personal.until),
+    return {id:docket(g,c),title:title(g,c),role,stage:c.stage,until:date(personal.until),
       agency:agency(c).name,route:c.routes.map(r=>date(r.at)+' · '+r.agency.name+' · '+r.reason),
       members:members.map(m=>g.w.people[m.person].name+' · '+m.role+(m.project?'（專案）':'')),lines,replies,disposition,history,
       approval:agency(c).approval.slice(),mandatory:urgent(g,c,role),options:options(g,c,role),
       materials:pieces.map(p=>({date:date(p.at),kind:p.kind,text:p.text}))}
   })
-  return {career,files,dispatch:dispatch(g,id),visits:visitView(g,id),places:post?directory(g,post):[],cost:g.w.difficulty==='寫實'?3:2}
+  return {career,files,dispatch:dispatch(g,id),visits:visitView(g,id),places:post?directory(g,post):[],cost:reviewCost(g.w.difficulty)}
 }

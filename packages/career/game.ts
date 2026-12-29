@@ -7,8 +7,9 @@ import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {planMeetings} from './council.ts'
 import {inspectionCareerSchema,inspectionCareerAction,initInspectionCareer,inspectionPost} from './inspectionCareer.ts'
-import {visitSchema,visitAction} from './visit.ts'
-import {deskSchema,deskAction,deskDecision,answerDesk} from './oversight.ts'
+import {visitSchema,visitAction,patrolReminders} from './visit.ts'
+import {deskSchema,deskAction,deskDecision,answerDesk,preserveDesk} from './oversight.ts'
+import {orderText,delegated} from './orders.ts'
 import {takeMirror,mirrorWorld,introduce} from './mirror.ts'
 import {beginTrial} from './trial.ts'
 import {newVitality,initVitality,vitalitySchema,vitalityTick,vitalityDecision,answerVitality,vitalityAction} from './vitality.ts'
@@ -31,7 +32,7 @@ import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
 import {regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
-import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents} from './life.ts'
+import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,fileRoutine} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,syncHousehold} from './household.ts'
@@ -178,7 +179,8 @@ function settleFamily(g:Game){
 }
 function changeOrder(g:Game,area:Domain,mode:Orders[Domain]){
   if(g.orders[area]===mode)return
-  const owner=officer(me(g).id),text=area+'改為「'+mode+'」。保留個人必決事項和已收到的通知。'
+  if(area==='辦案')preserveDesk(g)
+  const owner=officer(me(g).id),text=orderText(area,mode)
   record(g,{id:'order-'+g.orderId,at:g.w.t,kind:'委託範圍',actors:[owner],text},[owner])
   g.orders[area]=mode
   g.orderId++
@@ -186,6 +188,11 @@ function changeOrder(g:Game,area:Domain,mode:Orders[Domain]){
 }
 function notify(g:Game,last=town(g)):Hooks['event']{
   return e=>{
+    if(e.kind==='人事委託'&&e.seat!==undefined&&e.people.includes(me(g).id)){
+      const seat=g.w.seats[e.seat]
+      delegated(g,'人事',g.w.t+'-'+(seat.key??seat.id)+'-'+(seat.opening?.contest?.since??g.w.t),unit('組織部門會務組'),e.text)
+      return
+    }
     if(e.kind==='退休'||e.kind==='辭職')rememberDeparture(g,e.people[0])
     const player=me(g)
     const mine=e.people.includes(player.id)
@@ -239,8 +246,13 @@ export function pending(g:Game):Decision|null{
       const entry=g.agenda[0]
       if(entry.kind==='中期查驗'||entry.kind==='重大卷宗')return workDecision(g,entry)
       if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
-      if(entry.kind==='舊案'||entry.kind==='組織')return {...entry,options:entry.options.map(o=>
-        o.id==='join'||o.id==='correct'?{...o,disabled:g.energy<8?'精力不足，需 8 點。':undefined}:o)}
+      if(entry.kind==='舊案'||entry.kind==='組織'){
+        const choices=entry.options.map(o=>o.id==='join'||o.id==='correct'?
+          {...o,disabled:g.energy<8?'精力不足，需 8 點。':undefined}:o)
+        if(entry.kind==='舊案'&&choices.every(o=>o.disabled))
+          choices.push({id:'file-receipt',title:'簽收來函，依原卷核對',detail:'本次無法補件或聯繫原單位，照實登記。原考核結果及責任保留。'})
+        return {...entry,options:choices}
+      }
       return familyDecision(g,entry)
     }
     return hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null
@@ -267,6 +279,14 @@ export function pending(g:Game):Decision|null{
   }
 }
 
+// 宴請另受每月額外收支限制。離職者只能邀請原有工作圈中仍在任的同事。
+export function gathering(g:Game){
+  const w=g.w
+  const guests=g.contacts.filter(id=>id!==w.player&&id!==w.spouse&&w.people[id].seat!==null)
+  const disabled=g.visits.length>=3?'本半月時段已滿。':
+    !guests.length?'工作圈內暫無可邀請的在任同事。':undefined
+  return {guests,disabled}
+}
 export function visiting(g:Game,id:number){
   const p=g.w.people[id],t=g.w.t
   if(!p||id===g.w.player||g.ended||me(g).seat===null||!mayServe(me(g),t)||p.death||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
@@ -417,6 +437,7 @@ function tick(g:Game){
     g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
       !a.options[0]?.id.startsWith('mandate-'))
     g.briefing=personPost(w,p)+'。家庭、健康及案件仍逐期結算。'
+    if(t%6===0||prev!==p.seat)updateCircle(g)
     w.offer=null
     delete g.course
     reviewProjects(g)
@@ -488,6 +509,7 @@ export function step(g:Game,a:Action){
   if(a.type!=='advance'){
     receipts(g,n)
     syncFamily(g)
+    if(a.type==='patrol')patrolReminders(g)
   }
 }
 function execute(g:Game,a:Exclude<Action,{type:'after'}>){
@@ -495,7 +517,8 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
   if(detained(p,t)&&!['advance','choose','right','case','estate','vitality'].includes(a.type))throw Error('人身受限期間只能處理准許的家事、醫療與案件。')
-  if((p.seat===null||!mayServe(p,t))&&['meeting','works','policy','deal','bloc','preference','visit','plan'].includes(a.type))
+  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','bloc','preference','visit','plan'].includes(a.type)||
+    a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
   if((a.type==='works'||a.type==='policy')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
   switch(a.type){
@@ -511,6 +534,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       return
     }
     case 'order':
+      if(['人事','施政','辦案'].includes(a.area)&&(p.seat===null||!mayServe(p,t)))throw Error('離任或停職期間不能改動公務委託。')
       if(a.area==='人事')planMeetings(w,a.mode,hooks(g,notify(g)))
       changeOrder(g,a.area,a.mode)
       return
@@ -558,9 +582,14 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
         if(!g.ended){
           legacyTick(g)
           vitalityTick(g)
+          if(!g.ended&&g.orders.施政==='委託日常'&&g.agenda[0]?.kind==='施政'&&
+            !w.offer&&!rightsDecision(g)&&!personalDecision(g)&&!deskDecision(g)&&!hasMeeting(w)&&!reviewOptions(w).length)
+            fileRoutine(g)
         }
-        if(g.ended||active!==(p.seat!==null)||confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
-          w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||beforeAdvance(g,p.id))break
+        const duty=patrolReminders(g)
+        if(g.ended||duty||active!==(p.seat!==null)||confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
+          w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
+          reviewOptions(w).length||beforeAdvance(g,p.id))break
       }
       return
     }
@@ -610,7 +639,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       return
     case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));changeOrder(g,'人事',a.mode);return
     case 'works':workAction(g,a,!!pending(g));return
-    case 'policy':proposePolicy(g,a);return
+    case 'policy':proposePolicy(g,a,!!pending(g));return
     case 'budget':
       home(g).budget=a.budget;g.briefing='日常開銷改為'+a.budget+'，下次月結生效。';return
     case 'visit':visit(g,a);return
@@ -618,8 +647,10 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       if(reviewOptions(w).length&&['separate','match','together','arrange','split'].includes(a.id))throw Error('請先完成考察補件。')
       if(a.id==='parents'&&!livingParent(g))throw Error('父母已故，不能再匯家用。')
       if(familySpend(g,a.id))return
-      const guest=a.id==='gather'?w.people[a.guest??g.contacts.find(i=>i!==w.spouse&&w.people[i].seat!==null)??-1]:undefined
-      if(a.id==='gather'&&(!guest||guest.seat===null||guest.id===w.spouse||!g.contacts.includes(guest.id)))throw Error('請從工作圈選一名在任的同事。')
+      const dinner=a.id==='gather'?gathering(g):undefined
+      if(dinner?.disabled)throw Error(dinner.disabled)
+      const guest=dinner?w.people[a.guest??dinner.guests[0]]:undefined
+      if(dinner&&(!guest||!dinner.guests.includes(guest.id)))throw Error('請從工作圈選一名在任的同事。')
       const f=home(g),prior=f.cash,text=spend(f,t,a.id,town(g),guest?.name)
       if(a.id==='bridge'||a.id==='own'){
         const person=officer(me(g).id),from=a.id==='bridge'?unit('信用社'):person,to=family(me(g).id)
@@ -627,6 +658,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
           text:text+' '+money(f.cash-prior),payment:{from,to,cents:f.cash-prior}},[person])
       }
       if(a.id==='gather'){
+        g.visits.push(guest!.id)
         g.reputation++
         const reply=guest!.goal==='專業深耕'?'席間談及業務分工。':'席間交換了近況。'
         recordTie(g,guest!.id,'宴請','自費聚餐 · '+reply)

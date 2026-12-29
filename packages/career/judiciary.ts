@@ -4,18 +4,26 @@ import {officer,record,schedule,unschedule,unit} from './events.ts'
 import {appealReport} from './trial.ts'
 import {findings} from './evidence.ts'
 import {cashOf} from './finance.ts'
+import {identified,registerReferral,separateJudged,type Matter} from './finality.ts'
 import {money,rates} from './family.ts'
 import {death} from './mortality.ts'
+import {regime} from './regimes.ts'
+import {detained,type Custody,type Person,type Probation} from './officials/model.ts'
 import {criminalProcedure,deathReview,recommendSentence,type Recommendation,type VerdictKind} from './sentencing.ts'
 import type {Society} from './society.ts'
 import type {Hearing} from './justice.ts'
 import {dayLabel,dueDay,firstDay,periodOf,span} from './time.ts'
 
-export type Stage='移送'|'補充偵查'|'審查起訴'|'一審'|'上訴期'|'二審'|'核准審查'|'發回'|'死緩考驗'|'簽令'|'停止執行'|'執行'|'終結'|'待核'
-export type Judgment={kind:VerdictKind| '不起訴'|'終身監禁'|'停止追訴';day:number;months:number;reason:string;basis:string[]
+export type Stage='移送'|'補充偵查'|'審查起訴'|'不起訴申訴期'|'不起訴復查'|'一審'|'上訴期'|'二審'|'核准審查'|'發回'|'死緩考驗'|'簽令'|'停止執行'|'執行'|'終結'|'待核'
+type Lenient='免予起訴'|'酌定不起訴'
+type Complaint={kind:Lenient;source:string;served:number;deadline:number;answer?:'提出申訴'|'不提出申訴'
+  answered?:number;result?:'維持'|'更正'|'待核';resolved?:number}
+export type Judgment={kind:VerdictKind|Lenient|'不起訴'|'終身監禁'|'停止追訴';day:number;months:number;reason:string;basis:string[]
   fine:number;confiscate:boolean;lifelong:boolean;source:string;probationMonths?:number}
 export type Court={
   stage:Stage;next:number;transfer:number;judgments:Judgment[];supplements:number
+  matters?:Matter[];referralSource?:string
+  complaint?:Complaint;approval?:string;referral?:'監委移送'|'檢察偵辦'|'待核'
   charged?:number;trial?:number;investigation?:number;custody?:number;defense?:'自行辯護'|'委託辯護人'|'如實供述'
   deadline?:number;appeal?:'自行上訴'|'委託上訴'|'服判';appealedAt?:number;finalDay?:number
   approvedBy?:'高級人民法院'|'最高人民法院';pronounced?:number;order?:number;stopped?:number;executed?:number
@@ -32,22 +40,34 @@ export function describeJudgment(r:Judgment){
     (r.probationMonths?'，緩刑 '+span(r.probationMonths*2):'')+
     (r.fine?'，罰金 '+money(r.fine):'')+(r.confiscate?'，併處沒收個人財產':'')
 }
-function event(s:Society,c:FileCase,h:Hearing,kind:string,text:string,day=now(s),tell=true){
+function event(s:Society,c:FileCase,h:Hearing,kind:string,text:string,day=now(s),tell=true,by?:string,authorization?:string){
   const id=h.id+'/judicial/'+c.entries.length,party=officer(h.person)
-  const who=unit(['移送','起訴','不起訴','補充偵查'].includes(kind)?'人民檢察院':courtName)
+  const prosecution=['移送','起訴','補充偵查','不起訴','免予起訴','酌定不起訴','受案','補充移送',
+    '申訴權告知','提出申訴','不提出申訴','申訴復查','檢察審查'].includes(kind)
+  const who=unit(by??(prosecution?'人民檢察院':courtName))
   const links=[c.origins.find(o=>o.subject===h.person)!.fact]
   const latest=h.court?.judgments.at(-1)
   if(latest)links.push(latest.source)
+  if(authorization)links.push(authorization)
   record(s,{id,at:s.w.t,day,kind,text,actors:[who,party],subject:h.person,links},[who])
   journal(s,c,kind,text,undefined,id,day)
   if(tell)notice(s,c,h.person,kind,text,day)
   return id
 }
+function referral(c:FileCase,h:Hearing,day:number):Court['referral']{
+  const era=regime(periodOf(day),day)
+  if(era.transition==='交接待核'||era.criminal==='司法機關待核')return '待核'
+  if(c.routes.at(-1)?.agency.kind==='國家監察'||h.effect?.decision.issuer==='國家監察')
+    return era.criminal==='監察委員會'?'監委移送':'待核'
+  return era.criminal==='檢察院'?'檢察偵辦':'待核'
+}
 export function transferCourt(s:Society,c:FileCase,h:Hearing){
   if(h.court||!h.effect)throw Error('尚未核准移送或本案已移送。')
   const day=now(s)
-  h.court={stage:'移送',next:s.w.t+1,transfer:day,judgments:[],supplements:0}
-  event(s,c,h,'移送','案件及相關原件已移請司法機關另行查核。尚未起訴。')
+  h.court={stage:'移送',next:s.w.t+1,transfer:day,referral:referral(c,h,day),judgments:[],supplements:0}
+  h.court.matters=identified(s,h.rows)
+  registerReferral(s,h)
+  h.court.referralSource=event(s,c,h,'移送','案件及相關原件已移請司法機關另行查核。尚未起訴。')
 }
 function context(s:Society,c:FileCase,h:Hearing){
   const q=h.court!,taken=h.keys.reduce((n,id)=>n+s.cases.treasury.charges[id].taken,0)
@@ -55,30 +75,69 @@ function context(s:Society,c:FileCase,h:Hearing){
   const returned=h.rows.reduce((n,r)=>n+r.returned,0)
   const ctx:CriminalContext={trial:q.trial,investigation:q.investigation,charged:q.charged,confession:h.confession,
     restitution:h.restitution,repaid:gross>0&&taken+returned>=gross&&(h.restitution!==undefined||returned>=gross)}
-  const rows=findings(s,c).filter(r=>r.subject===h.person)
-  return criminalInput(s,c,h.person,rows,now(s),ctx)
+  const rows=separateJudged(s,h,findings(s,c))
+  return {rows,...criminalInput(s,c,h.person,rows,now(s),ctx)}
+}
+// 二審核對全部刑罰主文。裁判日期、原件編號或理由更新不改變主文。
+export function appealOutcome(first:Judgment,next:Judgment){
+  return first.kind===next.kind&&first.months===next.months&&first.fine===next.fine&&
+    first.confiscate===next.confiscate&&first.lifelong===next.lifelong&&
+    (first.probationMonths??0)===(next.probationMonths??0)?'二審維持':'二審改判'
 }
 function announce(s:Society,c:FileCase,h:Hearing,kind:Judgment['kind'],reason:string,basis:string[]=[],rec?:Pick<Recommendation,'months'|'fineCents'|'confiscate'|'lifeWithoutParole'|'probationMonths'>){
   const q=h.court!,day=now(s)
   const row:Judgment={day,kind,probationMonths:rec?.probationMonths,months:rec?.months??0,fine:rec?.fineCents??0,confiscate:!!rec?.confiscate,
     lifelong:!!rec?.lifeWithoutParole,basis,reason,source:''}
-  const label=kind==='不起訴'?'不起訴':kind==='停止追訴'?'停止追訴':q.stage==='死緩考驗'?'減刑裁定':
-    q.stage==='二審'?(verdict(q).kind===kind&&verdict(q).months===row.months?'二審維持':'二審改判'):
+  const prosecutor=kind==='不起訴'||kind==='免予起訴'||kind==='酌定不起訴'
+  const label=prosecutor?kind:kind==='停止追訴'?'停止追訴':q.stage==='死緩考驗'?'減刑裁定':
+    q.stage==='二審'?appealOutcome(verdict(q),row):
     q.stage==='發回'||q.stage==='停止執行'?'重新裁判':'一審判決'
-  row.source=event(s,c,h,label,describeJudgment(row)+'。'+reason)
+  row.source=event(s,c,h,label,describeJudgment(row)+'。'+reason,day,true,undefined,prosecutor?q.approval:undefined)
   q.judgments.push(row)
   return row
 }
 function stay(s:Society,c:FileCase,h:Hearing,text:string){
   const q=h.court!
+  const by=q.stage==='審查起訴'||q.stage==='不起訴復查'?'人民檢察院':courtName
   q.stage='待核'
   q.progress=text
-  event(s,c,h,'程序待核',text+' 未依此作有罪認定或執行。')
+  event(s,c,h,'程序待核',text+' 未依此作有罪認定或執行。',now(s),true,by)
   endDetention(s,h)
 }
+// 同案由羈押改為服刑時只替換該案。最晚到期者供本期身分顯示，其他裁判仍按各自來源留存。
+// 完整數罪併罰裁量需另有合併執行決定，不把刑期自行相加，也不能以短刑沖銷長刑。
+function holds(p:Person){
+  return p.custody?[p.custody,...(p.additionalCustody??[])]:[]
+}
+function longest(a:Custody|Probation,b:Custody|Probation){
+  return (b.until??Infinity)-(a.until??Infinity)||Number('kind' in b&&b.kind==='死緩')-Number('kind' in a&&a.kind==='死緩')
+}
+function restrict(p:Person,items:Custody[]){
+  const [primary,...others]=items.sort(longest)
+  p.custody=primary
+  if(others.length)p.additionalCustody=others
+  else delete p.additionalCustody
+}
+function commitCustody(s:Society,c:FileCase,h:Hearing,next:Custody){
+  const p=s.w.people[h.person],t=s.w.t
+  const others=holds(p).filter(v=>v.source!==h.id&&(v.until??Infinity)>t)
+  if(others.length)event(s,c,h,'併執行待核','本人另有尚未解除的拘束。各案單列，合併執行及折抵另核。')
+  restrict(p,[next,...others])
+}
 function endDetention(s:Society,h:Hearing){
-  const p=s.w.people[h.person]
-  if(p.custody?.source===h.id&&(p.custody.until??Infinity)>s.w.t)p.custody.until=s.w.t
+  const p=s.w.people[h.person],items=holds(p)
+  const own=items.find(v=>v.source===h.id)
+  if(!own||(own.until??Infinity)<=s.w.t)return
+  own.until=s.w.t
+  restrict(p,items)
+}
+function probation(p:Person,next:Probation){
+  const others=[...(p.additionalProbation??[]),...(p.probation?[p.probation]:[])]
+    .filter(v=>v.source!==next.source&&v.until>next.from)
+  const [primary,...rest]=[next,...others].sort(longest)
+  p.probation=primary
+  if(rest.length)p.additionalProbation=rest
+  else delete p.additionalProbation
 }
 function collectSentence(s:Society,c:FileCase,h:Hearing,r:Judgment){
   const q=h.court!,p=s.w.people[h.person]
@@ -108,15 +167,18 @@ function finish(s:Society,c:FileCase,h:Hearing){
   if(r.probationMonths){
     endDetention(s,h)
     const until=s.w.t+2*r.probationMonths
-    p.probation={source:h.id,from:s.w.t,until,months:r.months}
+    probation(p,{source:h.id,from:s.w.t,until,months:r.months})
     ;(s.cases.releases[until]??=[]).push({person:p.id,source:h.id})
-    event(s,c,h,'緩刑考驗','不收監執行原刑。考驗期至 '+dayLabel(firstDay(until))+'。')
+    event(s,c,h,'緩刑考驗','本案不收監執行原刑，其他案件分別核對。考驗期至 '+dayLabel(firstDay(until))+'。')
   }else if(r.kind==='拘役'||r.kind==='有期徒刑'||r.kind==='無期徒刑'||r.kind==='終身監禁'){
     const length=r.months*2,credit=q.probationEnd!==undefined?0:s.w.t-(q.custody??s.w.t)
     const until=length?s.w.t+Math.max(0,length-credit):undefined
-    p.custody={source:h.id,from:s.w.t,kind:'服刑',until}
-    if(until!==undefined)(s.cases.releases[until]??=[]).push({person:p.id,source:h.id})
-    event(s,c,h,'交付執行',describeJudgment(r)+'。'+(until!==undefined?'羈押折抵後預計於 '+dayLabel(firstDay(until))+' 刑滿。':'持續服刑。'))
+    commitCustody(s,c,h,{source:h.id,from:s.w.t,kind:'服刑',until})
+    if(until!==undefined&&until>s.w.t)(s.cases.releases[until]??=[]).push({person:p.id,source:h.id})
+    event(s,c,h,'交付執行',describeJudgment(r)+'。'+(until===s.w.t?'本案經折抵羈押已無餘刑。':
+      until!==undefined?'本案扣除已核羈押後，預計於 '+dayLabel(firstDay(until))+' 期滿。':'持續服刑。'))
+    // 本期釋放清單在審判前已清點完成。全數折抵的裁判當期辦理，不等下個回合。
+    if(until===s.w.t)expiry(s,c,h)
   }else endDetention(s,h)
   collectSentence(s,c,h,r)
 }
@@ -150,27 +212,37 @@ function finalDecision(s:Society,c:FileCase,h:Hearing){
   }
   const acquit=!r||r.kind==='無罪'
   const reason=acquit?'現有材料不足以證實指控或欠缺法定要件。':r!.reasons.join(' ')
-  const actual=announce(s,c,h,acquit?'無罪':r!.kind,reason,r?.basis,acquit?undefined:r)
+  announce(s,c,h,acquit?'無罪':r!.kind,reason,r?.basis,acquit?undefined:r)
   if(q.stage==='二審'||change)return finish(s,c,h)
-  const days=criminalProcedure(now(s)).judgmentDays
+  serveJudgment(s,c,h,set.remorse)
+}
+
+// 本局判決與送達同日。按原判記載日期起算，不把下半月末的送達提前到十六日。
+export function serveJudgment(s:Society,c:FileCase,h:Hearing,remorse=false){
+  const q=h.court,actual=q?.judgments.at(-1),origin=actual&&s.book.facts[actual.source]
+  if(!q||q.stage!=='一審'||!actual||!origin||origin.subject!==h.person||origin.kind!=='一審判決'||
+    s.cases.files[c.id]!==c||s.cases.hearings[h.id]!==h||
+    periodOf(actual.day)!==s.w.t||origin.day!==actual.day||h.file!==c.id||!c.current?.includes(h.id))
+    throw Error('未找到本期應送達的一審判決。')
+  const days=criminalProcedure(actual.day).judgmentDays
   if(!days)return stay(s,c,h,'當期上訴期限尚待查明。')
   q.stage='上訴期'
-  q.deadline=dueDay(now(s),days)
+  q.deadline=dueDay(actual.day,days)
   if(playing(s,h))schedule(s,{id:h.id+'/appeal',subject:h.id,day:q.deadline,kind:'上訴',personal:officer(h.person)})
-  event(s,c,h,'送達判決','上訴期自送達次日起算 '+days+' 日，至 '+dayLabel(q.deadline)+' 止。')
-  if(!playing(s,h))answerAppeal(s,c,h,actual.kind==='無罪'||set.remorse&&actual.kind!=='死刑'?'服判':'自行上訴')
+  event(s,c,h,'送達判決','上訴期自送達次日起算 '+days+' 日，至 '+dayLabel(q.deadline)+' 止。',actual.day)
+  if(!playing(s,h))answerAppeal(s,c,h,actual.kind==='無罪'||remorse&&actual.kind!=='死刑'?'服判':'自行上訴')
 }
 export function answerAppeal(s:Society,c:FileCase,h:Hearing,option:NonNullable<Court['appeal']>){
-  const q=h.court!,day=now(s)
-  if(q.stage!=='上訴期'||q.appeal||q.deadline===undefined||day>q.deadline)throw Error('本案不在可上訴期間。')
+  const q=h.court!,day=Math.max(now(s),verdict(q)?.day??now(s))
+  if(q.stage!=='上訴期'||q.appeal||q.deadline===undefined||day>q.deadline||periodOf(day)!==s.w.t)throw Error('本案不在可上訴期間。')
+  event(s,c,h,option,option==='服判'?'表示服判。期滿前仍依司法程序處理。':
+    option==='委託上訴'?'委託辯護人依法提出上訴，核對證據、程序及量刑。':'已遞交上訴狀，請求覆查原判及證據。',day)
   q.appeal=option
   unschedule(s,h.id+'/appeal')
   if(option!=='服判'){
     q.appealedAt=day
     q.stage='二審'
   }
-  event(s,c,h,option,option==='服判'?'表示服判。期滿前仍依司法程序處理。':
-    option==='委託上訴'?'委託辯護人依法提出上訴，核對證據、程序及量刑。':'已遞交上訴狀，請求覆查原判及證據。')
 }
 export function courtDefense(s:Society,c:FileCase,h:Hearing,method:NonNullable<Court['defense']>){
   const q=h.court!
@@ -200,7 +272,7 @@ function checkCapital(s:Society,c:FileCase,h:Hearing){
     q.finalDay=day
     q.pronounced=day
     event(s,c,h,'核准裁判',q.approvedBy+'核准'+r.kind+'裁判，今日送達。')
-    s.w.people[h.person].custody={source:h.id,kind:r.kind==='死緩'?'死緩':'在押',from:s.w.t}
+    commitCustody(s,c,h,{source:h.id,kind:r.kind==='死緩'?'死緩':'在押',from:s.w.t})
     if(r.kind==='死緩'){
       q.stage='死緩考驗'
     }else{
@@ -266,14 +338,108 @@ function checkCapital(s:Society,c:FileCase,h:Hearing){
   }
   stay(s,c,h,v.reasons.join(' '))
 }
+// 檢察機關另作裁量。免刑建議只供核對法定空間，不會自行成為不起訴決定。
+// 普通生涯採窄例。僅限單筆、未索求、未辦成、無已知損失，且在申辯時如實供述並主動足額繳回。
+function discretion(s:Society,h:Hearing,ctx:ReturnType<typeof context>,rec:Recommendation){
+  const {input,set,rows}=ctx
+  if(!rec.band.exempt||rec.kind!=='免予刑事處罰'||set.noProsecution===false||set.minor===false)return
+  if(set.noProsecution&&set.minor)return '檢察機關審查專項核實材料，認定情節輕微且依法可以免刑。'
+  const [a]=input.acts,[r]=rows
+  if(input.acts.length!==1||rows.length!==1||a.offense!=='受賄'||a.solicited||a.aggravations?.length||
+    a.serious||a.majorLoss||a.extraordinaryLoss||a.particularlyBadImpact||a.exceptional||
+    r.liability!=='利益交換'||r.outcome!==false||r.loss||r.grave||r.returned||
+    h.answered===undefined||h.confession===undefined||h.restitution===undefined||
+    h.confession>h.answered||h.restitution>h.answered)return
+  if(!h.submissions.some(v=>v.accepted&&v.ground==='承認'&&v.source&&s.book.files[h.file].pieces[v.source]?.fact===a.id))return
+  const order=h.keys.map(k=>s.cases.treasury.charges[k]).find(v=>v.active&&v.person===h.person&&
+    v.kind==='追繳'&&v.original===a.id&&v.taken===r.proceeds)
+  if(!order)return
+  const answered=h.answered
+  const sum=order.items.reduce((n,key)=>{
+    const f=s.book.facts[key],p=f?.payment
+    if(!p)return n
+    if(f.kind==='退還追繳')return n-p.cents
+    return f.kind==='主動繳回'&&p.from===officer(h.person)&&f.links?.includes(a.id)&&
+      (f.day??firstDay(f.at))<=answered?n+p.cents:n
+  },0)
+  if(sum===r.proceeds)return '檢察機關核實單筆收受、請託未成、本人如實供述及主動繳回全額，酌認情節輕微且依法可以免刑。'
+}
+// 移送時鎖定實際條線。監委移送後擬作不起訴，先報上一級人民檢察院批准，再按適用程序送達本人。
+function approved(s:Society,c:FileCase,h:Hearing){
+  const q=h.court!,day=now(s),line=q.referral??referral(c,h,q.transfer)
+  if(!criminalProcedure(day).complaintDays||line==='待核'){
+    stay(s,c,h,'移送時的司法管轄或當期不起訴程序待核。')
+    return false
+  }
+  if(line==='監委移送'){
+    const article=dayLabel(day)>='2025-06-01'?'第五十四條':'第四十七條'
+    q.approval=event(s,c,h,'不起訴批准','依監察法'+article+'核對移送及不起訴事由，批准本次不起訴。',day,false,'上一級人民檢察院')
+  }
+  return true
+}
+function nonprosecution(s:Society,c:FileCase,h:Hearing,reason:string,basis:string[],minor:boolean){
+  const q=h.court!,day=now(s),proc=criminalProcedure(day)
+  event(s,c,h,'檢察審查',reason,day,false)
+  if(!approved(s,c,h))return
+  const kind=minor?(dayLabel(day)<'1997-01-01'?'免予起訴':'酌定不起訴'):'不起訴'
+  const rules=q.approval?proc.basis:proc.basis.slice(0,1)
+  const doc=announce(s,c,h,kind,reason,[...new Set([...basis,...rules])])
+  endDetention(s,h)
+  if(kind==='不起訴')return finish(s,c,h)
+  const deadline=dueDay(doc.day,proc.complaintDays)
+  q.complaint={kind,source:doc.source,served:doc.day,deadline}
+  q.stage='不起訴申訴期'
+  if(playing(s,h))schedule(s,{id:h.id+'/complaint',subject:h.id,day:deadline,kind:'不起訴申訴',personal:officer(h.person)})
+  event(s,c,h,'申訴權告知','如不服'+kind+'決定，得自收件次日起 '+proc.complaintDays+' 日內向人民檢察院申訴，至 '+dayLabel(deadline)+' 止。')
+  if(!playing(s,h))answerComplaint(s,c,h,h.confession===undefined||h.rows.some(r=>r.disputed.length)?'提出申訴':'不提出申訴')
+}
+export function answerComplaint(s:Society,c:FileCase,h:Hearing,answer:NonNullable<Complaint['answer']>){
+  const q=h.court,v=q?.complaint,doc=v&&s.book.facts[v.source]
+  const day=Math.max(now(s),v?.served??now(s))
+  if(!q||q.stage!=='不起訴申訴期'||!v||v.answer||!doc||doc.kind!==v.kind||doc.subject!==h.person||
+    doc.day!==v.served||verdict(q)?.source!==v.source||!doc.actors.includes(unit('人民檢察院'))||
+    s.cases.files[c.id]!==c||s.cases.hearings[h.id]!==h||h.file!==c.id||!c.current?.includes(h.id)||
+    s.w.people[h.person].death||day>v.deadline||periodOf(day)!==s.w.t||
+    v.deadline!==dueDay(v.served,criminalProcedure(v.served).complaintDays))throw Error('本案不在可申訴期間。')
+  v.answered=day
+  v.answer=answer
+  unschedule(s,h.id+'/complaint')
+  if(answer==='提出申訴')q.stage='不起訴復查'
+  event(s,c,h,answer,answer==='提出申訴'?'已向人民檢察院提出申訴，請求復查原決定。':'本人決定不就本次檢察決定提出申訴。',day)
+}
+function recheck(s:Society,c:FileCase,h:Hearing){
+  const q=h.court!,v=q.complaint!,ctx=context(s,c,h)
+  const rec=ctx.input.acts.length?recommendSentence(ctx.input):null
+  v.resolved=now(s)
+  if(!rec||rec.band.status==='不構成'){
+    v.result='更正'
+    const text='人民檢察院復查後，原輕罪認定缺乏足夠依據，改作不起訴。'
+    nonprosecution(s,c,h,text,rec?.basis??[],false)
+    if(q.progress)v.result='待核'
+    else event(s,c,h,'申訴復查',text)
+  }else if(discretion(s,h,ctx,rec)){
+    v.result='維持'
+    event(s,c,h,'申訴復查','人民檢察院復查決定維持原'+v.kind+'決定。')
+    finish(s,c,h)
+  }else{
+    v.result='待核'
+    stay(s,c,h,'檢察復查發現事證或適用法規有變，交有權機關另核。')
+  }
+}
 export function advanceCourt(s:Society,c:FileCase,h:Hearing){
   const q=h.court
   if(!q||terminal(q)||s.w.t<q.next)return
   const p=s.w.people[h.person],day=now(s)
   q.next=s.w.t+1
   if(p.death){
+    unschedule(s,h.id+'/complaint')
     q.stage='終結'
     event(s,c,h,'終止審理','被告死亡，保留既有裁判與死亡原因，涉案財物另按適用程序處理。',day,false)
+    return
+  }
+  if(q.stage==='不起訴復查')return recheck(s,c,h)
+  if(q.stage==='不起訴申訴期'){
+    if(q.complaint?.answer==='不提出申訴'&&day>q.complaint.deadline)return finish(s,c,h)
     return
   }
   if(q.stage==='移送'){
@@ -288,7 +454,7 @@ export function advanceCourt(s:Society,c:FileCase,h:Hearing){
     return
   }
   if(q.stage==='審查起訴'){
-    const {input,set}=context(s,c,h)
+    const ctx=context(s,c,h),{input,set}=ctx
     const rec=input.acts.length?recommendSentence(input):null
     if(rec?.kind==='待核')return stay(s,c,h,rec.reasons.join(' '))
     const proc=criminalProcedure(day)
@@ -298,21 +464,19 @@ export function advanceCourt(s:Society,c:FileCase,h:Hearing){
       event(s,c,h,'補充偵查','材料尚有矛盾，退回查證。第 '+q.supplements+' 次。')
       return
     }
-    if(!rec||rec.band.status!=='可追訴'||set.noProsecution&&rec.band.exempt){
-      const reason=!rec?'移送的主要證據經查不實。':set.noProsecution&&rec.band.exempt?
-        '情節輕微，具備依法不起訴情形。':rec.reasons.join(' ')
-      announce(s,c,h,'不起訴',reason,rec?.basis)
-      return finish(s,c,h)
-    }
+    if(!rec||rec.band.status!=='可追訴')
+      return nonprosecution(s,c,h,rec?rec.reasons.join(' '):'移送的主要證據經查不實。',rec?.basis??[],false)
+    const reason=discretion(s,h,ctx,rec)
+    if(reason)return nonprosecution(s,c,h,reason,rec.basis,true)
     q.charged=day
     q.stage='一審'
     q.trial=day
     event(s,c,h,'起訴','檢察機關就'+rec.band.offense+'提起公訴，起訴指控金額 '+money(rec.band.cents)+'。')
     // 是否羈押另核重大且有實際危險的事由。不能從免職、立案或起訴直接推定。
-    if((set.detention||set.extreme&&set.particularlyBadImpact&&set.majorLoss&&c.pressure&&
-      s.book.facts[c.pressure]?.subject===p.id)&&(!p.custody||s.w.t>=(p.custody.until??Infinity))){
-      p.custody={kind:'在押',from:s.w.t,source:h.id}
-      q.custody=s.w.t
+    if(set.detention||set.extreme&&set.particularlyBadImpact&&set.majorLoss&&c.pressure&&
+      s.book.facts[c.pressure]?.subject===p.id){
+      if(!detained(p,s.w.t))q.custody=s.w.t
+      commitCustody(s,c,h,{kind:'在押',from:s.w.t,source:h.id})
       event(s,c,h,'羈押','另核妨害訴訟的具體行為及羈押必要性，依決定執行。')
     }
     if(!playing(s,h))courtDefense(s,c,h,h.confession!==undefined?'如實供述':'委託辯護人')
@@ -326,16 +490,22 @@ export function advanceCourt(s:Society,c:FileCase,h:Hearing){
   if(q.stage==='一審'||q.stage==='二審'||q.stage==='發回'||q.stage==='停止執行')return finalDecision(s,c,h)
   checkCapital(s,c,h)
 }
+function expiry(s:Society,c:FileCase,h:Hearing){
+  const p=s.w.people[h.person]
+  if(detained(p,s.w.t)||p.custody?.source!==h.id)
+    event(s,c,h,'本案刑期屆滿','本案執行期滿，其他案件分別核對。')
+  else event(s,c,h,'刑滿釋放','執行期滿，恢復人身自由。任用資格及其他案件分開審查。')
+}
 export function releaseDue(s:Society){
   for(const {person,source} of s.cases.releases[s.w.t]??[]){
     const p=s.w.people[person],h=s.cases.hearings[source]
     if(!p||p.death||!h)continue
-    if(p.probation?.source===source&&p.probation.until===s.w.t){
+    if([p.probation,...(p.additionalProbation??[])].some(v=>v?.source===source&&v.until===s.w.t)){
       event(s,s.cases.files[h.file],h,'緩刑期滿','考驗期滿，沒有撤銷裁定，原判刑罰不再執行。')
       continue
     }
-    if(p.custody?.source!==source||p.custody.until!==s.w.t)continue
-    event(s,s.cases.files[h.file],h,'刑滿釋放','執行期滿，恢復人身自由。任用資格及其他案件分開審查。')
+    if(!holds(p).some(v=>v.source===source&&v.until===s.w.t))continue
+    expiry(s,s.cases.files[h.file],h)
   }
   delete s.cases.releases[s.w.t]
 }

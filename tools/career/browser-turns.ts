@@ -1,42 +1,62 @@
 // 先 npm run build，再 node tools/career/browser-turns.ts。--limit=3 只量前三次推進。
-// 用獨立 Chromium 存檔，實際點擊已建置的頁面。量測不含建置、開局、載入或重播。
+// 用獨立 Chromium 存檔，實際點擊已建置的頁面。--year 1991 --width 320 --step annual --files --details
+// 建局、存讀及匯入各自計時。日期差採實際半月數，不能以按鈕上的預定推進期數分組。
+import assert from 'node:assert/strict'
+import {availableParallelism,cpus,totalmem} from 'node:os'
 import {existsSync} from 'node:fs'
+import {published} from './heavy-fixture.ts'
+import {checkFiles,timed,memory} from './browser-files.ts'
 import {parseArgs} from 'node:util'
 import {chromium,type Page} from '@playwright/test'
 import {preview} from 'vite'
 
-const {values}=parseArgs({options:{limit:{type:'string'},details:{type:'boolean'}}})
+const word={type:'string'} as const,flag={type:'boolean'} as const
+const {values}=parseArgs({options:{run:word,commit:word,limit:word,details:flag,year:word,seed:word,width:word,step:word,files:flag,progress:flag}})
+const year=Number(values.year??1979),seed=Number(values.seed??year),width=Number(values.width??1366)
+const step=values.step??'next',round=Number(values.run??1),height=width<600?720:890
+if(!Number.isSafeInteger(round)||round<1)throw Error('--run 應為正整數')
+if(![1979,1991].includes(year)||!Number.isSafeInteger(seed)||seed<1||seed>999999||
+  !Number.isInteger(width)||width<320||width>4096||!['annual','next','half'].includes(step))
+  throw Error('請核對起點、種子、寬度及步長。')
 const limit=values.limit===undefined?Infinity:Number(values.limit)
 if(values.limit!==undefined&&(!Number.isSafeInteger(limit)||limit<1))throw Error('--limit 應為正整數')
 if(!existsSync('dist/index.html'))throw Error('請先執行 npm run build')
 const host='127.0.0.1',port=5298
 const executablePath=process.env.CHROME_BIN||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)
 const advance='.st-memo .st-clock button.st-primary:enabled'
+const tickButton=step==='next'?advance:'.st-memo .st-clock button[aria-label="推進'+(step==='annual'?'一年':'半個月')+'"]:enabled'
 const choose='.st-memo .st-choices button:enabled'
-const retirement='.st-memo .st-actions a[href="#career/life"]'
-type Reading={action:'推進'|'決定';before:string;after:string;button:string;title:string;next:string;ms:number}
+const endedAt='.st-memo .st-actions a[href="#career/life"]'
+type Reading={action:'推進'|'決定';before:string;after:string;button:string;title:string;next:string;ms:number;nextInViewport:boolean;overflowPx:number}
+function tick(s:string){
+  const m=s.match(/^(\d{4}) 年 (\d+) 月(上|下)半月$/)
+  if(!m)throw Error('無法解析日期 '+s)
+  return (Number(m[1])-1979)*24+(Number(m[2])-1)*2+Number(m[3]==='下')
+}
 type Output={reading?:Reading;error?:string}
 type ObservedWindow=Window & {turnTiming?:Output}
 
 async function open(page:Page){
   await page.goto('http://'+host+':'+port+'/RedLadder/#career')
+  await page.locator('.st-eras button').filter({hasText:String(year)}).click()
   await page.getByRole('link',{name:'建立人物',exact:true}).click()
-  if(await page.locator('.st-crop b').innerText()!=='1979')throw Error('起始時間不符')
-  await page.getByLabel('世界種子').fill('1979')
+  if(await page.locator('.st-crop b').innerText()!==String(year))throw Error('起始時間不符')
+  await page.getByLabel('世界種子').fill(String(seed))
   await page.getByRole('button',{name:'標準',exact:true}).click()
-  await page.getByRole('button',{name:'確認報到',exact:true}).click()
+  const createMs=await timed(page,page.getByRole('button',{name:'確認報到',exact:true}),'.st-clockhead strong')
   await page.locator('.st-content[aria-busy="false"] '+advance).waitFor({timeout:120000})
-  if(!(await page.locator('.st-clockhead').innerText()).includes('1979 年 1 月上半月')||
+  if(tick(await page.locator('.st-clockhead strong').innerText())!==(year===1979?0:300)||
      !(await page.locator('.st-summary').innerText()).includes('標準'))throw Error('劇本或難度不符')
+  return createMs
 }
 
 async function run(page:Page){
-  await open(page)
+  const {ms:createMs,overflowPx:createOverflowPx}=await open(page)
   const rows:Reading[]=[]
   let turns=0
-  while(turns<limit&&!await page.locator(retirement).count()){
-    if(rows.length>=1500)throw Error('生涯尚未結束，請檢查是否有反覆觸發的待辦')
-    const button=page.locator(advance+','+choose).first()
+  while(turns<limit&&!await page.locator(endedAt).count()){
+    if(rows.length>=6000)throw Error('生涯尚未結束，請檢查是否有反覆觸發的待辦')
+    const button=page.locator(tickButton+','+choose).first()
     await button.evaluate((target,selectors)=>{
       const w=window as ObservedWindow
       delete w.turnTiming
@@ -50,26 +70,43 @@ async function run(page:Page){
       // 從點擊事件到新畫面第一個可操作幀。在瀏覽器內計時，不計 Playwright 的等待與往返。
       target.addEventListener('click',()=>{
         const start=performance.now()
-        let busy=false
+        let busy=false,idle:number|undefined
+        function inView(item:Element|null){
+          if(!item||!item.checkVisibility({visibilityProperty:true,opacityProperty:true}))return false
+          const r=item.getBoundingClientRect()
+          const x=(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2
+          const y=(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2
+          return item.contains(document.elementFromPoint(x,y))
+        }
         const observer=new MutationObserver(records=>{
           if(records.some(record=>record.oldValue==='true')||content.getAttribute('aria-busy')==='true')busy=true
         })
         observer.observe(content,{attributeFilter:['aria-busy'],attributeOldValue:true})
         function frame(){
           const alert=text('[role="alert"]')
-          const ready=document.querySelector(selectors.advance+','+selectors.choose+','+selectors.retirement)
-          if(alert){
+          const ready=document.querySelector(selectors.advance+','+selectors.choose+','+selectors.endedAt)
+          if(alert||document.visibilityState!=='visible'){
             observer.disconnect()
-            w.turnTiming={error:alert}
+            w.turnTiming={error:alert||'計時分頁不可見'}
           }else if(content.getAttribute('aria-busy')==='false'&&ready&&ready.getClientRects().length&&
                    (busy||!memo?.isConnected)&&(action==='決定'||before!==date())){
-            observer.disconnect()
-            w.turnTiming={reading:{action,before,after:date(),button,title:old,next:title(),ms:Math.round((performance.now()-start)*10)/10}}
+            idle??=performance.now()
+            const nextInViewport=inView(ready)
+            const usable=nextInViewport||inView(document.querySelector('.st-nav button[aria-label="手動存檔"]:enabled'))
+            const heading=inView(document.querySelector('.st-memo h1')),clock=inView(document.querySelector('.st-clockhead strong'))
+            if(usable&&heading&&clock&&ready.checkVisibility({visibilityProperty:true,opacityProperty:true})){
+              observer.disconnect()
+              const overflowPx=Math.max(0,document.documentElement.scrollWidth-innerWidth)
+              w.turnTiming={reading:{action,before,after:date(),button,title:old,next:title(),nextInViewport,overflowPx,ms:Math.round((performance.now()-start)*10)/10}}
+            }else if(performance.now()-idle>5000){
+              observer.disconnect()
+              w.turnTiming={error:'畫面已更新，但日期、結果或操作不可見 '+JSON.stringify({after:date(),button,usable,heading,clock})}
+            }else requestAnimationFrame(frame)
           }else requestAnimationFrame(frame)
         }
         requestAnimationFrame(frame)
       },{capture:true,once:true})
-    },{advance,choose,retirement})
+    },{advance:tickButton,choose,endedAt})
     await button.click()
     const result=await page.waitForFunction(()=>(window as ObservedWindow).turnTiming,undefined,{timeout:60000})
     const {reading,error}=await result.jsonValue()??{}
@@ -77,30 +114,45 @@ async function run(page:Page){
     if(!reading)throw Error(error??'未能讀取回合時間')
     if(reading.action==='推進')turns++
     rows.push(reading)
+    if(values.progress&&(rows.length%20===0||reading.ms>3000))console.error(rows.length,reading.after,reading.button,reading.ms)
   }
-  const ended=!!await page.locator(retirement).count()
+  const ended=!!await page.locator(endedAt).count()
   const advances=rows.filter(v=>v.action==='推進')
+  const duration=(r:Reading)=>tick(r.after)-tick(r.before)
+  if(advances.some(r=>duration(r)<1)||rows.some(r=>r.action==='決定'&&duration(r)!==0))throw Error('推進起訖有誤')
+  const long=advances.filter(r=>duration(r)>=24),ordinary=advances.filter(r=>duration(r)<24)
+  const late=ordinary.filter(r=>tick(r.before)-(year===1979?0:300)>=720)
   const crossings=advances.filter(v=>v.before.slice(0,4)!==v.after.slice(0,4))
   function summary(samples:Reading[]){
     const sorted=samples.toSorted((a,b)=>a.ms-b.ms)
     const percentile=(p:number)=>sorted[Math.ceil(p*sorted.length)-1]?.ms??null
-    return {count:samples.length,medianMs:percentile(.5),p95Ms:percentile(.95),slowest:sorted.at(-1)??null,
+    return {count:samples.length,belowFold:samples.filter(v=>!v.nextInViewport).length,maxOverflow:Math.max(0,...samples.map(v=>v.overflowPx)),medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),slowest:sorted.at(-1)??null,
       atLeastThreeSeconds:samples.filter(v=>v.ms>=3000).length}
   }
-  return {start:1979,seed:1979,difficulty:'標準',ended,date:await page.locator('.st-clockhead strong').innerText(),
-    grade:await page.locator('.st-clockhead em').innerText(),
+  const date=await page.locator('.st-clockhead strong').innerText(),grade=await page.locator('.st-clockhead em').innerText()
+  const files=values.files?await checkFiles(page,createOverflowPx):undefined
+  return {start:year,seed,difficulty:'標準',step,width,height,run:round,limit:values.limit?limit:null,ended,date,grade,createMs,createOverflowPx,files,heap:files?.heap??await memory(page),
+    ordinary:summary(ordinary),early:summary(ordinary.filter(r=>!late.includes(r))),after30Years:summary(late),long:summary(long),
     advance:summary(advances),crossYear:summary(crossings),decision:summary(rows.filter(v=>v.action==='決定')),
-    all:summary(rows),slow:rows.filter(v=>v.ms>=3000),rows:values.details?rows:undefined}
+    slow:rows.filter(v=>v.ms>=3000),rows:values.details?rows.map(r=>({...r,periods:duration(r)})):undefined}
 }
+const {build}=published()
+const declared=values.commit??process.env.GITHUB_SHA
+const pinned=/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(build.commit)
+if(declared&&pinned)assert.equal(declared,build.commit,'聲明提交與站點建置識別不同')
 const server=await preview({preview:{host,port,strictPort:true,open:false}})
 try{
   const browser=await chromium.launch({executablePath})
   try{
-    const page=await browser.newPage({viewport:{width:1366,height:890}})
+    const page=await browser.newPage({viewport:{width,height}})
     const errors:string[]=[]
     page.on('pageerror',err=>errors.push(err.message))
     const output=await run(page)
     if(errors.length)throw Error(errors.join('\n'))
-    console.log(JSON.stringify({chromium:browser.version(),...output},null,2))
+    assert.deepEqual(published().build,build,'測量途中建置已變更')
+    const environment={browser:'Chromium '+browser.version(),node:process.version,platform:process.platform,
+      arch:process.arch,cpu:cpus()[0]?.model,logicalCpus:availableParallelism(),memory:totalmem()}
+    console.log(JSON.stringify({chromium:browser.version(),node:process.version,environment,build,
+      commit:declared??(pinned?build.commit:null),commitMatchesBuild:pinned,...output},null,2))
   }finally{await browser.close()}
 }finally{await server.close()}

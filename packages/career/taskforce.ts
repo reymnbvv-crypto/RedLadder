@@ -1,12 +1,12 @@
-import {denied,journal,scope,type FileCase} from './cases.ts'
-import {delegate,duty,family,officer,record,tenure,unit,withdraw,type Actor,type Fact} from './events.ts'
+import {denied,journal,jointAuthority,scope,type FileCase} from './cases.ts'
+import {delegate,duty,officer,record,tenure,unit,withdraw,type Fact} from './events.ts'
 import {
   assignInspectionMission,canJoin,inspectionMission,inspectionPost,inspectors,releaseInspectionMission,
   type InspectionPost
 } from './inspectionCareer.ts'
-import type {Game} from './life.ts'
+import {connections} from './interests.ts'
 import type {Hearing} from './justice.ts'
-import {conflicts,parentOf} from './officials/regions.ts'
+import {parentOf} from './officials/regions.ts'
 import {recusalDecision,type Authority,type Jurisdiction} from './regimes.ts'
 import type {Society} from './society.ts'
 import {firstDay,periodOf,roll} from './time.ts'
@@ -29,7 +29,7 @@ export function teamRole(c:FileCase):CaseRole|undefined{
 }
 function assignment(s:Society,c:FileCase):Assignment|undefined{
   const role=teamRole(c),a=c.routes.at(-1)?.agency
-  if(!role||!a||a.power!=='調查'||a.kind==='司法'||a.kind==='主管'||a.place<0||
+  if(!role||!a||!jointAuthority(s,c)||a.power!=='調查'||a.kind==='司法'||a.kind==='主管'||a.place<0||
     !['已核設立','制度推定'].includes(a.office.state)||
     s.cases.files[c.id]!==c||!s.book.files[c.id]||!s.cases.active.includes(c.id))return
   const j=scope(s,c)
@@ -70,32 +70,17 @@ export function carryExclusions(s:Society,from:FileCase,to:FileCase):void{
   const target=team(to)
   target.excluded=[...new Set([...target.excluded,...omit])]
 }
-function connected(s:Society,id:number){
-  const own=(a?:Actor)=>a===officer(id)||a===family(id)||!!a?.startsWith('kin:'+id+':')
-  const spouse=s.families[id]?.spouse?.officer
-  const kin=(b:number)=>conflicts(s.w,id,b)||spouse===b||s.families[b]?.spouse?.officer===id
-  const household=(a?:Actor)=>{
-    if(own(a))return true
-    const owner=a?.match(/^(?:officer|house|kin):(\d+)(?::|$)/)
-    return !!owner&&kin(Number(owner[1]))
-  }
-  const related=(a?:Actor)=>{
-    if(!a?.startsWith('firm:'))return household(a)
-    const company=(s as Partial<Game>).enterprise?.firms.find(f=>f.id===a)
-    return !!company&&(household(company.manager)||company.shares.some(x=>household(x.owner)||household(x.via)))
-  }
-  return {own,kin,related}
-}
 function conflict(s:Society,c:FileCase,q:Assignment,id:number){
   if(excluded(s,c).has(id)||s.patrol&&visitConflict(s,id,c))return true
-  const {own,kin,related}=connected(s,id),who=officer(id),folder=s.book.files[c.id]
+  const {own,kin,related}=connections(s,id),who=officer(id),folder=s.book.files[c.id]
   const history=folder.grants.filter(g=>g.from<=s.w.t&&g.office.holder===who)
   // 同案一次只負責一種程序。分案、併案保留已撤銷的授權歷史。
   if(history.some(g=>g.role!==q.role))return true
   const facts=c.origins.flatMap(o=>[o.fact,...(o.extra??[])]).map(k=>s.book.facts[k]).filter(f=>f&&f.at<=s.w.t)
   const pieces=Object.values(folder.pieces).filter(p=>p.at<=s.w.t)
+  // 商號具名反映或出現在取證原件時，持份、經營、受聘屬直接利害，另與檢舉人近親分辨。
   const interest=(f:Fact)=>f.office?.holder===who||related(f.payment?.benefit)||
-    related(f.payment?.from)||related(f.payment?.to)
+    related(f.payment?.from)||related(f.payment?.to)||f.actors.some(a=>a.startsWith('firm:')&&related(a))
   const deal=c.origins.some(o=>{
     const d=o.deal?s.deals.rows.find(row=>row.id===o.deal):undefined
     return !!d&&(d.actor===id||d.broker===id||d.signedBy===id||related(d.benefit)||related(d.partner))
@@ -104,8 +89,8 @@ function conflict(s:Society,c:FileCase,q:Assignment,id:number){
     role:q.role==='調查'?'調查':'審理',head:q.role==='批准',
     subject:c.subjects.includes(id),subjectKin:c.subjects.some(kin),
     reporter:facts.some(f=>f.kind==='正式反映'&&f.actors.includes(who)),
-    reporterKin:facts.some(f=>f.kind==='正式反映'&&f.actors.some(a=>!own(a)&&related(a))),
-    interest:deal||facts.some(f=>interest(f)||f.actors.some(a=>own(a)||f.kind!=='正式反映'&&related(a)))||
+    reporterKin:facts.some(f=>f.kind==='正式反映'&&f.actors.some(a=>!a.startsWith('firm:')&&!own(a)&&related(a))),
+    interest:deal||facts.some(f=>interest(f)||f.actors.some(a=>own(a)||f.kind!=='正式反映'&&!a.startsWith('firm:')&&related(a)))||
       pieces.some(p=>interest(s.book.facts[p.fact])),
     witness:pieces.some(p=>p.evidence?.witness===who),
     keyWitness:pieces.some(p=>p.kind==='證言'&&p.evidence?.witness===who&&p.evidence.how==='親歷'),
