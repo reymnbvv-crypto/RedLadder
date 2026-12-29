@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.2'
+export const edition='1C.3'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
@@ -18,6 +18,7 @@ export const intents=['請益','合作','推薦','探詢消息','爭取推薦','
 export type Intent=typeof intents[number]
 export const budgets=['節儉','適中','寬裕'] as const
 export type Setup={
+  audition?:'雙職家庭'
   scenario?:Scenario
   year:1979|1991;seed:number;name:string;sex:'男'|'女';age:number;month:number
   background:typeof backgrounds[number];education:typeof schools[number];major:typeof majors[number]
@@ -31,6 +32,8 @@ export type Action=
   |import('./holdings.ts').AssetAction
   |import('./enterprise.ts').BusinessAction
   |import('./finance.ts').FinanceAction
+  |import('./deals.ts').DealAction
+  |import('./blocs.ts').BlocAction
   |{type:'order';area:Domain;mode:typeof meetingModes[number]}
   |{type:'advance';ticks:number} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
@@ -59,6 +62,8 @@ export type View={
   holdings:ReturnType<typeof import('./holdings.ts').holdingsView>
   enterprise:ReturnType<typeof import('./enterprise.ts').enterpriseView>
   finance:ReturnType<typeof import('./finance.ts').financeView>
+  deals:ReturnType<typeof import('./deals.ts').dealsView>
+  blocs:ReturnType<typeof import('./blocs.ts').blocsView>
   start:Setup;t:number;year:number;date:string;elapsed:string;me:Dossier;retire:string;ended:boolean
   team:Officer[];boss?:Officer;stats:Fact[];bio:Fact[];governance:Fact[]
   merit:number;skill:number;trust:number;energy:number;goal:string

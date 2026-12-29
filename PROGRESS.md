@@ -8,6 +8,7 @@
 - [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
 - `packages/career/{api,time,family,household,couple}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/career/{kin,finance,holdings,enterprise}.ts`、`data/scenarios/holdings.json` — 親屬自主成家與知情、收付款、投資估值、資產分割、企業經營與利益衝突。
+- `packages/career/{deals,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
 - `packages/career/events.ts`、`officials/model.ts` — 虛構事件、知情與案卷授權、在職及任用狀態、到期排程。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
@@ -90,11 +91,12 @@
 - 1AB.4.1 交接複核補充「接過前任的帳本」對照。種子 323，1995 年 8 月上半月簽收後直接委派水利科員韓志波，推進半月後從同一份狀態分支，只改警報處置，後續選首個可用選項。調用預備費、開備用泄洪口分別於 1996 年 7 月、10 月驗收通過。召集協調、維持原定期限均於 7 月未達標，前者免負失察責任，後者記警報未處置、負監督責任。這是[工程考察](packages/career/works.ts)的單一情境，尚無紀律裁決。
 - 1C.1 開工已從 `85996b7` 核對 main，重跑交接、型別、167 項 Vitest、建置與 31 項 Playwright，全部通過。Pages 改由 main 的指定提交或手動執行發布，日常程式推送繼續自動驗證。
 - 1C.1 已分開角色知情、授權、事件、任期、任用和履職，串接家庭憑據、日曆期限及自治排程。支援擴區與分包重建，核定內容不變。本機交接、型別、188 項 Vitest、建置、31 項 Playwright 與發布核對程式通過。
-- 1C.2 親屬與分戶帳接上以分計價的收付、房車、投資、家族企業和退出分配。對照醫療支出三種來源，核對本人何時得知及另行退款。兩筆獨立財產依各自權屬顯示。 本機交接、型別、212 項 Vitest、建置、32 項 Playwright 與發布核對程式通過。
+- 1C.2 親屬與分戶帳接上以分計價的收付、房車、投資、家族企業和退出分配。對照醫療支出三種來源，核對本人何時得知及另行退款。兩筆獨立財產依各自權屬顯示。本機交接、型別、212 項 Vitest、建置、32 項 Playwright 與發布核對程式通過。
+- 1C.3 已串接工程、資源與人事利益，區分家屬私下受益、本人知情、承諾、迴避與實際處置。調整試玩前史並驗證兩個正常起點。交接、型別、237 項 Vitest、建置、33 項 Playwright 及本機發布核對通過。
 
 ## 進行中與待辦事項
 
-**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1 已通過 Actions。1C.2 已完成本機驗證，接續 1C.3 利益往來。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
+**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1～1C.2 已通過 Actions。1C.3 已通過本機驗證，接續 1C.4 歷代監督制度與證據。 已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。

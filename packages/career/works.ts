@@ -3,6 +3,7 @@ import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
 import {committee,conflicts,holder,index,local,provincial,parentOf,recordResult,type Person} from './officials.ts'
 import {jointWork,speaker} from './network.ts'
+import {officer,tenure} from './events.ts'
 import type {Civic,Society} from './society.ts'
 import {limit,roll,year} from './time.ts'
 
@@ -16,6 +17,9 @@ export type Work={
   yes:number;total:number;opposed?:number;fault:boolean;progress:number;quality:number
   // 僅發生換人才記錄。日期、接手主責人、承辦人
   transfers?:[number,number,number][];originalFile?:Original
+  recusals?:{id:number;source:string}[]
+  // 附條件驗收保留署名原件，結案時另記職權是否仍有效及實測是否達標。
+  concession?:{by:number;source:string;effective?:boolean;met?:boolean}
   warned?:number;response?:'修正'|'協調'|'照舊';done?:number;pass?:boolean;later?:boolean
   player?:{from:number;role:string;proposed?:number;checked?:number;direct?:boolean;assigned?:number
     badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number
@@ -34,8 +38,28 @@ export const localTeam=(s:Society,place:number)=>index(s.w).byPlace[place].flatM
   const p=holder(s.w,seat,false)
   return p?[p]:[]
 })
+export const isRecused=(s:Society,id:number,work:number)=>!!s.works[work]?.recusals?.some(r=>r.id===id)
+export function recuseWork(s:Society,id:number,work:number,source:string){
+  const v=s.works[work],fact=s.book.facts[source]
+  if(!v||!s.w.people[id]||!fact?.actors.includes(officer(id)))throw Error('請核對工程、迴避人與申報原件。')
+  if(isRecused(s,id,work))return
+  ;(v.recusals??=[]).push({id,source})
+  if(v.done!==undefined)return
+  if(v.player&&s.w.player===id){
+    v.player.direct=false
+    v.player.marks.push([s.w.t,'申報迴避，後續分工、查核和驗收交由其他人處理。'])
+  }
+  if(v.manager===id||v.executor===id)handover(s,v)
+}
+export function currentSignature(s:Society,id:number,source:string){
+  const p=s.w.people[id],original=s.book.facts[source]?.office
+  if(p?.seat==null||!original||holder(s.w,s.w.seats[p.seat],false)!==p)return false
+  const now=tenure(s.w,p)
+  return !!now&&now.holder===original.holder&&now.seat===original.seat&&now.region===original.region&&
+    now.from===original.from&&now.tour===original.tour
+}
 export const canDirect=(s:Society,v:Work,p:Person)=>{
-  if(!inOffice(s,p.id,v.place))return false
+  if(!inOffice(s,p.id,v.place)||isRecused(s,p.id,v.id))return false
   const a=s.w.seats[p.seat!]
   return !!a.chief&&!provincial(v.place)||
     (a.field===topicOf(v).field||a.field==='綜合'&&a.chief)&&p.grade>=(local(v.place)?2:4)
@@ -44,7 +68,7 @@ export function operatives(s:Society,v:Work,manager:Person){
   const {w}=s,team=localTeam(s,v.place),office=w.seats[manager.seat!]
   return team.filter(p=>{
     const a=w.seats[p.seat!]
-    return p.grade<manager.grade&&!conflicts(w,manager.id,p.id)&&!a.chief&&
+    return p.grade<manager.grade&&!conflicts(w,manager.id,p.id)&&!a.chief&&!isRecused(s,p.id,v.id)&&
       (office.chief&&!provincial(v.place)||a.field===office.field||a.field===topicOf(v).field&&office.chief)
   })
 }
@@ -112,14 +136,19 @@ function propose(s:Society,place:number){
 }
 export function handover(s:Society,v:Work){
   const {w}=s
-  const supervising=holder(w,w.seats[v.desk],false)
-  const lost=!inOffice(s,v.executor,v.place)||supervising?.id===w.player&&conflicts(w,w.player,v.executor)
+  let supervising=holder(w,w.seats[v.desk],false)
+  // 迴避只針對本人與本案。先由同地有權者代管，原職的下一任仍能正常接手。
+  if(supervising&&isRecused(s,supervising.id,v.id)){
+    supervising=localTeam(s,v.place).filter(p=>p.id!==w.player&&p.id!==v.executor&&
+      canDirect(s,v,p)&&!conflicts(w,p.id,v.executor)).sort((a,b)=>b.grade-a.grade||a.id-b.id)[0]
+  }
+  const lost=!inOffice(s,v.executor,v.place)||isRecused(s,v.executor,v.id)||supervising?.id===w.player&&conflicts(w,w.player,v.executor)
   const old=v.manager
-  if(!supervising&&old>=0&&s.w.people[old].seat===v.desk&&inOffice(s,old,v.place)&&!lost)return
+  if(!supervising&&old>=0&&!isRecused(s,old,v.id)&&s.w.people[old].seat===v.desk&&inOffice(s,old,v.place)&&!lost)return
   if(supervising)v.manager=supervising.id
   else v.manager=-1
   if(lost){
-    const staff=localTeam(s,v.place).filter(p=>p.id!==w.player&&p.id!==v.manager&&!conflicts(w,v.manager,p.id))
+    const staff=localTeam(s,v.place).filter(p=>p.id!==w.player&&p.id!==v.manager&&!conflicts(w,v.manager,p.id)&&!isRecused(s,p.id,v.id))
     const fit=staff.filter(p=>w.seats[p.seat!].field===topicOf(v).field)
     v.executor=(fit.length?fit:staff).sort((a,b)=>b.grade-a.grade||a.id-b.id)[0]?.id??-1
   }
@@ -166,13 +195,20 @@ export function responsibility(v:Work){
 }
 function finish(s:Society,v:Work){
   const {w}=s,q=s.locals[v.place],a=w.people[v.author],b=w.people[v.executor]
-  const ok=v.quality+v.progress-(risky(v)?18:0)-(v.response==='照舊'?6:0)>=105
+  const score=v.quality+v.progress-(risky(v)?18:0)-(v.response==='照舊'?6:0)
+  const met=score>=105,opinion=v.concession
+  if(opinion){
+    opinion.met=met
+    opinion.effective=currentSignature(s,opinion.by,opinion.source)&&canDirect(s,v,w.people[opinion.by])
+  }
+  const ok=met||!!opinion?.effective&&score>=95
   v.pass=ok;v.done=w.t
   const key=metric(v.topic)
-  q[key]=limit(q[key]+(ok?9:-7));q.economy=limit(q.economy+(ok?4:-3))
-  q.support=limit(q.support+(ok?4:-5));q.stability=limit(q.stability+(ok?3:-4))
-  if(!ok)q.debt=limit(q.debt+4)
-  if(ok&&['debt','audit'].includes(topicOf(v).id))q.debt=limit(q.debt-8)
+  // 署名能改變臨界案件的驗收結論，不能抹除地方實際承擔的損失。
+  q[key]=limit(q[key]+(met?9:-7));q.economy=limit(q.economy+(met?4:-3))
+  q.support=limit(q.support+(met?4:-5));q.stability=limit(q.stability+(met?3:-4))
+  if(!met)q.debt=limit(q.debt+4)
+  if(met&&['debt','audit'].includes(topicOf(v).id))q.debt=limit(q.debt-8)
   const roles=new Set([v.author,v.manager,v.executor])
   for(const id of roles){
     if(id===w.player||id<0)continue
@@ -189,7 +225,7 @@ function finish(s:Society,v:Work){
 }
 function followUp(s:Society,v:Work){
   const {w}=s,q=s.locals[v.place],maintenance=q.budget+q.stability/2-q.debt/3
-  const ok=v.later=maintenance+(v.pass?30:0)+(v.response==='修正'?8:0)>=35+roll(w.seed,v.id,w.t,362,50)
+  const ok=v.later=maintenance+((v.concession?.met??v.pass)?30:0)+(v.response==='修正'?8:0)>=35+roll(w.seed,v.id,w.t,362,50)
   q[metric(v.topic)]=limit(q[metric(v.topic)]+(ok?4:-5))
   q.budget=limit(q.budget+(ok?3:-2));q.debt=limit(q.debt+(ok?-1:3))
   if(!local(v.place)){

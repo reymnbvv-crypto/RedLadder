@@ -22,7 +22,9 @@ export function sceneWorld(protectedCities?:readonly string[]):Society{
   const key=JSON.stringify(protectedCities??[])
   if(openingWorld?.key!==key){
     const base=newSociety(scenes.seed,protectedCities)
-    for(let t=1;t<=scenarioTime;t++)societyStep(base,t)
+    // 1AB 的手工接任題保留原來的前史，讓同一份清冊與候選名冊可供回歸。
+    // 接任生效後照常啟動利益往來。兩個正常報到年代均不走此路徑。
+    for(let t=1;t<=scenarioTime;t++)societyStep(base,t,undefined,undefined,'1AB 試玩前史')
     openingWorld={key,json:JSON.stringify(base)}
   }
   return JSON.parse(openingWorld.json)

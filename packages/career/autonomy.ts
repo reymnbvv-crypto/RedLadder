@@ -1,0 +1,134 @@
+import {meetingPlace} from './council.ts'
+import {propose,type Deal,type Proposal} from './deals.ts'
+import {family,officer,relative} from './events.ts'
+import {pressure,rates} from './family.ts'
+import {targets,type RequestTarget} from './influence.ts'
+import {committee,conflicts,holder,index,local,regions,type Person} from './officials.ts'
+import type {Society} from './society.ts'
+import {roll,year} from './time.ts'
+
+// 只排新接洽。履約、支付、調職失權與違約由共用流程依當期事實處理。
+function current(s:Society,id:number){
+  const {w}=s,p=w.people[id]
+  return p&&p.id!==w.player&&p.seat!==null&&holder(w,w.seats[p.seat],false)===p?p:undefined
+}
+function occupied(d:Deal,t:number){
+  // 已經手的工程可能比約定更晚驗收，不能因原約到期而把尚待結案的承諾當成空檔。
+  return d.at>t-12||d.finished===undefined&&(!!d.intervention||t<d.until)
+}
+function colleague(s:Society,p:Person,avoid?:number){
+  const {w}=s,t=w.t,seat=w.seats[p.seat!]
+  const available=(id:number)=>id!==p.id&&id!==avoid&&!conflicts(w,p.id,id)?current(s,id):undefined
+  // 除同地同事外，須有實際提攜、共事或政治承諾，不能借用玩家名冊。
+  const pledges=w.council?.promises??[]
+  const pledge=pledges.findLast(v=>v.from<=t&&v.until>=t&&(v.by===p.id||v.peer===p.id))
+  if(pledge){
+    const colleague=available(pledge.by===p.id?pledge.peer:pledge.by)
+    if(colleague)return colleague
+  }
+  for(let n=p.links.length-1;n>=0&&n>=p.links.length-12;n--){
+    const [at,kind,id]=p.links[n]
+    if(at>t||at<t-144||kind==='競逐')continue
+    const colleague=available(id)
+    if(colleague)return colleague
+  }
+  const seats=index(w).byPlace[seat.place]
+  const id=seats[roll(w.seed,p.id,t,930,seats.length)].person
+  return id===null?undefined:available(id)
+}
+
+function previousPartner(s:Society,p:Person,prior:Deal|undefined){
+  const t=s.w.t
+  if(prior&&prior.at>=t-144&&prior.stage==='結清'){
+    return s.finance.traders.find(x=>x.id===prior.partner)?.place
+  }
+  // 調任者仍可能在舊任地接到請託，不因此取得當地職權。
+  const term=p.terms.findLast(q=>q.to!==undefined&&q.to<=t&&q.to>=t-144)
+  return term&&s.w.seats[term.seat].place
+}
+
+function contact(s:Society,p:Person,target:RequestTarget,prior?:Deal){
+  const {w}=s,t=w.t,f=s.families[p.id],y=year(t)
+  const draw=(channel:number,max=100)=>roll(w.seed,p.id,t,channel,max)
+  const [base,living]=rates(t)
+  const need=pressure(f)+(f.cash<2*base?15:0)+(f.children.length?5:0)
+  const promise=w.council?.promises.some(v=>v.by===p.id&&v.from<=t&&t<=v.until)
+  const motive=(83-p.integrity)/3+(p.ambition-55)/10+need/10+(promise?5:0)
+  const source=previousPartner(s,p,prior)
+  const peer=colleague(s,p,target.person)
+  const broker=peer&&draw(931)<(promise?55:24)?peer.id:undefined
+  const place=source!==undefined&&draw(932)<35?source:
+    broker!==undefined&&draw(933)<45?w.seats[w.people[broker].seat!].place:target.place
+  const trader=s.finance.traders.find(a=>a.place===place)
+  const market=trader?(trader.leverage-50)/12+(trader.trust-50)/10-(trader.cash<2*base?18:0):0
+  // 年代差別與接洽機率是劇本估算。查案尺度和未告知的外部材料不會改變此處的抽樣。
+  const chance=(y<1988?27:y<1993?32:37)+motive+market+(prior?.stage==='結清'?7:0)
+  if(draw(934)>=chance)return
+
+  const started:Deal['started']=broker!==undefined?'同僚引介':
+    f.spouse&&draw(935)<12+need/3?'家屬牽線':draw(936)<26+2*motive?'本人提出':'對方接洽'
+  const form:Deal['form']=started==='家屬牽線'&&draw(937)<68?'代付':
+    target.kind==='人事推薦'&&draw(938)<55?'承諾':draw(939)<(y<1988?46:25)?'實物':'現金'
+  const benefit=form==='代付'?relative(p.id,'父親'):form==='實物'||started==='家屬牽線'?family(p.id):officer(p.id)
+  const demand:Deal['demand']=form==='承諾'||draw(940)<(started==='本人提出'?32:59)?'事成酬謝':'先付款'
+  const scale=1+p.grade+draw(941,8)+(target.kind==='工程驗收'?3:0)
+  const cents=form==='代付'?living*3:form==='承諾'?0:Math.round(base*scale/4)
+  const proposal:Proposal={actor:p.id,place,target,started,benefit,demand,form,cents,...(broker===undefined?{}:{broker})}
+  propose(s,proposal)
+}
+
+function consider(s:Society,p:Person,vacancy?:number){
+  const {w}=s,t=w.t
+  if(p.id===w.player)return
+  const prior=s.deals.rows.findLast(d=>d.actor===p.id&&d.at<=t)
+  if(prior&&occupied(prior,t))return
+  // 同一人可同時出現在兩份名冊，按實際出缺席位選案，不能透過熟人替自己推薦。
+  const choices=targets(s,p.id).filter(q=>q.person!==w.player&&q.person!==p.id&&
+    (vacancy===undefined||q.seat===vacancy))
+  if(!choices.length)return
+  const work=choices.filter(q=>q.kind==='工程驗收')
+  const pool=work.length&&roll(w.seed,p.id,t,942,100)<50?work:choices
+  const target=pool[roll(w.seed,p.id,t,943,pool.length)]
+  contact(s,p,target,prior)
+}
+
+// 每地每年輪到一季，從機關內分散抽數席。抽到空缺、無權、未受理均不補足件數。
+function localOpportunity(s:Society,place:number){
+  const {w}=s,t=w.t,seats=index(w).byPlace[place]
+  const offset=roll(w.seed,place,t,944,seats.length)
+  const count=Math.min(8,seats.length)
+  let lead:Person|undefined,best=-Infinity
+  for(let i=0;i<count;i++){
+    const seat=seats[(offset+Math.floor(i*seats.length/count))%seats.length]
+    const p=holder(w,seat,false)
+    if(!p||p.id===w.player)continue
+    const rank=p.grade>=(local(place)?2:4)
+    const score=roll(w.seed,p.id,t,945,29)+(rank?17:0)+(seat.party?0:12)+(seat.chief?8:0)
+    if(score>best){lead=p;best=score}
+  }
+  if(lead)consider(s,lead)
+}
+
+function appointmentOpportunity(s:Society){
+  const {w}=s,t=w.t
+  if(!w.pending.length||roll(w.seed,0,t,946,100)>=20)return
+  const vacancies=w.pending.filter(id=>{
+    const c=w.seats[id].opening?.contest
+    return c&&c.since<=t&&t<c.decision&&c.winner===undefined
+  })
+  if(!vacancies.length)return
+  const seat=w.seats[vacancies[roll(w.seed,0,t,947,vacancies.length)]]
+  const candidates=seat.opening!.contest!.candidates.map(c=>c.id)
+  const voters=committee(w,meetingPlace(seat)).filter(p=>p.id!==w.player&&
+    !candidates.some(id=>id===p.id||conflicts(w,p.id,id)))
+  if(voters.length)consider(s,voters[roll(w.seed,seat.id,t,948,voters.length)],seat.id)
+}
+export function autonomousDeals(s:Society){
+  const {w,deals}=s,t=w.t
+  if(deals.autonomyAt!==undefined&&deals.autonomyAt>=t)return
+  if(t%6===1)for(const district of regions){
+    if(roll(w.seed,district.id,year(t),949,4)===Math.floor(t%24/6))localOpportunity(s,district.id)
+  }
+  appointmentOpportunity(s)
+  deals.autonomyAt=t
+}

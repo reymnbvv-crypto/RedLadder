@@ -2,6 +2,7 @@ import {workDecision,submissionCost,supervise,assignmentReport,workAction,workSt
 import {story,responsibility} from './works.ts'
 import {access} from './directory.ts'
 import {stageScenario,takeRole,sceneWorld} from './scenes.ts'
+import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {planMeetings} from './council.ts'
@@ -9,7 +10,9 @@ import {domains,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,assetResolve} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve} from './enterprise.ts'
-import {financeSchema,newFinance,syncFinance,financeTick,financeAction} from './finance.ts'
+import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
+import {dealSchema,dealAction,dealResolve,incoming} from './deals.ts'
+import {blocSchema,blocAction} from './blocs.ts'
 import {z} from 'zod'
 import {mayHold} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
@@ -26,6 +29,7 @@ import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
 const setupSchema=z.strictObject({
+  audition:z.literal('雙職家庭').optional(),
   scenario:z.enum(scenarios).optional(),
   year:z.union([z.literal(1979),z.literal(1991)]),seed:z.int().min(0).max(999999),
   name:z.string().trim().min(1).max(12).regex(/^[^\u0000-\u001f<>]+$/),sex:z.enum(['男','女']),
@@ -35,7 +39,7 @@ const setupSchema=z.strictObject({
   difficulty:z.enum(difficulties).default('標準'),spouseType:z.enum(spouseTypes).default('一般')
 })
 const actionSchema=z.discriminatedUnion('type',[
-  assetSchema,kinSchema,businessSchema,financeSchema,
+  assetSchema,kinSchema,businessSchema,financeSchema,dealSchema,blocSchema,
   z.strictObject({type:z.literal('order'),area:z.enum(domains),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
   z.strictObject({type:z.literal('choose'),id}),
@@ -52,6 +56,8 @@ export function parseSetup(raw:unknown):Setup{
   const parsed=setupSchema.safeParse(raw)
   if(!parsed.success)throw Error('請檢查姓名、出生月、年齡與入仕資料。')
   const s=parsed.data
+  if(s.audition&&(s.year!==1991||s.seed!==scenes.reunion.seed||s.scenario||!s.married||!s.party||s.spouseType!=='幹部'))
+    throw Error('雙職家庭試玩須使用原定夫妻的報到資料。')
   if(s.year===1979&&s.education==='研究生')throw Error('本批 1979 年入仕限中專、大專與大學學歷。')
   if(s.married&&s.age<(s.year===1979?20:22)-(s.sex==='女'?2:0))throw Error('本劇本開局時尚未達到結婚年齡。')
   if(s.age<entryAge(s.education))throw Error('依本劇本學制，尚未達到畢業年齡。')
@@ -65,23 +71,23 @@ export function parseAction(raw:unknown):Action{
 // 1991 直開要重走 300 個半月。匯入或對照同一起局時只共用最後一份無玩家前史，
 // 本人、職權、家庭與之後的每個指令仍逐局建立。不同種子及史料保留席不得混用。
 let lastOpening:{key:string;json:string}|undefined
-function opening1991(seed:number,protectedCities?:readonly string[]):ReturnType<typeof newSociety>{
-  const key=JSON.stringify([seed,protectedCities])
+function opening1991(seed:number,protectedCities?:readonly string[],audition?:Setup['audition']):ReturnType<typeof newSociety>{
+  const key=JSON.stringify([seed,protectedCities,audition])
   if(lastOpening?.key!==key){
     const world=newSociety(seed,protectedCities)
-    for(let t=1;t<=300;t++)societyStep(world,t)
+    for(let t=1;t<=300;t++)societyStep(world,t,undefined,undefined,audition?'1AB 試玩前史':undefined)
     lastOpening={key,json:JSON.stringify(world)}
   }
   return JSON.parse(lastOpening.json)
 }
 export function personalState(){
-  return {kin:{people:[]},holdings:newHoldings(),enterprise:newEnterprise(),finance:newFinance(),
+  return {kin:{people:[]},holdings:newHoldings(),enterprise:newEnterprise(),
     orders:Object.fromEntries(domains.map(k=>[k,'重點親議'])) as Orders,orderId:0}
 }
 export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   let setup=parseSetup(raw)
   let {seed}=setup
-  const s=setup.scenario?sceneWorld(protectedCities):setup.year===1991?opening1991(seed,protectedCities):newSociety(seed,protectedCities)
+  const s=setup.scenario?sceneWorld(protectedCities):setup.year===1991?opening1991(seed,protectedCities,setup.audition):newSociety(seed,protectedCities)
   const joined=s.w.t
   const role=setup.scenario?takeRole(s,setup.scenario):null
   if(role){setup=role.setup;seed=setup.seed}
@@ -342,12 +348,14 @@ function routine(g:Game,t:number){
 }
 function tick(g:Game){
   const w=g.w,p=me(g),t=w.t+1,f=home(g)
+  // 雙職試玩要能重建特定的夫妻任職履歷。交接點後直接沿用正常的半月推演。
+  const fixed=g.start.audition==='雙職家庭'&&t<=scenes.reunion.t
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
   g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
   routine(g,t)
   societyStep(g,t,notify(g,last),{
     evidence:(id,seat)=>id===p.id?policyEvidence(g,seat):0,sync:()=>syncHousehold(g)
-  })
+  },fixed?'1AB 試玩前史':undefined)
   if(p.seat===null){
     g.ended=true;g.agenda=[]
     note(g,'退休','到齡交接，任職 '+span(t-g.joined)+'。歷任 '+p.terms.length+' 職，'+p.tours.length+' 次交流，留下 '+g.projects.length+' 份工作卷宗。'+
@@ -389,6 +397,7 @@ function tick(g:Game){
   scheduleEvents(g)
   workStep(g,last)
   approachStep(g)
+  if(!fixed)incoming(g)
 }
 // 家計負責實際收付。這裡只建立可回查的原件，不會再扣款。親屬私帳另依告知時點處理。
 function receipts(g:Game,from:number){
@@ -420,10 +429,12 @@ function execute(g:Game,a:Action){
       if(a.area==='人事')planMeetings(w,a.mode,hooks(g,notify(g)))
       changeOrder(g,a.area,a.mode)
       return
-    case 'finance':case 'relative':case 'business':case 'asset':
+    case 'finance':case 'relative':case 'business':case 'asset':case 'deal':case 'bloc':
       if(pending(g))throw Error('請先答覆當前來文。')
       if(g.visits.length>=3||g.energy<2)throw Error('本期時段或精力不足。')
       if(a.type==='finance')financeAction(g,a)
+      else if(a.type==='deal')dealAction(g,a)
+      else if(a.type==='bloc')blocAction(g,a)
       else if(a.type==='relative')kinAction(g,a)
       else if(a.type==='business')businessAction(g,a)
       else assetAction(g,a)
@@ -459,6 +470,7 @@ function execute(g:Game,a:Action){
           home(g).budget=budget
           note(g,'家計','年末議定預算為'+budget+'。')
         }else if(a.id.startsWith('asset-'))assetResolve(g,a.id)
+        else if(a.id.startsWith('contact-'))dealResolve(g,a.id)
         else if(a.id.startsWith('business-'))businessResolve(g,a.id)
         else if(a.id==='course-attend'){
           const p=me(g),target=trainingNeed(p,t,p.grade+1)

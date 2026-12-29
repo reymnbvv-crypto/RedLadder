@@ -4,7 +4,7 @@ import {credit,estimate,money,post,rates} from './family.ts'
 import {kinCash,changeKin,partnerId} from './kin.ts'
 import {enqueue,type Game,note} from './life.ts'
 import {regionKey,placeName} from './officials/regions.ts'
-import {home,me,town} from './society.ts'
+import {atWork,home,me,town,type Society} from './society.ts'
 import {limit,roll,ym} from './time.ts'
 
 type Deposit={id:string;at:number;end:number;principal:number;rate:number;owner:Actor;closed?:number}
@@ -19,15 +19,18 @@ export type Transfer={
   id:string;from:Actor;to:Actor;cents:number;kind:string;text:string;benefit?:Actor;links?:string[];witnesses?:Actor[]
 }
 type Balance={cash:number;key:string;apply:(amount:number,kind:string)=>void}
-function account(g:Game,who:Actor):Balance{
-  const p=me(g),f=home(g),t=g.w.t
+const personal=(s:Society):s is Game=>s.w.player!==null&&'kin' in s
+function account(g:Society,who:Actor):Balance{
+  const t=g.w.t
   if(who.startsWith('unit:'))return {cash:Infinity,key:who,apply:()=>{}}
-  if(who===officer(p.id)){
-    const a=f.arrangement!
+  if(personal(g)&&who===officer(me(g).id)){
+    const a=home(g).arrangement!
     return {cash:a.own,key:who,apply:amount=>{a.own+=amount}}
   }
-  const k=g.kin.people.find(k=>k.id===who)
-  if(k)return {cash:kinCash(g,k),key:who.startsWith('officer:')?'house:'+who.slice(8):who,apply:d=>changeKin(g,k,d)}
+  if(personal(g)){
+    const k=g.kin.people.find(k=>k.id===who)
+    if(k)return {cash:kinCash(g,k),key:who.startsWith('officer:')?'house:'+who.slice(8):who,apply:d=>changeKin(g,k,d)}
+  }
   if(who.startsWith('house:')||who.startsWith('officer:')){
     const id=Number(who.split(':')[1]),o=g.families[id]
     if(o&&(who===family(id)||who===officer(id))){
@@ -38,24 +41,32 @@ function account(g:Game,who:Actor):Balance{
       }}
     }
   }
-  const company=g.enterprise.firms.find(c=>c.id===who)??g.finance.traders.find(c=>c.id===who)
+  const company=(personal(g)?g.enterprise.firms.find(c=>c.id===who):undefined)??g.finance.traders.find(c=>c.id===who)
   if(company)return {cash:company.cash,key:who,apply:d=>{company.cash+=d}}
   throw Error('查無可結算的帳戶。')
 }
-export const cashOf=(g:Game,who:Actor)=>account(g,who).cash
-function describe(g:Game,tx:Transfer){
-  const p=me(g),{from,to,benefit,cents,id,text,kind,links}=tx,t=g.w.t
-  const household=[from,to].includes(family(p.id)),spouse=home(g).spouse
-  const witnesses=[...new Set([from,to,...(tx.witnesses??[]),...(household?[officer(p.id),...(spouse?[partnerId(p.id,spouse)]:[])]:[])])]
+export const cashOf=(g:Society,who:Actor)=>account(g,who).cash
+function describe(g:Society,tx:Transfer){
+  const {from,to,benefit,cents,id,text,kind,links}=tx,t=g.w.t
+  const common=[from,to].flatMap(a=>{
+    if(!a.startsWith('house:'))return []
+    const id=Number(a.slice(6)),f=g.families[id]
+    if(!f)throw Error('查無可結算的帳戶。')
+    return [officer(id),...(f.spouse?[partnerId(id,f.spouse)]:[])]
+  })
+  const witnesses=[...new Set([from,to,...(tx.witnesses??[]),...common])]
   const actors=benefit&&!witnesses.includes(benefit)?[...witnesses,benefit]:witnesses
-  const company=g.enterprise.firms.find(c=>from===c.id||to===c.id)??g.finance.traders.find(c=>from===c.id||to===c.id)
-  const fact:Fact={id,kind,text,at:t,place:regionKey(company?.place??town(g)),actors,
+  const company=(personal(g)?g.enterprise.firms.find(c=>from===c.id||to===c.id):undefined)??g.finance.traders.find(c=>from===c.id||to===c.id)
+  const signer=actors.find(a=>a.startsWith('officer:'))
+  const p=signer?g.w.people[Number(signer.slice(8))]:undefined
+  const place=company?.place??(p?atWork(g.w,p):town(g))
+  const fact:Fact={id,kind,text,at:t,place:regionKey(place),actors,
     payment:{from,to,cents,...(benefit?{benefit}:{})},...(links?.length?{links}:{}),
-    ...(actors.includes(officer(p.id))?{office:tenure(g.w,p)}:{})}
+    ...(p?{office:tenure(g.w,p)}:{})}
   return {fact,witnesses}
 }
 // 預演多方收付，包含同一筆借款先撥後付、多人議定的分帳。原件及來源齊備才更新任一帳戶。
-export function transferBatch(g:Game,txs:Transfer[]){
+export function transferBatch(g:Society,txs:Transfer[]){
   if(!txs.length||new Set(txs.map(t=>t.id)).size!==txs.length)throw Error('請核對收付單號。')
   const staged={w:g.w,book:{...newBook(),facts:Object.create(g.book.facts) as Record<string,Fact>}}
   const balances=new Map<string,number>(),updates:(()=>void)[]=[]
@@ -83,22 +94,24 @@ export function transferBatch(g:Game,txs:Transfer[]){
   }
   return true
 }
-export const transfer=(g:Game,tx:Transfer)=>transferBatch(g,[tx])
+export const transfer=(g:Society,tx:Transfer)=>transferBatch(g,[tx])
 
 // 本局虛構的外部企業與自家企業分帳，不借用任何史料人物。
-export function contractor(g:Game,place=town(g)){
-  const id=firm('工程-'+regionKey(place))
+export function contractor(g:Society,place=town(g),merchant=false){
+  const id=firm((merchant?'商貿-':'工程-')+regionKey(place))
   let trader=g.finance.traders.find(c=>c.id===id)
   if(!trader){
-    const name=['信源','金橋','中嶺','南華','福興','同成'][roll(g.w.seed,place,0,731,6)]
-    trader={id,name:placeName(place,g.w.t)+name+'工程行',place,cash:rates(g.w.t)[0]*180,
-      trust:35+roll(g.w.seed,place,0,732,36),leverage:roll(g.w.seed,place,0,733,100)}
+    const channel=merchant?895:731
+    const name=['信源','金橋','中嶺','南華','福興','同成'][roll(g.w.seed,place,0,channel,6)]
+    trader={id,name:placeName(place,g.w.t)+name+(merchant?'商行':'工程行'),place,cash:rates(g.w.t)[0]*(merchant?80:180),
+      trust:35+roll(g.w.seed,place,0,channel+1,36),leverage:roll(g.w.seed,place,0,channel+2,100)}
     g.finance.traders.push(trader)
   }
   return trader
 }
 export function syncFinance(g:Game){
   contractor(g)
+  contractor(g,town(g),true)
 }
 function financing(g:Game,id:string,cents:number):Transfer{
   if(cents<=0||cents>credit(home(g),g.w.t))throw Error('可借額度不足。')
@@ -131,6 +144,12 @@ export function reimburse(g:Game,id:string){
   if(!transfer(g,{id:refund,from:family(p.id),to:bill.payer,benefit:bill.patient,cents:bill.cents,
     kind:'退還代付',links:[id],text,witnesses:[bill.patient]}))throw Error('已退還。')
   bill.refund=refund
+  const deal=g.deals.rows.find(d=>d.paid===id)
+  if(deal&&!deal.refunded){
+    deal.refunded=refund
+    deal.links.push(refund)
+    deal.revision++
+  }
   note(g,'家計',text)
 }
 
@@ -167,6 +186,8 @@ export function financeTick(g:Game){
       note(g,'家計',text)
     }
   }
+}
+export function tradeTick(g:Society){
   // 營業資金來自外部業務，定期按劇本物價調整。不以家庭支付沖抵公共資源。
   if(g.w.t%24===23)for(const trader of g.finance.traders){
     const margin=roll(g.w.seed,trader.place,g.w.t,734,31)-8

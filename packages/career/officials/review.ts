@@ -89,7 +89,8 @@ function verify(w:OfficeWorld,s:Seat,c:Contest,row:Candidate,h:Hooks){
     }
   }
   // 一次比較只認列一套補充資料。推薦者必須仍在原職，且有權出面。
-  const referred=row.sponsor!==null&&sponsor(w,p,w.t)===row.sponsor&&w.people[row.sponsor].seat===facts.sponsorSeat
+  const referred=row.sponsor!==null&&!c.recusals?.includes(row.sponsor)&&
+    sponsor(w,p,w.t)===row.sponsor&&w.people[row.sponsor].seat===facts.sponsorSeat
   const passed=Math.min(2,facts.file)
   const cross=w.difficulty==='寫實'&&facts.cross<3?0:facts.cross
   const extra=method==='review-file'?facts.file:method==='review-cross'?cross:0

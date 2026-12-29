@@ -99,9 +99,12 @@ for(const year of origins)test(year+' 開局十五年，快轉、查人、交接
   expect(me(g).tours.map(t=>t.kind)).toContain('掛職')
   expect(me(g).terms[1].reason).toBe('提拔')
   expect(me(g).grade).toBe(me(g).terms.filter(x=>x.reason==='提拔').length)
-  // 1AB.4 同種子在任官員也會累積地方專案實績，兩個開局分開固定結果。
-  expect(me(g).grade).toBe(year===1979?3:2)
-  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?2:1)
+  // 1C.3 在任者自行接洽、介入人事與工程。兩局均由本人拒絕，保留確切任用月份和落選次數。
+  expect(g.deals.rows.filter(d=>d.actor===me(g).id).every(d=>!d.agreed&&!d.intervention)).toBe(true)
+  expect(g.deals.rows.some(d=>d.actor!==me(g).id&&d.intervention&&d.outcome)).toBe(true)
+  expect(me(g).grade).toBe(year===1979?2:3)
+  expect(me(g).terms.map(x=>x.from)).toEqual(year===1979?[0,130,259,335]:[300,430,548,646])
+  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?5:1)
   const major=g.works.filter(v=>v.player?.consulted)
   expect(major).toHaveLength(Math.floor(g.projects.length/2))
   expect(new Set(major.map(v=>v.topic)).size).toBe(major.length)

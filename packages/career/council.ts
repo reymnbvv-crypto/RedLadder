@@ -38,12 +38,20 @@ function ledger(w:OfficeWorld):CouncilState{
 export function meetingPlace(s:Seat){
   return s.grade>=(local(s.place)?3:5)?parentOf(s.place):s.place
 }
+// 只撤銷本輪參與權。原先表態和具名推薦仍有紀錄，議決時改按實際到會資格處理。
+export function recuseNomination(w:OfficeWorld,id:number,seat:number,since:number){
+  const c=w.seats[seat]?.opening?.contest
+  if(!c||c.since!==since||c.since>w.t||c.decision<=w.t||c.winner!==undefined||c.recusals?.includes(id))return
+  ;(c.recusals??=[]).push(id)
+}
+export function conflictsInContest(w:OfficeWorld,c:Contest,id:number){
+  return !!c.recusals?.includes(id)||c.candidates.some(a=>a.id===id||conflicts(w,id,a.id))
+}
 const seatOf=(w:OfficeWorld,p:Person)=>w.seats[p.seat!]
 const label=(w:OfficeWorld,s:Seat)=>placeName(s.place,w.t)+' '+title(s,w.t)
-function roles(w:OfficeWorld,s:Seat,candidates:Candidate[]){
+function roles(w:OfficeWorld,s:Seat,c:Contest){
   const place=meetingPlace(s)
-  const excluded=(p:Person)=>candidates.some(a=>a.id===p.id||conflicts(w,p.id,a.id))
-  const all=committee(w,place),board=all.filter(p=>!excluded(p))
+  const all=committee(w,place),board=all.filter(p=>!conflictsInContest(w,c,p.id))
   const secretary=board.find(p=>seatOf(w,p).chief&&seatOf(w,p).party)
   const mayor=board.find(p=>seatOf(w,p).chief&&!seatOf(w,p).party)
   const head=provincial(place)?board.find(p=>seatOf(w,p).chief&&seatOf(w,p).field===s.field):undefined
@@ -79,11 +87,11 @@ function prefer(w:OfficeWorld,s:Seat,v:Person,rows:Candidate[],h:Hooks){
 function isMember(w:OfficeWorld,s:Seat,c:Contest){
   const p=w.people[w.player??-1]
   if(!p||p.seat===null||p.grade<3||p.assignment||seatOf(w,p).place!==meetingPlace(s))return false
-  return roles(w,s,c.candidates).board.includes(p)
+  return roles(w,s,c).board.includes(p)
 }
 export function openMeeting(w:OfficeWorld,s:Seat,c:Contest,h:Hooks,force=false){
   if(!isMember(w,s,c)||c.decision<=w.t||c.consult||c.decision-s.opening!.since>=10)return
-  const {chair,peer,place,board}=roles(w,s,c.candidates)
+  const {chair,peer,place,board}=roles(w,s,c)
   const opposite=chair?.id===w.player?peer:chair
   const other=opposite&&prefer(w,s,opposite,c.candidates,h).id
   const dispute=other!==undefined&&other!==c.candidates[0].id
@@ -132,7 +140,7 @@ export function planMeetings(w:OfficeWorld,mode:Mode,h:Hooks){
 // 補提使用同一份當期名冊，不能把本人、配偶或另案已占用的幹部插入表決。
 function additional(w:OfficeWorld,s:Seat,c:Contest){
   if(!c.alternates||c.consult?.stage!=='會前'||w.player===null)return []
-  if(roles(w,s,c.candidates).chair?.id!==w.player)return []
+  if(roles(w,s,c).chair?.id!==w.player)return []
   const others=new Set(w.pending.flatMap(i=>w.seats[i].opening?.contest?.candidates.map(a=>a.id)??[]))
   return c.alternates.filter(a=>!others.has(a.id)&&a.id!==w.player&&!conflicts(w,w.player!,a.id)&&
     sponsor(w,w.people[a.id],w.t)===w.player&&!eligibility(w,a.id,s.id,c.start))
@@ -151,7 +159,7 @@ function counter(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
   // 首案必須先於回報案開票。同批實際結算順序按 pending，不能假定職級就是開票次序。
   const other=docket(w).find(a=>a.s!==s&&a.c.consult?.stage!=='已議'&&
     (a.c.decision>c.decision||a.c.decision===c.decision&&w.pending.indexOf(a.s.id)>w.pending.indexOf(s.id))&&
-    a.c.decision-a.s.opening!.since<10&&roles(w,a.s,a.c.candidates).board.includes(peer))
+    a.c.decision-a.s.opening!.since<10&&roles(w,a.s,a.c).board.includes(peer))
   if(other)return {seat:other.s.id,name:prefer(w,other.s,peer,other.c.candidates,h).id}
 }
 const counterText=(w:OfficeWorld,target?:{seat:number;name:number})=>target?
@@ -160,8 +168,8 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
   const a=nextItem(w)
   if(!a)return null
   const {s,c}=a,q=c.consult!,v=w.people[q.member]
-  const {chair,place,board,recused}=roles(w,s,c.candidates)
-  const preside=chair===v,peer=w.people[q.peer??-1],favored=supportName(w,q.other)
+  const {chair,place,board,recused}=roles(w,s,c)
+  const preside=chair===v,peer=board.find(p=>p.id===q.peer),favored=supportName(w,q.other)
   const promise=promiseFor(w,place,v.id,s.id)
   const expected=promise&&board.includes(w.people[promise.peer])?
     promise.name??prefer(w,s,w.people[promise.peer],c.candidates,h).id:undefined
@@ -227,6 +235,8 @@ export function answerMeeting(w:OfficeWorld,id:string,h:Hooks,visits:number[]){
   const a=nextItem(w)
   if(!a)throw Error('本案已結束。')
   const {s,c}=a,q=c.consult!,cmd=id.slice('meeting-'.length)
+  if((cmd==='yield'||cmd==='deal')&&!roles(w,s,c).board.some(p=>p.id===q.peer))
+    throw Error('對方已無權參與本案。')
   if(cmd.startsWith('extra-')){
     const row=additional(w,s,c).find(r=>r.id===Number(cmd.slice(6)))
     if(!row)throw Error('補提資格已改變。')
@@ -325,7 +335,7 @@ function civil(s:Seat,w:OfficeWorld){
 // 表態取決於考察、業務偏好、往來、說明和承諾，只對在場者公開總票數。
 export function ballot(w:OfficeWorld,s:Seat,c:Contest,pool:Candidate[],h:Hooks):Candidate|undefined{
   const state=ledger(w),t=w.t,age=t-s.opening!.since
-  const group=roles(w,s,c.candidates)
+  const group=roles(w,s,c)
   const {chair,board,peer,place,recused}=group
   const q=c.consult?.stage==='已議'&&board.some(v=>v.id===c.consult!.member)?c.consult:undefined
   const publicTo=board.map(p=>p.id)
@@ -435,7 +445,7 @@ export function ballot(w:OfficeWorld,s:Seat,c:Contest,pool:Candidate[],h:Hooks):
     }
   }
   // 未親議、原人選資格失效、改議或撤票，都不能把預設主席當成本人的提名紀錄。
-  const proposer=personal&&q.adopted?dissenter:sponsor
+  const proposer=personal&&q.adopted?(dissenter?.id===q.peer?dissenter:undefined):sponsor
   const named=proposer&&voices.get(proposer.id)===proposed.id&&
     (proposer.id!==w.player||personal&&q.vote===proposed.id)
   if(s.grade>=2){

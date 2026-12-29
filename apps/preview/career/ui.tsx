@@ -1,9 +1,9 @@
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
-import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,House,Newspaper,Users,X} from 'lucide-react'
+import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,Handshake,House,Newspaper,Users,X} from 'lucide-react'
 import type {Action,Fact,Officer,Option,RecordLine,Request,Result,View} from '../../../packages/career/api.ts'
 
 export const tabs=[
-  ['desk','辦公桌',BriefcaseBusiness],['team','人事',Users],['family','家庭',House],['life','履歷',BookOpen],['journal','紀事',Newspaper]
+  ['desk','辦公桌',BriefcaseBusiness],['team','人事',Users],['family','家庭',House],['ties','往來',Handshake],['life','履歷',BookOpen],['journal','紀事',Newspaper]
 ] as const
 export type Area=typeof tabs[number][0]
 export type Page=Area|'start'|'files'|'new'|'samples'

@@ -1,5 +1,10 @@
 import {advanceWorks,type Work} from './works.ts'
 import {newBook,schedule,dueWork,unschedule,type Book} from './events.ts'
+import {newFinance,tradeTick,type Finance} from './finance.ts'
+import {newBlocs,blocsTick,blocSpeaker,blocSupport,type BlocWorld} from './blocs.ts'
+import {newDeals,progressDeals,type DealWorld} from './deals.ts'
+import {influenceSupport} from './influence.ts'
+import {autonomousDeals} from './autonomy.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
   createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
@@ -12,6 +17,7 @@ export type Civic={economy:number;debt:number;stability:number;budget:number;wor
 export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string}
 export type Society={
   book:Book
+  finance:Finance;deals:DealWorld;blocs:BlocWorld
   w:OfficeWorld;families:Household[];locals:Civic[];works:Work[];circle:Contact[]
   detail:number[];contacts:number[];network?:Network
 }
@@ -63,14 +69,15 @@ export function newSociety(seed:number,protectedCities?:readonly string[]):Socie
     return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105),economy:value(106),debt:roll(seed,id,0,107,22),stability:value(108)}
   })
   const families=w.people.map(p=>household(p,atWork(w,p),0,seed))
-  const society:Society={w,families,locals,book:newBook(),works:[],circle:[],detail:[],contacts:[]}
+  const society:Society={w,families,locals,book:newBook(),works:[],circle:[],detail:[],contacts:[],
+    finance:newFinance(),deals:newDeals(),blocs:newBlocs()}
   schedule(society,{id:'quarter',day:firstDay(6),kind:'季度協作',subject:'各地機關'})
   return society
 }
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
-    support:(id,seat)=>backing(s,id,seat),
-    speaker:(from,to)=>speaker(s,from,to),
+    support:(id,seat)=>Math.min(3,Math.max(-3,backing(s,id,seat)+blocSupport(s,id,seat)+influenceSupport(s,id,seat))),
+    speaker:(from,to)=>Math.min(3,Math.max(-3,speaker(s,from,to)+blocSpeaker(s,from,to))),
     political:(from,to,kind,detail)=>political(s,from,to,kind,detail),
     needs:place=>s.locals[place],
     family:id=>s.families[id]?pressure(s.families[id]):0,
@@ -98,7 +105,8 @@ function localWork(s:Society,t:number){
     q.budget=limit(q.budget+(q.work>60?1:q.work<40?-1:0))
   }
 }
-export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},player?:{evidence:Hooks['evidence'];sync:()=>void}){
+export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},player?:{evidence:Hooks['evidence'];sync:()=>void},
+  preset?:'1AB 試玩前史'){
   const w=s.w
   if(t!==w.t+1||w.offer)throw Error('本期仍有未完成的人事程序')
   const h=hooks(s,event)
@@ -121,6 +129,11 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
       settle(p,s.families[p.id],t,p.assignment?.place??seat.place,w.seed,full.has(p.id),p.id===w.player)
     }
   }
+  if(preset==='1AB 試玩前史')return
+  tradeTick(s)
+  autonomousDeals(s)
+  progressDeals(s)
+  blocsTick(s)
 }
 export function postHistory(w:OfficeWorld,p:Person){
   const rows=p.terms.map(term=>{

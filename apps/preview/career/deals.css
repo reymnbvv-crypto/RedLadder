@@ -1,0 +1,11 @@
+.st-deals .st-note a,.st-deals .st-sheet>a{display:inline-flex;align-items:center;gap:6px;color:var(--leaf);font-weight:600}
+.st-deals .st-sheet{min-width:0}
+.st-deals .st-sheet h3{margin-top:22px}
+.st-deals .st-terms{margin-top:22px}
+.st-deals .st-terms>.st-finance-inputs{margin:14px 0;align-items:end}
+.st-deals .st-input,.st-deals .st-input>span,.st-deals .st-input select{min-width:0;max-width:100%}
+.st-deals .st-input select{width:100%;text-overflow:ellipsis}
+.st-deals .st-deal-target{font-weight:650;color:var(--ink);margin:16px 0 6px;padding-left:10px;border-left:3px solid #b68a4c}
+.st-deals .st-actions{margin-top:16px;flex-wrap:wrap}
+.st-deals .st-terms .st-note{margin-bottom:0}
+.st-deals .st-house-order select{min-width:120px}

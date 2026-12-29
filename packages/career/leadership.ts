@@ -5,7 +5,7 @@ import {conflicts,dutySeat,local,placeName,provincial,title,reviewOptions} from 
 import {hasMeeting} from './council.ts'
 import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
-import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,responsibility} from './works.ts'
+import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,responsibility,isRecused} from './works.ts'
 import {limit,roll,ym} from './time.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
@@ -118,6 +118,7 @@ function checkFile(g:Game,command:string,file?:Original,v?:Work){
     if(command==='major'&&g.energy<submissionCost(g))return '精力不足，無法送議。'
   }else{
     if(!v?.player||v.done!==undefined||v.response)return '案件已處理或已結束。'
+    if(isRecused(g,me(g).id,v.id))return '已申報迴避，請退回辦公室。'
     if(v.place!==town(g))return '已無正式處置權。'
     if(['consult','reserve','technical'].includes(command)){
       const seat=seatOf(g)
@@ -182,7 +183,8 @@ export function answerWork(g:Game,id:string){
       g.locals[v.place].budget-=8;v.cost+=8;v.quality+=12;v.response='修正'
       minute(g,v,'調用預備費 8 點，保留原定工期。')
     }else if(command==='consult'){
-      const board=localTeam(g,v.place).filter(b=>b!==me(g)&&g.w.seats[b.seat!].committee&&!conflicts(g.w,b.id,me(g).id))
+      const board=localTeam(g,v.place).filter(b=>b!==me(g)&&g.w.seats[b.seat!].committee&&
+        !conflicts(g.w,b.id,me(g).id)&&!isRecused(g,b.id,v.id))
       const vote=board.filter(b=>b.trust+alignment(g,b.id)*8>roll(g.w.seed,b.id,v.id,378,95))
       const ok=vote.length*2>board.length
       mitigate(g,v,ok?'協調':'照舊')
@@ -212,6 +214,7 @@ export function workStep(g:Game,last:number){
     if(v.done&&v.later!==undefined&&t>v.done+48)continue
     if(!v.done&&(v.manager===p.id||v.executor===p.id||v.place===place&&v.desk===p.seat)&&
        (place!==last||p.terms.at(-1)?.from===t))handover(g,v)
+    if(!v.done&&isRecused(g,p.id,v.id))continue
     if(!v.player&&!v.done&&v.place===place&&v.manager===p.id&&v.chair!==p.id){
       const hand=engage(g,v)
       hand.marks.push([t,'接任監督，原決策仍按當時分工查對。'])
@@ -250,11 +253,11 @@ function messenger(g:Game,v:Work){
   const p=me(g),x=v.player
   if(!x||v.place===town(g)||v.done)return
   const past=[x.assigned,v.executor,...g.circle.filter(c=>c.times>0).map(c=>c.id)]
-  return past.flatMap(id=>id===undefined||!inOffice(g,id,v.place)||conflicts(g.w,p.id,id)?[]:[g.w.people[id]])
+  return past.flatMap(id=>id===undefined||!inOffice(g,id,v.place)||conflicts(g.w,p.id,id)||isRecused(g,id,v.id)?[]:[g.w.people[id]])
     .find(b=>b.grade<p.grade&&(x.assigned===b.id||g.circle.some(c=>c.id===b.id&&c.times>0)))
 }
 function effects(g:Game,v:Work,blocked:boolean){
-  const p=me(g),here=town(g)===v.place,active=!v.done&&!g.ended
+  const p=me(g),here=town(g)===v.place,active=!v.done&&!g.ended&&!isRecused(g,p.id,v.id)
   const direct=active&&here&&canDirect(g,v,p)
   const authority=direct&&v.manager===p.id
   const contact=active?messenger(g,v):undefined
@@ -352,7 +355,7 @@ function card(g:Game,v:Work,blocked:boolean){
       {label:'分工',value:who(g,v.manager)+'監督，'+who(g,v.executor)+'承辦'},
       {label:v.done?'任後回查':'預定驗收',value:v.done?ym(v.done+48)+' · '+d.after:ym(v.end)},
       {label:'查核',value:x?.checked!==undefined?concern(v):v.done?'以驗收紀錄為準':'尚未查核'},
-      {label:'你的職權',value:v.done?'已結案':v.place!==town(g)?contact?'僅可請'+contact.name+'協助，對方可婉拒':'已離任，無可聯絡的舊部':
+      {label:'你的職權',value:v.done?'已結案':isRecused(g,me(g).id,v.id)?'已申報迴避，本案轉交其他人處理':v.place!==town(g)?contact?'僅可請'+contact.name+'協助，對方可婉拒':'已離任，無可聯絡的舊部':
         canDirect(g,v,me(g))?'可調度本案人手，依選人和監督紀錄追責':'可協助查證，由主管決定分工'}],
     history,commands,people:candidates.map(b=>({id:b.id,name:b.name,detail:title(w.seats[b.seat!],w.t)+' · '+
       (b.field===topicOf(v).field?'專業對口':b.skill>=65?'有跨線經驗':'需加強覆核')+(alignment(g,b.id)>0?' · 曾有合作':'')}))}

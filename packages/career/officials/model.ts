@@ -94,6 +94,8 @@ export type Review='review-file'|'review-cross'|'review-pass'
 export type Preference='服從安排'|'留在本地'|'爭取交流'|'爭取黨務'|'主動爭取'
 export interface Contest {
   consult?:import('../council.ts').Consultation
+  /** 本輪個案迴避。下一輪即使仍是同一個席位，也須另行認定。 */
+  recusals?:number[]
   alternates?:Candidate[]
   since:number
   decision:number

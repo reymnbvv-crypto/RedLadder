@@ -4,6 +4,7 @@ import {boss,committee,conflicts,holder,index,local,placeName,provincial,recordR
 import {me,meet,type Civic} from './society.ts'
 import {topicOf,story} from './works.ts'
 import {alignment,recordTie} from './network.ts'
+import {blocSpeaker} from './blocs.ts'
 import {hasMeeting} from './council.ts'
 import {limit,roll,year,ym} from './time.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
@@ -216,7 +217,7 @@ function ballot(g:Game,m:Mandate,voter:Person):Vote{
     voter.goal==='培養後進'&&m.shared?7:voter.field===issue.field?4:0)
   const assurance=m.guarantee==='政策'?3:m.guarantee==='經費'?(caution?6:2):0
   const score=(need<45?5:need>78?-3:0)+(left<10?-11:left<25?-3:0)+motivation+
-    alignment(g,id)+assurance+(m.shared?2:0)+(m.revised?2:0)+(g.w.people[m.lead].field===issue.field?2:0)
+    alignment(g,id)+2*blocSpeaker(g,id,m.owner)+assurance+(m.shared?2:0)+(m.revised?2:0)+(g.w.people[m.lead].field===issue.field?2:0)
   const support=score+roll(g.w.seed,id,m.from,702,19)>=8
   return {id,support,reason:concerns(voter,issue,q.budget,m.cost)}
 }

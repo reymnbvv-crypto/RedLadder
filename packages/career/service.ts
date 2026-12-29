@@ -36,13 +36,15 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
       },2)
     }
     if(scene&&scenarios.includes(scene as Scenario))return library.create({...defaults,seed:scenes.seed,year:1991,scenario:scene as Scenario,married:true,party:true})
-    const setup:Setup={...defaults,year,seed:year,married:true,party:true,spouseType:scene==='family'?'幹部':'一般'}
+    const setup:Setup=scene==='family'?{...defaults,year:1991,seed:scenes.reunion.seed,married:true,party:true,
+      spouseType:'幹部',audition:'雙職家庭'}:{...defaults,year,seed:year,married:true,party:true,spouseType:'一般'}
     return library.scenario(setup,g=>{
       if(g.ended)throw Error('本局未遇到指定情境。')
       const d=pending(g)
       if(scene==='family'){
         // 借調仍保留原職。等真正異地任職且夫妻同意兩條路線時才設「決定前」備份。
-        if(d&&['reunion-spouse','resign-talk'].every(id=>d.options.some(o=>o.id===id&&!o.disabled)))return null
+        if(g.w.t>scenes.reunion.t)throw Error('雙職家庭的交接日期不符，請核對原劇本。')
+        if(g.w.t===scenes.reunion.t&&d&&['reunion-spouse','resign-talk'].every(id=>d.options.some(o=>o.id===id&&!o.disabled)))return null
       }else if(g.w.offer)return null
       if(d)return {type:'choose',id:d.options.find(o=>!o.disabled)!.id}
       return {type:'advance',ticks:240}
@@ -68,7 +70,7 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
           case 'person':result.person=dossier(game.state,r.id);break
           case 'search':result.matches=findPeople(game.state,r.q);break
           case 'act':
-            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
+            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
             if(r.action.type==='visit')result.person=dossier(game.state,r.action.id)
             break
         }

@@ -1,0 +1,6 @@
+.st-blocs .st-input{margin:18px 0}
+.st-blocs .st-input>span,.st-blocs .st-input select{min-width:0;max-width:100%;text-overflow:ellipsis}
+.st-blocs .st-between h3{margin:0}
+.st-blocs .st-note{margin:12px 0}
+.st-blocs .st-choices{margin-top:12px}
+.st-blocs .st-alert{font-size:14px}
