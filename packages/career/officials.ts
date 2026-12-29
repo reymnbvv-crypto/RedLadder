@@ -1,6 +1,7 @@
 import {ballot,councilStep,openMeeting} from './council.ts'
 import {canTransfer} from '../domain/authority.ts'
 import {adjudicate,recordResult,shortlist} from './officials/review.ts'
+import {mayJoin} from './officials/model.ts'
 import type {Answer,Candidate,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
 import {boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,title,yearAt} from './officials/regions.ts'
 import {develop,recordSetback,requestedPlace,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
@@ -92,7 +93,7 @@ function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>){
     const p=w.people[player.id]
     const kind=p.grade<s.grade?'提拔':'平調'
     const previous=w.people[o.previous]
-    const reason='前任'+previous.name+(previous.resigned!==undefined?'辭職':previous.seat===null?'退休':'調離')+'後出缺。你'+player.reason+
+    const reason='前任'+previous.name+(previous.resigned!==undefined?'辭職':previous.seat===null?'交接':'調離')+'後出缺。你'+player.reason+
       '，進入'+c.procedure+'程序。本次重視「'+c.priority+'」，接受徵詢仍須比較實績。'
     w.offer={seat:s.id,kind,reason,decision:c.decision,start:c.start,candidates:candidates.map(x=>x.id)}
     h.event({kind:'考察',seat:s.id,people:[p.id],text:'組織徵詢你是否願意'+kind+'至'+label(s,t)+'。'})
@@ -258,7 +259,7 @@ function evaluateOfficials(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
       const junior=mentor(w,p,t)
       if(junior)h.event({kind:'推薦',people:[junior.id,p.id],text:p.name+'推薦'+junior.name+'參加後備培訓。'})
     }
-    if(!p.party&&draw(2,100)<(p.ambition>=60?14:6)){p.party=true;p.partyFrom=t}
+    if(mayJoin(p,t)&&draw(2,100)<(p.ambition>=60?14:6)){p.party=true;p.partyFrom=t}
     // 年度工作由當地實職、能力與本人意願決定。整體實績隨新任務變化，不無限累積。
     const lead=s.chief||p.ambition>=60&&draw(4,100)<p.trust
     const success=draw(6,100)<(p.skill+p.trust)/2+(p.field===s.field?8:0)-(pressure>=60?15:0)

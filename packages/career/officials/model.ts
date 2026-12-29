@@ -20,10 +20,16 @@ export interface Tour {
 }
 export type LinkKind='推薦'|'獲薦'|'共事'|'競逐'|'指導'|'受教'
 export type Restriction={
-  scope:'任用'|'履職'|'公職'
+  scope:'任用'|'履職'|'公職'|'入黨'|'黨權'|'錄用'|'晉薪'|'降低薪級'|'領導職'
   from:number;until?:number;source:string
+  line?:'黨紀'|'組織'|'政務'|'行政';ceiling?:number
 }
-export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'開除'|'提前退休'|'退休'|'病退'|'死亡'}
+export type SanctionEffect={
+  source:string;from:number;corrected?:number
+  removal:boolean;dismissal:boolean;expelled:boolean;gradeLoss:number
+}
+export type Placement={source:string;from:number;former:number;grade:number;restored:boolean}
+export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'死亡'}
 export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
 export interface Person {
   id:number
@@ -64,8 +70,12 @@ export interface Person {
   discipline?:number
   /** 任用、履職、交接、羈押和生死各自起算。舊壓力測例的 discipline 同時限制前兩者。 */
   restrictions?:Restriction[]
+  sanctionEffects?:SanctionEffect[]
+  awaitingPost?:Placement
+  pendingRelease?:{at:number;source:string}
   departure?:Departure
   custody?:Custody
+  probation?:{source:string;from:number;until:number;months:number}
   death?:{at:number;cause:string;source:string}
   /** 資歷按實際歷任累計，平調不重置同一級別的起算年月。 */
   inGrade:number
@@ -73,12 +83,23 @@ export interface Person {
   setbacks:number
   links:[number,LinkKind,number][]
 }
-function permitted(p:Person,t:number,scope:'履職'|'任用'){
-  if((p.discipline??-Infinity)>t||p.death&&p.death.at<=t||p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity))return false
-  return !p.restrictions?.some(r=>(r.scope===scope||r.scope==='公職')&&r.from<=t&&t<(r.until??Infinity))
+const applies=(r:Restriction,t:number)=>r.from<=t&&t<(r.until??Infinity)
+export const detained=(p:Person,t:number)=>!!p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity)
+const free=(p:Person,t:number)=>(p.death?.at??Infinity)>t&&!detained(p,t)
+function permitted(p:Person,t:number,scope:'履職'|'任用',grade=Infinity){
+  if(p.probation&&p.probation.from<=t&&t<p.probation.until||(p.discipline??-Infinity)>t||!free(p,t))return false
+  return !p.restrictions?.some(r=>(r.scope===scope&&(r.ceiling===undefined||grade>r.ceiling)||r.scope==='公職')&&applies(r,t))
 }
-export const mayHold=(p:Person,t:number)=>permitted(p,t,'任用')
+export const mayHold=(p:Person,t:number,grade?:number)=>permitted(p,t,'任用',grade)
 export const mayServe=(p:Person,t:number)=>permitted(p,t,'履職')
+const restricted=(p:Person,t:number,scope:Restriction['scope'])=>p.restrictions?.some(r=>r.scope===scope&&applies(r,t))
+export const mayJoin=(p:Person,t:number)=>!p.party&&free(p,t)&&!restricted(p,t,'入黨')
+export const mayVote=(p:Person,t:number)=>p.party&&(p.partyFrom??-Infinity)<=t&&free(p,t)&&!restricted(p,t,'黨權')
+export const mayRecruit=(p:Person,t:number)=>(p.death?.at??Infinity)>t&&!restricted(p,t,'錄用')&&!restricted(p,t,'公職')
+export const mayLead=(p:Person,t:number)=>!restricted(p,t,'領導職')
+type Earner=Pick<Person,'grade'|'restrictions'>
+export const payGrade=(p:Earner,t:number)=>Math.max(0,p.grade-(p.restrictions?.filter(r=>r.scope==='降低薪級'&&applies(r,t)).length??0))
+export const paySeniority=(p:Earner,t:number)=>p.restrictions?.reduce((cut,r)=>r.scope==='晉薪'&&applies(r,t)?Math.min(cut,r.from):cut,t)??t
 export interface Candidate {
   id:number
   score:number
@@ -182,6 +203,8 @@ export interface OfficeWorld {
   departures:Record<number,number[]>
   /** 只排尚未完成交接的席位。 */
   pending:number[]
+  /** 有職級而待重新安排席次者，與已退休、開除及辭職分開。 */
+  reassignments?:number[]
   totals:{
     hired:number
     retired:number

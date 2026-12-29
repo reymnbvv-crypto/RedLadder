@@ -2,6 +2,7 @@ import type {Decision,RecordLine,Setup,View} from './api.ts'
 import type {Original} from './works.ts'
 import {type Civic,type Society,me,town,meet} from './society.ts'
 import {date,limit,roll,year,ym} from './time.ts'
+import {mayJoin} from './officials/model.ts'
 import {boss,holder,placeName,recordResult} from './officials.ts'
 import {type Mandate,agendaField,policyStep,resolvePolicy} from './policy.ts'
 import {type Network,recordTie} from './network.ts'
@@ -178,14 +179,14 @@ export function scheduleEvents(g:Game){
     p.trust=limit(p.trust+3)
     note(g,'考核','入職滿年。'+(g.start.year===1979?'單位確認留用，轉入正式幹部名冊。':'見習鑑定完成，正式定職。'))
   }
-  if(!p.party&&t===g.partyReview){
+  if(!p.party&&t>=g.partyReview&&t>g.exam&&mayJoin(p,t)){
     enqueue(g,'組織','支部徵詢入黨意願','支部願意安排培養聯絡人。近年的工作和群眾評價將隨材料一併考察。',[
       {id:'join',title:'遞交申請',detail:'投入培訓，消耗 8 精力，滿一年後再看考察結果。'},
       {id:'wait',title:'先專心業務',detail:'保留目前身分，三年後重新考慮。'}
     ])
   }
   if(t===g.exam){
-    if(p.trust>=43&&g.documents){
+    if(mayJoin(p,t)&&p.trust>=43&&g.documents){
       p.party=true;p.partyFrom=t
       note(g,'組織','培養考察通過，黨內年資自本月起算。')
     }else{g.partyReview=t+48;note(g,'組織','工作紀錄或組織評價不足，兩年後再議。')}

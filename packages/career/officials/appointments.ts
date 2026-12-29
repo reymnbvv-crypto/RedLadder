@@ -1,6 +1,6 @@
 import {ym} from '../time.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
-import {mayHold,mayServe,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
+import {mayHold,mayLead,mayServe,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
 import {boss,conflicts,familyConflict,gradeName,index,local,prefecture,province,provincial,regions,yearAt} from './regions.ts'
 
 // 人事抽籤獨立於家庭事件、姓名和介面查詢。引數包含任免發生時間和席位。
@@ -80,7 +80,7 @@ function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false):s
   if(!p||!s||p.seat===null||p.seat===seat||p.entered>t||p.retire<=t)return '不在職或已到齡'
   if(w.resignation?.person===id)return '辭職交接中'
   if(s.closedAt!==undefined&&t>=s.closedAt)return '原席已撤銷'
-  if(!mayHold(p,t))return '考察暫停'
+  if(!mayHold(p,t,s.grade)||s.grade>0&&!mayLead(p,t))return '考察暫停'
   if(p.assignment&&p.assignment.until>t)return '交流至 '+ym(p.assignment.until)+'，回任後再審'
   if(p.holdUntil>t)return !explain?'留任':'現職留任至 '+ym(p.holdUntil)+' 方可調整'
   if(s.grade<p.grade||s.grade>p.grade+1)return '職務層次不符'

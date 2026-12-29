@@ -6,16 +6,18 @@ import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {planMeetings} from './council.ts'
-import {domains,type Domain,type Orders} from './api.ts'
+import {beginTrial} from './trial.ts'
+import {trials,domains,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,assetResolve} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve} from './enterprise.ts'
 import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
 import {dealSchema,dealAction,dealResolve,incoming} from './deals.ts'
 import {blocSchema,blocAction} from './blocs.ts'
+import {rightSchema,rightsDecision,answerRight,rightAction} from './justice.ts'
 import {caseSchema,caseAction,caseResolve} from './cases.ts'
 import {z} from 'zod'
-import {mayHold} from './officials/model.ts'
+import {mayHold,mayServe} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
 import {regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
@@ -30,6 +32,7 @@ import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
 const setupSchema=z.strictObject({
+  trial:z.enum(trials).optional(),
   audition:z.literal('雙職家庭').optional(),
   scenario:z.enum(scenarios).optional(),
   year:z.union([z.literal(1979),z.literal(1991)]),seed:z.int().min(0).max(999999),
@@ -40,7 +43,7 @@ const setupSchema=z.strictObject({
   difficulty:z.enum(difficulties).default('標準'),spouseType:z.enum(spouseTypes).default('一般')
 })
 const actionSchema=z.discriminatedUnion('type',[
-  assetSchema,kinSchema,businessSchema,financeSchema,dealSchema,blocSchema,caseSchema,
+  assetSchema,kinSchema,businessSchema,financeSchema,dealSchema,blocSchema,caseSchema,rightSchema,
   z.strictObject({type:z.literal('order'),area:z.enum(domains),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
   z.strictObject({type:z.literal('choose'),id}),
@@ -57,6 +60,7 @@ export function parseSetup(raw:unknown):Setup{
   const parsed=setupSchema.safeParse(raw)
   if(!parsed.success)throw Error('請檢查姓名、出生月、年齡與入仕資料。')
   const s=parsed.data
+  if(s.trial&&(s.year!==1991||s.seed!==scenes.seed||s.scenario!=='takeover'))throw Error('重案試玩須使用原定交接劇本。')
   if(s.audition&&(s.year!==1991||s.seed!==scenes.reunion.seed||s.scenario||!s.married||!s.party||s.spouseType!=='幹部'))
     throw Error('雙職家庭試玩須使用原定夫妻的報到資料。')
   if(s.year===1979&&s.education==='研究生')throw Error('本批 1979 年入仕限中專、大專與大學學歷。')
@@ -91,7 +95,7 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   const s=setup.scenario?sceneWorld(protectedCities):setup.year===1991?opening1991(seed,protectedCities,setup.audition):newSociety(seed,protectedCities)
   const joined=s.w.t
   const role=setup.scenario?takeRole(s,setup.scenario):null
-  if(role){setup=role.setup;seed=setup.seed}
+  if(role){setup=setup.trial?{...role.setup,trial:setup.trial}:role.setup;seed=setup.seed}
   const place=setup.place===-1?roll(seed,0,joined,41,places.length):setup.place
   const birth=joined-(month(joined)-setup.month+12)%12*2-24*setup.age
   const education=setup.education,bg=setup.background
@@ -119,6 +123,7 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
     stageScenario(g)
     if(setup.scenario==='study')courseOffer(g)
     syncFamily(g)
+    if(setup.trial)beginTrial(g,setup.trial,step)
     return g
   }
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
@@ -178,6 +183,8 @@ function notify(g:Game,last=town(g)):Hooks['event']{
 }
 export function pending(g:Game):Decision|null{
   if(g.ended)return null
+  const rights=rightsDecision(g)
+  if(rights)return rights
   const o=g.w.offer
   if(!o){
     const options=reviewOptions(g.w)
@@ -353,10 +360,26 @@ function tick(g:Game){
   const fixed=g.start.audition==='雙職家庭'&&t<=scenes.reunion.t
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
   g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
-  routine(g,t)
+  if(p.seat!==null&&mayServe(p,w.t))routine(g,t)
+  else{
+    g.visits=[]
+    g.energy=Math.min(g.health,g.energy+6)
+    g.briefing='本期無在職分工，按送達文書處理案件及家事。'
+  }
   societyStep(g,t,notify(g,last),{
     evidence:(id,seat)=>id===p.id?policyEvidence(g,seat):0,sync:()=>syncHousehold(g)
   },fixed?'1AB 試玩前史':undefined)
+  if(p.death)return
+  if((p.seat===null||!mayServe(p,t))&&
+    (p.retire>t||p.departure?.reason==='開除'||p.custody||g.cases.byPerson[p.id]?.some(id=>g.cases.active.includes(id)))){
+    g.agenda=g.agenda.filter(a=>a.kind==='紀律'||a.kind==='家事'||a.kind==='家庭')
+    w.offer=null
+    delete g.course
+    familyTick(g,last)
+    settleFamily(g)
+    for(const [,text] of f.changes.slice(news))note(g,'家事',text)
+    return
+  }
   if(p.seat===null){
     g.ended=true;g.agenda=[]
     note(g,'退休','到齡交接，任職 '+span(t-g.joined)+'。歷任 '+p.terms.length+' 職，'+p.tours.length+' 次交流，留下 '+g.projects.length+' 份工作卷宗。'+
@@ -424,7 +447,10 @@ export function step(g:Game,a:Action){
 }
 function execute(g:Game,a:Action){
   if(g.ended)throw Error('本局已交接退休。')
-  const w=g.w,t=w.t
+  const w=g.w,t=w.t,p=me(g)
+  if(p.death)throw Error('本人已故，不能再作決定。')
+  if((p.seat===null||!mayServe(p,t))&&['meeting','works','policy','deal','bloc','preference','visit'].includes(a.type))
+    throw Error('目前未在職或已暫停履職。')
   switch(a.type){
     case 'order':
       if(a.area==='人事')planMeetings(w,a.mode,hooks(g,notify(g)))
@@ -442,6 +468,7 @@ function execute(g:Game,a:Action){
       g.visits.push(-1)
       g.energy-=2
       return
+    case 'right':rightAction(g,a);return
     case 'case':
       if(a.mode==='自行說明'){
         if(pending(g)||g.visits.length>=3||g.energy<2)throw Error('請先處理來文，另留一個時段與兩點精力。')
@@ -456,13 +483,14 @@ function execute(g:Game,a:Action){
         const n=home(g).major.length
         tick(g)
         receipts(g,n)
-        if(w.offer||g.agenda.length||hasMeeting(w)||beforeAdvance(g,me(g).id))break
+        if(w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||beforeAdvance(g,me(g).id))break
       }
       return
     }
     case 'choose':{
       const choice=pending(g)?.options.find(option=>option.id===a.id)
       if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
+      if(a.id.startsWith('right-'))return answerRight(g,a.id)
       if(w.offer){
         if(a.id!=='accept'&&a.id!=='defer'&&a.id!=='refuse'&&a.id!=='province'&&a.id!=='local')throw Error('須答覆組織徵詢。')
         answerOffer(w,t,a.id,hooks(g,notify(g)))

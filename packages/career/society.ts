@@ -5,6 +5,7 @@ import {newBlocs,blocsTick,blocSpeaker,blocSupport,type BlocWorld} from './blocs
 import {newDeals,progressDeals,type DealWorld} from './deals.ts'
 import {influenceSupport} from './influence.ts'
 import {autonomousDeals} from './autonomy.ts'
+import {sanctionTick} from './sanctions.ts'
 import {newCases,casesTick,type CaseWorld} from './cases.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
@@ -28,6 +29,10 @@ export const me=(s:Society)=>s.w.people[s.w.player!]
 export const town=(s:Society)=>atWork(s.w,me(s))
 export const home=(s:Society)=>s.families[s.w.player!]
 export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
+  if(p.death&&p.death.at<=t)return '已故'
+  if(p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity))return p.custody.kind
+  if(p.seat===null&&p.awaitingPost)return '卸任待職'
+  if(p.seat===null&&p.departure?.reason==='開除')return '已開除公職'
   if(p.seat===null)return p.resigned!==undefined?'已辭職':'已退休'
   const seat=w.seats[p.seat]
   return title(seat,t)+(p.assignment?' · '+p.assignment.kind+'（'+w.seats[p.assignment.seat].field+'）':'')
@@ -114,6 +119,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   const h=hooks(s,event)
   if(player)h.evidence=player.evidence
   staffStep(w,t,h)
+  sanctionTick(s)
   player?.sync()
   for(const task of dueWork(s)){
     if(task.kind!=='季度協作')continue

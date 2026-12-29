@@ -1,9 +1,10 @@
+import {payGrade,paySeniority,type Person} from './officials/model.ts'
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
 import {age,limit,roll,year,ym} from './time.ts'
 import {backgrounds,type Setup,type FamilyView,type Option} from './api.ts'
 import {local,placeName} from './officials/regions.ts'
 
-export type Member={id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
+export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
 export type Expense={at:number;id:string;amount:number;reason:string;source:string;beneficiary:string;place:number}
 export type Partner={
   id:string;name:string;job:string;from:number;rate:number;reserve:number;resume:number;mobile:boolean
@@ -86,7 +87,10 @@ export function pressure(f:Household){
 }
 const localRate=(place:number)=>local(place)?1:1.12
 export function salary(p:Member,t:number,place:number,grade=p.grade){
-  return Math.round(rates(t)[0]*(1+grade*.125+Math.min(35,age(p.entered,t))*.009)*localRate(place))
+  if(p.death&&p.death.at<=t||p.custody&&t>=p.custody.from&&t<(p.custody.until??Infinity)||
+    p.departure&&p.departure.at<=t&&['開除','辭職','死亡'].includes(p.departure.reason))return 0
+  const adjusted=Math.max(0,grade-p.grade+payGrade(p,t))
+  return Math.round(rates(t)[0]*(1+adjusted*.125+Math.min(35,age(p.entered,paySeniority(p,t)))*.009)*localRate(place))
 }
 export const maintenance=(ex:PreviousHome,t:number)=>ex.children.filter(b=>age(b,t)<18).length*Math.round(rates(t)[1]*.28)
 export const schooling=(children:number[],t:number,living=rates(t)[1])=>children.reduce((v,b)=>

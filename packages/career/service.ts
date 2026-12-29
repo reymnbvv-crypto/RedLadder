@@ -1,6 +1,7 @@
 import works from '../../data/scenarios/works.json' with {type:'json'}
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
-import {defaults,edition,scenarios,type Scenario,type Action,type Request,type Result,type Setup} from './api.ts'
+import {trialNext} from './trial.ts'
+import {trials,type Trial,defaults,edition,scenarios,type Scenario,type Action,type Request,type Result,type Setup} from './api.ts'
 import {parseAction,parseSetup,start,step,summary,pending} from './game.ts'
 import {type Game} from './life.ts'
 import {districtName,places} from './officials.ts'
@@ -14,12 +15,13 @@ import history from '../../data/scenarios/careerHistory.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
 import costs from '../../data/scenarios/livelihood.json' with {type:'json'}
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
+import sentencing from '../../data/scenarios/sentencing.json' with {type:'json'}
 import regimes from '../../data/scenarios/regimes.json' with {type:'json'}
 import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,offices,costs,issues,policy,history,scenes,works,market,regimes},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,offices,costs,issues,policy,history,scenes,works,market,regimes,sentencing},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
@@ -27,7 +29,12 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
   const library=makeStorage(config)
   let game:Session<Game,Setup,Action>|undefined
   const counties=places.map(p=>({...p,city:districtName(p.id,0),city1991:districtName(p.id,300)}))
-  async function audition(year:1979|1991,scene?:'policy'|'review'|'family'|Scenario){
+  async function audition(year:1979|1991,scene?:'policy'|'review'|'family'|Scenario|Trial){
+    if(scene&&trials.includes(scene as Trial)){
+      const trial=scene as Trial
+      return library.scenario({...defaults,seed:scenes.seed,year:1991,scenario:'takeover',trial,married:true,party:true},
+        g=>trialNext(g,pending(g)),90)
+    }
     if(scene==='review'){
       const setup:Setup={...defaults,seed:scenes.seed,year:1991,scenario:scene,married:true,party:true}
       return library.scenario(setup,g=>{
@@ -71,7 +78,7 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
           case 'person':result.person=dossier(game.state,r.id);break
           case 'search':result.matches=findPeople(game.state,r.q);break
           case 'act':
-            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc','case'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
+            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc','case','right'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
             if(r.action.type==='visit')result.person=dossier(game.state,r.action.id)
             break
         }

@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {Archive,BookOpenCheck,FileCheck2,Files,Landmark,MailOpen,Scale} from 'lucide-react'
 import {Facts,Select,Timeline,type Play} from './ui.tsx'
+import {Hearing} from './Hearing.tsx'
 import './discipline.css'
 
 const tabs=['本人卷宗','主動說明','當期制度'] as const
@@ -57,7 +58,8 @@ function Procedure({view}:Play){
     </section>
   </div>
 }
-function Personal({view,busy,act}:Play){
+function Personal(play:Play){
+  const {view,busy,act}=play
   const {files,help}=view.cases
   const [selected,pick]=useState('')
   const [local,choose]=useState('')
@@ -67,7 +69,7 @@ function Personal({view,busy,act}:Play){
     <p className="st-note">目前沒有送達本人的卷宗。接獲正式通知後，可在這裡查看獲准閱讀的材料、提交本人憑據及申請補查。</p>
   </section>
   const proof=f.options.find(o=>o.id===local)??f.options[0]
-  return <div className="st-grid">
+  return <><Hearing file={f.id} {...play}/><div className="st-grid">
     <section className="st-sheet">
       <h2><MailOpen/>送達與回應</h2>
       <Select label="本人收到的卷宗" options={files.map(o=>o.id)} value={f.id} onChange={pick}
@@ -90,7 +92,7 @@ function Personal({view,busy,act}:Play){
       <p className="st-muted">{help} 閱卷及行使申辯權利不占主動時段。</p>
       <Timeline lines={f.documents} empty="目前尚無另行送達的材料。"/>
     </section>
-  </div>
+  </div></>
 }
 export function Discipline(play:Play){
   const {view}=play

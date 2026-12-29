@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
-import {backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {trials,backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import scenes from '../../../data/scenarios/careerScenes.json'
 import type {Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
@@ -68,6 +68,16 @@ export function Samples({data,busy,run}:Session){
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>一紙調令</h1>
       <p>每段試玩另開一局。決定後可以繼續任職，或從存檔簿回到「決定前」，試試另一種選擇。</p></div>
+    <h2>判決後的人生 · 工程款重案</h2>
+    <p className="st-muted">同一筆一萬二千元的工程請託。從案卷追查重大損失的證據，試著改變申辯或上訴選擇。情節、鑑定與責任全為虛構。</p>
+    <div className="st-scenes st-cases">{trials.map((scene,i)=>
+      <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
+        onClick={()=>void run({type:'sample',year:1991,scene},'discipline')}>
+        <span className="st-between"><b>{scene}</b><ArrowRight/></span>
+        <small>{['查閱原件，逐項陳述或請求迴避。','一審判決已送達。二審會調得分標圖。',
+          '事故損失未獲證實。核對有期徒刑與刑期。','從上訴期走到核准，留意兩年後的裁定。',
+          '一審判死，仍須覆核與簽令。','已經核准。執行前查核出現疑點。','二審後等待覆核，查明發回結果。'][i]}</small>
+      </button>)}</div>
     <h2>為官一方 · 地方交接</h2>
     <button className="st-sheet st-inherit" type="button" aria-label="接過前任的帳本試玩" disabled={busy}
       onClick={()=>void run({type:'sample',year:1991,scene:'takeover'},'desk')}>

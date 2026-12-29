@@ -214,6 +214,10 @@ function inspection(s:Society,v:Work,failed:boolean,later=false){
     const noticeAt=owner?p?.alert??manager?.notice:manager?.notice
     const serious=omitted&&v.fault&&risky(v)&&v.progress<65
     const kind=later?'任後回查':serious?'工程事故':'工程未達標'
+    // 劇本以工程原始類型、警報後實際處置及驗收缺口推演受影響範圍，不把財力點折算成人民幣。
+    const hazardous=['levee','water','clinic','road','school'].includes(topicOf(v).id)
+    const severe=kind==='工程事故'&&hazardous&&v.response==='照舊'&&v.progress<55
+    const widespread=severe&&['levee','water'].includes(topicOf(v).id)&&v.progress<40
     const who=officer(subject),id='work-'+v.id+'-'+subject,actors=[who,site]
     const source=v.concession?.source,links=source?[source]:[]
     const at=manager?.at??(source&&v.concession?.by===subject?s.book.facts[source]?.at:undefined)??noticeAt??w.t
@@ -227,8 +231,9 @@ function inspection(s:Society,v:Work,failed:boolean,later=false){
     }
     if(s.book.facts[id+'-check'])links.push(id+'-check')
     record(s,{...address,id:id+(later?'-later':''),at:w.t,kind,actors,links,issue:'失職',
-      conduct:{role:manager?'主責':v.concession?.by===subject?'簽辦':'督辦',noticeAt,omitted,grave:serious},
-      text:label+kind+'。'+(omitted?'收到警報後仍維持原案，待調閱當時責任分工。':'需依原卷核對當時分工和處置。')},[site])
+      conduct:{role:manager?'主責':v.concession?.by===subject?'簽辦':'督辦',noticeAt,omitted,grave:serious,
+        ...(severe?{harm:widespread?'特別重大':'重大',impact:widespread?'跨地區':'當地'}:{})},
+      text:label+kind+'。'+(widespread?'受損範圍延伸至鄰地。':severe?'當地公共服務嚴重受損。':'')+(omitted?'收到警報後仍維持原案，待調閱當時責任分工。':'需依原卷核對當時分工和處置。')},[site])
     if(!later)v.inspection=id
   }
 }

@@ -1,6 +1,6 @@
 import {activeAt,mandate} from '../../domain/authority.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
-import {mayServe,type OfficeWorld,type Person,type Seat} from './model.ts'
+import {mayServe,mayVote,type OfficeWorld,type Person,type Seat} from './model.ts'
 
 // 數字編號只供同版陣列索引。事件、區劃親子關係及史料保留席以劇本識別碼銜接。
 const districts=config.districts
@@ -242,7 +242,7 @@ export function committee(w:OfficeWorld,place:number):Person[]{
     const government=!seat.party&&(seat.chief||!provincial(place)&&seat.field==='綜合'&&seat.grade===(local(place)?3:5))
     if(!seat.committee&&!government)continue
     const officer=holder(w,seat,false)
-    if(officer?.party)board.push(officer)
+    if(officer&&mayVote(officer,w.t))board.push(officer)
   }
   return board
 }

@@ -9,13 +9,18 @@ import {mayServe} from './officials/model.ts'
 import {parentOf,placeName,regionKey} from './officials/regions.ts'
 import {date,dayLabel,firstDay,roll,ym} from './time.ts'
 
+import {openHearing,justiceStep,type Hearing} from './justice.ts'
+import {releaseDue} from './judiciary.ts'
+import {trialReport,type TrialFile} from './trial.ts'
+import {treasury,reviewImpact,type Report} from './adjudication.ts'
+
 export type Cause='舉報'|'審計'|'事故'|'巡視'|'關聯案件'|'例行監督'|'主動監督'|'自報'|'指定移送'
 export type Issue='利益交換'|'違規收受'|'失職'|'干預案件'|'來源核對'|'利益衝突'|'違規經商'
 export type Origin={
   subject:number;cause:Cause;issue:Issue;place:number;at:number;fact:string
   deal?:string;work?:number;extra?:string[];mandatory:boolean;via?:string
 }
-export type Stage='受理'|'初核'|'暫存'|'立案'|'調查'|'核對'|'申辯'|'審理'|'批准'|'結案'|'合併'|'司法'
+export type Stage='受理'|'初核'|'暫存'|'立案'|'調查'|'核對'|'申辯'|'審理'|'批准'|'結案'|'合併'|'司法'|'執行'
 type Entry={at:number;day:number;kind:string;text:string;actor?:number;source?:string}
 type Route={at:number;agency:Authority;notes:string[];reason:string;cross?:boolean}
 export type FileCase={
@@ -24,15 +29,18 @@ export type FileCase={
   next:number;revision:number;channel:number;result?:Finding[];closed?:number;filed?:number
   hold?:number;pressure?:string;escalated?:boolean;served?:number;more?:number
   designation?:Designation
+  current?:string[];reports?:Report[];trial?:TrialFile
   archived?:{at:number;findings:Finding[]}[];into?:string
 }
 export type CaseWorld={
+  hearings:Record<string,Hearing>;treasury:ReturnType<typeof treasury>;releases:Record<number,{person:number;source:string}[]>
   files:Record<string,FileCase>;active:string[];watch:WatchWorld
   byPerson:Record<number,string[]>;byDeal:Record<string,string[]>;byWork:Record<number,string[]>;byFact:Record<string,string[]>
   received:Record<string,string>;notified:Record<number,string[]>;serial:number
   stats:{received:number;preliminary:number;opened:number;transferred:number;reopened:number}
 }
 export const newCases=():CaseWorld=>({files:{},active:[],watch:newWatch(),byPerson:{},byDeal:{},byWork:{},byFact:{},received:{},
+  hearings:{},treasury:treasury(),releases:{},
   notified:{},serial:0,stats:{received:0,preliminary:0,opened:0,transferred:0,reopened:0}})
 export const denied=()=>Error('未獲告知或不在本次授權範圍，請核對現有卷宗。')
 const playing=(s:Society):s is Game=>s.w.player!==null&&'agenda' in s
@@ -159,7 +167,7 @@ export function lodge(s:Society,o:Origin,forceSeparate=false){
     ...(o.work!==undefined?w.byWork[o.work]??[]:[])])
   const related=[...ids].map(id=>w.files[id]).filter(c=>c.stage!=='合併'&&c.origins.some(q=>same(s,q,o)))
   const c=forceSeparate?undefined:related.findLast(c=>c.subjects.includes(o.subject)&&c.stage!=='司法'&&
-    !['申辯','審理','批准'].includes(c.stage))
+    !['申辯','審理','批准','執行'].includes(c.stage))
   if(!c){
     const fresh=create(s,o)
     for(const r of related)connect(fresh,r)
@@ -277,7 +285,7 @@ export function discloseTo(s:Society,c:FileCase,id:number){
 // 受託、干預及主管施壓另立原件。意見可以拖延或促成上級接手，不能更改既存證據和已核實的責任。
 export function interfere(s:Society,c:FileCase,by:number,kind:'拖延'|'打擊對手'|'包庇'|'選擇性處理',filed=false){
   const p=s.w.people[by],t=s.w.t
-  if(!p||p.seat===null||!mayServe(p,t)||terminal(c)||c.stage==='司法')throw denied()
+  if(!p||p.seat===null||!mayServe(p,t)||terminal(c)||['司法','執行'].includes(c.stage))throw denied()
   const source=c.id+'/pressure/'+c.entries.length,actors=[officer(by),unit(c.primary)],place=s.w.seats[p.seat].place
   const reported=filed||kind==='包庇'||kind==='選擇性處理'
   const text=p.name+'對正在核辦的事項提出不當要求，意圖'+kind+'。'
@@ -418,6 +426,8 @@ function preliminary(s:Society,c:FileCase){
 }
 function verification(s:Society,c:FileCase){
   c.stage='核對';c.served=s.w.t
+  if(c.trial&&!c.reopening)trialReport(s,c,c.trial)
+  else if(c.origins.some(o=>o.issue==='失職'))reviewImpact(s,c,findings(s,c))
   for(const id of c.subjects){
     discloseTo(s,c,id)
     notice(s,c,id,'核對通知','調查材料已送達。可核對本人原件，也可申請補查。')
@@ -435,6 +445,7 @@ function proceed(s:Society,c:FileCase){
   const t=s.w.t
   c.next=t+1
   if(c.stage==='暫存')return
+  if(c.stage==='司法'||c.stage==='執行')return justiceStep(s,c)
   if(c.stage==='受理'){
     if(!c.reopening&&!c.origins.some(o=>o.mandatory)&&!c.origins.some(o=>follow(s,o))){
       c.stage='暫存'
@@ -460,11 +471,14 @@ function proceed(s:Society,c:FileCase){
       for(const id of c.subjects)discloseTo(s,c,id)
       return
     }
-    c.result=findings(s,c)
-    closeInquiry(s,c,'核查材料已歸卷。這一階段不作人事或司法處分。')
+    seek(s,c,'反證')
+    openHearing(s,c)
+    return
   }
+  justiceStep(s,c)
 }
 export function casesTick(s:Society){
+  releaseDue(s)
   const w=s.cases
   const leads=discover(s)
   s.book.signals=[]
@@ -490,6 +504,8 @@ function ownReceipts(g:Game){
     return [{id,label:k.text,when:date(k.at)}]
   }).reverse()
 }
+const receiving=(g:Game,c:FileCase,id:number)=>c.stage==='核對'||c.stage==='申辯'&&!!
+  c.current?.some(k=>g.cases.hearings[k].person===id&&g.cases.hearings[k].answered===undefined)
 export function caseAction(g:Game,a:CaseAction){
   const p=me(g),c=g.cases.files[a.id]
   if(a.mode==='自行說明'){
@@ -502,14 +518,15 @@ export function caseAction(g:Game,a:CaseAction){
     return
   }
   if(!c||p.death||!g.cases.notified[p.id]?.includes(c.id)||!c.subjects.includes(p.id)||
-    !['核對','申辯'].includes(c.stage))throw denied()
+    !receiving(g,c,p.id))throw denied()
   if(a.mode==='送件'){
     if(!a.source||!evidenceOptions(g,c,p.id).some(o=>o.id===a.source))throw denied()
     submitProof(g,c,p.id,a.source)
+    if(c.stage==='申辯')investigate(g,c,'反證')
     journal(g,c,'本人送件','已提交本人掌握的材料。',p.id,a.source)
     note(g,'卷宗','已收件。調查人員另行查證，送件不代表意見已獲採納。')
   }else{
-    if(submitted(c,p.id))throw denied()
+    if(c.stage!=='核對'||submitted(c,p.id))throw denied()
     c.more=g.w.t+1
     c.next=g.w.t+1
     journal(g,c,'補查申請','請另查有利證據。',p.id)
@@ -533,7 +550,7 @@ function personalFile(g:Game,c:FileCase,id:number){
     return known(g,who,e.source).filter(k=>k.how==='通知').map(k=>({date:dayLabel(e.day),kind:e.kind,text:k.text}))
   })
   const current=log.at(-1)
-  const eligible=!g.ended&&!me(g).death&&c.subjects.includes(id)&&['核對','申辯'].includes(c.stage)
+  const eligible=!g.ended&&!me(g).death&&c.subjects.includes(id)&&receiving(g,c,id)
   const documents=file.disclosed[who]?readFile(g,c.id,id).filter(piece=>file.disclosed[who]?.[piece.id]!==undefined).map((piece,i)=>({
     id:'閱件-'+(i+1),date:date(file.disclosed[who]![piece.id]),kind:piece.kind,text:piece.text
   })):[]
@@ -541,7 +558,7 @@ function personalFile(g:Game,c:FileCase,id:number){
   const agency=served?.source?known(g,who,served.source).find(k=>k.how==='通知')?.by?.slice(5):undefined
   return {
     id:c.id,when:log[0]?.date??'',name:agency??'原受理機關',status:current?.kind??'已收件',
-    log:log.toReversed(),documents,options:eligible?evidenceOptions(g,c,id):[],more:eligible&&!submitted(c,id)
+    log:log.toReversed(),documents,options:eligible?evidenceOptions(g,c,id):[],more:eligible&&c.stage==='核對'&&!submitted(c,id)
   }
 }
 export function casesView(g:Game){

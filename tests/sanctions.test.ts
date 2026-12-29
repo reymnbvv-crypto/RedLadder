@@ -1,0 +1,326 @@
+import {expect,test} from 'vitest'
+import type {Finding} from '../packages/career/evidence.ts'
+import {officer,record} from '../packages/career/events.ts'
+import {leave} from '../packages/career/officials.ts'
+import {enroll} from '../packages/career/officials/generation.ts'
+import {mayHold,mayJoin,mayLead,mayRecruit,mayServe,mayVote,payGrade,paySeniority} from '../packages/career/officials/model.ts'
+import {correct,impose,remedyDeadline,remedyResponse,resumeOffice,sanctions,sanctionTick} from '../packages/career/sanctions.ts'
+import {newSociety,type Society} from '../packages/career/society.ts'
+import {civilDay,firstDay,periodOf} from '../packages/career/time.ts'
+
+const base=newSociety(831)
+const when=(iso:string)=>periodOf(civilDay(iso))
+function sample(iso='2024-02-01',partyPost=false){
+  const t=when(iso),w={...base.w,t,seats:base.w.seats.map(a=>({...a})),people:base.w.people.slice(),pending:[] as number[],
+    departures:{} as Record<number,number[]>,totals:structuredClone(base.w.totals)}
+  const office=w.seats.find(a=>!!a.party===partyPost&&a.grade===2&&a.person!==null)!
+  const p=w.people[office.person!]=structuredClone(w.people[office.person!])
+  w.player=p.id
+  p.terms=[{seat:office.id,from:-12,reason:'試點原職'}]
+  p.party=true
+  p.partyFrom=0
+  p.inGrade=-12
+  p.retire=t+360
+  w.departures[p.retire]=[p.id]
+  const s:Society={...base,w}
+  function fact(liability:Finding['liability'],extra:Partial<Finding>={}):Finding{
+    const group=extra.group??'核實事項',source=group+'-原件'
+    return {liability,group,issue:'利益交換',subject:p.id,conductAt:t,proceeds:0,loss:0,returned:0,grave:false,
+      reasons:['經核實。'],pieces:[group+'-證據'],sources:[source],facts:[source],benefits:[],disputed:[],excluded:[],references:[],...extra}
+  }
+  return {s,p,w,office,t,fact}
+}
+
+test('逐人處理，未證實、查明無責和無可用證據均不奪職，不以同卷他人財物追繳',()=>{
+  const {s,p,fact}=sample()
+  const other=fact('利益交換',{subject:p.id+1,proceeds:500000,grave:true})
+  for(const own of [fact('未證實'),fact('澄清'),fact('收受',{pieces:[],proceeds:800})]){
+    const set=sanctions(s,p.id,[own,other],'卷甲')
+    expect(set).toMatchObject({conclusion:own.liability==='澄清'?'澄清':'未證實',administration:'無',party:'無',
+      organization:'無',effects:[],recovery:0,refer:false,removal:false,dismissal:false})
+  }
+})
+
+test('政務警告六個月與黨內警告一年分計，均不停止普通履職，與玩家身分及難度無關',()=>{
+  for(const line of ['政務','黨紀'] as const){
+    const {s,w,p,t,fact}=sample()
+    const decide=()=>sanctions(s,p.id,[fact('收受',{proceeds:9600})],'警告',{lines:[line]})
+    const set=decide()
+    for(const difficulty of ['寬鬆','標準','寫實'] as const){
+      s.w.difficulty=difficulty
+      s.w.player=null
+      expect(decide()).toEqual(set)
+    }
+    expect([set.party,set.administration]).toEqual(line==='黨紀'?['警告','無']:['無','警告'])
+    const state=impose(s,set),end=t+(line==='黨紀'?24:12)
+    expect(mayHold(p,end-1)).toBe(false)
+    expect(mayHold(p,end)).toBe(true)
+    expect(mayHold(p,t,p.grade)).toBe(true)
+    expect(mayServe(p,t)&&mayVote(p,t)).toBe(true)
+    expect(p.seat).toBe(state.before.seat)
+    expect(w.pending).toEqual([])
+    expect(()=>impose(s,set)).toThrow()
+  }
+})
+
+test('1991 行政監察一般決定十五日複審，貪賄特別規定三個月辦理，主管與監察程序區分',()=>{
+  const {s,p,t,fact}=sample('1991-03-01')
+  const noParty={lines:['行政'] as ['行政']}
+  const general=sanctions(s,p.id,[fact('失職')],'一般',noParty)
+  const [review,again]=general.remedies
+  expect(review).toMatchObject({kind:'複審',deadline:firstDay(t)+15,response:'1個月'})
+  expect(again).toMatchObject({kind:'複核',after:0,response:'2個月'})
+  expect(again.deadline).toBeUndefined()
+  expect(remedyDeadline(again,firstDay(t)+15)).toBeUndefined()
+  const original=sanctions(s,p.id,[fact('失職')],'主管',{...noParty,issuer:'主管'})
+  expect(original.remedies[0]).toMatchObject({kind:'申訴',agency:'同級行政監察機關'})
+  expect(original.remedies[0].deadline).toBeUndefined()
+  for(const [proceeds,allowed] of [[49999,['警告','記過','記大過','降級']],[50000,['記大過','降級','撤職']],
+    [100000,['撤職','開除']],[199999,['撤職','開除']]] as const){
+    const set=sanctions(s,p.id,[fact('利益交換',{proceeds,outcome:true})],'特別',noParty)
+    expect(allowed).toContain(set.administration)
+    expect(set.remedies[0]).toMatchObject({kind:'申訴',response:'3個月'})
+    expect(set.remedies[0].deadline).toBeUndefined()
+    expect(set.refer).toBe(true)
+  }
+})
+
+test('不倒套新制。1991 純黨務另核身分，入黨前行為及早年影響期不挪用現行限制',()=>{
+  const first=sample('1979-01-01')
+  const set=sanctions(first.s,first.p.id,[first.fact('失職')],'早期')
+  expect(set.issuer).toBe('主管')
+  expect(set.effects).toEqual([])
+  expect(set.remedies.find(r=>r.kind==='複議')?.limit).toBe('1個月')
+  const {s,p,fact,t}=sample('1991-04-01',true)
+  const party=sanctions(s,p.id,[fact('收受',{proceeds:2300})],'黨內')
+  expect(party).toMatchObject({party:'警告',administration:'無'})
+  p.partyFrom=t
+  expect(sanctions(s,p.id,[fact('收受',{conductAt:t-1})],'入黨前').party).toBe('無')
+})
+
+test('未結舊案從輕，已結案複查保留原規定。嚴重警告的影響期採行為時較輕版本',()=>{
+  const {s,p,t,fact}=sample()
+  const old=fact('收受',{proceeds:4200,conductAt:when('2008-01-01')})
+  expect(sanctions(s,p.id,[old],'舊案').administration).toBe('警告')
+  const closed=sanctions(s,p.id,[old],'舊案複查',{closedDay:civilDay('2011-01-01')})
+  expect(closed.administration).toBe('記過')
+  for(const [date,length] of [['2009-01-01',24],['2016-01-01',36]] as const){
+    const set=sanctions(s,p.id,[fact('違規經商',{conductAt:when(date)})],date,{lines:['黨紀']})
+    expect(set.party).toBe('嚴重警告')
+    expect(set.effects.find(e=>e.scope==='任用')?.until).toBe(t+length)
+  }
+})
+
+test('同一半月跨過 1988 年 9 月 13 日，以核實行為日選規則，不用較晚的舉報日替代',()=>{
+  for(const [date,admin] of [['1988-09-12','降級'],['1988-09-13','撤職']] as const){
+    const {s,p,fact}=sample('1988-09-16'),day=civilDay(date),at=periodOf(day)
+    s.book=structuredClone(s.book)
+    const actor=officer(p.id)
+    record(s,{id:'受託',kind:'職權干預',subject:p.id,at,day,text:'核對職權。',actors:[actor]})
+    record(s,{id:'舉報',kind:'正式反映',subject:p.id,at,day:civilDay('1988-09-14'),text:'提交原件。',actors:[actor]})
+    const row=fact('利益交換',{conductAt:at,facts:['受託','舉報'],proceeds:100000})
+    const set=sanctions(s,p.id,[row],'行為日')
+    expect(set.decisions[0].conductDay).toBe(day)
+    expect(set.administration).toBe(admin)
+    expect(()=>sanctions(s,p.id,[row],'機關錯置',{issuer:'國家監察'})).toThrow()
+  }
+})
+
+test('日數與月數分開。跨閏月的政務複審、複核以及人事處理直接申訴，各自從收件日起算',()=>{
+  const {s,p,fact}=sample('2024-01-31'),start=civilDay('2024-01-31')
+  const [first,second]=sanctions(s,p.id,[fact('收受')],'政務',{day:start,lines:['政務']}).remedies
+  expect(first.deadline).toBe(civilDay('2024-02-29'))
+  expect(remedyDeadline(first,start,[civilDay('2024-02-29')])).toBe(civilDay('2024-03-01'))
+  expect(second.deadline).toBeUndefined()
+  expect(remedyDeadline(second,civilDay('2024-02-29'))).toBe(civilDay('2024-03-29'))
+  expect(remedyResponse(second,civilDay('2024-02-29'))).toBe(civilDay('2024-04-29'))
+  const personnel=sanctions(s,p.id,[fact('失職')],'任免',{day:start,issuer:'主管',lines:['行政']})
+  expect(personnel.remedies[0].deadline).toBe(start+30)
+  const appeal=personnel.remedies.find(r=>r.kind==='申訴'&&r.after===0)!
+  expect(remedyDeadline(appeal,start)).toBe(start+15)
+  expect(remedyResponse(appeal,start,true)).toBe(start+90)
+  const party=sanctions(s,p.id,[fact('失職')],'黨紀',{day:start,lines:['黨紀']})
+  expect(party.remedies[0].deadline).toBeUndefined()
+  expect(party.remedies[0].response).toBe('3個月')
+})
+
+test('同卷獨立事項按本人分別認定，扣回已退額，同類期合併上限四十八月，降級不逕撤職',()=>{
+  const {s,p,t,fact,office}=sample()
+  const rows=['甲','乙','丙'].map(group=>fact('利益交換',{group,proceeds:42000,returned:4000}))
+  const set=sanctions(s,p.id,[...rows,rows[0]],'合併',{lines:['政務']})
+  expect(set).toMatchObject({administration:'降級',recovery:3*38000,refer:true,removal:false})
+  expect(set.decisions).toHaveLength(3)
+  impose(s,set)
+  expect(mayHold(p,t+95)).toBe(false)
+  expect(mayHold(p,t+96)).toBe(true)
+  expect(paySeniority(p,t+25)).toBe(t)
+  expect(paySeniority(p,t+96)).toBe(t+96)
+  expect(payGrade(p,t+96)).toBe(office.grade-1)
+  expect(p.seat).toBe(office.id)
+  expect(mayServe(p,t)).toBe(true)
+})
+
+test('已退休者仍受核查及財物處理，不再給在職政務處分或重新開缺',()=>{
+  const {s,p,w,t,fact}=sample()
+  w.t--
+  leave(w,p)
+  p.retire=w.t
+  p.departure={at:w.t,reason:'退休'}
+  w.t++
+  const set=sanctions(s,p.id,[fact('利益交換',{conductAt:t-3,proceeds:36000})],'退休舊案')
+  expect(set).toMatchObject({removal:false,dismissal:false,administration:'無',refer:true,recovery:36000})
+  expect(set.benefits).toContain('待遇')
+  const before=structuredClone(w.pending)
+  impose(s,set)
+  expect(w.pending).toEqual(before)
+  expect(p.departure?.reason).toBe('退休')
+  expect(p.awaitingPost).toBeUndefined()
+})
+
+test('留黨察看僅按期遮罩黨內表決，同一行政席不因黨外建議逕被撤銷',()=>{
+  const {s,p,t,office,fact}=sample()
+  const advisory=sanctions(s,p.id,[fact('利益交換',{proceeds:50000})],'黨內建議',{lines:['黨紀']})
+  expect(advisory).toMatchObject({party:'嚴重警告',removal:false,administration:'無'})
+  expect(advisory.effects[0].until).toBe(t+48)
+  const set=sanctions(s,p.id,[fact('利益交換',{proceeds:50000,outcome:true})],'察看',{lines:['黨紀']})
+  expect(set.party).toContain('留黨察看')
+  impose(s,set)
+  expect(mayServe(p,t)).toBe(true)
+  expect(p.seat).toBe(office.id)
+  expect(p.party).toBe(true)
+  expect(mayVote(p,t+23)).toBe(false)
+  expect(mayVote(p,t+24)).toBe(true)
+  expect(mayHold(p,t+24,p.grade)).toBe(false)
+  expect(mayHold(p,t+72,p.grade)).toBe(true)
+})
+
+test('公職處分、黨籍、申訴與生效刑事裁判各有獨立依據。證據不足和輕罪不起訴不混用',()=>{
+  const {s,p,t,fact}=sample(),rows=[fact('收受',{proceeds:800})]
+  for(const verdict of ['證據不足','無罪'] as const){
+    expect(sanctions(s,p.id,rows,verdict,{verdict})).toMatchObject({dismissal:false,removal:false,expelled:false})
+  }
+  for(const verdict of ['輕罪不起訴','免刑','罰金'] as const){
+    expect(sanctions(s,p.id,rows,verdict,{verdict})).toMatchObject({administration:'撤職',dismissal:false,removal:true})
+    expect(sanctions(s,p.id,rows,verdict,{verdict,adverse:true})).toMatchObject({dismissal:true})
+  }
+  const set=sanctions(s,p.id,rows,'判刑',{verdict:'故意犯罪判刑'})
+  expect(set).toMatchObject({dismissal:true,expelled:true,removal:true,refer:false})
+  impose(s,set)
+  expect(p.departure?.reason).toBe('開除')
+  expect(p.resigned).toBeUndefined()
+  expect(p.seat).toBeNull()
+  expect(mayServe(p,t)||mayHold(p,t)||mayRecruit(p,t)||mayJoin(p,t)).toBe(false)
+  expect(mayJoin(p,t+120)).toBe(true)
+  expect(mayRecruit(p,t+120)).toBe(false)
+})
+
+test('撤職降履歷職級，實際出缺後安排低一級職務。原席留給接班，未宣告退休',()=>{
+  const {s,p,w,t,office,fact}=sample()
+  const set=sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'撤職',{lines:['政務']})
+  expect(set).toMatchObject({administration:'撤職',removal:true,dismissal:false,gradeLoss:1})
+  const initial=impose(s,set)
+  expect(p.terms.at(-1)?.to).toBe(t)
+  expect(p.grade).toBe(office.grade-1)
+  expect(p.awaitingPost?.former).toBe(office.id)
+  expect(mayHold(p,t)).toBe(false)
+  expect(mayHold(p,t,p.grade)).toBe(true)
+  expect(w.pending).toContain(office.id)
+  expect(resumeOffice(s,p.id,office.id)).toBe(false)
+  const alternate=w.seats.find(a=>a.place===office.place&&a.grade===p.grade&&!a.party&&a.person!==null)!
+  const actor=w.people[alternate.person!]=structuredClone(w.people[alternate.person!])
+  w.t++
+  leave(w,actor)
+  sanctionTick(s)
+  expect(p.seat).toBe(alternate.id)
+  expect(alternate.person).toBe(p.id)
+  expect(w.pending).not.toContain(alternate.id)
+  expect(p.terms.at(-1)?.predecessor).toBe(actor.id)
+  expect(office.person).toBeNull()
+  expect(p.departure).toBeUndefined()
+  expect(w.reassignments).toEqual([])
+  w.t++
+  correct(s,initial,sanctions(s,p.id,[fact('澄清')],'復職',{review:initial}))
+  expect(p.grade).toBe(office.grade)
+  expect(p.seat).toBe(office.id)
+  expect(alternate.person).toBeNull()
+  expect(p.terms.map(r=>r.seat)).toEqual([office.id,alternate.id,office.id])
+})
+
+test('組織免職與黨紀政務並列，限制不相加。交接當期先停權，任期仍有起訖',()=>{
+  const {s,p,w,t,office,fact}=sample()
+  p.terms[0].from=t
+  const set=sanctions(s,p.id,[fact('失職',{grave:true,loss:9000})],'事故')
+  expect(set.organization).toBe('免職')
+  expect(set.remedies.some(a=>a.line==='組織')).toBe(true)
+  impose(s,set)
+  expect(mayLead(p,t+23)).toBe(false)
+  expect(mayLead(p,t+24)).toBe(true)
+  expect(mayServe(p,t)).toBe(false)
+  expect(p.pendingRelease).toBeDefined()
+  w.t++
+  sanctionTick(s)
+  expect(p.terms[0].to).toBe(t+1)
+  expect(w.pending).toContain(office.id)
+  expect(p.pendingRelease).toBeUndefined()
+  expect(p.retire).toBeGreaterThan(w.t)
+})
+
+test('原處分撤銷，同一席位仍為空缺時另起任期，黨籍及錄用復權，既有交接歷史不改寫',()=>{
+  const {s,p,w,t,office,fact}=sample()
+  const old=impose(s,sanctions(s,p.id,[fact('利益交換',{proceeds:60000,conductAt:t-2})],'舊決定',{verdict:'故意犯罪判刑'}))
+  const term=structuredClone(p.terms.at(-1))
+  w.t+=24
+  const next=sanctions(s,p.id,[fact('澄清')],'改判',{verdict:'無罪',review:old})
+  const state=correct(s,old,next)
+  expect(old.corrected).toBe(w.t)
+  expect(state.changes.join('')).toContain('恢復名譽')
+  expect(state.changes.join('')).toContain('返還')
+  expect(p.terms[0]).toEqual(term)
+  expect(p.terms.at(-1)).toMatchObject({seat:office.id,from:w.t})
+  expect(mayServe(p,w.t)&&mayHold(p,w.t)&&mayVote(p,w.t)&&mayRecruit(p,w.t)).toBe(true)
+  expect(mayServe(p,t)).toBe(false)
+  expect(w.pending).not.toContain(office.id)
+  expect(w.departures[p.retire]).toContain(p.id)
+  expect(()=>correct(s,old,next)).toThrow()
+})
+
+test('更正時已有接班人，不移動現任。另案停職保留，解除後由相當職級空缺承接',()=>{
+  const {s,p,w,t,office,fact}=sample()
+  const old=impose(s,sanctions(s,p.id,[fact('收受',{conductAt:t-2})],'原判',{verdict:'剝奪政治權利'}))
+  w.t++
+  const successor=enroll(w,w.t,office)
+  w.pending=w.pending.filter(id=>id!==office.id)
+  p.restrictions!.push({scope:'履職',source:'獨立案件',from:t,until:t+6})
+  const state=correct(s,old,sanctions(s,p.id,[fact('澄清')],'重核',{review:old}))
+  expect(state.changes.join('')).toContain('待安排')
+  expect(mayServe(p,w.t)).toBe(false)
+  expect(office.person).toBe(successor.id)
+  expect(resumeOffice(s,p.id,office.id)).toBe(false)
+  const seat=w.seats.find(a=>a.place===office.place&&a.grade===p.grade&&a.id!==office.id&&!a.party&&a.person!==null)!
+  const actor=w.people[seat.person!]=structuredClone(w.people[seat.person!])
+  w.t=t+6
+  leave(w,actor)
+  sanctionTick(s)
+  expect(p.seat).toBe(seat.id)
+  expect(office.person).toBe(successor.id)
+  expect(p.restrictions?.find(r=>r.source==='獨立案件')?.until).toBe(t+6)
+})
+
+test('申訴不得加重，拒絕前保持原狀。減輕時扣除已執行期間，恢復原薪級',()=>{
+  const {s,p,w,t,fact}=sample()
+  const old=impose(s,sanctions(s,p.id,[fact('利益交換',{proceeds:36000})],'原核',{lines:['政務']}))
+  expect(payGrade(p,t)).toBe(p.grade-1)
+  w.t+=6
+  const worse=sanctions(s,p.id,[fact('利益交換',{proceeds:36000,outcome:true})],'加重',{lines:['政務'],review:old})
+  const before=structuredClone([p,old])
+  expect(()=>correct(s,old,worse)).toThrow()
+  expect([p,old]).toEqual(before)
+  const next=sanctions(s,p.id,[fact('收受',{proceeds:36000})],'減輕',{lines:['政務'],review:old})
+  const updated=correct(s,old,next)
+  w.t+=4
+  const reviewed=correct(s,updated,sanctions(s,p.id,[fact('收受',{proceeds:36000})],'維持',{lines:['政務'],review:updated}))
+  expect(reviewed.executedAt).toBe(t)
+  expect(payGrade(p,w.t)).toBe(p.grade)
+  expect(mayHold(p,t+11)).toBe(false)
+  expect(mayHold(p,t+12)).toBe(true)
+})

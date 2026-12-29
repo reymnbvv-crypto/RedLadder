@@ -177,9 +177,15 @@ test('退休後具名新材料引發重查，不因原席失效清除舊案。�
   expect(Object.values(g.cases.files).some(a=>a.id!==c.id&&a.subjects.includes(supervisor.id)&&a.origins.some(x=>x.fact===pressure))).toBe(true)
   expect(JSON.stringify(g.book.facts[d.intervention!])).toBe(original)
   tick(g,5)
+  expect(c.stage).toBe('申辯')
+  for(let n=0;n<24&&c.stage!=='結案';n++){
+    const d=pending(g)
+    if(d)step(g,{type:'choose',id:d.options.find(o=>!o.disabled)!.id})
+    else tick(g)
+  }
   expect(c.stage).toBe('結案')
   const review=c.result!
-  leave(g.w,p)
+  if(p.seat!==null)leave(g.w,p)
   p.retire=g.w.t;p.departure={at:g.w.t,reason:'退休'}
   const next=report(g,d,p.id,'關聯案件',4)
   expect(lodge(g,next).id).toBe(c.id)

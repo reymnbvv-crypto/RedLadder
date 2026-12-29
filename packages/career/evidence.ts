@@ -10,6 +10,7 @@ export type Channel='查帳'|'談話'|'職權'|'現場'|'反證'
 export type Conduct={
   role?:'主責'|'主管'|'承辦'|'督辦'|'原議'|'簽辦'|'施壓'|'經營'
   noticeAt?:number;omitted?:boolean;loss?:number;grave?:boolean;refutes?:string[]
+  harm?:'重大'|'特別重大';impact?:'跨地區'|'當地'
 }
 export type EvidenceRecord={
   group:string;channel:Channel|'受理'|'送件'
@@ -48,7 +49,7 @@ function group(s:Society,o:Origin){
 }
 function permit(s:Society,c:FileCase,id?:number){
   const initial=['初核','立案','調查','核對'].includes(c.stage)
-  if(!initial&&(id!==undefined||!['申辯','審理','批准','司法'].includes(c.stage)))throw denied()
+  if(!initial&&(id!==undefined||!['申辯','審理','批准','司法','執行'].includes(c.stage)))throw denied()
   if(id===undefined)return
   if(duty(s,c.id,id)!=='調查'||c.subjects.some(p=>p===id||conflicts(s.w,id,p)))throw denied()
   // 當事人以外，牽線人、實際簽辦人及本人家庭受益者亦須迴避。
@@ -187,11 +188,12 @@ function grouped(s:Society,c:FileCase,all:Entry[]){
   }
   return groups
 }
-export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:number){
+export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:number,onlyGroup?:string){
   permit(s,c,investigator)
   const all=entries(s,c)
   let count=0
   for(const [key,origins] of grouped(s,c,all)){
+    if(onlyGroup!==undefined&&key!==onlyGroup)continue
     const pieces=all.filter(p=>p.evidence.group===key)
     const {deal,selected}=material(s,origins,pieces)
     const submitted=new Set(pieces.filter(p=>p.kind==='反證'&&p.evidence.channel==='送件').map(p=>p.fact))
@@ -249,6 +251,8 @@ function proofOptions(s:Society,c:FileCase,id:number){
   }
   return options
 }
+// 供申辯時對照已披露爭點。完整分組不直接交給前端。
+export function personalProofs(s:Society,c:FileCase,id:number){return proofOptions(s,c,id)}
 export function evidenceOptions(s:Society,c:FileCase,id:number){
   const sent=new Set(entries(s,c).filter(p=>p.evidence.channel==='送件'&&p.kind==='反證'&&p.evidence.subject===id).map(p=>p.fact))
   return Array.from(proofOptions(s,c,id)).flatMap(([fact,{label}])=>sent.has(fact)?[]:[{id:fact,label}])
@@ -302,18 +306,30 @@ function verify(s:Society,pieces:Entry[],subject:number){
       p.evidence.learned!==undefined&&p.evidence.learned<=p.at&&originals.has(p.fact)&&
       !confirmed.some(a=>a.fact===p.fact))confirmed.push(p)
   }
+  // 同意日後代付與得知款項已落實是兩件事。只核對這筆給付的親歷或已印證的知情原件。
+  const learned=new Map<string,number>()
+  for(const p of confirmed)learned.set(p.fact,p.evidence.learned!)
+  for(const d of docs){
+    const f=d.fact
+    if(f.kind!=='知情'||!relates(d,subject)||!f.actors.includes(officer(subject)))continue
+    for(const ref of f.links??[])if(originals.has(ref))learned.set(ref,Math.min(f.at,learned.get(ref)??Infinity))
+  }
   for(const a of testimony){
     if(a.evidence.claim!=='不知情')continue
     const through=a.evidence.claimAt??a.at
     const alternative=testimony.some(p=>p.fact===a.fact&&p.evidence.claim==='知情'&&
       (p.evidence.learned??p.evidence.claimAt??p.at)<=through)
-    const proved=confirmed.some(p=>p.fact===a.fact&&p.evidence.learned!<=through)||
-      docs.some(d=>d.fact.kind==='知情'&&relates(d,subject)&&d.fact.at<=through&&d.fact.actors.includes(officer(subject))&&
-        d.fact.links?.includes(a.fact))
+    const proved=(learned.get(a.fact)??Infinity)<=through
     if(alternative||proved)disputed.add(a.id)
     if(proved)excluded.add(a.id)
   }
-  return {docs,confirmed,disputed:Array.from(disputed),excluded:Array.from(excluded)}
+  return {docs,confirmed,learned,disputed:Array.from(disputed),excluded:Array.from(excluded)}
+}
+
+// 申辯逐筆覆核，不能套用同一爭點內其他付款的最早知情日。
+export function paymentKnownAt(s:Society,c:FileCase,subject:number,key:string,fact:string){
+  const pieces=entries(s,c).filter(e=>e.evidence.group===key)
+  return verify(s,pieces,subject).learned.get(fact)
 }
 
 function relates(d:Document,id:number){
@@ -339,7 +355,7 @@ function repay(d:Document,payments:Document[],subject:number){
 }
 function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,losses:Set<string>):Finding{
   const origin=origins[0],subject=origin.subject,who=officer(subject)
-  const {docs,confirmed,disputed,excluded}=verify(s,pieces,subject)
+  const {docs,confirmed,learned:knowledge,disputed,excluded}=verify(s,pieces,subject)
   const own=docs.filter(x=>relates(x,subject))
   const reasons:string[]=[]
   const result:Finding={group:pieces[0].evidence.group,subject,issue:origin.issue,liability:'未證實',reasons,disputed,excluded,
@@ -381,10 +397,8 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
     if(!personal(subject,beneficiary)&&!requested)continue
     if(!result.benefits.includes(beneficiary))result.benefits.push(beneficiary)
     received=true
-    const informed=own.find(d=>d.fact.kind==='知情'&&linked(d.fact,f.id)&&d.fact.actors.includes(who))
-    if(informed)learned(informed.fact.at)
-    for(const e of confirmed)if(e.fact===f.id)learned(e.evidence.learned!)
-    if(requested)learned(Math.max(f.at,agreed.fact.at))
+    const informed=knowledge.get(f.id)
+    if(informed!==undefined)learned(informed)
     const held=beneficiary===who&&confirmed.some(e=>e.fact===f.id&&e.evidence.how==='親歷')
     if(!held&&!requested)continue
     accepted=true

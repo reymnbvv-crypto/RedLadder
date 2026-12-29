@@ -1,0 +1,9 @@
+.st-hearing:not(:empty){margin:0 0 18px;align-items:start}
+.st-hearing .st-sheet:only-child{grid-column:1/-1}
+.st-hearing .st-proof{border-left:3px solid #b9955a;background:#f5f1e7;padding:1px 16px;max-height:25rem;overflow:auto}
+.st-hearing .st-proof p+p,.st-hearing .st-remedy{border-top:1px solid #d8d4c9;padding-top:12px}
+.st-hearing .st-remedy{margin-top:17px}
+.st-hearing .st-remedy button{margin:6px 8px 0 0}
+.st-hearing .st-answer{border-top:3px solid #b78849}
+.st-hearing details>summary{cursor:pointer;font-weight:600}
+.st-hearing .st-sheet p,.st-hearing details{line-height:1.8}
