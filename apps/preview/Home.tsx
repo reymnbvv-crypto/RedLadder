@@ -29,6 +29,11 @@ export function Home(){
           {['習近平','王凱','正定縣','二十屆'].map(s=><a href={'#search/'+s} key={s}>{s}</a>)}
         </div></div>
     </section>
+    <section className="sim-invite career-invite">
+      <Landmark size={28}/><div><h2>仕途 · 皖閩篇</h2>
+        <p>從 1979 或 1991 年報到。與同僚競逐職缺，在調令和家計之間做決定。</p></div>
+      <a href="#career/files">生涯存檔</a><a href="#career">進入仕途 <ArrowRight size={16}/></a>
+    </section>
     <section className="canal-invite">
       <a href="#play"><span>歷史試玩　·　1979 / 1991</span><strong>鳳陽水渠案</strong>選擇開局 <ArrowRight size={17}/></a>
       <div><a href="#play/saves">讀取存檔</a><a href="#play/checks">運行驗證</a></div>
@@ -53,7 +58,16 @@ export function Home(){
 }
 export function Guide(){
   return <>
-    <div className="page-head"><div><h1>驗收指南</h1><p>第零階段 · 第三批　0.8 – 0.9</p></div></div>
+    <div className="page-head"><div><h1>驗收指南</h1><p>第一階段 · 1A 與 1B　／　第零階段回顧</p></div></div>
+    <section className="panel second-guide">
+      <h2>仕途 · 皖閩篇</h2>
+      <ol className="instructions">
+        <li><a href="#career">建立人物</a>，選擇 1979 年或 1991 年。安徽、福建各開放九個縣，可指定地點或隨機分配。</li>
+        <li><a href="#career/samples">直接試調任</a>，在第一次徵詢前手動存檔。比較接受和暫緩後的履歷、分居開支與工作交接。</li>
+        <li>推進至下一件事。用人事名冊查上司的去向，從履歷找下一級的條件。紀事可按年查考察結果和原經手的施政案。</li>
+        <li>先試十至十五年。這批開放到正廳級，官員與任免均為劇本模擬。<a href="#career/files">生涯存檔簿</a>獨立於鳳陽案，換裝置前請先匯出。</li>
+      </ol>
+    </section>
     <section className="panel second-guide">
       <h2>第三批 · 一條水渠，兩個年代</h2>
       <ol className="instructions">

@@ -1,0 +1,185 @@
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {Archive,BookOpen,Check,ChevronLeft,Download,FolderOpen,LoaderCircle,Save,X} from 'lucide-react'
+import type {Action,Dossier,Request,Result} from '../../../packages/career/api.ts'
+import {send} from '../careerClient.ts'
+import {base,tabs,url,type Page,type Play} from './ui.tsx'
+import {Register,Samples,Start} from './Start.tsx'
+import {Files} from './Files.tsx'
+import {Desk} from './Desk.tsx'
+import {Family,Journal,Life,Person,Team} from './Records.tsx'
+import './paper.css'
+import './game.css'
+
+declare const __COMMIT__:string
+const pin='shitu.career.latest'
+const lost='這局還沒有保存。建議先匯出備份，仍要離開嗎？'
+function remember(key:string){
+  try{sessionStorage.setItem(pin,key);localStorage.setItem(pin,key)}catch{/* 隱私模式仍可從存檔簿讀取 */}
+}
+function lastKey(){
+  try{return sessionStorage.getItem(pin)||localStorage.getItem(pin)}catch{return null}
+}
+function download(json:string){
+  const object=URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=object
+  a.download='仕途-生涯-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(object),2000)
+}
+function screen():Page{
+  const page=location.hash.split('/')[1]
+  if(page==='new'||page==='files'||page==='samples')return page
+  return tabs.find(t=>t[0]===page)?.[0]??'start'
+}
+const inGame=(page:Page)=>tabs.some(([key])=>page===key)
+const blank:Result={version:'',slots:[],places:[],usage:{bytes:0}}
+export function Career(){
+  const page=screen()
+  const [data,update]=useState<Result>(blank)
+  const [busy,working]=useState(false)
+  const [offline,ready]=useState(false)
+  useEffect(()=>{
+    if(!import.meta.env.PROD||!('serviceWorker' in navigator))return
+    let port:MessagePort|undefined
+    function check(){
+      port?.close()
+      ready(false)
+      const controller=navigator.serviceWorker.controller
+      if(!controller)return
+      const channel=new MessageChannel()
+      port=channel.port1
+      port.onmessage=e=>{ready(e.data===__COMMIT__);port?.close()}
+      controller.postMessage('career',[channel.port2])
+    }
+    check()
+    navigator.serviceWorker.addEventListener('controllerchange',check)
+    return ()=>{port?.close();navigator.serviceWorker.removeEventListener('controllerchange',check)}
+  },[])
+  const [alert,warn]=useState('')
+  const [notice,tell]=useState('')
+  const [person,show]=useState<Dossier>()
+  const state=useRef<Result>(blank)
+  const lock=useRef(false)
+  const positions=useRef<Partial<Record<Page,number>>>({})
+  const {view,dirty}=data
+  const active=inGame(page)&&view
+  const year=location.hash.split('/')[2]==='1991'?1991:1979
+  function inspect(id:number){
+    if(view?.me.id===id){location.hash=url('life');return}
+    void run({type:'person',id}).then(res=>{if(res?.person)show(res.person)})
+  }
+  async function run(request:Request,panel?:Page,success?:string){
+    if(lock.current)return
+    if(state.current.dirty&&['create','sample','load','import'].includes(request.type)&&!confirm(lost))return
+    lock.current=true;working(true);warn('');tell('')
+    try{
+      let next=await send(request)
+      if(request.type==='list'&&inGame(screen())&&!next.view&&!next.error){
+        const key=lastKey()
+        const saved=next.slots.find(s=>s.key===key&&s.mode==='自動')??next.slots.find(s=>s.mode==='自動')
+        if(saved)next=await send({type:'load',key:saved.key})
+        else location.replace('#career')
+      }
+      if(next.json){
+        download(next.json)
+        delete next.json
+      }
+      if(next.view&&next.key&&!next.dirty)remember(next.key)
+      state.current=next
+      update(next)
+      if(next.error)throw Error(next.error)
+      if(request.type==='act'){
+        if(request.action.type==='advance'||request.action.type==='choose'){
+          positions.current={};window.scrollTo(0,0)
+        }else if(request.action.type==='visit'||request.action.type==='spend')tell(next.view?.briefing??'已記入本局。')
+      }
+      if(success)tell(success)
+      if(panel){
+        positions.current={}
+        location.hash=url(panel)
+      }
+      return next
+    }catch(e){
+      warn(e instanceof Error?e.message:'未能完成操作，請稍後重試。')
+    }finally{working(false);lock.current=false}
+  }
+  useLayoutEffect(()=>{
+    show(undefined)
+    window.scrollTo(0,positions.current[page]??0)
+    if(page==='files'||!state.current.version||(inGame(page)&&!state.current.view))void run({type:'list'})
+    const record=()=>{positions.current[page]=window.scrollY}
+    window.addEventListener('scroll',record)
+    return ()=>window.removeEventListener('scroll',record)
+  },[page])
+  useEffect(()=>{
+    if(!notice)return
+    const timeout=setTimeout(()=>tell(''),notice.length>30?5000:3100)
+    return ()=>clearTimeout(timeout)
+  },[notice])
+  useEffect(()=>{
+    if(!busy&&!dirty)return
+    const warnClose=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true}
+    window.addEventListener('beforeunload',warnClose)
+    return ()=>window.removeEventListener('beforeunload',warnClose)
+  },[busy,dirty])
+  async function act(action:Action,success?:string){
+    const result=await run({type:'act',action},undefined,success)
+    return !!result
+  }
+  const session={data,busy,run}
+  const play:Play={...session,view:view!,busy:busy||!!dirty,act,inspect}
+  const save=()=>void run({type:'manual'},undefined,'已另存手動檔。')
+  const warning=<div className="st-toast" role={alert||dirty?'alert':'status'}>
+    {dirty||alert?<><span>{alert} {dirty&&'尚未保存，請先手動另存或匯出。'}</span>
+      {dirty&&<><button onClick={save} disabled={busy}>另存</button>
+        <button onClick={()=>void run({type:'export'})} disabled={busy}><Download/>匯出</button></>}
+      {!dirty&&<button onClick={()=>warn('')} aria-label="關閉提示"><X/></button>}</>:<>
+      <Check/><span>{notice}</span><button onClick={()=>tell('')} aria-label="關閉提示"><X/></button></>}
+  </div>
+  return <div className={'st'+(page==='start'?' st-front':'')+(active?' st-active':'')} onClickCapture={e=>{
+    const link=(e.target as Element).closest?.('a')
+    if(!link)return
+    if((busy&&data.version)||dirty&&!link.hash.startsWith('#career')&&!confirm(lost))e.preventDefault()
+  }}>
+    <header className="st-top"><div className="st-shell">
+      <a className="st-brand" href="#career" title="封面">
+        <img src={base+'seal.svg'} width="32" height="32" alt=""/>
+        <span>{page==='start'?'生涯劇本':'仕途'}</span>
+      </a>
+      {active&&<div className="st-tabs" role="navigation" aria-label="生涯選單">{tabs.map(([id,name,Icon])=>
+        <a key={id} href={url(id)} aria-current={id===page?'page':undefined} title={id==='desk'&&view.decision?'有待辦事項':undefined}><Icon/>{name}
+          {id==='desk'&&view.decision&&<span aria-hidden="true"/>}</a>)}
+      </div>}
+      <div className="st-nav">
+        {active?<><small aria-live="polite">{busy?'處理中…':dirty?'尚未保存':'已自動保存'}</small>
+          <button title="手動存檔" aria-label="手動存檔" disabled={busy} onClick={save}><Save/><span>手動存檔</span></button></>:
+          <>{view&&page==='new'&&<a href="#career/desk"><ChevronLeft/>返回本局</a>}
+            <a href="#play" aria-label="鳳陽水渠案"><BookOpen/><span>鳳陽水渠案</span></a>
+            <a href="#home" aria-label="歷史資料庫"><Archive/><span>歷史資料庫</span></a></>}
+        {page!=='start'&&page!=='files'&&<a href="#career/files"><FolderOpen/>存檔簿</a>}
+      </div>
+    </div></header>
+    <div className="st-content" aria-busy={busy}>
+      {busy&&<div className="st-progress" aria-hidden="true"/>}
+      {(alert||notice||dirty)&&warning}
+      {page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
+        page==='files'?<Files {...session}/>:page==='samples'?<Samples {...session}/>:active?<main className="st-wrap">
+          {page!=='desk'&&<div className="st-context">
+            <a href="#career/desk"><ChevronLeft/>回辦公桌</a>
+            <span>{view.date}　{view.me.name} · {view.me.grade}</span>
+            {view.decision&&<a href="#career/desk" className="st-tag">待辦 · {view.decision.kind}</a>}
+          </div>}
+          {page==='team'?<Team {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
+            page==='life'?<Life {...play}/>:<Desk {...play}/>}
+          {person&&<Person {...play} person={person} close={()=>show(undefined)} error={alert}/>}
+        </main>:<main className="st-wrap"><div className="st-empty">
+          {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}
+        </div></main>}
+    </div>
+    <div className="st-colophon"><div className="st-shell"><span>《仕途》　1A · 1B　{__COMMIT__.slice(0,8)}　{offline?'離線就緒':'連線版'}</span>
+      {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
+        <span>劇情人物均為虛構　·　進度儲存在本機</span>}
+    </div></div>
+  </div>
+}

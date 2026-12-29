@@ -1,4 +1,4 @@
-import {decode,encode,maxActions,parsePortable,portable,type Block} from './storage/codec.ts'
+import {decode,encode,maxActions,parsePortable,portable,type Block,type compress} from './storage/codec.ts'
 import {
   commit,forget,list,makeRecord,read,rename,usage,
   type CareerSlot,type Journal,type RecordPair,type Summary
@@ -11,7 +11,7 @@ export type Session<S,Setup,Action>={
 }
 
 export type Rules<S,Setup,Action>={
-  version:string;world?:unknown
+  version:string;world?:unknown;deferSnapshots?:boolean;packSnapshot?:typeof compress
   parseSetup:(raw:unknown)=>Setup
   parseAction:(raw:unknown)=>Action
   start:(setup:Setup)=>S
@@ -24,6 +24,17 @@ export type Rules<S,Setup,Action>={
 export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
   type Game=Session<S,Setup,Action>
   const saved=new WeakMap<Game,RecordPair>()
+  type Pending={length:number;blocks?:[Block,Block]}
+  const preparing=new WeakMap<Game,Pending>()
+  // 跨年先持久化本次操作；年度快照只縮短重播時間。壓縮完成後由同一局下一次
+  // 正常交易帶入，不另寫一次、不變更其他分頁的 token。關閉時仍可由上次快照重播。
+  function prepare(game:Game,tail:Journal['tail']){
+    const candidate:Pending={length:tail.length}
+    preparing.set(game,candidate)
+    // encode 在第一個 await 之前已把狀態序列化，後續操作不會混入這一份快照。
+    Promise.all([encode(tail),encode(game.state,rules.packSnapshot)]).then(blocks=>{candidate.blocks=blocks})
+      .catch(()=>{if(preparing.get(game)===candidate)preparing.delete(game)})
+  }
   const busy=new WeakSet<Game>()
   let bundle:Promise<Block>|undefined
   const world=()=>bundle??=encode(rules.world??null)
@@ -111,7 +122,16 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
       const tail=[...journal.tail,action]
       const next={...journal,tail}
       const blocks:Block[]=[]
-      if(summary.year!==header.slot.year||tail.length>=128){
+      const crossed=summary.year!==header.slot.year
+      const prepared=preparing.get(game)
+      if(prepared?.blocks){
+        const [page,checkpoint]=prepared.blocks
+        next.chapters=[...journal.chapters,page.ref]
+        next.checkpoint=checkpoint.ref
+        next.tail=tail.slice(prepared.length)
+        blocks.push(page,checkpoint)
+      }else if(crossed&&!rules.deferSnapshots||tail.length>=128){
+        // 連續操作時也限制讀檔要重播的指令數。
         const [page,checkpoint]=await Promise.all([encode(tail),encode(game.state)])
         next.chapters=[...journal.chapters,page.ref]
         next.checkpoint=checkpoint.ref
@@ -124,6 +144,8 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
       if(backup)writes.push(await mark(header.slot,'決定前',journal))
       await commit(writes,blocks,header,backup||blocks.length>0)
       remember(game,auto)
+      if(blocks.length)preparing.delete(game)
+      if(rules.deferSnapshots&&crossed&&next.tail.length&&!preparing.has(game))prepare(game,next.tail)
     })
   }
 
@@ -131,6 +153,7 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     return exclusive(game,async ({header,journal})=>{
       if(game.dirty){
         const {record,manual}=await fresh(game.state,game.setup,game.actions,header.slot.key)
+        preparing.delete(game)
         remember(game,record)
         return manual!.header.slot
       }

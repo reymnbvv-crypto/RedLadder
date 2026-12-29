@@ -29,6 +29,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==name)await caches.delete(k)
 })()))
 self.addEventListener('message',e=>{
+  if(e.data==='career')e.ports[0]?.postMessage(${JSON.stringify(process.env.GITHUB_SHA||'local')})
   if(e.data==='version')e.ports[0]?.postMessage('${hash(index).digest('hex')}')
 })
 self.addEventListener('fetch',event=>{

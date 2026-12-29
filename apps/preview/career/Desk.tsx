@@ -1,0 +1,131 @@
+import {useState} from 'react'
+import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
+import {focuses,type View} from '../../../packages/career/api.ts'
+import {month,year} from '../../../packages/career/time.ts'
+import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
+
+const hints=['走訪現場，了解地方需求。','親自督辦，爭取實績也消耗精力。','補足專業，為下一次考察做準備。','與班子同事往來，爭取合作。','把時間留給家人，也讓自己喘口氣。']
+function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;close:()=>void}){
+  const [focus,prefer]=useState(view.focus)
+  const [schedule,edit]=useState(view.schedule)
+  return <Modal title="安排工作" close={close}>
+    <h3>長期方針</h3>
+    <div className="st-filters">{focuses.map(f=><button key={f} aria-pressed={focus===f} onClick={()=>prefer(f)}>{f}</button>)}</div>
+    <p className="st-muted">{hints[focuses.indexOf(focus)]}</p>
+    <h3>半月日程</h3>
+    <div className="st-filters"><button aria-pressed={!schedule.length} onClick={()=>edit([])}>沿用方針</button>
+      <button aria-pressed={!!schedule.length} onClick={()=>edit(schedule.length?schedule:[focus,focus,focus])}>自行分配</button></div>
+    <div className="st-jump">{schedule.map((value,i)=><Select key={i} label={'時段'+('一二三'[i])}
+      value={value} options={focuses} onChange={v=>edit(schedule.map((f,k)=>k===i?v:f))}/>)}</div>
+    <p className="st-muted">每次接洽會從第一個時段起依序占用時間。本半月已用 {view.visits} 個時段。此日程會沿用至下次調整。</p>
+    <button className="st-primary" type="button" disabled={busy} onClick={async()=>{
+      close()
+      await act({type:'plan',focus,schedule},'已更新工作安排。')
+    }}>確認安排 <ArrowRight/></button>
+  </Modal>
+}
+function Clock({view,act,busy}:Play){
+  const next=view.t+1
+  const [y,setYear]=useState(year(next))
+  const [m,setMonth]=useState(month(next))
+  const [h,setHalf]=useState(next%2)
+  const [custom,expand]=useState(false)
+  const ticks=(y-1979)*24+(m-1)*2+h-view.t
+  const advance=(n:number)=>void act({type:'advance',ticks:n})
+  return <div className="st-clock">
+    <button className="st-primary" disabled={busy} onClick={()=>advance(240)}>推進至下一件事 <ChevronsRight/></button>
+    <div className="st-fast">
+      {[[1,'半個月'],[2,'一個月'],[24,'一年']].map(([n,name])=><button className="st-quiet" key={n}
+        aria-label={'推進'+name} disabled={busy} onClick={()=>advance(Number(n))}>{name}</button>)}
+      <button className="st-custom" aria-expanded={custom} type="button" onClick={()=>expand(!custom)}><ChevronDown/>指定年月</button>
+      {custom&&<>
+        <div className="st-jump">
+          <Select label="年份" value={y} options={numbers(year(next),year(view.t+1200))} onChange={setYear}/>
+          <Select label="月份" value={m} options={numbers(1,12)} onChange={setMonth}/>
+          <Select label="半月" value={h} options={[0,1]} onChange={setHalf} format={n=>n?'下半月':'上半月'}/>
+          <button className="st-quiet" disabled={busy||ticks<1||ticks>1200} onClick={()=>advance(ticks)}>前往</button>
+        </div>
+        {(ticks<1||ticks>1200)&&<span className="st-alert">請選擇未來五十年內的日期。</span>}
+      </>}
+    </div>
+    <small>日常事務自動辦理，遇到任免和重要決定就會停下。</small>
+  </div>
+}
+
+export function Scores({view}:{view:View}){
+  return <div className="st-scores">
+    {([['實績',view.merit],['能力',view.skill],['評價',view.trust],['精力',view.energy]] as const).map(([text,value])=>
+      <div key={text}><span>{text}<b>{value}</b></span>
+        <div className={'st-track'+(value<30?' st-low':'')}><i style={{width:value+'%'}}/></div>
+      </div>)}
+  </div>
+}
+
+export function Desk(props:Play){
+  const {view,inspect,act,busy}=props
+  const {me,family,decision:d,ended}=view
+  const [edit,show]=useState(false)
+  const net=family.income-family.expenses
+  const recent=view.log.slice(0,4).filter(l=>d||l.text!==view.briefing).slice(0,3)
+  const adjust=!ended&&<button className="st-text" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
+  return <>
+    <header className="st-clockhead">
+      <div><span><MapPin/>{me.place}</span><strong>{view.date}</strong></div>
+      <a href="#career/life">
+        <div><b>{me.name}</b>　{me.age} 歲　<em>{me.grade}</em><small>{me.post}</small></div><ChevronRight/>
+      </a>
+    </header>
+    <div className="st-grid">
+      <section className="st-sheet st-dispatch">
+        <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:'辦公桌'}</span>
+          <small>{d?'待辦':'入仕 '+view.elapsed}</small></header>
+        <article key={view.t+':'+d?.title} aria-live="polite" className="st-memo">
+          {d?<>
+            <h1>{d.title}</h1><p>{d.body}</p>
+            <Facts facts={d.facts}/>
+            <div className="st-quick">
+              <a className="st-text" href="#career/team"><Users/>查人事</a>
+              <a className="st-text" href="#career/family"><Banknote/>查家計</a>
+              <a className="st-text" href="#career/life"><NotebookPen/>查履歷</a>
+            </div>
+            <Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+          </>:<>
+            <h1>{ended?'離開工作崗位':view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
+            <p>{view.briefing}</p>
+            {view.objective&&<div className="st-note">{view.objective}</div>}
+            {!ended&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
+            {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">回顧履歷</a><a href="#career" className="st-primary">回到封面 <ArrowRight/></a></div>:
+              <Clock key={view.t} {...props}/>}
+          </>}
+        </article>
+        {recent.length>0&&<section className="st-digest">
+          <div className="st-between"><h3>近期紀事</h3><a className="st-text" href="#career/journal">全部紀事<ChevronRight/></a></div>
+          <Timeline lines={recent} inspect={inspect}/>
+        </section>}
+      </section>
+      <div className="st-sheet st-summary">
+        <section>
+          <div className="st-between"><h2><CalendarClock/>{ended?'離任總評':'工作安排'}</h2>
+            {adjust}
+          </div>
+          <div className="st-plan"><b>{view.focus}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
+          {!ended&&<p className="st-muted">{view.schedule.length?view.schedule.join('／'):hints[focuses.indexOf(view.focus)]}</p>}
+          <Scores view={view}/>
+          {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
+        </section>
+        <section>
+          <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
+          {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有直屬上司資料。</p>}
+        </section>
+        <section>
+          <div className="st-between"><h2><House/>家計</h2><a className="st-text" href="#career/family">家庭帳<ChevronRight/></a></div>
+          <dl className="st-money">
+            <div><dt>可用存款</dt><dd>{amount(family.cash)}</dd></div>
+            <div><dt>{ended?'離任前月結餘預估':'月結餘預估'}</dt><dd className={net<0?'st-alert':''}>{amount(net)}</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+    {edit&&<Plan {...props} close={()=>show(false)}/>}
+  </>
+}

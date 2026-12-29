@@ -7,6 +7,10 @@
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
 - `packages/career/{api,time,family}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
+- `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
+- `packages/career/{game,life,service,view}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
+- `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 皖閩篇頁面、本機推演與快照壓縮。
+- [1A、1B 驗收紀錄](CAREER_VALIDATION.md) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
 - `packages/career/storage.ts`、`packages/career/storage/` — 生涯存檔簿、分段壓縮、共用年度快照、版本與競寫保護。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
@@ -50,22 +54,23 @@
 - 0.9 短篇引擎支援半月與快轉、值班及汛情、職權交接、原簽責任、跨年與截止日。可用決定重建快照，核對後讀入，舊格式另留原件。
 - 0.9 試玩頁提供出工簿、交接清冊、廠址草圖、人事、時報與結案回顧。自動檔、手動檔、匯入匯出、版本核對、離線重載及兩筆交接前測例見 [第三批驗收](README.md#第三批驗收)。
 - 第三批本機通過型別、發布包重建、42 項 Vitest 與 16 項 Playwright，包含斷網後重載、兩分頁競寫、缺舊版保護、舊資料和新局隔離。規則 0.9，世界版 `d9c361537685a23d`。
-- 確認第一階段的遊戲重心、半月節奏、首個可玩版本範圍 B 及四批兩次人工驗收。已整理 0.9 審查，尚未修復或實作第一階段。
+- 確認第一階段的遊戲重心、半月節奏、首個可玩版本範圍 B 及四批兩次人工驗收。審查與修復範圍見 [0.9 複驗](REVIEW_0_9.md#皖閩篇複驗)。
 - 已確認[試點、家庭財務及其他官員的生涯](DECISIONS.md#1a-與-1b-的試點和家庭)。安徽與福建跨省交流，配偶保有獨立財產與意願並共同負擔部分家計。虛構官員持續生活，按互動程度保留不同深度的細節。
 
-- 1A、1B 已開始實作。家庭按人員編號持續結算，五十年對照、異地分居及房貸測試見 [家庭測試](tests/household.test.ts)。
+- 1A、1B 首輪完成。家庭按人員編號持續結算，五十年對照、異地分居及房貸測試見 [家庭測試](tests/household.test.ts)。
 
 - [生涯存檔測試](tests/browser/storage.spec.ts)涵蓋每局最新決定前備份、手動分支、容量不足、分頁競寫、異常資料及保留舊版。獨立於鳳陽 0.9 的資料庫。
 - 1A 查閱回歸已核正定交接年、交集查詢未來任期、同日處理、名額與裁決失敗清理。支援繁簡搜尋、福建相鄰駐地放大、依資料選年、唯讀索引和缺樣本提示。原世界版未變。
 - 報刊與名冊按當選事件、名額和出處查詢，新屆次以隔離樣本測試，沒有擴大核定名單。鳳陽案另顯原件、補件與現行工日，指定年月可改用選單，0.9 儲存規則保留。
 - 1A 已接入 [官場引擎](packages/career/officials.ts)、[世界結算](packages/career/society.ts)與[開局依賴](data/scenarios/dependencies.json)。安徽、福建共 6 地市、18 縣與省直機關，1,278 席另加玩家報到員額。按任期推演新進、考察、輪崗、跨省與退休。用 `npm run career:verify -- 100 --detail` 分別推演 56 年、50 年。
+- 1B 皖閩篇 `1AB.1` 已接入 20 組地方決策、見習與定職、調任和回任、班子互動、推薦、家庭與退休交接。上限正廳級。79 項 Vitest、23 項 Playwright、型別及建置驗證通過。兩年代共 200 局無玩家推演，113 局曾有滿一年空缺，期末剩 3 局 4 席，延長推演後均補實。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
-3. 試玩採 1978 年 12 月報刊作背景，1979 年 1 月與 1991 年 7 月開局。完整玩法待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
-4. [1A、1B 提案](PLAN_PHASE_ONE.md)的試點與家庭範圍以[最新決策](DECISIONS.md#1a-與-1b-的試點和家庭)為準。接續整合陌生上司的家庭、人際及財務連續性，驗證五十年接班、手機效能與本機存檔容量。1B、1D 做主要人工驗收。
+3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
+4. [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)待人工驗收。可選[徵詢前測例](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)比較兩條去向。收集升遷節奏、家庭與同僚回饋，追蹤廳級長缺及實機效能。下一步討論 1C 的紀律、調查、申辯和結局，1D 整合省部級、中央交流及完整生涯。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航

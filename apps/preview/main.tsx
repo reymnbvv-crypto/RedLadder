@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect,useState } from 'react'
+import { lazy,Suspense,useEffect,useState } from 'react'
 import { LayoutDashboard,UsersRound,LibraryBig,Map,Landmark,FileChartColumn,ChevronRight,Menu,X,
   CircleHelp,BookOpen,Search,Database,PanelLeft,LockKeyhole,GitFork,Scale } from 'lucide-react'
 import { readPack } from '../../packages/runtime/archive.ts'
@@ -20,11 +20,13 @@ import './play.css'
 
 declare const __DATA__:string
 declare const __COMMIT__:string
+const Career=lazy(()=>import('./career/Career.tsx').then(m=>({default:m.Career})))
 const menu=[
   {href:'home',label:'資料總覽',Icon:LayoutDashboard},
   {href:'people',label:'人物檔案',Icon:UsersRound},
   {href:'map',label:'歷史地圖',Icon:Map},
   {href:'roster',label:'中央名冊',Icon:Landmark},
+  {href:'career',label:'仕途 · 皖閩篇',Icon:Landmark},
   {href:'play',label:'鳳陽水渠案',Icon:BookOpen},
   {href:'replay',label:'雙局推演',Icon:GitFork},
   {href:'team',label:'班子職權',Icon:Scale},
@@ -61,8 +63,9 @@ function App(){
   const [page,arg='',extra='']=(url.slice(1)||'home').split('/').map(decoded)
   const current=page==='person'?'people':page
   useEffect(()=>{
-    const navigate=()=>{set(location.hash);toggle(false);window.scrollTo(0,0)}
+    const navigate=()=>{set(location.hash);toggle(false);if(!location.hash.startsWith('#career'))window.scrollTo(0,0)}
     const key=(e:KeyboardEvent)=>{
+      if(location.hash.startsWith('#career'))return
       if(e.key==='Escape')toggle(false)
       if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
         e.preventDefault()
@@ -74,7 +77,8 @@ function App(){
     window.addEventListener('keydown',key)
     return ()=>{window.removeEventListener('hashchange',navigate);window.removeEventListener('keydown',key)}
   },[])
-  useEffect(()=>{document.title=page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
+  useEffect(()=>{document.title=page==='career'?'仕途 · 皖閩篇':page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
+  if(page==='career')return <Suspense fallback={<p className="empty">正在調閱幹部名冊…</p>}><Career/></Suspense>
   if(page==='play')return <Trial key={arg} section={arg}/>
   return <div className={'layout'+(open?' opened':'')+(compact?' compact':'')}>
     {open&&<button className="backdrop" aria-label="關閉導覽" onClick={()=>toggle(false)}/>}
@@ -88,7 +92,7 @@ function App(){
       <nav aria-label="資料庫導覽">{menu.map(({href,label,Icon},i)=>
         <div key={href}>
           {i===4&&<div className="rail-label separated">歷史試玩</div>}
-          {i===7&&<div className="rail-label separated">資料查核</div>}
+          {i===8&&<div className="rail-label separated">資料查核</div>}
           <a href={'#'+href} aria-label={label} title={label} aria-current={current===href?'page':undefined} onClick={e=>{
             toggle(false)
             if([page,href].every(k=>['replay','team'].includes(k))&&!e.ctrlKey&&!e.metaKey){

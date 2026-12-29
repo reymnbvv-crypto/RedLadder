@@ -1,0 +1,141 @@
+import {useState} from 'react'
+import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
+import {backgrounds,defaults,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {Print} from './Print.tsx'
+import {Back,Modal,Select,numbers,url,type Session} from './ui.tsx'
+
+const titles=['改革初春','南巡前夕']
+const letters=[
+  '一張介紹信夾在行李裡。分田的消息正從村口傳進縣城，你要在這裡報到。',
+  '火車穿過一片片廠房。抵達縣城的那天，第一份工作已經擺在案上。'
+]
+const seasons=['一月','七月']
+function Eras({selected,change}:{selected:Setup['year'];change:(year:Setup['year'])=>void}){
+  return <div className="st-eras" aria-label="入仕年代">
+    {origins.map((year,i)=><button key={year} type="button" onClick={()=>change(year)} aria-pressed={selected===year}>
+      <span><b>{year}</b>年{seasons[i]}</span><small>{titles[i]}</small>
+    </button>)}
+  </div>
+}
+export function Start({data,busy,run}:Session){
+  const [year,change]=useState<Setup['year']>(1979)
+  const [guide,read]=useState(false)
+  const last=data.slots.find(s=>s.key===data.key)??data.slots.find(s=>s.mode==='自動')
+  return <main className="st-cover" aria-label="仕途">
+    <div className="st-poster"><Print/></div>
+    <div className="st-cover-content">
+      <section>
+        <p className="st-overline"><i/>歷史官場模擬<i/></p>
+        <h1>仕途<em className="st-stamp">皖閩篇</em></h1>
+        <p className="st-quote">一紙調令，半生去留。</p>
+        <div className="st-entry">
+          {(last||data.view)&&<button type="button" className="st-resume" disabled={busy} onClick={()=>{
+            if(data.view)location.hash=url('desk')
+            else if(last)void run({type:'load',key:last.key},'desk')
+          }}><Play size={18} fill="currentColor"/><span><strong>繼續上次</strong>
+            <small>{data.view?.me.name??last?.name}　{data.view?.date??last?.date}</small></span><ArrowRight/></button>}
+          <h2>選擇入仕年代</h2>
+          <Eras selected={year} change={change}/>
+          <a className="st-primary" href={'#career/new/'+year} aria-label="建立人物">建立人物 <ArrowRight/></a>
+          <div className="st-subnav">
+            <a href="#career/samples"><Forward/>調任試玩</a>
+            <a href="#career/files"><FolderOpen/>存檔簿</a>
+            <button onClick={()=>read(true)}><CircleHelp/>玩法</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    {guide&&<Modal close={()=>read(false)} title="第一次入仕">
+      <div className="st-explanation">
+        <h3>報到</h3><p>選擇入仕年代和第一個縣。出身帶來不同的家計與牽掛，晉升還要看職缺、年資和實績。想先試一次抉擇，可以從「調任試玩」進入。</p>
+        <h3>辦公桌</h3><p>訂下長期方針，或自行安排三個時段。每回合半個月。推進至下一件事，遇到需要你表態的要緊事就會停下。</p>
+        <h3>人事與家庭</h3><p>從人事頁查詢同僚，請益、合作或推薦人選。收到調任徵詢，先看看家庭帳。異地分居、舉家搬遷的代價各不相同，願意前往也不保證獲任。</p>
+        <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。</p>
+      </div>
+    </Modal>}
+  </main>
+}
+export function Samples({data,busy,run}:Session){
+  return <main className="st-wrap st-narrow">
+    <Back active={!!data.view}/>
+    <div className="st-heading"><h1>一紙調令</h1>
+      <p>先替你走到第一次人事徵詢。翻閱履歷、看看家庭的收支，再決定去留。</p></div>
+    <div className="st-samples">{origins.map(year=><button className="st-sheet" key={year} disabled={busy} aria-label={'從 '+year+' 年劇本試玩'}
+      onClick={()=>void run({type:'sample',year},'desk')}>
+      <span className={'st-crop st-crop-'+year}><b>{year}</b> 年入仕</span>
+      <span>從 {year} 年劇本試玩 <ArrowRight/></span>
+    </button>)}</div>
+    <p className="st-muted"><BookOpenCheck/> 兩個起點都會另開新局。可從存檔簿讀回「決定前」備份，比較不同選擇。</p>
+  </main>
+}
+const names={男:['沈明遠','周志和','李建平','陳文正','張國新','杜光明','秦志剛','祁向東'],女:['林瑞英','吳曉雯','江玉華','葉紅梅','宋秀敏','林惠蘭','方曉晴','陶志梅']}
+const randomInt=(max:number)=>Math.floor(Math.random()*max)
+const pick=<T,>(s:readonly T[])=>s[randomInt(s.length)]
+export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
+  const [form,set]=useState<Setup>({...defaults,year,seed:year})
+  const [seed,text]=useState(String(form.seed))
+  const edit=(fields:Partial<Setup>)=>set(s=>({...s,...fields}))
+  const index=origins.indexOf(form.year)
+  const educationOptions=form.year===1979?schools.slice(0,3):schools
+  const min=entryAge(form.education)
+  const canMarry=form.age>=(form.year===1979?20:22)-(form.sex==='女'?2:0)
+  const birth=form.year-form.age-(form.month>(index?7:1)?1:0)
+  function randomize(){
+    const education=pick(educationOptions)
+    const age=entryAge(education)+randomInt(4)
+    const key=randomInt(1000000)
+    const sex=Math.random()>.5?'男':'女'
+    edit({education,age,seed:key,month:randomInt(12)+1,name:pick(names[sex]),sex,
+      party:Math.random()>.65,background:pick(backgrounds),major:pick(majors),married:age>=22&&Math.random()>.6,
+      place:pick(data.places)?.id??-1})
+    text(String(key))
+  }
+  function chooseEducation(education:Setup['education']){
+    edit({education,age:Math.max(form.age,entryAge(education))})
+  }
+  return <main className="st-wrap st-narrow">
+    <div className="st-between"><Back/><button className="st-text" onClick={randomize} type="button" disabled={busy}><Dices/>隨機人物</button></div>
+    <form className="st-sheet st-form" onSubmit={e=>{
+      e.preventDefault()
+      void run({type:'create',setup:{...form,married:canMarry&&form.married,name:form.name.trim(),seed:Number(seed)}},'desk')
+    }}>
+      <div className="st-teaser">
+        <div className={'st-crop st-crop-'+form.year}><span>入仕劇本</span><b>{form.year}</b> 年{seasons[index]}</div>
+        <div>
+          <h2>{titles[index]}</h2>
+          <p>{letters[index]}</p>
+          <button className="st-text" type="button" onClick={()=>edit({year:origins[index?0:1],education:index&&form.education==='研究生'?'大學':form.education})}><RefreshCw/>改從 {origins[index?0:1]} 年開始</button>
+        </div>
+        <div className="st-fine"><MapPinned/>安徽、福建兩省試點。地名按年代推定，人物與機關職缺均為劇本模擬。</div>
+      </div>
+      <div className="st-fields">
+        <header className="st-dochead"><h1>幹部履歷表</h1><ScrollText/></header>
+        <div className="st-input-grid">
+          <label className="st-input"><span>姓名</span>
+            <input required maxLength={12} value={form.name} onChange={e=>edit({name:e.target.value})} autoComplete="off"/></label>
+          <Select label="性別" value={form.sex} options={['男','女']} onChange={sex=>edit({sex})}/>
+          <Select label="入仕年齡" value={form.age} options={numbers(min,29)} format={v=>v+' 歲'} onChange={age=>edit({age})}/>
+          <Select label="出生月份" value={form.month} options={numbers(1,12)} format={v=>v+' 月'} onChange={month=>edit({month})}/>
+          <Select label="學歷" value={form.education} options={educationOptions} onChange={chooseEducation}/>
+          <Select label="所學專業" value={form.major} options={majors} onChange={major=>edit({major})}/>
+          <Select label="家庭出身" value={form.background} options={backgrounds} onChange={background=>edit({background})}/>
+          <Select label="政治面貌" value={+form.party} options={[0,1]} format={v=>v?'中共黨員':'非黨員'} onChange={v=>edit({party:!!v})}/>
+          <Select label="婚姻狀況" value={+(canMarry&&form.married)} disabled={!canMarry} options={[0,1]} format={v=>v?'已婚':'未婚'} onChange={v=>edit({married:!!v})}/>
+          <label className="st-input st-wide"><span>報到地點</span><span>
+            <select aria-label="報到地點" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
+              <option value="-1">隨機分配</option>
+              {data.places.map(p=><option key={p.id} value={p.id}>{[p.province,p.city,p.county].join(' · ')}</option>)}
+            </select><ChevronDown/><button type="button" title="隨機選一縣" aria-label="隨機選一縣"
+              onClick={()=>edit({place:pick(data.places)?.id??-1})}><Shuffle/></button>
+          </span></label>
+          <label className="st-input"><span>世界種子</span><input type="number" min="0" max="999999" step="1" required
+            inputMode="numeric" value={seed} onChange={e=>text(e.target.value)}/></label>
+        </div>
+        <p className="st-muted"><CalendarDays/>{birth} 年 {form.month} 月生。{form.education}起始年齡至少 {min} 歲。{!canMarry&&'未達本劇本結婚年齡。' }相同種子可重現初始官場。</p>
+        <button type="submit" className="st-primary" disabled={busy||!form.name.trim()||!data.places.length}>
+          {busy?'正在核對名冊…':'確認報到'}<ArrowRight/>
+        </button>
+      </div>
+    </form>
+  </main>
+}

@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test'
+import {expect,test,type Page} from '@playwright/test'
 import type {makeStorage} from '../../packages/career/storage.ts'
 
 if(process.env.STORAGE_TEST)test.use({launchOptions:{executablePath:process.env.CHROME_BIN}})
@@ -7,7 +7,7 @@ type State={tick:number;names:string[]}
 type Instance=ReturnType<typeof makeStorage<State,string,number>>
 declare global{
   interface Window{
-    careerStorageTest:(version?:string)=>Instance
+    careerStorageTest:(version?:string,deferSnapshots?:boolean)=>Instance
     careerBlockCount:()=>Promise<number>
   }
 }
@@ -16,12 +16,15 @@ test.beforeEach(async({page})=>{
   const host=process.env.STORAGE_TEST||'http://127.0.0.1:5174'
   await page.route(host+'/storage-test',r=>r.fulfill({contentType:'text/html',body:'<title>生涯存讀測試</title>'}))
   await page.goto(host+'/storage-test')
+  await install(page)
+})
+async function install(page:Page){
   // 測試專用小型規則與正式程式使用同一份儲存模組。由 Vite 提供原始碼，正式站不引入測試資料。
   await page.evaluate(async()=>{
     const path='/packages/career/storage.ts'
     const mod:typeof import('../../packages/career/storage.ts')=await import(path)
-    window.careerStorageTest=(version='1b')=>mod.makeStorage<State,string,number>({
-      version,world:{edition:version},
+    window.careerStorageTest=(version='1b',deferSnapshots=false)=>mod.makeStorage<State,string,number>({
+      version,world:{edition:version},deferSnapshots,
       parseSetup:String,parseAction:Number,
       start:name=>({tick:0,names:[name]}),
       step:(s,n)=>{
@@ -38,7 +41,7 @@ test.beforeEach(async({page})=>{
       }
     })
   })
-})
+}
 
 test('年結、覆蓋決定前備份、手動分支共享、跨版隔離及安全回收',async({page})=>{
   const report=await page.evaluate(async()=>{
@@ -158,4 +161,43 @@ test('跨五十年僅保留在用快照，世界包損毀或遺失後可由決�
   expect(results.count).toBeLessThanOrEqual(53)
   expect(results.saved).toBe(1199)
   for(const attempt of results.attempts)expect(attempt).toEqual({refused:true,exportable:true,rebuilt:results.saved})
+})
+
+test('年度壓縮被中斷仍可恢復，完成後合併的快照和未壓縮尾段只各算一次',async({page})=>{
+  const key=await page.evaluate(async()=>{
+    const repo=window.careerStorageTest('defer',true)
+    const s=await repo.create('方蘭')
+    // 令壓縮等待至網頁關閉。當期決定和自動檔必須已經提交。
+    Object.defineProperty(window,'CompressionStream',{value:class extends TransformStream{
+      constructor(){super({flush:()=>new Promise<void>(()=>{})})}
+    }})
+    await repo.act(s,24,true)
+    return s.slot.key
+  })
+  await page.reload()
+  await install(page)
+  const result=await page.evaluate(async key=>{
+    const repo=window.careerStorageTest('defer',true)
+    const s=await repo.load(key)
+    const start=s.state.tick
+    const original=await repo.manual(s)
+    await repo.act(s,24)
+    const path='/packages/career/storage/library.ts'
+    const {read}:typeof import('../../packages/career/storage/library.ts')=await import(path)
+    let journal=(await read(key,true)).journal
+    for(let i=0;i<12&&!journal.chapters.length;i++){
+      await repo.act(s,1)
+      journal=(await read(key,false)).journal
+    }
+    await repo.act(s,1,true)
+    const backup=(await repo.list()).find(f=>f.mode==='決定前')!
+    const state=(await repo.load(key)).state
+    const restored=(await repo.importFile(await repo.exportFile(key))).state
+    return {start,manual:(await repo.load(original.key)).state.tick,before:(await repo.load(backup.key)).state.tick,
+      current:s.state.tick,saved:state.tick,exported:restored.tick,chapters:journal.chapters.length}
+  },key)
+  expect(result).toMatchObject({start:24,manual:24,chapters:1})
+  expect(result.current).toBe(result.saved)
+  expect(result.before+1).toBe(result.saved)
+  expect(result.exported).toBe(result.saved)
 })

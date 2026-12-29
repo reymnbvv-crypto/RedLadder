@@ -2,6 +2,7 @@ import {readdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {approved,rebuild} from './library.ts'
 import {release} from './release.ts'
 import {offline} from './offline.ts'
+import {edition} from '../../packages/career/service.ts'
 
 const pack=rebuild(approved())
 const output=readFileSync('dist/archive/data.json','utf8')
@@ -22,6 +23,8 @@ for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
 const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler','zod','opencc-js']
 writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).concat(['THIRD_PARTY_LICENSES.md','LICENSES/Apache-2.0.txt'].map(file=>readFileSync('node_modules/opencc-js/'+file,'utf8'))).join('\n\n'))
 offline(manifest,artwork)
-const version={commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:manifest.rules,world:manifest.revision}
+const worker=readdirSync('dist/assets').find(path=>/^careerWorker-[\w-]+\.js$/.test(path))
+if(!worker||!readFileSync('dist/assets/'+worker,'utf8').includes(edition))throw Error('生涯模組缺少版本標記')
+const version={career:edition,careerWorker:'assets/'+worker,commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:manifest.rules,world:manifest.revision}
 writeFileSync('dist/version.json',JSON.stringify(version)+'\n')
 console.log(version)

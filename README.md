@@ -1,8 +1,30 @@
-# 仕途 · 鳳陽水渠案與歷史資料庫
+# 仕途 · 皖閩篇
 
-[開始試玩](https://reymnbvv-crypto.github.io/RedLadder/#play) · [開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
+[建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play) · [開啟驗收頁](https://reymnbvv-crypto.github.io/RedLadder/) · [驗收指南](https://reymnbvv-crypto.github.io/RedLadder/#guide) · [部署紀錄](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml)
 
-第零階段第三批 0.8～0.9 已加入兩個歷史開局與鳳陽短篇。首頁仍保留 [史料查閱](https://reymnbvv-crypto.github.io/RedLadder/) 與 [十年提拔](https://reymnbvv-crypto.github.io/RedLadder/#replay)。目前能玩到水渠案結案。基層玩法與完整生涯另行開發。
+一份借調通知要你去外縣工作半年。答應之後，配偶願不願意搬家？若你留在原單位，下一個職缺會落到誰手上？《仕途》第一階段 1A、1B 開放安徽、福建兩省試點。從一縣報到，親歷考察、任免、同僚去留和家計變化。
+
+## 皖閩篇驗收
+
+**想先試一次去留**，開[一紙調令](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)，選其中一個年代。兩份試玩都從已婚黨員沈明遠入仕後第一年的借調徵詢開始。手動存檔，接受徵詢後推進至下一件事。在任職通知核對分居或隨遷成本，從履歷看原職和交流期限。再從[存檔簿](https://reymnbvv-crypto.github.io/RedLadder/#career/files)讀回手動檔，改選暫緩。每次讀取手動檔都另開新局。
+
+**想自己走一段仕途**，從[封面](https://reymnbvv-crypto.github.io/RedLadder/#career)建立人物。可選或隨機分配至 18 個縣。建議先走 10～15 年，再對照個人履歷、人事和紀事。
+
+| 操作 | 能看見的結果 |
+| --- | --- |
+| 1979 年 1 月，預設農業專業 | 第一份報告要分配包產試點名額。記下選擇，往後查看「復核」和年評。 |
+| 1991 年 7 月，預設鳳陽 | 先處理災後周轉金。時報只列當期已刊消息，1992 年底之後標為本局後續。 |
+| 辦公桌 → 調整方針 | 可沿用方針或細分三個時段。請益、合作、推薦各占一個時段。快轉遇到重大決定會停下。 |
+| 人事 → 直屬上司 | 看調來前的任期、意向與舊部。多次共事後才可能得知家庭近況。調走後可用姓名、地名、職務搜尋。 |
+| 履歷 → 下一級 | 檢查實績、評價、任職年資、交流、培訓與黨務年資。列入考察仍會落選，交接生效才取得新職。 |
+| 家庭 → 生活安排 | 比較收支、配偶保留的積蓄、分居費、搬家後待業、住房和還款。答應照顧家人後要安排時間。 |
+| 紀事 → 紀錄類別及年份 | 找出最近的提拔或落選原因、何人接任、哪筆承諾或舊案在調離後仍然有效。 |
+
+兩個預設調任試玩都選第一個可用選項、沿用初始方針，1979 年局先落選兩次，1991 年局首次獲提拔。這是固定種子及操作的對照，自己創角、改方針或換種子會改變結果。
+
+**存檔在本機瀏覽器。** 以 IndexedDB 共用世界資料與年度快照，逐步追加決定。每局自動保留最近一次重要決定前的備份，想留多個分支可手動存檔並改名。支援匯入 8 MiB 以內的生涯 JSON，核對版本與校驗後重播成新局。空間不足或分頁競寫時請先另存或匯出。換裝置或清除網站資料前請備份，匯入需要相容的劇本與規則。首次連線等頁尾顯示「離線就緒」後可斷網重載。鳳陽 0.9 沿用原入口、規則及獨立存檔。
+
+**本批範圍。** 1,278 個模擬席位，另有一個玩家報到員額。開放至正廳級，可繼續到到齡交接。地名及報刊提供歷史背景，人物、職缺、機關設置、區劃生效月份、收支和任免標準含劇本設定。尚未開放違紀調查、落馬、省部級、中央競逐及完整生涯結局。見[長期推演與實測](CAREER_VALIDATION.md)及[後續規劃](PLAN_PHASE_ONE.md)。
 
 ## 第三批驗收
 
@@ -68,6 +90,8 @@
 | `npm run data` | 從核定檔重建 `.local/archive.sqlite` 及 `public/archive/` 下的 `data.json`、`manifest.json`、`world.json`，不動候選佇列。 |
 | `npm run check`、`npm test` | 型別、約束、時間、區劃、名單、來源、身分、裁決與固定試收、代理與任免回放、短篇存讀與歷史對照。 |
 | `npm run build` | 建立 `dist/`，再次從事實檔重建並逐字比對，檢查發布清單，產生離線快取程式、版本與授權檔。 |
+| `npm run career:verify -- 100 --detail` | 兩個起點各 100 組長期人事推演，另跑集中退休及暫停招錄。省略數量時各跑 1 組。 |
+| `npm run career:bench` | 以 Chromium 和本機 5295 埠測量 50 年推演、快照、讀檔及真正的生涯操作。 |
 | `npm run benchmark` | 用一萬名合成人物和二十萬段任期量測建庫、查詢及排序與日程推進，結果不寫入試點包。 |
 | `npm run preview` | 在 127.0.0.1 的 4173 埠以 `/RedLadder/` 子路徑提供建置成品。 |
 | `npm run e2e` | 建置後執行。使用 4173 及 5174 埠與獨立的編輯測例，不改核定資料。可用 `CHROME_BIN` 指定 Chromium，或用 `npx playwright install chromium` 安裝對應瀏覽器。 |

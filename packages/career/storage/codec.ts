@@ -8,8 +8,10 @@ export const utf8=(s:string)=>new TextEncoder().encode(s)
 export const maxActions=65536
 export const maxFileBytes=8*1024*1024
 
-export async function encode(value:unknown):Promise<Block>{
-  const data=utf8(JSON.stringify(value))
+export async function encode(value:unknown,pack=compress):Promise<Block>{
+  return pack(utf8(JSON.stringify(value)))
+}
+export async function compress(data:Uint8Array<ArrayBuffer>):Promise<Block>{
   const gzip=typeof CompressionStream==='function'&&typeof DecompressionStream==='function'
   const [body,hash]=await Promise.all([
     gzip?new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer():data.buffer,
