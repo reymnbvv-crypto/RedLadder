@@ -1,0 +1,15 @@
+.st-kin-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:8px;margin:17px 0}
+.st-kin-roster button{display:grid;gap:3px;text-align:left;padding:9px 11px;border-radius:3px;
+  background:var(--field);border:1px solid var(--guide);color:var(--jade)}
+.st-kin-roster strong{font:700 18px/1.4 var(--serif);letter-spacing:.04em}
+.st-kin-roster button:enabled:hover{border-color:var(--sand)}
+.st-kin-roster button[aria-pressed=true],.st-kin-roster button[aria-pressed=true]:enabled:hover{
+  background:var(--jade);border-color:var(--jade);color:var(--ivory)}
+.st-kin-roster button[aria-pressed=true] small{color:#efdfbb}
+.st-kin .st-between h3{margin:0}
+.st-kin .st-choices{margin-top:13px}
+.st-kin .st-alert{font-size:14px}
+@media(max-width:500px){
+  .st-kin .st-facts>div{grid-template-columns:minmax(0,1fr);gap:1px}
+  .st-kin .st-facts dd{text-align:left}
+}

@@ -1,0 +1,17 @@
+.st-assets .st-filters{margin-top:18px}
+.st-assets h3 strong{font-family:"Noto Sans TC",sans-serif;color:var(--jade);letter-spacing:0}
+.st-asset-actions{display:grid;gap:12px;margin:18px 0}
+.st-asset-actions>div{display:grid;align-items:center;grid-template-columns:138px minmax(0,1fr);gap:12px}
+.st-asset-actions .st-quiet{padding:9px 10px;gap:5px}
+.st-asset-list{max-height:265px;overflow:auto;margin-top:18px;border-top:1px solid var(--guide)}
+.st-asset-list button{width:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;
+  padding:12px 10px;text-align:left;border-bottom:1px solid var(--guide);color:var(--jade)}
+.st-asset-list button[aria-pressed=true]{background:#f2e8d1;box-shadow:inset 3px 0 var(--rust)}
+.st-asset-list button small{display:block;margin-top:3px}
+.st-asset-list button b{font-size:14px;font-weight:500}
+.st-assets summary{color:var(--leaf);font-size:15px;padding:10px 0}
+@media(max-width:540px){
+  .st-asset-actions>div{grid-template-columns:minmax(0,1fr);gap:4px}
+  .st-asset-list button{grid-template-columns:auto minmax(0,1fr);gap:4px 9px}
+  .st-asset-list button b{grid-column:2}
+}

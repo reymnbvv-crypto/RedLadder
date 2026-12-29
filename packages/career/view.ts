@@ -3,6 +3,10 @@ import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
 import type {Dossier,Fact,Officer,RecordLine,View} from './api.ts'
 import {pending,visiting} from './game.ts'
+import {financeView} from './finance.ts'
+import {kinView} from './kin.ts'
+import {holdingsView,sharesOverview} from './holdings.ts'
+import {enterpriseValue,enterpriseView} from './enterprise.ts'
 import type {Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
 import {boss,canRecommend,gradeName,officeStats,placeName,regions,type Person} from './officials.ts'
@@ -77,7 +81,7 @@ export function display(g:Game,b:Bundle):View{
   const local=dossier(g,p.id)
   const {goal,hints,need}=careerGuidance(w,p,t)
   const outstanding=g.projects.filter(v=>!v.result)
-  const relations=visibleNetwork(g),request=requestedPlace(w)
+  const relations=visibleNetwork(g),request=requestedPlace(w),kin=kinView(g)
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??5)+' 個時段，已完成 '+g.care+' 個。':
     !g.ended&&relations.promises.length?'承諾待辦 · '+relations.promises[0].value:g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
@@ -103,5 +107,7 @@ export function display(g:Game,b:Bundle):View{
     careWarning:g.ended?'':careWarning(g),council:councilView(w),
     relations,preference:w.preference??'服從安排',policy:policyView(g),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision:pending(g),
-    family:familyView(p,f,t,town(g)),log:g.log.toReversed(),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
+    orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
+    family:{...familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance),assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
+    log:g.log.toReversed(),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
 }

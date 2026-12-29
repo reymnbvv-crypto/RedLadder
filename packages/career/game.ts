@@ -4,6 +4,12 @@ import {access} from './directory.ts'
 import {stageScenario,takeRole,sceneWorld} from './scenes.ts'
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
+import {planMeetings} from './council.ts'
+import {domains,type Domain,type Orders} from './api.ts'
+import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,assetResolve} from './holdings.ts'
+import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
+import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve} from './enterprise.ts'
+import {financeSchema,newFinance,syncFinance,financeTick,financeAction} from './finance.ts'
 import {z} from 'zod'
 import {mayHold} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
@@ -29,6 +35,8 @@ const setupSchema=z.strictObject({
   difficulty:z.enum(difficulties).default('標準'),spouseType:z.enum(spouseTypes).default('一般')
 })
 const actionSchema=z.discriminatedUnion('type',[
+  assetSchema,kinSchema,businessSchema,financeSchema,
+  z.strictObject({type:z.literal('order'),area:z.enum(domains),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
   z.strictObject({type:z.literal('choose'),id}),
   z.strictObject({type:z.literal('budget'),budget:z.enum(budgets)}),
@@ -66,6 +74,10 @@ function opening1991(seed:number,protectedCities?:readonly string[]):ReturnType<
   }
   return JSON.parse(lastOpening.json)
 }
+export function personalState(){
+  return {kin:{people:[]},holdings:newHoldings(),enterprise:newEnterprise(),finance:newFinance(),
+    orders:Object.fromEntries(domains.map(k=>[k,'重點親議'])) as Orders,orderId:0}
+}
 export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   let setup=parseSetup(raw)
   let {seed}=setup
@@ -91,6 +103,7 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
     setup.married=!!f.spouse
   }else s.families[p.id]=household(p,place,joined,seed,setup)
   const g:Game={...s,start:{...setup,place},joined,agenda:[],projects:[],visits:[],energy:85,insight:0,exhaustion:0,health:100,
+    ...personalState(),
     focus:'實地調研',schedule:[],nextWork:joined+1,promise:-1,care:0,partyReview:joined+14,exam:-1,documents:0,
     appraisal:'尚待首次考核',reputation:0,log:[],briefing:'',ended:false}
   initHousehold(g)
@@ -98,13 +111,36 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   if(setup.scenario){
     stageScenario(g)
     if(setup.scenario==='study')courseOffer(g)
+    syncFamily(g)
     return g
   }
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
   const lead=boss(s.w,p.id)
   note(g,'報到',path+'。在'+placeName(place,joined)+'擔任'+personPost(g.w,p)+'，'+
     (lead?'向'+lead.name+'報到。':'等候分工。')+'先接手一份材料，滿年考核留用。',lead?.id)
+  syncFamily(g)
   return g
+}
+function syncFamily(g:Game){
+  syncKin(g)
+  syncHoldings(g)
+  syncEnterprise(g)
+  syncFinance(g)
+}
+function settleFamily(g:Game){
+  syncFamily(g)
+  kinTick(g)
+  holdingsTick(g)
+  enterpriseTick(g)
+  financeTick(g)
+}
+function changeOrder(g:Game,area:Domain,mode:Orders[Domain]){
+  if(g.orders[area]===mode)return
+  const owner=officer(me(g).id),text=area+'改為「'+mode+'」。保留個人必決事項和已收到的通知。'
+  record(g,{id:'order-'+g.orderId,at:g.w.t,kind:'委託範圍',actors:[owner],text},[owner])
+  g.orders[area]=mode
+  g.orderId++
+  note(g,'委託',text)
 }
 function notify(g:Game,last=town(g)):Hooks['event']{
   return e=>{
@@ -324,6 +360,7 @@ function tick(g:Game){
   }
   closePledges(g,(text,id)=>note(g,'履約',text,id))
   familyTick(g,last)
+  settleFamily(g)
   for(const [,text] of f.changes.slice(news))note(g,'家事',text)
   const current=boss(w,p.id)
   if(t%6===0||prev!==p.seat||old!==current?.id||last!==town(g))updateCircle(g)
@@ -357,21 +394,42 @@ function tick(g:Game){
 function receipts(g:Game,from:number){
   const p=me(g),f=home(g),actor=officer(p.id),payer=family(p.id)
   for(let i=from;i<f.major.length;i++){
-    const x=f.major[i],payee=unit('收款方-'+x.id)
+    const x=f.major[i]
+    const parent=x.beneficiary==='父母'&&x.reason==='給父母添家用'?
+      g.kin.people.find(k=>(k.role==='父親'||k.role==='母親')&&k.dead===undefined):undefined
+    const payee=parent?.id??unit('收款方-'+x.id)
     record(g,{id:'expense-'+x.id,at:x.at,place:regionKey(x.place),office:tenure(g.w,p,x.at),kind:'家計',
       text:x.reason+' · '+x.beneficiary+'，'+x.source+'支出 '+money(x.amount),actors:[actor,payer,payee],
-      ...(x.amount?{payment:{from:payer,to:payee,cents:x.amount}}:{})},[actor])
+      ...(x.amount?{payment:{from:payer,to:payee,cents:x.amount}}:{})},parent?[actor,payee]:[actor],
+      parent?()=>changeKin(g,parent,x.amount):undefined)
   }
 }
 export function step(g:Game,a:Action){
   const n=home(g).major.length
   execute(g,a)
-  if(a.type!=='advance')receipts(g,n)
+  if(a.type!=='advance'){
+    receipts(g,n)
+    syncFamily(g)
+  }
 }
 function execute(g:Game,a:Action){
   if(g.ended)throw Error('本局已交接退休。')
   const w=g.w,t=w.t
   switch(a.type){
+    case 'order':
+      if(a.area==='人事')planMeetings(w,a.mode,hooks(g,notify(g)))
+      changeOrder(g,a.area,a.mode)
+      return
+    case 'finance':case 'relative':case 'business':case 'asset':
+      if(pending(g))throw Error('請先答覆當前來文。')
+      if(g.visits.length>=3||g.energy<2)throw Error('本期時段或精力不足。')
+      if(a.type==='finance')financeAction(g,a)
+      else if(a.type==='relative')kinAction(g,a)
+      else if(a.type==='business')businessAction(g,a)
+      else assetAction(g,a)
+      g.visits.push(-1)
+      g.energy-=2
+      return
     case 'advance':{
       if(pending(g)||beforeAdvance(g,me(g).id))throw Error('請先處理當前的決定。')
       for(let i=0;i<a.ticks&&!g.ended;i++){
@@ -395,7 +453,14 @@ function execute(g:Game,a:Action){
         if(a.id!=='review-pass')g.visits.push(-1)
         note(g,'考察',choice.title+'。材料已送組織核實，下一期比較。')
       }else{
-        if(a.id==='course-attend'){
+        if(a.id.startsWith('ledger-')){
+          const budget=budgets.find(b=>a.id==='ledger-'+b)
+          if(!budget)throw Error('家計已變動，請重新核對。')
+          home(g).budget=budget
+          note(g,'家計','年末議定預算為'+budget+'。')
+        }else if(a.id.startsWith('asset-'))assetResolve(g,a.id)
+        else if(a.id.startsWith('business-'))businessResolve(g,a.id)
+        else if(a.id==='course-attend'){
           const p=me(g),target=trainingNeed(p,t,p.grade+1)
           const left=6*(target-p.training)-(g.study??0)
           g.course={target,due:t+left}
@@ -411,7 +476,7 @@ function execute(g:Game,a:Action){
       w.preference=a.value
       note(g,'去向','已向組織表達「'+a.value+'」的意願。已開始的考察和暫緩約定仍有效。')
       return
-    case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));return
+    case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));changeOrder(g,'人事',a.mode);return
     case 'works':workAction(g,a,!!pending(g));return
     case 'policy':proposePolicy(g,a);return
     case 'budget':
@@ -422,7 +487,12 @@ function execute(g:Game,a:Action){
       if(familySpend(g,a.id))return
       const guest=a.id==='gather'?w.people[a.guest??g.contacts.find(i=>i!==w.spouse&&w.people[i].seat!==null)??-1]:undefined
       if(a.id==='gather'&&(!guest||guest.seat===null||guest.id===w.spouse||!g.contacts.includes(guest.id)))throw Error('請從工作圈選一名在任的同事。')
-      const f=home(g),text=spend(f,t,a.id,town(g),guest?.name)
+      const f=home(g),prior=f.cash,text=spend(f,t,a.id,town(g),guest?.name)
+      if(a.id==='bridge'||a.id==='own'){
+        const person=officer(me(g).id),from=a.id==='bridge'?unit('信用社'):person,to=family(me(g).id)
+        record(g,{id:'budget-'+f.id+'-'+t,at:t,kind:'調度',actors:[...new Set([person,from,to])],
+          text:text+' '+money(f.cash-prior),payment:{from,to,cents:f.cash-prior}},[person])
+      }
       if(a.id==='gather'){
         g.reputation++
         const reply=guest!.goal==='專業深耕'?'席間談及業務分工。':'席間交換了近況。'

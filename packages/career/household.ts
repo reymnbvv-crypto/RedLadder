@@ -9,6 +9,8 @@ import {boss,conflictsInPost,placeName,regions,type Person} from './officials.ts
 import {atWork,home,me,meet,personPost,town,type Society} from './society.ts'
 import {age,limit,month,roll,ym} from './time.ts'
 import {hasMeeting} from './council.ts'
+import {sharesOverview} from './holdings.ts'
+import {enterpriseValue} from './enterprise.ts'
 import {careerChoice,careerProposal,careerStep,coupleOptions,householdComparison,outlook,partnerIncome,resignReason} from './couple.ts'
 
 const plan=(s:Society)=>home(s).arrangement!
@@ -158,9 +160,10 @@ function separation(g:Game,requested=false){
   }
   if(!requested)options.push(cancel)
   enqueue(g,'家事',requested?s.name+'提出分開生活':'商談離婚',
-    '個人積蓄各自保留。共同帳由照顧未成年子女的一方分六成，其餘四成。沒有共同未成年子女則均分。前段婚姻的安排照舊。分配比例為本局協議，扶養費按當年水平調整。'+
+    '個人積蓄各自保留。共同帳由照顧未成年子女的一方分六成，其餘四成。沒有共同未成年子女則均分。前段婚姻的安排照舊。另購的共有資產與企業收益權按同一比例分持，實物去留與折價另議。分配比例為本局協議，扶養費按當年水平調整。'+
     (students.length?'本戶另有 '+students.length+' 名 18 至 21 歲在學子女，仍由本人負擔教育費至各滿 22 歲，目前每月 '+money(schooling(students,t))+'。':''),
-    options,[{label:'可分存款',value:money(f.cash)},{label:'房產權益',value:money(f.assets)},{label:'共同負債',value:money(f.debt)}])
+    options,[{label:'可分存款',value:money(f.cash)},{label:'房產權益',value:money(f.assets)},
+      {label:'另購共有資產',value:money(sharesOverview(g))},{label:'共同企業權益',value:money(enterpriseValue(g,true))},{label:'共同負債',value:money(f.debt)}])
 }
 function divorce(g:Game,guardian:PreviousHome['guardian']){
   const f=home(g),a=plan(g),s=f.spouse!,{w}=g,t=w.t

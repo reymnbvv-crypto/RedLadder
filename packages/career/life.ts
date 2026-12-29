@@ -12,6 +12,12 @@ type Project={
   capacity:number;host?:number;result?:string;serial:number;lead:boolean;amendment?:{at:number;action:string}
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'log'|'ended'> & {
+  kin:import('./kin.ts').KinBook
+  holdings:import('./holdings.ts').Holdings
+  enterprise:import('./enterprise.ts').EnterpriseBook
+  finance:import('./finance.ts').Finance
+  orders:import('./api.ts').Orders
+  orderId:number
   insight:number;exhaustion:number;health:number
   joined:number;agenda:(Decision & {file?:number;original?:Original})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
   mandates?:Mandate[];network?:Network;study?:number

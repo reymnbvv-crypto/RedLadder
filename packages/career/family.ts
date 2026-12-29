@@ -326,7 +326,7 @@ function accountLine(row:number[]){
     (transfer?'，分帳'+(transfer>0?'轉入':'轉出')+'債務 '+money(Math.abs(transfer)):'')+
     '，結存 '+money(c)+(d?'，負債 '+money(d):'')+(unpaid?'，未付 '+money(unpaid):'')
 }
-export function familyView(p:Member,f:Household,t:number,place:number):FamilyView{
+export function familyView(p:Member,f:Household,t:number,place:number,sharedSavings?:string):FamilyView{
   const m=estimate(p,f,t,place)
   const s=f.spouse,a=f.arrangement
   const recent=f.monthly.slice(-12).map(row=>({at:row[0],kind:'月結',text:accountLine(row)}))
@@ -364,7 +364,7 @@ export function familyView(p:Member,f:Household,t:number,place:number):FamilyVie
     breakdown:[
       {label:'月薪與津貼',value:money(m.pay)},
       ...(a&&(s||a.own)?[{label:'本人留存／積蓄',value:money(m.privatePay)+' ／ '+money(a.own)}]:[]),
-      ...(s?[{label:'配偶月收入',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)+' · '+(a?.contract??'比例')},{label:'配偶個人積蓄',value:money(s.reserve)}]:[]),
+      ...(s?[{label:'配偶月收入',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)+' · '+(a?.contract??'比例')},{label:'配偶個人積蓄',value:sharedSavings??'可在親屬頁詢問'}]:[]),
       {label:'日常生活',value:money(m.costs)},{label:'贍養與教育',value:money(m.tuition+m.care)},
       {label:'異地居住',value:money(m.housing)},...(m.travel?[{label:'按月預付團聚交通',value:money(m.travel)}]:[]),
       ...(m.incoming||m.outgoing?[{label:'扶養費收／付',value:money(m.incoming)+' ／ '+money(m.outgoing)}]:[]),

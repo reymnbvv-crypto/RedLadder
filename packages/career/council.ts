@@ -123,6 +123,12 @@ export function setMode(w:OfficeWorld,mode:Mode,h:Hooks){
   ledger(w).mode=mode
   for(const {s,c} of docket(w))openMeeting(w,s,c,h)
 }
+// 可預先交代上任後希望親議的範圍。此處不取得議事權，不替本人作任何表決。
+export function planMeetings(w:OfficeWorld,mode:Mode,h:Hooks){
+  const p=w.people[w.player??-1]
+  if(p?.seat!=null&&committee(w,seatOf(w,p).place).includes(p))setMode(w,mode,h)
+  else ledger(w).mode=mode
+}
 // 補提使用同一份當期名冊，不能把本人、配偶或另案已占用的幹部插入表決。
 function additional(w:OfficeWorld,s:Seat,c:Contest){
   if(!c.alternates||c.consult?.stage!=='會前'||w.player===null)return []

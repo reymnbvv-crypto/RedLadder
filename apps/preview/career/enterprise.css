@@ -1,0 +1,10 @@
+.st-enterprise .st-sheet{min-width:0;overflow-wrap:anywhere}
+.st-enterprise h2:not(:first-child){margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--guide)}
+.st-enterprise-talk,.st-enterprise-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:16px}
+.st-enterprise-choice{grid-template-columns:148px minmax(0,1fr);align-items:center;padding-top:12px;border-top:1px dashed var(--guide)}
+.st-enterprise-choice small{display:block;line-height:1.65}
+.st-enterprise-choice .st-quiet{white-space:normal}
+.st-enterprise .st-notes{margin-top:20px;border-top:1px solid var(--guide)}
+@media(max-width:570px){
+  .st-enterprise-talk,.st-enterprise-choice{grid-template-columns:minmax(0,1fr);gap:6px}
+}

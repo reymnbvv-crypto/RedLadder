@@ -1,6 +1,9 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.1'
+export const edition='1C.2'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
+export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
+export type Domain=typeof domains[number]
+export type Orders=Record<Domain,typeof meetingModes[number]>
 export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy'] as const
 export type Scenario=typeof scenarios[number]
 export const origins=[1979,1991] as const
@@ -24,6 +27,11 @@ export const defaults:Setup={year:1979,seed:1979,name:'沈明遠',sex:'男',age:
   education:'大學',major:'農業',place:0,party:false,married:false,difficulty:'標準',spouseType:'一般'}
 export const entryAge=(education:Setup['education'])=>[19,20,22,25][schools.indexOf(education)]
 export type Action=
+  |import('./kin.ts').KinAction
+  |import('./holdings.ts').AssetAction
+  |import('./enterprise.ts').BusinessAction
+  |import('./finance.ts').FinanceAction
+  |{type:'order';area:Domain;mode:typeof meetingModes[number]}
   |{type:'advance';ticks:number} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
   |{type:'plan';focus:typeof focuses[number];schedule:typeof focuses[number][]} // 0 或 3 個時段
@@ -46,6 +54,11 @@ export type FamilyView={
   agreements:Fact[];breakdown:Fact[];ledger:RecordLine[];options:Option[]
 }
 export type View={
+  orders:Orders
+  kin:ReturnType<typeof import('./kin.ts').kinView>
+  holdings:ReturnType<typeof import('./holdings.ts').holdingsView>
+  enterprise:ReturnType<typeof import('./enterprise.ts').enterpriseView>
+  finance:ReturnType<typeof import('./finance.ts').financeView>
   start:Setup;t:number;year:number;date:string;elapsed:string;me:Dossier;retire:string;ended:boolean
   team:Officer[];boss?:Officer;stats:Fact[];bio:Fact[];governance:Fact[]
   merit:number;skill:number;trust:number;energy:number;goal:string

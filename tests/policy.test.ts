@@ -1,5 +1,6 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
+import {personalState} from '../packages/career/game.ts'
 import {resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
 import {me,newSociety,type Society} from '../packages/career/society.ts'
 import {policyView,policyDecision,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
@@ -14,7 +15,7 @@ function asOfficial(select:(s:Seat)=>boolean,place=0):Game{
   const post=index(w).byPlace[place].find(seat=>select(seat)&&holder(w,seat,false))
   if(!post)throw Error('缺少試點席位')
   w.player=post.person
-  return {...s,start:defaults,joined:0,agenda:[],projects:[],visits:[],energy:85,insight:0,exhaustion:0,health:100,focus:'主持工作',schedule:[],
+  return {...s,...personalState(),start:defaults,joined:0,agenda:[],projects:[],visits:[],energy:85,insight:0,exhaustion:0,health:100,focus:'主持工作',schedule:[],
     nextWork:1,promise:-1,care:0,partyReview:14,exam:-1,documents:0,appraisal:'',reputation:0,log:[],briefing:'',ended:false}
 }
 function decide(g:Game,id:string){

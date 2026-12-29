@@ -5,6 +5,12 @@ import {amount,Contact,Facts,Modal,Options,Timeline,type Play} from './ui.tsx'
 import {Relations} from './Relations.tsx'
 import type {Group} from '../../../packages/career/directory.ts'
 import {Scores} from './Desk.tsx'
+import {FinancePanel} from './Finance.tsx'
+import {HoldingsPanel} from './Holdings.tsx'
+import {KinPanel} from './Kin.tsx'
+import {EnterprisePanel} from './Enterprise.tsx'
+import {meetingModes,type Domain} from '../../../packages/career/api.ts'
+import {Select} from './ui.tsx'
 
 export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossier;close:()=>void;error:string}){
   const [visited,mark]=useState(false)
@@ -158,7 +164,11 @@ function Records({lines,inspect}:{lines:RecordLine[];inspect?:Play['inspect']}){
   </>
 }
 
-export function Family({view,busy,act,inspect}:Play){
+const sections=['日常家計','收付','親屬','資產','企業'] as const
+export function Family(props:Play){
+  const {view,busy,act,inspect}=props
+  const [part,show]=useState<typeof sections[number]>('日常家計')
+  const domain:Domain=part==='企業'?'企業':part==='資產'||part==='收付'?'財產':'家事'
   const f=view.family
   const guests=view.team.filter(p=>p.id!==f.spouseId&&p.post!=='已退休'&&p.post!=='已辭職')
   const [chosen,invite]=useState<number>()
@@ -172,12 +182,27 @@ export function Family({view,busy,act,inspect}:Play){
       <h1>家庭帳</h1><p>{f.spouse}　·　{f.children}</p>
       {f.spouseId!=null&&<button type="button" className="st-text" onClick={()=>inspect(f.spouseId!)} disabled={busy}>查看配偶履歷與職務</button>}
     </div>
+    <nav className="st-family-nav" aria-label="家計分頁">
+      {sections.map(s=><button className="st-quiet" key={s} aria-pressed={s===part} onClick={()=>show(s)}>{s}</button>)}
+      {!view.ended&&<span className="st-muted">剩餘 {3-view.visits} 個時段 · 精力 {view.energy}</span>}
+    </nav>
+    {part!=='日常家計'&&!view.ended&&<div className="st-between st-house-order">
+      <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
+        '本期時段或精力不足，仍可查閱。':'查閱不花時間。主動辦理每次占一個時段及兩點精力。'}</p>
+      <Select label={domain+'委託'} options={meetingModes} value={view.orders[domain]} disabled={busy}
+        onChange={mode=>void act({type:'order',area:domain,mode},'已更新'+domain+'安排')}/>
+      {view.orders[domain]!=='重點親議'&&<small>{view.orders[domain]==='逐案親議'?
+        domain==='家事'?'年末另議下一年的日常開銷。':domain==='企業'?'每年親自核對參股企業的經營安排。':'估值明顯變動時另議是否轉售。':
+        domain==='家事'?'若年末預估入不敷出，自動改採節儉預算。':domain==='企業'?'經營人自行處理例行收支，重大損益及利益衝突仍須親議。':'只辦已逐筆授權的保養，資產交易仍須本人決定。'}</small>}
+    </div>}
+    {part==='收付'?<FinancePanel {...props}/>:part==='親屬'?<KinPanel {...props}/>:part==='資產'?<HoldingsPanel {...props}/>:
+      part==='企業'?<EnterprisePanel {...props}/>:<>
     <div className="st-grid">
       <div className="st-sheet">
         <div className="st-between"><h2><Wallet/>家庭財產</h2><span className="st-tag">和睦 {f.harmony} / 100</span></div>
         <dl className="st-money st-money-total">
           <div><dt>可用存款</dt><dd>{amount(f.cash)}</dd></div>
-          <div><dt>房產等資產</dt><dd>{amount(f.assets)}</dd></div>
+          <div><dt>住房與共有權益</dt><dd>{amount(f.assets)}</dd></div>
           <div><dt>待償負債</dt><dd>{amount(f.debt)}</dd></div>
         </dl>
         {f.agreements.length>0&&<>
@@ -221,6 +246,7 @@ export function Family({view,busy,act,inspect}:Play){
       <h2><Receipt/>歷年帳目</h2>
       <Records lines={f.ledger}/>
     </section>
+    </>}
   </>
 }
 export function Life({view}:Play){

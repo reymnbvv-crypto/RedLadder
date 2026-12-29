@@ -1,0 +1,372 @@
+import {z} from 'zod'
+import {family,firm,inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
+import {cashOf,transfer,transferBatch,type Transfer} from './finance.ts'
+import {money,rates} from './family.ts'
+import {canShare,partnerId,type Kin} from './kin.ts'
+import {enqueue,note,type Game} from './life.ts'
+import {dutySeat,placeName,prefecture,province,regionKey} from './officials/regions.ts'
+import {home,me} from './society.ts'
+import {age,date,roll,ym} from './time.ts'
+
+// 份數是家庭約定的收益權。經營人、實際出資帳與配偶代表分列，分戶不自動換人經營。
+type Stake={owner:Actor;units:number;via?:Actor}
+type Result={sales:number;cost:number;distributed:number}
+type Statement={id:string;at:number;cash:number;rights:string;shares:Stake[];result?:Result}
+type Offer={id:string;at:number;end:number;amount:number;partner?:Actor}
+export type Company={
+  id:Actor;name:string;cash:number;manager:Actor;place:number;field:string;since:number;last:number
+  shares:Stake[];retained:number;statements:Statement[];offer?:Offer
+  overlap?:{key:string;id:string;filed?:string};paused?:number
+}
+export type EnterpriseBook={firms:Company[];through?:number}
+export const newEnterprise=():EnterpriseBook=>({firms:[]})
+
+const modes=['商議創業','共同出資','邀請合資','商議分紅','協議退資','提出迴避'] as const
+export const businessSchema=z.strictObject({
+  type:z.literal('business'),mode:z.enum(modes),id:z.string().min(1).max(128),guest:z.string().min(1).max(80).optional()
+}).refine(a=>(a.mode==='邀請合資')===(a.guest!==undefined))
+export type BusinessAction=z.infer<typeof businessSchema>
+type Choice={action:BusinessAction;label:string;detail:string;disabled?:string}
+
+const person=(g:Game)=>officer(me(g).id)
+const joint=(g:Game)=>family(me(g).id)
+const relative=(g:Game,who:Actor)=>g.kin.people.find(k=>k.id===who)!
+const invited=(g:Game)=>g.kin.people.filter(k=>k.dead===undefined&&k.role!=='前配偶'&&age(k.birth,g.w.t)>=18)
+const eligible=(k:Kin)=>k.id.startsWith('kin:')&&k.dead===undefined&&!/幹部|機關|在學|學齡/.test(k.job)
+const total=(c:Company)=>c.shares.reduce((n,s)=>n+s.units,0)
+const stake=(g:Game,c:Company)=>c.shares.find(s=>s.owner===joint(g)||s.owner===person(g))
+const portion=(c:Company,s:Stake,amount=c.cash)=>Math.floor(amount*s.units/total(c))
+const last=(c:Company)=>c.statements.at(-1)!
+const refused=()=>Error('本次商議已失效，請重新查閱家族企業。')
+const market=unit('市場')
+// 1987 年 9 月起按個體經營試算，先前只模擬家戶副業，均未登記為股份公司。
+const registration=(1987-1979)*24+(9-1)*2
+const conversation=(g:Game,k:Kin)=>'business:talk:'+k.id+':'+g.w.t
+const full=(g:Game,id:string)=>known(g,person(g),id).find(k=>k.how!=='傳聞'&&k.text.endsWith(g.book.facts[id].text))
+
+export function enterpriseValue(g:Game,sharedOnly=false){
+  return g.enterprise.firms.reduce((value,c)=>{
+    const s=stake(g,c)
+    return value+(s&&(!sharedOnly||s.owner===joint(g))?portion(c,s):0)
+  },0)
+}
+function holders(g:Game,c:Company){
+  const ids=c.shares.flatMap(s=>s.via?[s.owner,s.via,person(g)]:[s.owner])
+  return [...new Set([c.id,c.manager,...ids])]
+}
+function ownership(g:Game,c:Company){
+  return c.shares.map(s=>{
+    const name=s.via?'共同帳（'+relative(g,s.via).name+'代表）':s.owner===person(g)?'本人':relative(g,s.owner).name
+    return name+' '+s.units+'／'+total(c)+' 份'
+  }).join('、')
+}
+// 只對本人已知的企業提示。舊職和交流任地都核對，調職後重新判斷。
+export function businessConflict(g:Game,c:Company){
+  const p=me(g),area=[c.place,prefecture[c.place],province[c.place]]
+  const seats=[dutySeat(g.w,p),p.seat===null?undefined:g.w.seats[p.seat]]
+  const seat=seats.find(s=>s&&area.includes(s.place)&&(s.chief||s.field===c.field||s.field==='綜合'&&s.grade>=3))
+  if(!seat)return
+  return {key:seat.key+'@'+(p.assignment?.from??p.terms.at(-1)?.from),text:'企業在本人現職或交流分管範圍。不得增資或替親屬接洽業務，相關公務須申報並請求迴避。'}
+}
+
+// 每次披露沿用當時的報表，不能從一封舊信讀出後來的餘額或分戶安排。
+function statement(g:Game,c:Company,summary:string,links:string[],result?:Result,extra:Actor[]=[]){
+  const t=g.w.t,id='business:report:'+c.id+':'+c.statements.length,rights=ownership(g,c)
+  const k=relative(g,c.manager),actors=[...new Set([...holders(g,c),...extra])]
+  const text=k.name+'經營的「'+c.name+'」位於'+placeName(c.place,t)+'。'+summary+'帳餘 '+money(c.cash)+'。'+rights+'。'
+  const witnesses=actors.filter(who=>!g.kin.people.some(x=>x.id===who&&x.dead!==undefined&&x.dead<=t))
+  if(!record(g,{id,at:t,kind:'經營',actors,text,links,place:regionKey(c.place)},witnesses))throw refused()
+  c.statements.push({id,at:t,cash:c.cash,rights,shares:c.shares.map(s=>({...s})),...(result?{result}:{})})
+  if(!actors.includes(person(g))&&canShare(g,k))inform(g,id,person(g),'告知',text,k.id)
+  return id
+}
+
+function establish(g:Game,k:Kin){
+  const t=g.w.t,[base]=rates(t),id=firm('家業-'+k.id),place=k.role==='配偶'?home(g).home:me(g).home
+  if(!eligible(k)||cashOf(g,k.id)<base*2||g.enterprise.firms.some(c=>c.id===id))return
+  const shop=roll(g.w.seed,k.birth,0,850,2)===0
+  const name=k.name+(t<registration?(shop?'家庭縫補':'家庭修配'):(shop?'布品商行':'修配作坊'))
+  const c:Company={id,name,cash:0,manager:k.id,place,field:shop?'商業':'工業',since:t,last:t,
+    shares:[{owner:k.id,units:100}],retained:0,statements:[]}
+  const source='business:open:'+id,amount=Math.floor(1.5*base)
+  const text=k.name+'以個人積蓄 '+money(amount)+' 開辦「'+name+'」，自行處理每日收付。'
+  // 帳戶須先存在。遇重號或餘額驗證失敗時，不會留下空殼。
+  g.enterprise.firms.push(c)
+  try{
+    if(!transfer(g,{id:source,from:k.id,to:id,cents:amount,kind:'創業',text}))throw refused()
+  }catch(err){
+    g.enterprise.firms.pop()
+    throw err
+  }
+  statement(g,c,'以個人積蓄 '+money(amount)+' 起步。',[source])
+  return c
+}
+
+function discuss(g:Game,k:Kin){
+  const t=g.w.t,id=conversation(g,k)
+  if(g.book.facts[id]||k.id.startsWith('officer:'))throw refused()
+  const existing=g.enterprise.firms.find(c=>c.manager===k.id)
+  const c=k.trust<55||!eligible(k)?undefined:existing??establish(g,k)
+  const f=home(g),s=f.spouse
+  const offer=c&&c.paused===undefined&&c.shares.length===1&&c.cash>0?{
+    id,at:t,end:Math.min(t+5,c.last+23),amount:Math.ceil(c.cash/2),...(s?{partner:partnerId(f.id,s)}:{})
+  }:undefined
+  const text=c?k.name+'願意談談「'+c.name+'」。'+(offer?'可在 '+date(offer.end)+' 前合資 '+money(offer.amount)+'，取得三分之一收益權。':'現階段沒有增資計畫。'):
+    k.name+'暫時不考慮合夥，也未提供出資或收支明細。'
+  if(c&&!full(g,last(c).id))inform(g,last(c).id,person(g),'告知',g.book.facts[last(c).id].text,k.id)
+  const actors=[person(g),k.id]
+  if(!record(g,{id,at:t,text,kind:'創業商議',actors,...(c?{links:[last(c).id]}:{})},actors))throw refused()
+  if(c&&offer)c.offer=offer
+  else if(existing)delete existing.offer
+  note(g,'企業',text)
+}
+
+function subscription(g:Game,c:Company):Choice[]{
+  const o=c.offer,t=g.w.t
+  if(!o||t<o.at||t>o.end||!full(g,o.id)||c.shares.length!==1||c.paused!==undefined)return []
+  const s=home(g).spouse,who=s&&partnerId(me(g).id,s),risk=businessConflict(g,c)
+  const why=risk?.text??(!s?'共同出資須與配偶議定。':who!==o.partner?'須與目前的配偶重新商議。':
+    s.officer!==undefined?'配偶有公職經歷，須另查從業限制。':
+    home(g).arrangement!.trust<55?'配偶不同意動用共同帳。':
+    cashOf(g,joint(g))<o.amount+rates(t)[0]?'出資後須留一個月的基準薪資。':undefined)
+  const term='出資 '+money(o.amount)+'，取得三分之一收益權，盈虧按份分擔。'+date(o.end)+' 截止。'
+  const options:Choice[]=[{action:{type:'business',mode:'共同出資',id:o.id},label:'商定共同出資',
+    detail:term+'由配偶代表共同帳。共同款項、實際受益人和當時職務都留存紀錄。',disabled:why}]
+  for(const k of invited(g)){
+    if(k.id===c.manager||k.role==='配偶'||k.id.startsWith('officer:'))continue
+    options.push({action:{type:'business',mode:'邀請合資',id:o.id,guest:k.id},
+      label:'邀請'+k.role+' '+k.name,detail:term+'對方可自行決定，持分歸對方。',disabled:risk?.text})
+  }
+  return options
+}
+
+function subscribe(g:Game,c:Company,guest?:Kin){
+  const o=c.offer!,k=relative(g,c.manager),t=g.w.t,player=person(g),via=guest?.id??o.partner!
+  const source=guest?.id??joint(g),investor=relative(g,via)
+  if(!eligible(k)||k.trust<55||!eligible(investor)||investor.trust<55||cashOf(g,source)<o.amount+rates(t)[0]||Math.ceil(c.cash/2)!==o.amount){
+    const text='「'+c.name+'」的出資安排未獲各方同意，沒有人動用資金。'
+    const actors=[...new Set([k.id,player,via])]
+    if(!record(g,{id:o.id+':declined',at:t,text,kind:'出資協商',actors,links:[o.id]},actors))throw refused()
+    delete c.offer
+    note(g,'企業',text)
+    return
+  }
+  const id=o.id+':fund',text=(guest?guest.name+'以個人積蓄':investor.name+'代表共同帳')+
+    '出資 '+money(o.amount)+' 給「'+c.name+'」，取得三分之一收益權。日常經營由'+k.name+'決定。'
+  if(!transfer(g,{id,from:source,to:c.id,kind:'共同出資',cents:o.amount,text,benefit:source,
+    links:[o.id,last(c).id],witnesses:[...new Set([via,k.id,player])]}))throw refused()
+  c.shares.push({owner:source,units:50,...(guest?{}:{via})})
+  delete c.offer
+  statement(g,c,'新出資 '+money(o.amount)+'。',[id],undefined,[player])
+  note(g,'企業',text)
+}
+
+// 分紅只用已實現且扣除往年損失的收益。分不到一分的尾差留給創業人。
+function dividends(g:Game,c:Company,amount:number,source:string):Transfer[]{
+  const shares=c.shares.slice(1).map(s=>({to:s.owner,cents:portion(c,s,amount)}))
+  const remainder=amount-shares.reduce((sum,s)=>sum+s.cents,0)
+  shares.unshift({to:c.shares[0].owner,cents:remainder})
+  return shares.flatMap(({to,cents},i)=>cents?[{
+    id:source+':dividend:'+i,from:c.id,to,cents,kind:'分紅',links:[source],witnesses:[c.manager],
+    text:'「'+c.name+'」按約分紅 '+money(cents)+'，轉入'+(to===joint(g)?'共同帳':to===person(g)?'本人帳':relative(g,to).name+'的個人帳')+'。'
+  }]:[])
+}
+
+function annual(g:Game,c:Company){
+  const t=g.w.t,k=relative(g,c.manager),[base]=rates(t)
+  const id='business:year:'+c.id+':'+t,scale=Math.min(c.cash,12*base)
+  const demand=Math.round((g.locals[c.place].economy-50)/5)
+  const margin=roll(g.w.seed,k.birth,t,851,71)-28+demand
+  const sales=scale+Math.round(scale*(roll(g.w.seed,k.birth,t,852,100)+20)/100)
+  const profit=Math.round(scale*margin/100),cost=sales-profit
+  const earned=c.retained+profit,distributed=Math.floor(Math.max(0,Math.min(earned,profit))/2)
+  const details={witnesses:[c.manager],kind:'營業收付'}
+  const txs:Transfer[]=[
+    {...details,id:id+':sales',from:market,to:c.id,cents:sales,links:[last(c).id],text:'「'+c.name+'」年營收 '+money(sales)+'。'},
+    {...details,id,from:c.id,to:market,cents:cost,links:[id+':sales'],text:'「'+c.name+'」營業成本及稅費 '+money(cost)+'。'},
+    ...dividends(g,c,distributed,id)
+  ]
+  if(!transferBatch(g,txs))throw refused()
+  c.retained=earned-distributed
+  c.last=t
+  delete c.offer
+  const text='年營收 '+money(sales)+'，成本 '+money(cost)+'，'+(profit<0?'虧損 ':'獲利 ')+money(Math.abs(profit))+'，已分紅 '+money(distributed)+'。'
+  statement(g,c,text,txs.map(tx=>tx.id),{sales,cost,distributed})
+  const owner=stake(g,c)
+  if(!owner)return
+  // 到任與年度結算可能在同一半月。更新尚未答覆的退資報價，不另開第二張來文。
+  const pending=g.agenda.some(q=>q.options[0]?.id==='business-保留-'+c.id)
+  if(pending||g.orders['企業']==='逐案親議'||portion(c,owner,Math.abs(profit))>=base)review(g,c,'年度結算',text)
+}
+
+function voluntary(g:Game,c:Company):Choice[]{
+  const s=stake(g,c)
+  if(!s||!full(g,last(c).id))return []
+  const account=s.via?'共同帳':'本人帳'
+  const make=(mode:BusinessAction['mode'],detail:string,disabled?:string):Choice=>({
+    action:{type:'business',mode,id:last(c).id},label:mode,detail,disabled
+  })
+  const choices:Choice[]=[]
+  if(c.overlap&&!c.overlap.filed)choices.push(make('提出迴避','向任職機關說明出資及受益關係，留下申請紀錄。'))
+  if(c.paused!==undefined)return choices
+  const sum=Math.min(c.retained,c.cash)
+  if(sum>0&&portion(c,s,sum)>0)choices.push(make('商議分紅',
+    '建議將留存盈餘 '+money(sum)+' 按份分配。議定後'+account+'可收 '+money(portion(c,s,sum))+'。',
+    businessConflict(g,c)?.text??(g.book.facts['business:request:'+c.id+':'+g.w.t]?'本期已經商議過。':undefined)))
+  const due=portion(c,s)
+  if(due>0)choices.push(make('協議退資','按原約結算，'+account+'收回 '+money(due)+'，交回所持 '+s.units+' 份。'))
+  return choices
+}
+
+function settle(g:Game,c:Company,mode:BusinessAction['mode']){
+  const s=stake(g,c)!,t=g.w.t,k=relative(g,c.manager),links=[last(c).id]
+  const amount=mode==='商議分紅'?Math.min(c.retained,c.cash):portion(c,s)
+  if(mode==='提出迴避'){
+    const id=c.overlap!.id+':filed',actors=[person(g),unit('任職機關')]
+    const text='已向任職機關申報「'+c.name+'」的家族權益，請求相關公務迴避。申請仍待處理。'
+    if(!record(g,{id,at:t,kind:'迴避申請',text,actors,links:[c.overlap!.id],office:tenure(g.w,me(g))},actors))throw refused()
+    c.overlap!.filed=id
+    note(g,'迴避',text)
+    return
+  }
+  if(mode==='商議分紅'){
+    const id='business:request:'+c.id+':'+t
+    const agreed=k.trust>=50&&c.cash-amount>=rates(t)[0]
+    const text=agreed?'「'+c.name+'」出資各方同意追加分紅 '+money(amount)+'。':
+      k.name+'希望為「'+c.name+'」保留週轉金，沒有同意追加分紅。'
+    const actors=holders(g,c)
+    if(!record(g,{id,at:t,kind:'分紅協議',actors,text,links},actors))throw refused()
+    if(agreed){
+      const txs=dividends(g,c,amount,id)
+      if(!transferBatch(g,txs))throw refused()
+      c.retained-=amount
+      statement(g,c,text,txs.map(tx=>tx.id))
+    }
+    note(g,'企業',text)
+    return
+  }
+  const id=last(c).id+':exit',text='按「'+c.name+'」原約退回 '+money(amount)+' 至'+(s.via?'共同帳':'本人帳')+'，不再參加後續分紅。'
+  const actors=holders(g,c)
+  if(!transfer(g,{id,from:c.id,to:s.owner,kind:'退資',cents:amount,text,links,witnesses:actors}))throw refused()
+  c.retained-=Math.trunc(c.retained*s.units/total(c))
+  c.shares=c.shares.filter(x=>x!==s)
+  delete c.overlap
+  statement(g,c,text,[id],undefined,actors)
+  note(g,'企業',text)
+}
+
+function review(g:Game,c:Company,title:string,body:string){
+  const suffix='-'+c.id
+  const options=[{id:'business-保留'+suffix,title:'暫時保留權益',detail:'維持原出資安排，日後可再協商。'},
+    ...voluntary(g,c).map(v=>({id:'business-'+v.label+suffix,title:v.label,detail:v.detail,disabled:v.disabled}))]
+  const old=g.agenda.find(q=>q.options[0]?.id===options[0].id)
+  const facts=[{label:'出資約定',value:last(c).rights},{label:'企業存款',value:money(c.cash)}]
+  if(old){
+    old.body+=body
+    old.options=options
+    old.facts=facts
+  }else enqueue(g,'企業',c.name+' · '+title,body,options,facts)
+}
+export function businessResolve(g:Game,id:string){
+  if(!g.agenda[0]?.options.some(o=>o.id===id&&!o.disabled))throw refused()
+  const [,mode,...rest]=id.split('-'),c=g.enterprise.firms.find(x=>x.id===rest.join('-'))
+  if(!c||!stake(g,c))throw refused()
+  if(mode==='保留'){
+    const text='「'+c.name+'」暫時維持約定的收益權。'
+    const actors=holders(g,c)
+    if(!record(g,{id:'business:keep:'+last(c).id+':'+g.w.t,at:g.w.t,kind:'出資協議',actors,text,links:[last(c).id]},actors))throw refused()
+    note(g,'企業',text)
+    return
+  }
+  const choice=voluntary(g,c).find(v=>v.label===mode)
+  if(!choice)throw refused()
+  businessAction(g,choice.action)
+}
+export function businessAction(g:Game,a:BusinessAction){
+  const result=businessSchema.safeParse(a)
+  if(!result.success||g.ended)throw refused()
+  const {mode,id,guest}=result.data
+  if(mode==='商議創業'){
+    const k=invited(g).find(k=>k.id===id)
+    if(!k)throw refused()
+    return discuss(g,k)
+  }
+  const funding=mode==='共同出資'||mode==='邀請合資'
+  const c=g.enterprise.firms.find(c=>funding?c.offer?.id===id:last(c).id===id)
+  if(!c)throw refused()
+  const choice=(funding?subscription(g,c):voluntary(g,c)).find(v=>v.action.mode===mode&&v.action.guest===guest)
+  if(!choice||choice.disabled)throw refused()
+  if(funding)return subscribe(g,c,guest?relative(g,guest as Actor):undefined)
+  settle(g,c,mode)
+}
+
+export function syncEnterprise(g:Game){
+  const f=home(g),t=g.w.t
+  for(const c of g.enterprise.firms){
+    const owner=stake(g,c)
+    if(!owner)continue
+    const ex=owner.via&&f.arrangement!.previous.find(e=>partnerId(f.id,e.partner)===owner.via)
+    if(ex){
+      const other=Math.floor(owner.units*(ex.children.length?(ex.guardian==='本人'?40:60):50)/100)
+      const mine=owner.units-other
+      c.shares=c.shares.filter(s=>s!==owner)
+      c.shares.push({owner:person(g),units:mine},{owner:owner.via!,units:other})
+      const text='依本局離婚協議，本人保留 '+mine+' 份、'+ex.partner.name+'分得 '+other+' 份。日後分紅各入個人帳，經營人照舊。'
+      statement(g,c,text,[last(c).id])
+      review(g,c,'分戶後的收益權',text)
+    }
+    const risk=businessConflict(g,c)
+    if(!risk){delete c.overlap;continue}
+    if(c.overlap?.key===risk.key)continue
+    const id='business:risk:'+c.id+':'+t,actors=[person(g)]
+    const text=c.name+' · '+risk.text
+    record(g,{id,at:t,kind:'利益衝突',text,actors,office:tenure(g.w,me(g)),links:[last(c).id]},actors)
+    c.overlap={id,key:risk.key}
+    review(g,c,'分管範圍變動',text)
+  }
+}
+export function enterpriseTick(g:Game){
+  const t=g.w.t,e=g.enterprise
+  if(e.through!==undefined&&e.through>=t)return
+  syncEnterprise(g)
+  if(t%24===11){
+    for(const k of invited(g)){
+      if(roll(g.w.seed,k.birth,t,853,100)<(k.job==='店務'?55:16))establish(g,k)
+    }
+  }
+  for(const c of e.firms){
+    if(c.paused!==undefined)continue
+    if(relative(g,c.manager).dead!==undefined){
+      c.paused=t
+      const text='經營人去世，暫停營業，原有權益留待清理。'
+      statement(g,c,text,[last(c).id])
+      if(stake(g,c))review(g,c,'經營人異動',text)
+    }else if(t>=c.last+24)annual(g,c)
+  }
+  e.through=t
+}
+export function enterpriseView(g:Game){
+  const t=g.w.t
+  const contacts=invited(g).map(k=>({id:k.id,label:k.role+' '+k.name,
+    disabled:g.book.facts[conversation(g,k)]?'這半月已商議過。':k.id.startsWith('officer:')?'有公職經歷，須另查從業限制。':undefined}))
+  const firms=g.enterprise.firms.flatMap(c=>{
+    const lines=c.statements.flatMap(s=>{
+      const k=full(g,s.id)
+      return k?[{s,k}]:[]
+    })
+    const newest=lines.at(-1)
+    if(!newest)return []
+    const {s,k}=newest,owner=stake(g,c),r=lines.findLast(l=>l.s.result)?.s
+    const history=lines.toReversed().map(({s,k})=>({
+      date:date(s.at),kind:k.at===s.at?'經營':date(k.at)+' 得知',text:k.text
+    }))
+    return [{id:c.id,name:c.name,manager:c.manager,rights:s.rights,cash:s.cash/100,asOf:date(s.at),heard:date(k.at),
+      place:placeName(c.place,s.at),field:c.field,conflict:businessConflict(g,c)?.text,
+      amount:owner?portion(c,owner,s.cash)/100:undefined,reported:!!c.overlap?.filed,
+      annual:r?.result?{date:ym(r.at),sales:r.result.sales/100,cost:r.result.cost/100,
+        profit:(r.result.sales-r.result.cost)/100,distributed:r.result.distributed/100}:undefined,
+      history,choices:[...subscription(g,c),...voluntary(g,c)]}]
+  })
+  return {contacts,firms,joint:cashOf(g,joint(g))/100,year:t<registration?'家庭副業':'家族企業',order:g.orders['企業']}
+}
+export type EnterpriseView=ReturnType<typeof enterpriseView>
