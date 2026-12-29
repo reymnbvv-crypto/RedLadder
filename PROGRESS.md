@@ -32,6 +32,7 @@
 - `PLAN_GAME_DESIGN.md` — 遊戲企劃討論稿，收錄設計方向、首版六個系統、驗收情境與查核來源。
 - [0.9 審查與複核](REVIEW_0_9.md) — 以 6b30fad 為準的外部 AI 審查摘要、重現條件、限縮結論及建議驗收。
 - [皖閩篇 1A、1B 審查與複核](REVIEW_1AB.md) — 以 fa1cf2b 為準，分列外部 64 局、獨立 96 局、分支實驗及待修項目。
+- [皖閩篇 1AB.2 第二輪審查與複核](REVIEW_1AB_2.md) — 以 05471b4 為準，保留外部 16 項問題、重現方式、分級提拔與同局對照。
 - `PLAN_HISTORY_DATA.md` — 歷史資料、名冊試讀、第零階段安排、人物交集、地圖回放及 B 方案的遊戲讀寫規則。
 - `PLAN_PHASE_ZERO.md` — 第零階段技術提案，列出資料歸屬、匯入審核、共用查詢、任免分歧、離線存檔、網頁驗收與採集批次。
 - [第一階段技術設計討論稿](PLAN_PHASE_ONE.md) — 1A 官場運行與長期接班測試、1B 入仕升遷及家庭收支、1C 紀律銜接。
@@ -75,17 +76,19 @@
 - 型別、靜態建置、104 項 Vitest、25 項 Playwright、兩年代各 100 組自治接班驗證及 10 組壓力測試完成。共 28 組常態局曾出現滿一年空缺，至期末均已補實。年度快照先回傳畫面再壓縮，與決定前檔共用。
 
 - [1AB.2 發布驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52458410782)通過。[策略複驗](CAREER_DEEP_VALIDATION.md)涵蓋 96 局、12 局留任對照及 6 局不同背景與難度。1,385 次接受競逐，初排第一有 143 次未獲任，第二、三名合計 67 次獲任。
+- 已整理[第二輪複核](REVIEW_1AB_2.md)。已婚黨員調研選甲，標準與寫實各 9／12 局正廳。標準停用玩家異地補抽後為 11／12 局。另一項逐案擴查中，32 次廳級提拔的單人入圍由 5 次降至 1 次，玩家初排第一由 21 次降至 20 次。兩項均為獨立試算，未改動遊戲。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. 一次驗收 [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)深化修正版，暫緩 1C。已確認[考察情報、爭取職務與難度](DECISIONS.md#深化版的考察與難度)及[局部觀察派系、行動站隊、官員配偶與重組家庭](DECISIONS.md#深化版的派系與婚姻)。已選 C 方案，皖閩縣、地市黨政雙線及省直黨務，並採自主施政搭配任期目標。1D 留待後續整合。留意高職級偏多、反覆低和睦、待辦頻率及長局讀回超過一秒。
+4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.2，暫緩 1C，先討論 1AB.3 的升遷競逐、三檔難度、政治班底及任免影響。家庭壓力、離婚分帳、省直職權、重複推薦與施政等問題見[第二輪清單](REVIEW_1AB_2.md)。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
+- [1AB.2 第二輪審查與複核](REVIEW_1AB_2.md) · [升遷與難度對照](REVIEW_1AB_2.md#三升遷與難度p1-1) · [互援與施政](REVIEW_1AB_2.md#四人際與施政) · [1AB.3 討論範圍與回合等待時間](DECISIONS.md#皖閩篇第二輪複核後)
 - [皖閩篇審查與複核](REVIEW_1AB.md) · [獨立生涯對照](REVIEW_1AB.md#二獨立生涯對照) · [深化版驗收及效能](CAREER_DEEP_VALIDATION.md) · [首輪基準](CAREER_VALIDATION.md) · [深化修正版討論稿](PLAN_PHASE_ONE.md#08-皖閩篇深化修正版討論稿)
 - [難度、家庭與本局派系](PLAN_PHASE_ONE.md#09-難度家庭與本局派系) · [考察與難度共識](DECISIONS.md#深化版的考察與難度) · [派系與婚姻共識](DECISIONS.md#深化版的派系與婚姻) · [職權與施政範圍](PLAN_PHASE_ONE.md#10-黨政職權與施政範圍) · [深化版試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)
 - [《仕途》遊戲企劃書](PLAN_GAME_DESIGN.md) · [四批驗收](PLAN_GAME_DESIGN.md#第零階段與第一階段) · [0.9 審查紀錄](REVIEW_0_9.md)
