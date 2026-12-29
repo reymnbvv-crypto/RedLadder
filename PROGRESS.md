@@ -6,6 +6,7 @@
 - [換對話交接](HANDOFF.md) · [已定案設計](DECISIONS.md) · [資料進度](DATA_PROGRESS.md) · [候選接續](COLLECTION.md)
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
+- `packages/career/{api,time,family}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
 - `data/approved/events.json`、`packages/domain/events.ts` — 依事件查當時任職、隸屬與中央名冊。佐證只連結既有事件。
@@ -51,12 +52,14 @@
 - 確認第一階段的遊戲重心、半月節奏、首個可玩版本範圍 B 及四批兩次人工驗收。已整理 0.9 審查，尚未修復或實作第一階段。
 - 已確認[試點、家庭財務及其他官員的生涯](DECISIONS.md#1a-與-1b-的試點和家庭)。安徽與福建跨省交流，配偶保有獨立財產與意願並共同負擔部分家計。虛構官員持續生活，按互動程度保留不同深度的細節。
 
+- 1A、1B 已開始實作。家庭按人員編號持續結算，五十年對照、異地分居及房貸測試見 [家庭測試](tests/household.test.ts)。
+
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 試玩採 1978 年 12 月報刊作背景，1979 年 1 月與 1991 年 7 月開局。完整玩法待定入仕途徑、真實地名收錄層級、特殊地區開放與調動。
-4. [1A、1B 提案](PLAN_PHASE_ONE.md)的試點與家庭範圍以[最新決策](DECISIONS.md#1a-與-1b-的試點和家庭)為準。接著討論陌生官員調來任上司時的家庭、人際及財務連續性，選定一個地方班子，驗證五十年接班、手機效能與本機存檔容量。1B、1D 做主要人工驗收。
+4. [1A、1B 提案](PLAN_PHASE_ONE.md)的試點與家庭範圍以[最新決策](DECISIONS.md#1a-與-1b-的試點和家庭)為準。接續整合陌生上司的家庭、人際及財務連續性，驗證五十年接班、手機效能與本機存檔容量。1B、1D 做主要人工驗收。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
