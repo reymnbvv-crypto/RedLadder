@@ -174,7 +174,7 @@ export function scheduleEvents(g:Game){
   const p=me(g),t=g.w.t
   policyStep(g)
   for(const v of g.projects)if(!v.result&&v.due===t)review(g,v,t)
-  if(t>=g.nextWork)newProject(g,t)
+  if(!p.supervision&&t>=g.nextWork)newProject(g,t)
   if(!g.start.scenario&&t===g.joined+24){
     p.trust=limit(p.trust+3)
     note(g,'考核','入職滿年。'+(g.start.year===1979?'單位確認留用，轉入正式幹部名冊。':'見習鑑定完成，正式定職。'))

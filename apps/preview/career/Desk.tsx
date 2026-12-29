@@ -100,6 +100,7 @@ export function Desk(props:Play){
               {d.people.map(p=><button className="st-text" type="button" key={p.id} disabled={busy} onClick={()=>inspect(p.id)}><NotebookPen/>{p.name}</button>)}
             </div>:null}
             <div className="st-quick">
+              {d.kind==='辦案'&&<a className="st-text" href="#career/discipline"><NotebookPen/>查閱承辦卷宗</a>}
               {d.kind==='紀律'&&<a className="st-text" href="#career/discipline"><NotebookPen/>閱卷與申辯</a>}
               <a className="st-text" href="#career/team"><Users/>查人事</a>
               <a className="st-text" href="#career/family"><Banknote/>查家計</a>

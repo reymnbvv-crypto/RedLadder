@@ -15,6 +15,7 @@ const active=(g:Game,place:number)=>g.works.filter(v=>v.place===place&&!v.done)
 const who=(g:Game,id:number)=>g.w.people[id]?.name??'暫缺'
 const seatOf=(g:Game)=>dutySeat(g.w,me(g))!
 function role(g:Game){
+  if(me(g).supervision)return '紀檢監察分工，地方專案由原單位接辦'
   const a=seatOf(g)
   if(me(g).assignment)return '工作組調研，向接收單位建議'
   if(provincial(a.place))return a.chief?'統籌省直部門，協調各地執行':'彙整地市方案，擬具省直會簽意見'
@@ -211,6 +212,7 @@ export function answerWork(g:Game,id:string){
 export function workStep(g:Game,last:number){
   const {w}=g,t=w.t,place=town(g),p=me(g)
   for(const v of g.works){
+    if(!v.done&&p.supervision)continue
     if(v.done&&v.later!==undefined&&t>v.done+48)continue
     if(!v.done&&(v.manager===p.id||v.executor===p.id||v.place===place&&v.desk===p.seat)&&
        (place!==last||p.terms.at(-1)?.from===t))handover(g,v)
@@ -242,7 +244,7 @@ export function workStep(g:Game,last:number){
       if(a.follow&&g.agenda.length>1)g.agenda.unshift(g.agenda.pop()!)
     }
   }
-  if(g.agenda.length||w.offer||active(g,place).length>=4)return
+  if(p.supervision||g.agenda.length||w.offer||active(g,place).length>=4)return
   const count=g.works.filter(v=>v.player?.consulted).length
   if(g.projects.length<2*(count+1))return
   const i=selectTopic(g,place,p,true,agendaField(g))
@@ -330,6 +332,7 @@ export function workAction(g:Game,a:Instruction,blocked:boolean){
   ;(v.transfers??=[]).push([t,v.manager,v.executor])
 }
 export function supervise(g:Game,t:number){
+  if(me(g).supervision)return
   if(t%6!==0)return
   for(const v of active(g,town(g))){
     if(v.manager!==g.w.player||!v.player?.direct||!canDirect(g,v,me(g)))continue
@@ -363,7 +366,7 @@ function card(g:Game,v:Work,blocked:boolean){
 export function regionView(g:Game){
   const place=town(g),rows=g.works.filter(v=>v.place===place||v.player),open=rows.filter(v=>!v.done)
   const closed=rows.filter(v=>v.done&&(v.player||v.place===place)).reverse()
-  const blocked=!!g.agenda.length||!!g.w.offer||!!reviewOptions(g.w).length||hasMeeting(g.w)
+  const blocked=!!me(g).supervision||!!g.agenda.length||!!g.w.offer||!!reviewOptions(g.w).length||hasMeeting(g.w)
   return {role:g.ended?'已離任':role(g),total:open.length,major:g.works.filter(v=>v.player?.consulted).length,daily:g.projects.length,
     cards:[...open.reverse(),...closed].map(v=>card(g,v,blocked))}
 }

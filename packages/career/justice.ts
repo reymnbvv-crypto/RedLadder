@@ -80,14 +80,21 @@ function review(s:Society,c:FileCase){
     c.result.push(...h.rows)
   }
 }
-function selected(s:Society,c:FileCase,h:Hearing,prior?:SanctionState,verdict?:Circumstances['verdict']){
-  const stmt=reports(s,c,h.person,day(s)).map(r=>r.assessment)
+function selected(s:Society,c:FileCase,h:Hearing,prior?:SanctionState,verdict?:Circumstances['verdict'],report=true){
+  const stmt=reports(s,c,h.person,day(s),report).map(r=>r.assessment)
   const source=h.id+'/decision/'+(h.history.length+Number(!!h.effect))
   const repeated=(s.w.people[h.person].sanctionEffects??[]).some(e=>e.corrected===undefined&&e.source!==prior?.decision.source&&
     h.rows.some(r=>e.from<r.conductAt))
   return sanctions(s,h.person,h.rows,source,{review:prior,verdict,day:day(s),closedDay:prior&&!verdict&&!h.rows.some(r=>charged(r)&&firstDay(r.conductAt)>prior.decision.day)?prior.decision.day:undefined,
     confessed:h.confession!==undefined,remorse:h.restitution!==undefined||stmt.some(n=>n.remorse),
     surrender:stmt.some(n=>n.surrender),merit:stmt.some(n=>n.merit||n.majorMerit),repeated,adverse:h.rows.some(r=>r.grave)})
+}
+// 閱核時以同一組規則試擬，不產生決定、追繳、通知或向當事人披露新資料。
+export function recommendation(s:Society,c:FileCase,h:Hearing){
+  const prior=h.prior?s.cases.hearings[h.prior]?.effect:undefined
+  const decision=selected(s,c,h,prior,undefined,false)
+  return s.w.people[h.person].name+' · 擬處意見 · '+summary(decision)+
+    (decision.refer?'，另行移送司法機關':'')+'。'+decision.reasons.join(' ')
 }
 function executable(s:Society,c:FileCase,h:Hearing,set:SanctionSet,prior?:SanctionState){
   const person=h.person,issuer=unit(c.primary),text=summary(set)+'。'

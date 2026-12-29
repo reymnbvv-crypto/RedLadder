@@ -1,0 +1,153 @@
+import {useState} from 'react'
+import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,NotebookPen,Users} from 'lucide-react'
+import {date} from '../../../packages/career/time.ts'
+import type {Action} from '../../../packages/career/api.ts'
+import {Facts,Modal,Options,Select,Timeline,type Play} from './ui.tsx'
+import './supervision.css'
+
+type Operation={label:string;action:Action;description?:string;detail?:string}
+function Actions({play,items}:{play:Play;items:Operation[]}){
+  const {view,act,busy}=play
+  const [confirm,ask]=useState<Operation>()
+  if(!items.length)return null
+  const blocked=(o:Operation)=>{
+    const a=o.action,official=a.type==='oversight'
+    const free=official&&a.mode==='申請迴避'
+    const cost=official&&(a.mode==='提請監督'||a.mode==='調閱')?view.duty.cost:2
+    const other=view.decision&&!(official&&a.file&&view.decision.kind==='辦案'&&
+      view.decision.options.some(x=>x.id.startsWith('inspect-'+a.file+'-')))
+    return busy||view.ended||!!other||!free&&(view.visits>=3||view.energy<cost)
+  }
+  async function send(o:Operation){
+    const ok=await act(o.action,'已辦理 · '+o.label)
+    if(ok)ask(undefined)
+  }
+  return <div className="st-official">
+    {items.map((o,i)=><button type="button" key={i} aria-label={o.label} disabled={blocked(o)} className="st-quiet"
+      onClick={()=>o.action.type==='oversight'&&o.action.mode==='調閱'?void send(o):ask(o)}>
+      <strong>{o.label}</strong>
+      {o.action.type==='oversight'&&o.action.mode==='調閱'?<FileSearch/>:<small>{o.description??o.detail}</small>}
+    </button>)}
+    {confirm&&<Modal title={confirm.label} close={()=>ask(undefined)}>
+      <p>{confirm.description??confirm.detail}</p>
+      <div className="st-actions">
+        <button type="button" className="st-quiet" disabled={busy} onClick={()=>ask(undefined)}>再想一想</button>
+        <button type="button" className="st-primary" disabled={blocked(confirm)}
+          onClick={()=>void send(confirm)}>確認辦理</button>
+      </div>
+    </Modal>}
+  </div>
+}
+function Allocation({view}:Play){
+  return <p className="st-muted">{view.decision&&view.decision.kind!=='辦案'?'請先處理辦公桌來文。':
+    '本期餘 '+(3-view.visits)+' 個時段，精力 '+view.energy+'。各項主動工作用一時段，閱卷、迴避及必要答覆不占時段。'}</p>
+}
+export function Posting(play:Play){
+  const {view}=play,{career}=view.duty
+  return <div className="st-grid st-posting">
+    <section className="st-sheet">
+      <h2><BriefcaseBusiness/>{career.title}</h2>
+      {career.detail.map((d,i)=><p key={i} className="st-note">{d}</p>)}
+      <p>任期與證書決定能否接受委派。承辦卷宗按案授權，競聘分工與行政晉升分開考察。</p>
+      <Allocation {...play}/>
+      <Actions play={play} items={career.options}/>
+    </section>
+    <section className="st-sheet"><h2><BadgeCheck/>專業履歷</h2>
+      <Timeline lines={career.history.map(o=>({date:date(o.at),kind:'紀檢監察',text:o.text}))}
+        empty="尚未參加專業訓練或擔任紀檢監察職務。"/>
+    </section>
+  </div>
+}
+function Initiative(play:Play){
+  const {view}=play,{places,cost}=view.duty
+  const [place,go]=useState(-1),[person,pick]=useState(-1)
+  const item=places.find(r=>r.place===place)??places[0]
+  if(!item)return null
+  const id=item.people.some(q=>q.id===person)?person:-1
+  return <section className="st-sheet st-supervise">
+    <h2><FileSearch/>主動監督</h2>
+    <p>可查核分管轄區的單位或個人，每期每地僅限一次。初步發現提交機關處理，不當然授予本人閱卷權。</p>
+    <Select label="監督地區" value={item.place} options={places.map(p=>p.place)}
+      format={i=>places.find(p=>p.place===i)!.name} onChange={n=>{go(n);pick(-1)}}/>
+    <Select label="核查對象" value={id} options={[-1,...item.people.map(p=>p.id)]} onChange={pick}
+      format={i=>i<0?'按分工例行核查':item.people.find(p=>p.id===i)!.name}/>
+    <Actions play={play} items={[{label:'提請主動監督',description:'本次核閱用一個時段與 '+cost+' 點精力。按當期管轄及有限情報調查。',
+      action:{type:'oversight',at:view.t,mode:'提請監督',place:item.place,...(id>=0?{person:id}:{})}}]}/>
+  </section>
+}
+function Delegation(play:Play){
+  const rows=play.view.duty.dispatch
+  const [file,choose]=useState(''),[person,assign]=useState(-1)
+  const selected=rows.find(r=>r.id===file)??rows[0]
+  if(!selected)return null
+  const agent=selected.actions.find(m=>m.person===person)??selected.actions[0]
+  return <section className="st-sheet st-supervise">
+    <h2><Users/>分配調查工作</h2>
+    <p>交由已獲委派的成員先查一個方向。分工表只列收件及進度，核簽前另有閱卷程序。</p>
+    <Select label="收件及階段" value={selected.id} options={rows.map(r=>r.id)}
+      format={id=>rows.find(r=>r.id===id)!.name} onChange={choose}/>
+    <Select label="調查成員" value={agent.person} options={selected.actions.map(m=>m.person)}
+      format={id=>selected.actions.find(m=>m.person===id)!.name} onChange={assign}/>
+    <Actions play={play} items={agent.choices}/>
+  </section>
+}
+export function Assignments(play:Play){
+  const {view,act,busy}=play,{files}=view.duty
+  const [selected,choose]=useState('')
+  const file=files.find(r=>r.id===selected)??files.find(r=>r.mandatory)??files[0]
+  const d=view.decision?.kind==='辦案'&&file&&view.decision.options.some(o=>o.id.startsWith('inspect-'+file.id+'-'))?view.decision:null
+  return <div className="st-grid st-posting">
+    <div className="st-register">
+      <section className="st-sheet"><h2><Files/>承辦卷宗</h2>
+      {!file?<p className="st-note">本期沒有獲得授權的承辦卷宗。結案、迴避、任期或分工異動時收回原權限。</p>:<>
+        <Select label="選擇承辦卷宗" value={file.id} options={files.map(o=>o.id)}
+          format={id=>{const f=files.find(r=>r.id===id)!;return f.title+' · '+f.stage}} onChange={choose}/>
+        <Facts facts={[{label:'承辦機關',value:file.agency},{label:'本案分工',value:file.role+' · '+file.stage},
+          {label:'交回期限',value:file.until},{label:'同組',value:file.members.join('、')}]}/>
+        <h3>授權材料</h3>
+        <Timeline lines={file.materials} empty="尚無獲准調閱的材料。"/>
+        <details open={file.role!=='調查'}><summary>認定、申辯及程序依據</summary>
+          {[...file.lines,...file.replies,...file.disposition,...file.approval,...file.route].map((s,i)=><p key={i}>{s}</p>)}
+        </details>
+        <Allocation {...play}/>
+        <Actions play={play} items={file.options}/>
+      </>}
+      </section>
+      {file&&!!file.history.length&&<section className="st-sheet"><h2><NotebookPen/>處理意見</h2>
+        <Timeline lines={file.history.toReversed()}/></section>}
+    </div>
+    <div className="st-register">
+      {d?<section className="st-sheet st-answer"><h2><BookMarked/>{d.title}</h2>
+        <p>{d.body}</p><Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+      </section>:<section className="st-sheet"><h2><Landmark/>權限提示</h2>
+        <p>{file?'僅可處理現有委派的程序，未分工的事項交相應機關。':'先在紀檢仕途核對職前訓練、轉任及當期資格。'}巡視來件與案件調查須另行分工，法院獨立裁判。</p>
+        <a className="st-text" href="#career/desk">回辦公桌</a></section>}
+      <Delegation {...play}/>
+      <Initiative {...play}/>
+    </div>
+  </div>
+}
+export function Patrol(play:Play){
+  const {view}=play,{offers,tasks}=view.duty.visits
+  const [key,pick]=useState('')
+  const item=tasks.find(r=>r.id===key)??tasks[0]
+  return <div className="st-grid st-posting">
+    <section className="st-sheet">
+      <h2><MapPinned/>巡視、巡察與派駐</h2>
+      {!item?<p className="st-note">目前沒有派任或收到進駐通知。先核對當期制度，分工與迴避條件按每次任務審查。</p>:<>
+        <Select label="本期及過去的任務" options={tasks.map(r=>r.id)} value={item.id} onChange={pick}
+          format={id=>tasks.find(r=>r.id===id)!.title}/>
+        <Facts facts={[{label:'分工',value:item.role},{label:'進度',value:item.phase},...(item.due?[{label:'期限',value:item.due}]:[])]}/>
+        <p className="st-note">{item.summary}</p>
+        {!!item.team.length&&<p>{item.team.join('、')}</p>}
+        <Actions play={play} items={item.actions}/>
+        {item.records.map((r,i)=><p key={i}>{r}</p>)}
+      </>}
+    </section>
+    <section className="st-sheet">
+      <h2><Users/>參加任務</h2><Allocation {...play}/>
+      {!offers.length?<p>本期沒有可參加的任務。巡視組負責受理、了解、報告、移交及回訪，個案須由有權機關另行辦理。</p>:
+        <Actions play={play} items={offers}/>}
+    </section>
+  </div>
+}

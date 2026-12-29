@@ -10,11 +10,12 @@ export function death(s:Society,id:number,cause:string,source:string,day=firstDa
   if(p.death)return false
   const code='death-'+id,text=p.name+'於 '+dayLabel(day)+' 去世。死因登記為'+cause+'。'
   const actors=[unit('戶籍登記'),family(id)]
-  record(s,{id:code,kind:'死亡',text,actors,at:t,day,subject:id,links:[source]},actors)
-  if(p.seat!==null)leave(w,p)
+  record(s,{id:code,kind:'死亡',text,actors,at:t,day,subject:id,links:[source]},actors,()=>{
+    if(p.seat!==null)leave(w,p,'死亡')
+  })
   if(p.custody&&t<(p.custody.until??Infinity))p.custody.until=t
   if(p.assignment){
-    p.tours.push({...p.assignment,until:t})
+    p.tours.push({...p.assignment,until:Math.max(t,p.assignment.from+1)})
     delete p.assignment
   }
   p.death={at:t,cause,source:code}

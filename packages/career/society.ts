@@ -5,6 +5,8 @@ import {newBlocs,blocsTick,blocSpeaker,blocSupport,type BlocWorld} from './blocs
 import {newDeals,progressDeals,type DealWorld} from './deals.ts'
 import {influenceSupport} from './influence.ts'
 import {autonomousDeals} from './autonomy.ts'
+import {inspectionCareerTick,type InspectionCareer} from './inspectionCareer.ts'
+import {newVisits,visitTick,type VisitWorld} from './visit.ts'
 import {sanctionTick} from './sanctions.ts'
 import {newCases,casesTick,type CaseWorld} from './cases.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
@@ -20,7 +22,7 @@ export type Contact={id:number;met:number;last:number;times:number;respect:numbe
 export type Society={
   book:Book
   finance:Finance;deals:DealWorld;blocs:BlocWorld
-  cases:CaseWorld
+  cases:CaseWorld;inspectionCareer?:InspectionCareer;patrol:VisitWorld
   w:OfficeWorld;families:Household[];locals:Civic[];works:Work[];circle:Contact[]
   detail:number[];contacts:number[];network?:Network
 }
@@ -34,6 +36,7 @@ export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
   if(p.seat===null&&p.awaitingPost)return '卸任待職'
   if(p.seat===null&&p.departure?.reason==='開除')return '已開除公職'
   if(p.seat===null)return p.resigned!==undefined?'已辭職':'已退休'
+  if(p.supervision?.at===t)return p.supervision.title
   const seat=w.seats[p.seat]
   return title(seat,t)+(p.assignment?' · '+p.assignment.kind+'（'+w.seats[p.assignment.seat].field+'）':'')
 }
@@ -77,7 +80,7 @@ export function newSociety(seed:number,protectedCities?:readonly string[]):Socie
   })
   const families=w.people.map(p=>household(p,atWork(w,p),0,seed))
   const society:Society={w,families,locals,book:newBook(),works:[],circle:[],detail:[],contacts:[],
-    finance:newFinance(),deals:newDeals(),blocs:newBlocs(),cases:newCases()}
+    finance:newFinance(),deals:newDeals(),blocs:newBlocs(),cases:newCases(),patrol:newVisits()}
   schedule(society,{id:'quarter',day:firstDay(6),kind:'季度協作',subject:'各地機關'})
   return society
 }
@@ -120,6 +123,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   if(player)h.evidence=player.evidence
   staffStep(w,t,h)
   sanctionTick(s)
+  if(s.inspectionCareer)inspectionCareerTick(s)
   player?.sync()
   for(const task of dueWork(s)){
     if(task.kind!=='季度協作')continue
@@ -145,6 +149,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   autonomousDeals(s)
   progressDeals(s)
   blocsTick(s)
+  if(s.inspectionCareer)visitTick(s)
   casesTick(s)
 }
 export function postHistory(w:OfficeWorld,p:Person){

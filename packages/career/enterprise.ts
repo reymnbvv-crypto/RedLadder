@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {visitBusinessBarred} from './visit.ts'
 import {family,firm,inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
 import {cashOf,transfer,transferBatch,type Transfer} from './finance.ts'
 import {money,rates} from './family.ts'
@@ -63,6 +64,7 @@ function ownership(g:Game,c:Company){
 // 只對本人已知的企業提示。舊職和交流任地都核對，調職後重新判斷。
 export function businessConflict(g:Game,c:Company){
   const p=me(g),area=[c.place,prefecture[c.place],province[c.place]]
+  if(visitBusinessBarred(g,p.id,c.place,c.field))return {key:'派駐-'+c.place+'-'+c.field,text:'本人擔任派駐組負責人，家屬企業涉及所監督業務，須另行報告和迴避。'}
   const seats=[dutySeat(g.w,p),p.seat===null?undefined:g.w.seats[p.seat]]
   const seat=seats.find(s=>s&&area.includes(s.place)&&(s.chief||s.field===c.field||s.field==='綜合'&&s.grade>=3))
   if(!seat)return

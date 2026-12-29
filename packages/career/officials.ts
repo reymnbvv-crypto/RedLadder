@@ -23,10 +23,12 @@ export function createOffices(seed:number,protectedCities?:readonly string[]){
   while(w.t<0)staffStep(w,w.t+1,noObserver)
   return w
 }
-export function leave(w:OfficeWorld,p:Person){
+export function leave(w:OfficeWorld,p:Person,reason?:'死亡'){
   const s=w.seats[p.seat!],term=p.terms.at(-1)!
-  if(!canTransfer(s.person,p.id,null)||s.opening||term.seat!==s.id||term.to!==undefined||term.from>=w.t)throw Error('交接前提無效 '+s.id)
-  term.to=w.t
+  if(!canTransfer(s.person,p.id,null)||s.opening||term.seat!==s.id||term.to!==undefined||term.from>w.t||
+    term.from===w.t&&reason!=='死亡')throw Error('交接前提無效 '+s.id)
+  // 死亡日精確到日。報到當期死亡保留該期任職痕跡，當日交還席位，次期才能另選。
+  term.to=reason==='死亡'&&p.assignment?.from===w.t?w.t+1:Math.max(w.t,term.from+1)
   s.person=p.seat=null
   s.opening={previous:p.id,since:w.t,next:w.t+1,agent:null,expires:w.t+6}
   w.pending.push(s.id)

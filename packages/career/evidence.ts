@@ -1,6 +1,6 @@
 import type {FileCase,Issue,Origin} from './cases.ts'
 import {meetingPlace} from './council.ts'
-import {collect,duty,family,known,officer,readFile,receive,tenure,type Actor,type Exhibit,type Fact} from './events.ts'
+import {accountOwner,collect,duty,family,known,officer,readFile,receive,tenure,type Actor,type Exhibit,type Fact} from './events.ts'
 import type {RequestTarget} from './influence.ts'
 import {conflicts,local,provincial,regionKey} from './officials.ts'
 import type {Society} from './society.ts'
@@ -35,15 +35,24 @@ function entries(s:Society,c:FileCase){
   // 併入的舊卷可能比本卷更早取得原件。同一來源採最早取得的可採材料。
   return Object.values(doc.pieces).filter((p):p is Entry=>!!p.evidence&&p.at<=s.w.t).sort((a,b)=>a.at-b.at)
 }
-const referrals=new Set(['正式反映','指定移送','關聯案件','審計移送','巡視移交','自報'])
+const referrals=new Set(['正式反映','指定移送','關聯案件','審計移送','巡視移交','巡察移交','派駐移交','自報'])
+// 獨立收據沿收件規則按受益人、收款人及經手人定位。只用於分卷，不推定本人知情或收受。
+function receiptSubject(f:Fact){
+  if(f.subject!==undefined||!f.payment||f.deal||f.work!==undefined)return f.subject
+  return accountOwner(f.payment.benefit)??accountOwner(f.payment.to)??accountOwner(f.office?.holder)
+}
 function group(s:Society,o:Origin){
   if(o.deal!==undefined)return '往來/'+o.deal
   if(o.work!==undefined)return '工程/'+o.work
   // 同一筆獨立收付款可先遭抽查、後被反映。此處只歸併卷內爭點，原件仍需分別取得。
   const f=s.book.facts[o.fact]
   if(f&&referrals.has(f.kind)&&o.issue!=='干預案件'){
-    const refs=new Set([...(f.links??[]),...(o.extra??[])].filter(id=>s.book.facts[id]?.payment))
+    const refs=new Set([...(f.links??[]),...(o.extra??[])].filter(id=>{
+      const r=s.book.facts[id]
+      return r?.payment&&(receiptSubject(r)??o.subject)===o.subject
+    }))
     if(refs.size===1)return '原件/'+Array.from(refs)[0]
+    if(refs.size>1)return '原件/'+o.fact+'/本人/'+o.subject
   }
   return '原件/'+o.fact
 }
@@ -165,7 +174,8 @@ function material(s:Society,origins:Origin[],pieces:Entry[]){
         if(deal&&!deal.links.includes(ref)&&related.deal!==deal.id)continue
         if(!deal&&related.deal!==undefined)continue
         if(!deal&&related.work!==origins[0].work)continue
-        if(!deal&&related.subject!==undefined&&!origins.some(o=>o.subject===related.subject))continue
+        const subject=receiptSubject(related)
+        if(!deal&&subject!==undefined&&!origins.some(o=>o.subject===subject))continue
       }
       ids.add(ref)
     }
@@ -212,7 +222,7 @@ export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:n
       const original=channelOf(f)
       const checkProof=channel==='反證'&&(submitted.has(f.id)||lawful.has(f.kind))
       if(!original||original!==channel&&!checkProof||pieces.some(p=>p.fact===f.id&&(p.kind==='核實'||p.kind==='原件')))continue
-      const evidence:EvidenceRecord={group:key,channel,subject:f.subject??(deal?.links.includes(f.id)?deal.actor:undefined)}
+      const evidence:EvidenceRecord={group:key,channel,subject:deal?f.subject??(deal.links.includes(f.id)?deal.actor:undefined):receiptSubject(f)}
       if(original==='職權'&&(f.office||f.kind==='簽辦'||f.kind==='職權干預'))
         evidence.validOffice=validOffice(s,f,deal?.target)
       if(deal?.outcome===f.id&&channel==='現場')evidence.outcome=deal.success
@@ -240,7 +250,14 @@ function proofOptions(s:Society,c:FileCase,id:number){
     const informed=concerned.some(o=>notified(o.fact))||c.entries.some(e=>e.source&&notified(e.source)&&
       concerned.some(o=>o.at<=e.at))
     if(!informed&&!pieces.some(p=>(released?.[p.id]??Infinity)<=s.w.t))continue
-    for(const f of material(s,origins,pieces).selected){
+    const offered=new Set(material(s,origins,pieces).selected)
+    // 個人留存的回執在提交以前不進機關卷。只在已告知、同工程且有本人實際知情時提供。
+    for(const keyOfPaper of Object.keys(s.book.heard[mine]??{})){
+      const paper=s.book.facts[keyOfPaper]
+      if(paper?.work!==undefined&&favorable.has(paper.kind)&&paper.subject===id&&
+        concerned.some(o=>o.work===paper.work))offered.add(paper)
+    }
+    for(const f of offered){
       const k=known(s,mine,f.id).find(k=>k.how==='親歷'||k.how==='通知'||
         k.how==='告知'&&!!k.by&&known(s,k.by,f.id,k.at).some(source=>source.how==='親歷'))
       if(!k||!f.actors.includes(mine)&&!personal(id,f.payment?.benefit)&&!personal(id,f.payment?.from)&&

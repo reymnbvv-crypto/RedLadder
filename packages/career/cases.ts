@@ -10,6 +10,8 @@ import {parentOf,placeName,regionKey} from './officials/regions.ts'
 import {date,dayLabel,firstDay,roll,ym} from './time.ts'
 
 import {openHearing,justiceStep,type Hearing} from './justice.ts'
+import {closeTeam,carryExclusions,teamTick,type CaseTeam} from './taskforce.ts'
+import {processDesk,supervisionTick,type FileWork} from './oversight.ts'
 import {releaseDue} from './judiciary.ts'
 import {trialReport,type TrialFile} from './trial.ts'
 import {treasury,reviewImpact,type Report} from './adjudication.ts'
@@ -29,6 +31,7 @@ export type FileCase={
   next:number;revision:number;channel:number;result?:Finding[];closed?:number;filed?:number
   hold?:number;pressure?:string;escalated?:boolean;served?:number;more?:number
   designation?:Designation
+  team?:CaseTeam;handling?:FileWork;recheck?:number
   current?:string[];reports?:Report[];trial?:TrialFile
   archived?:{at:number;findings:Finding[]}[];into?:string
 }
@@ -130,6 +133,7 @@ function referral(s:Society,c:FileCase,reason:string){
   c.routes.push({at:t,agency:next,notes:j.notes,cross:j.cross,reason})
   journal(s,c,prior?'移交':'受理',(prior?prior.name+'移交':'')+next.name+' · '+next.power+'。'+reason)
   if(prior){
+    closeTeam(s,c)
     s.cases.stats.transferred++
     // 授權依受理機關與原職務生效，移送後須重新指定承辦。
     for(const grant of s.book.files[c.id].grants)if(grant.until>t)grant.until=t
@@ -196,6 +200,7 @@ export function reopen(s:Society,c:FileCase,source:string){
 }
 const preDecision=(c:FileCase)=>['受理','初核','立案','調查','暫存'].includes(c.stage)
 function copyEvidence(s:Society,from:FileCase,to:FileCase,filter:(piece:Exhibit)=>boolean){
+  carryExclusions(s,from,to)
   const original=s.book.files[from.id],target=s.book.files[to.id]
   // 新承辦人不繼承職務授權，但曾調查同案的紀錄須隨卷，以免透過分案重新取得審理權。
   for(const g of original.grants){
@@ -211,6 +216,7 @@ function copyEvidence(s:Society,from:FileCase,to:FileCase,filter:(piece:Exhibit)
 export function mergeFiles(s:Society,a:FileCase,b:FileCase){
   if(a.id===b.id||!preDecision(a)||!preDecision(b)||a.primary!==b.primary||
     !a.origins.some(o=>b.origins.some(q=>same(s,o,q))))throw denied()
+  closeTeam(s,a);closeTeam(s,b)
   copyEvidence(s,b,a,()=>true)
   for(const o of b.origins){
     if(!a.origins.some(q=>key(q)===key(o)))a.origins.push(structuredClone(o))
@@ -229,6 +235,7 @@ export function mergeFiles(s:Society,a:FileCase,b:FileCase){
 export function separateFile(s:Society,c:FileCase,id:number){
   const selected=c.origins.filter(o=>o.subject===id)
   if(!preDecision(c)||c.subjects.length<2||!selected.length)throw denied()
+  closeTeam(s,c)
   const child=create(s,selected[0])
   for(const o of selected.slice(1)){
     child.origins.push(structuredClone(o))
@@ -320,6 +327,7 @@ function politics(s:Society,c:FileCase){
   }
 }
 export function closeInquiry(s:Society,c:FileCase,reason:string){
+  closeTeam(s,c)
   c.closed=s.w.t
   c.stage='結案'
   c.reopening=false
@@ -425,6 +433,15 @@ function preliminary(s:Society,c:FileCase){
   politics(s,c)
 }
 function verification(s:Society,c:FileCase){
+  if(c.recheck!==undefined){
+    const before=c.recheck
+    delete c.recheck
+    if(Object.keys(s.book.files[c.id].pieces).length===before){
+      c.stage='審理'
+      journal(s,c,'補查回覆','調查線復核原件，沒有取得新的核實材料。')
+      return
+    }
+  }
   c.stage='核對';c.served=s.w.t
   if(c.trial&&!c.reopening)trialReport(s,c,c.trial)
   else if(c.origins.some(o=>o.issue==='失職'))reviewImpact(s,c,findings(s,c))
@@ -458,6 +475,7 @@ function proceed(s:Society,c:FileCase){
     return
   }
   if(!currentAgency(s,c))return
+  if(c.team&&processDesk(s,c))return
   if(c.stage==='初核')return preliminary(s,c)
   if(c.stage==='立案'||c.stage==='調查'){
     c.stage='調查'
@@ -485,6 +503,7 @@ export function casesTick(s:Society){
   for(const origin of leads)lodge(s,origin)
   const active=w.active.slice()
   for(const id of active)proceed(s,w.files[id])
+  if(s.inspectionCareer&&w.active.length){teamTick(s);supervisionTick(s)}
   w.active=w.active.filter(id=>!terminal(w.files[id])&&w.files[id].stage!=='暫存')
 }
 

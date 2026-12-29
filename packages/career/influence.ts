@@ -58,6 +58,7 @@ function available(s:Society,r:RequestTarget){
   return r.kind==='資源分配'&&!!r.field
 }
 function authorized(s:Society,p:Person,r:RequestTarget){
+  if(p.supervision?.at===s.w.t)return false
   if(r.kind==='工程驗收')return canDirect(s,s.works[r.work!],p)
   if(r.kind==='人事推薦')return canRecommend(s,p,r)
   const a=equipment(s,p)

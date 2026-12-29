@@ -34,11 +34,11 @@ export const hiddenRisk=(s:Society,place:number,i:number)=>roll(s.w.seed,place,s
 const metric=(i:number)=>topics[i].metric as keyof Civic
 export const inOffice=(s:Society,id:number,place:number)=>{
   const {w}=s,p=w.people[id],a=p?.seat==null?null:w.seats[p.seat]
-  return !!a&&a.place===place&&holder(w,a,false)===p
+  return !!a&&p.supervision?.at!==w.t&&a.place===place&&holder(w,a,false)===p
 }
 export const localTeam=(s:Society,place:number)=>index(s.w).byPlace[place].flatMap(seat=>{
   const p=holder(s.w,seat,false)
-  return p?[p]:[]
+  return p&&p.supervision?.at!==s.w.t?[p]:[]
 })
 export const isRecused=(s:Society,id:number,work:number)=>!!s.works[work]?.recusals?.some(r=>r.id===id)
 export function recuseWork(s:Society,id:number,work:number,source:string){
@@ -61,7 +61,7 @@ export function currentSignature(s:Society,id:number,source:string){
     now.from===original.from&&now.tour===original.tour
 }
 export const canDirect=(s:Society,v:Work,p:Person)=>{
-  if(!inOffice(s,p.id,v.place)||isRecused(s,p.id,v.id))return false
+  if(p.supervision?.at===s.w.t||!inOffice(s,p.id,v.place)||isRecused(s,p.id,v.id))return false
   const a=s.w.seats[p.seat!]
   return !!a.chief&&!provincial(v.place)||
     (a.field===topicOf(v).field||a.field==='綜合'&&a.chief)&&p.grade>=(local(v.place)?2:4)
@@ -140,7 +140,7 @@ export function handover(s:Society,v:Work){
   const {w}=s
   let supervising=holder(w,w.seats[v.desk],false)
   // 迴避只針對本人與本案。先由同地有權者代管，原職的下一任仍能正常接手。
-  if(supervising&&isRecused(s,supervising.id,v.id)){
+  if(supervising&&(supervising.supervision?.at===w.t||isRecused(s,supervising.id,v.id))){
     supervising=localTeam(s,v.place).filter(p=>p.id!==w.player&&p.id!==v.executor&&
       canDirect(s,v,p)&&!conflicts(w,p.id,v.executor)).sort((a,b)=>b.grade-a.grade||a.id-b.id)[0]
   }

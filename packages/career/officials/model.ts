@@ -74,6 +74,8 @@ export interface Person {
   awaitingPost?:Placement
   pendingRelease?:{at:number;source:string}
   departure?:Departure
+  inspectionPay?:{at:number;permille:number}
+  supervision?:{at:number;title:string}
   custody?:Custody
   probation?:{source:string;from:number;until:number;months:number}
   death?:{at:number;cause:string;source:string}

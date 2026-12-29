@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
-import {trials,backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {mirrors,trials,backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import scenes from '../../../data/scenarios/careerScenes.json'
 import type {Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
@@ -67,7 +67,24 @@ export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>一紙調令</h1>
-      <p>每段試玩另開一局。決定後可以繼續任職，或從存檔簿回到「決定前」，試試另一種選擇。</p></div>
+      <p>每段試玩另開一局。可接續當時的處境，或從存檔簿回到「決定前」比較選擇。辦案時請從「紀律」查閱獲准接手的卷宗。</p></div>
+    <h2>同一筆代付 · 四個位置</h2>
+    <p className="st-muted">工程行已代付家人的住院費。誰在付款時知情，誰曾簽辦，誰有權調查？</p>
+    <div className="st-scenes st-cases">{mirrors.slice(0,4).map((scene,i)=>
+      <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
+        onClick={()=>void run({type:'sample',year:1991,scene},i===0?'desk':'discipline')}>
+        <span className="st-between"><b>{['當事官員','調查人員','審理人員','分管主管'][i]}</b><ArrowRight/></span>
+        <small>{['工程行來訪，聽完來意再決定是否接受、拒絕或申報。',
+          '從巡視移交入手，核對帳目、職權及有利資料。','核對補證、陳述和程序，決定是否退補。',
+          '是否簽署呈報，或退回重新審理？'][i]}</small>
+      </button>)}</div>
+    <h2>十年前的舊案 · 一張回執</h2>
+    <div className="st-scenes st-cases">{mirrors.slice(4).map((scene,i)=>
+      <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}
+        onClick={()=>void run({type:'sample',year:1991,scene},'discipline')}>
+        <span className="st-between"><b>{i?'現任承辦人':'原督辦人'}</b><ArrowRight/></span>
+        <small>{i?'核對舊職和移交資料，回應過問案件的人。':'十年前監督的項目出現新材料。查找當年留存的回執。'}</small>
+      </button>)}</div>
     <h2>判決後的人生 · 工程款重案</h2>
     <p className="st-muted">同一筆一萬二千元的工程請託。從案卷追查重大損失的證據，試著改變申辯或上訴選擇。情節、鑑定與責任全為虛構。</p>
     <div className="st-scenes st-cases">{trials.map((scene,i)=>
@@ -118,7 +135,11 @@ const pick=<T,>(s:readonly T[])=>s[randomInt(s.length)]
 export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
   const [form,set]=useState<Setup>({...defaults,year,seed:year})
   const [seed,text]=useState(String(form.seed))
-  const edit=(fields:Partial<Setup>)=>set(s=>({...s,...fields}))
+  const edit=(fields:Partial<Setup>)=>set(s=>{
+    const n={...s,...fields}
+    if(n.inspection==='紀檢'&&!n.party||n.inspection==='監察'&&n.year===1979)delete n.inspection
+    return n
+  })
   const index=origins.indexOf(form.year)
   const educationOptions=form.year===1979?schools.slice(0,3):schools
   const min=entryAge(form.education)
@@ -165,6 +186,10 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <Select label="所學專業" value={form.major} options={majors} onChange={major=>edit({major})}/>
           <Select label="家庭出身" value={form.background} options={backgrounds} onChange={background=>edit({background})}/>
           <Select label="政治面貌" value={+form.party} options={[0,1]} format={v=>v?'中共黨員':'非黨員'} onChange={v=>edit({party:!!v})}/>
+          <Select label="報到分工" value={form.inspection??'一般'}
+            options={(form.year===1991?['一般','紀檢','監察']:['一般','紀檢']) as ('一般'|'紀檢'|'監察')[]}
+            format={role=>role==='紀檢'?'紀檢線（黨員）':role==='監察'?'行政監察線':'一般地方幹部'}
+            onChange={role=>edit({inspection:role==='一般'?undefined:role,...(role==='紀檢'?{party:true}:{})})}/>
           <Select label="婚姻狀況" value={+(canMarry&&form.married)} disabled={!canMarry} options={[0,1]} format={v=>v?'已婚':'未婚'} onChange={v=>edit({married:!!v})}/>
           {canMarry&&form.married&&<Select label="配偶職業" value={form.spouseType??'一般'} options={spouseTypes}
             format={v=>v==='一般'?'一般職業':v==='幹部'?'在職幹部':v} onChange={spouseType=>edit({spouseType})}/>}

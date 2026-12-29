@@ -1,10 +1,11 @@
 import {useState} from 'react'
 import {Archive,BookOpenCheck,FileCheck2,Files,Landmark,MailOpen,Scale} from 'lucide-react'
 import {Facts,Select,Timeline,type Play} from './ui.tsx'
+import {Assignments,Posting,Patrol} from './Supervision.tsx'
 import {Hearing} from './Hearing.tsx'
 import './discipline.css'
 
-const tabs=['本人卷宗','主動說明','當期制度'] as const
+const tabs=['本人卷宗','主動說明','當期制度','紀檢仕途','承辦卷宗','巡視巡察'] as const
 function Source({view,act,busy}:Play){
   const {warnings,receipts}=view.cases
   const [choose,pick]=useState('')
@@ -96,12 +97,14 @@ function Personal(play:Play){
 }
 export function Discipline(play:Play){
   const {view}=play
-  const [tab,go]=useState<typeof tabs[number]>('本人卷宗')
+  const [tab,go]=useState<typeof tabs[number]>(view.decision?.kind==='辦案'||view.duty.files.length&&
+    !view.cases.files.length?'承辦卷宗':view.duty.career.post&&!view.cases.files.length?'紀檢仕途':'本人卷宗')
   return <div className="st-discipline">
     <div className="st-heading"><h1>紀律與監督</h1><p>{view.cases.when}　·　{view.cases.agency}</p></div>
     <nav className="st-family-nav" aria-label="紀律分頁">
       {tabs.map(t=><button key={t} className="st-quiet" aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
     </nav>
-    {tab==='主動說明'?<Source {...play}/>:tab==='當期制度'?<Procedure {...play}/>:<Personal {...play}/>}
+    {tab==='紀檢仕途'?<Posting {...play}/>:tab==='承辦卷宗'?<Assignments {...play}/>:tab==='巡視巡察'?<Patrol {...play}/>:
+     tab==='主動說明'?<Source {...play}/>:tab==='當期制度'?<Procedure {...play}/>:<Personal {...play}/>}
   </div>
 }

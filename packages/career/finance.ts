@@ -142,7 +142,7 @@ export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'�
 }
 export function reimburse(g:Game,id:string){
   const p=me(g),bill=g.finance.bills.find(b=>b.id===id)
-  if(!bill||bill.refund||!bill.payer.startsWith('firm:')||!known(g,officer(p.id),id).some(k=>k.how!=='傳聞'))throw Error('沒有可核對的代付憑據。')
+  if(!bill||!g.kin.people.some(k=>k.id===bill.patient)||bill.refund||!bill.payer.startsWith('firm:')||!known(g,officer(p.id),id).some(k=>k.how!=='傳聞'))throw Error('沒有可核對的代付憑據。')
   const text='已將住院代付款 '+money(bill.cents)+' 退還原付款人。原件與退還日分列。'
   const refund=id+'-return'
   if(!transfer(g,{id:refund,from:family(p.id),to:bill.payer,benefit:bill.patient,cents:bill.cents,
@@ -306,7 +306,7 @@ export function financeView(g:Game){
     deposits:s.deposits.filter(d=>d.closed===undefined&&d.owner===mine).map(d=>({id:d.id,end:ym(d.end),principal:d.principal/100,rate:(d.rate/100).toFixed(2)})),
     bills:s.bills.flatMap(b=>{
       const k=known(g,mine,b.id).find(x=>x.how!=='傳聞')
-      return k&&b.payer.startsWith('firm:')?[{id:b.id,text:k.text,date:ym(b.at),heard:ym(k.at),price:b.cents/100,returned:!!b.refund}]:[]
+      return k&&g.kin.people.some(kin=>kin.id===b.patient)&&b.payer.startsWith('firm:')?[{id:b.id,text:k.text,date:ym(b.at),heard:ym(k.at),price:b.cents/100,returned:!!b.refund}]:[]
     }),
     history:history.toReversed()
   }

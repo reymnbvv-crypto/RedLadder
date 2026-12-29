@@ -25,7 +25,7 @@ export type Mandate={
 type PersonRow={id:number;name:string;post:string;field:string;specialty:string}
 const metricNames:Record<string,string>={safety:'安全',service:'公共服務',budget:'地方財力',work:'就業',support:'民意'}
 const subject=(m:Mandate)=>topics.find(topic=>topic.id===m.topic)!
-const current=(g:Game,m:Mandate)=>me(g).seat===m.seat&&me(g).terms.at(-1)?.from===m.tenure
+const current=(g:Game,m:Mandate)=>!me(g).supervision&&me(g).seat===m.seat&&me(g).terms.at(-1)?.from===m.tenure
 const boardLevel=(seat:Seat)=>seat.grade>=(local(seat.place)?3:5)
 const active=(g:Game)=>g.mandates?.find(m=>m.status==='執行中'&&current(g,m))
 export function agendaField(g:Game){
@@ -112,6 +112,7 @@ function proposals(g:Game,seat:Seat){
 }
 function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number){
   if(g.ended||!seat)return '已辦理退休交接。'
+  if(me(g).supervision?.at===g.w.t)return '現任紀檢監察職務，原行政席位不再授予施政權。'
   if(me(g).assignment)return '回任後可再提案。'
   if(holder(g.w,seat,false)!==me(g))return '目前無此席位的正式職權。'
   const last=g.mandates?.findLast(m=>current(g,m))

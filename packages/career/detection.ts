@@ -1,6 +1,6 @@
 import type {Cause,Issue,Origin} from './cases.ts'
 import type {Deal} from './deals.ts'
-import {officer,tenure,type Actor,type Fact} from './events.ts'
+import {accountOwner,officer,tenure,type Fact} from './events.ts'
 import {rates} from './family.ts'
 import {regionId,regions} from './officials/regions.ts'
 import type {Society} from './society.ts'
@@ -20,7 +20,8 @@ export function newWatch():WatchWorld{
 type Rule={cause:Cause;issue:Issue;rank:number;mandatory?:boolean}
 const fixed=new Map<string,Cause>([
   ['正式反映','舉報'],['指定移送','指定移送'],['關聯案件','關聯案件'],['審計移送','審計'],
-  ['巡視移交','巡視'],['自報','自報'],['工程事故','事故'],['干預案件','關聯案件']
+  ['巡視移交','巡視'],['巡察移交','巡視'],['派駐移交','主動監督'],
+  ['自報','自報'],['工程事故','事故'],['干預案件','關聯案件']
 ])
 const routine=new Map<string,Rule>([
   ['主動索求',{cause:'例行監督',issue:'利益交換',rank:1}],
@@ -79,10 +80,6 @@ function rule(f:Fact,d?:Deal):Rule|undefined{
     return {cause:'審計',issue:'來源核對',rank:1}
   }
   return routine.get(f.kind)
-}
-function accountOwner(id?:Actor){
-  const found=id?.match(/^(?:officer|house|kin):(\d+)(?:$|:)/)
-  return found?Number(found[1]):undefined
 }
 const payee=(f:Fact)=>accountOwner(f.payment?.benefit)??accountOwner(f.payment?.to)
 type Reference={fact:Fact;deal?:Deal}
@@ -248,13 +245,13 @@ export function discover(s:Society):Origin[]{
   }
   return items
 }
-export function inspectOrigins(s:Society,place:number,cause:Inspection,subject?:number):Origin[]{
+export function inspectOrigins(s:Society,place:number,cause:Inspection,subject?:number,accept?:(origin:Origin)=>boolean):Origin[]{
   if(!regions[place]||subject!==undefined&&!s.w.people[subject])return []
   ingest(s)
   const w=s.cases.watch,items:Origin[]=[]
   for(const key of w.byPlace[place]??[]){
     const l=w.pool[key]
-    if(!l||l.origin.place!==place||subject!==undefined&&subject!==l.origin.subject)continue
+    if(!l||l.origin.place!==place||subject!==undefined&&subject!==l.origin.subject||accept&&!accept(l.origin))continue
     const o=check(s,l,cause)
     if(o)items.push(o)
   }

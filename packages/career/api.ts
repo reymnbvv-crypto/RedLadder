@@ -1,11 +1,13 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.5'
+export const edition='1C.6'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
 export type Orders=Record<Domain,typeof meetingModes[number]>
 export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy'] as const
 export type Scenario=typeof scenarios[number]
+export const mirrors=['代付當事人','代付調查','代付審理','代付批准','舊案前任','舊案現查'] as const
+export type Mirror=typeof mirrors[number]
 export const trials=['重案申辯','上訴改判','服刑','死緩','死刑覆核','停止執行','不予核准'] as const
 export type Trial=typeof trials[number]
 export const origins=[1979,1991] as const
@@ -22,6 +24,8 @@ export const budgets=['節儉','適中','寬裕'] as const
 export type Setup={
   audition?:'雙職家庭'
   trial?:Trial
+  mirror?:Mirror
+  inspection?:import('./inspectionCareer.ts').InspectionTrack
   scenario?:Scenario
   year:1979|1991;seed:number;name:string;sex:'男'|'女';age:number;month:number
   background:typeof backgrounds[number];education:typeof schools[number];major:typeof majors[number]
@@ -39,6 +43,9 @@ export type Action=
   |import('./blocs.ts').BlocAction
   |import('./cases.ts').CaseAction
   |import('./justice.ts').RightAction
+  |import('./inspectionCareer.ts').InspectionAction
+  |import('./visit.ts').VisitAction
+  |import('./oversight.ts').DeskAction
   |{type:'order';area:Domain;mode:typeof meetingModes[number]}
   |{type:'advance';ticks:number} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
@@ -69,6 +76,7 @@ export type View={
   finance:ReturnType<typeof import('./finance.ts').financeView>
   deals:ReturnType<typeof import('./deals.ts').dealsView>
   blocs:ReturnType<typeof import('./blocs.ts').blocsView>
+  duty:ReturnType<typeof import('./oversight.ts').deskView>
   justice:ReturnType<typeof import('./justice.ts').justiceView>
   cases:ReturnType<typeof import('./cases.ts').casesView>
   start:Setup;t:number;year:number;date:string;elapsed:string;me:Dossier;retire:string;ended:boolean
@@ -89,7 +97,7 @@ export type Slot={key:string;mode:'自動'|'手動'|'決定前';time:number;name
 export type Request=
  |{type:'list'}
  |{type:'create';setup:Setup}
- |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'|Scenario|Trial}
+ |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'|Scenario|Trial|Mirror}
  |{type:'load'|'forget';key:string}
  |{type:'rename';key:string;label:string}
  |{type:'manual'|'current'}

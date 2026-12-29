@@ -10,6 +10,10 @@ export const family=(id:number):Actor=>'house:'+id as Actor
 export const relative=(id:number,key:string):Actor=>`kin:${id}:${key}`
 export const firm=(key:string):Actor=>`firm:${key}`
 export const unit=(key:string):Actor=>`unit:${key}`
+export function accountOwner(id?:Actor){
+  const found=id?.match(/^(?:officer|house|kin):(\d+)(?:$|:)/)
+  return found?Number(found[1]):undefined
+}
 export type Tenure={holder:Actor;seat:string;from:number;region:string;tour?:number}
 export function tenure(w:OfficeWorld,p:Person,t=w.t):Tenure|undefined{
   const term=p.terms.findLast(r=>r.from<=t&&(r.to===undefined||t<r.to))

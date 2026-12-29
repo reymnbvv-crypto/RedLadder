@@ -1,0 +1,583 @@
+import {z} from 'zod'
+import settings from '../../data/scenarios/inspectionCareer.json' with {type:'json'}
+import {duty,officer,withdraw} from './events.ts'
+import {allowedDestination} from './officials/appointments.ts'
+import {mayHold,mayLead,mayServe,mayVote,payGrade,paySeniority,type Person} from './officials/model.ts'
+import {conflicts,familyConflict,holder,index,local,placeName,province,provincial,regions} from './officials/regions.ts'
+import {recordResult} from './officials/review.ts'
+import {officeAt,regime,supervisionPlan,type Regime} from './regimes.ts'
+import type {Society} from './society.ts'
+import {limit,roll,ym,year} from './time.ts'
+
+const tracks=['紀檢','監察'] as const
+const roles=['主管','審理','調查','派駐','承辦'] as const
+export type InspectionTrack=typeof tracks[number]
+export type InspectionRole=typeof roles[number]
+export type InspectionKind='黨紀'|'行政監察'|'國家監察'|'籌備'
+export type InspectionTask='巡視'|'巡察'|'派駐'|'專案'
+export type InspectionPost={
+  id:string;person:number;seat:number;term:number;from:number;until?:number;tour?:number
+  place:number;track:InspectionTrack;kind:InspectionKind;role:InspectionRole;title:string;qualified:boolean
+}
+export type InspectionMission={person:number;post:string;kind:InspectionTask;place:number;source:string;from:number;until:number}
+export const inspectionCareerSchema=z.strictObject({
+  type:z.literal('inspectionCareer'),mode:z.enum(['轉入','回歸','調出','培訓','競聘','交流','撤回']),
+  track:z.enum(tracks).optional(),role:z.enum(roles).optional(),place:z.int().nonnegative().optional()
+})
+export type InspectionAction=z.infer<typeof inspectionCareerSchema>
+type Credit='稱職'|'失誤'|'立功'
+type Appraisal={at:number;score:number;grade:'優秀'|'稱職'|'待改進';count:number}
+type Line={at:number;text:string}
+type Profile={
+  service:number;training:number;band:number;lastRise:number;cycle:number
+  ratings:Appraisal[];terms:InspectionPost[];history:Line[];credits:{source:string;at:number;kind:Credit}[]
+  next?:number;course?:{from:number;until:number;seat:number;term:number};certified?:number
+}
+type Nomination={person:number;term:number;seat:number;score:number;post?:string}
+type Contest={
+  mode:'轉入'|'回歸'|'競聘'|'調出';at:number;decision:number;start:number;person:number
+  track:InspectionTrack;role:InspectionRole;place:number;pool:Nomination[];winner?:number;incumbent?:string
+}
+type Visit={origin:InspectionPost;host:string;seat:number;place:number;start:number;until:number}
+export type InspectionCareer={
+  serial:number;last:number;active:Record<number,InspectionPost>;profiles:Record<number,Profile>
+  missions:Record<number,InspectionMission>;courses:number[];choices:Contest[];travel?:Visit
+  era?:string
+}
+export function newInspectionCareer():InspectionCareer{
+  return {serial:0,last:-1,active:{},profiles:{},missions:{},courses:[],choices:[]}
+}
+const denied=()=>Error('職務、資格或本期分工已有變動，請重新核對。')
+const level=(place:number)=>local(place)?0:provincial(place)?2:1
+const term=(p:Person)=>p.terms.at(-1)!
+const area=(s:Society,p:Person)=>p.assignment?.place??s.w.seats[p.seat!].place
+const career=(s:Society)=>s.inspectionCareer!
+const personFile=(s:Society,id:number)=>career(s).profiles[id]
+function register(s:Society,id:number){
+  return career(s).profiles[id]??={service:0,training:0,band:0,lastRise:0,cycle:0,ratings:[],terms:[],history:[],credits:[]}
+}
+function log(s:Society,id:number,text:string){
+  register(s,id).history.push({at:s.w.t,text})
+}
+
+// 同期共用制度查詢，查閱時不記入存檔。待核的機關只保留籌備與轉送，不能進入辦案名單。
+type Office={kind:InspectionKind;stationed:boolean}
+type Calendar={at:number;r:Regime;places:Map<number,Office>}
+const calendars=new WeakMap<Society,Calendar>()
+function calendar(s:Society){
+  let cached=calendars.get(s)
+  if(!cached||cached.at!==s.w.t){
+    cached={at:s.w.t,r:regime(s.w.t),places:new Map()}
+    calendars.set(s,cached)
+  }
+  return cached
+}
+function office(s:Society,place:number,track:InspectionTrack):Office{
+  const {places,r}=calendar(s),key=place*2+Number(track==='監察')
+  const cached=places.get(key)
+  if(cached)return cached
+  const ready=(kind:'黨紀'|'行政監察'|'國家監察')=>['制度推定','已核設立'].includes(officeAt(r,kind,place).state)
+  const kind=track==='紀檢'?ready('黨紀')?'黨紀':'籌備':ready('國家監察')?'國家監察':
+    r.transition!=='交接待核'&&ready('行政監察')?'行政監察':'籌備'
+  const result:Office={kind,stationed:kind!=='籌備'&&supervisionPlan(r,place,'派駐',kind).available}
+  places.set(key,result)
+  return result
+}
+function employed(s:Society,p:Person){
+  const {w}=s,t=w.t
+  if(!p||p.seat===null||p.retire<=t||!mayServe(p,t)||p.resigned!==undefined&&p.resigned<=t)return false
+  const seat=w.seats[p.seat],current=term(p)
+  return !!seat&&seat.person===p.id&&current?.seat===seat.id&&current.from<=t&&t<(current.to??Infinity)&&
+    (seat.closedAt===undefined||seat.closedAt>t)&&(!seat.party||mayVote(p,t))&&
+    (!p.assignment||p.assignment.from<=t&&p.assignment.until>t)
+}
+function status(s:Society,post:InspectionPost){
+  const p=s.w.people[post.person],t=s.w.t
+  return post.from<=t&&t<(post.until??Infinity)&&employed(s,p)&&p.seat===post.seat&&term(p).from===post.term&&
+    post.place===area(s,p)&&p.assignment?.from===post.tour&&(post.track!=='紀檢'||mayVote(p,t))&&
+    (post.role!=='主管'||mayLead(p,t))&&office(s,post.place,post.track).kind===post.kind
+}
+function licensed(s:Society,post:InspectionPost){
+  const file=personFile(s,post.person)
+  return post.kind!=='籌備'&&file.training>=settings.roles[post.role].training&&
+    (post.kind!=='國家監察'||year(s.w.t)<2022||file.certified!==undefined&&file.certified<=s.w.t)
+}
+// 只查現任。逐案授權仍由卷宗核對，借調者不取得帶教人的職權。
+export function inspectionPost(s:Society,id:number):InspectionPost|undefined{
+  const post=s.inspectionCareer?.active[id]
+  if(!post||!status(s,post))return
+  return {...post,qualified:licensed(s,post)}
+}
+export function inspectors(s:Society,place?:number,role?:InspectionRole):InspectionPost[]{
+  const result:InspectionPost[]=[]
+  for(const post of Object.values(s.inspectionCareer?.active??{})){
+    if(place!==undefined&&post.place!==place||role&&role!==post.role)continue
+    const current=inspectionPost(s,post.person)
+    if(current)result.push(current)
+  }
+  return result
+}
+export function inspectionMission(s:Society,id:number):InspectionMission|undefined{
+  const m=s.inspectionCareer?.missions[id]
+  if(!m||m.from>s.w.t||m.until<=s.w.t)return
+  const post=inspectionPost(s,id)
+  if(post?.qualified&&post.id===m.post)return {...m}
+}
+export function canJoin(s:Society,id:number,kind:InspectionTask,place:number){
+  const post=inspectionPost(s,id)
+  if(!post?.qualified||post.place!==place||post.kind==='籌備'||inspectionMission(s,id))return false
+  const state=career(s)
+  if(state.travel?.origin.person===id&&s.w.t<state.travel.start||state.choices.some(c=>c.person===id))return false
+  if(s.cases.active.some(file=>!!duty(s,file,id)))return false
+  if(kind==='專案')return true
+  if(!['巡視','巡察','派駐'].includes(kind)||kind==='派駐'&&post.role==='審理')return false
+  return supervisionPlan(calendar(s).r,place,kind,post.kind).available
+}
+export function eligibleInspectors(s:Society,kind:InspectionTask,place:number,t=s.w.t){
+  if(t!==s.w.t||!regions[place])return []
+  return inspectors(s,place).filter(p=>canJoin(s,p.person,kind,place))
+}
+export function assignInspectionMission(s:Society,id:number,kind:InspectionTask,place:number,source:string,until:number){
+  const post=inspectionPost(s,id)
+  if(!post||!source.trim()||!Number.isSafeInteger(until)||until<=s.w.t||until>(post.until??Infinity)||
+    until>s.w.people[id].retire||!canJoin(s,id,kind,place))throw denied()
+  const old=career(s).missions[id]
+  if(old)releaseInspectionMission(s,id,old.source)
+  career(s).missions[id]={person:id,post:post.id,kind,place,source,from:s.w.t,until}
+}
+export function releaseInspectionMission(s:Society,id:number,source:string){
+  const m=s.inspectionCareer?.missions[id]
+  if(!m||m.source!==source)return false
+  if(m.kind!=='專案'&&Object.hasOwn(s.book.files,source))withdraw(s,source,id)
+  delete career(s).missions[id]
+  return true
+}
+export function inspectionCredit(s:Society,id:number,source:string,kind:Credit):boolean{
+  if(!inspectionPost(s,id)?.qualified||!source.trim()||!['稱職','失誤','立功'].includes(kind))return false
+  const file=personFile(s,id)
+  if(file.credits.some(entry=>entry.source===source))return false
+  file.credits.push({source,at:s.w.t,kind})
+  return true
+}
+
+const agencyName=(kind:InspectionKind)=>({黨紀:'紀委',行政監察:'行政監察機關',國家監察:'監委',籌備:'紀檢籌備'}[kind])
+function trainingDue(s:Society,kind:InspectionKind){
+  return kind==='國家監察'&&year(s.w.t)>=2022
+}
+function mayStudyAsOfficer(s:Society,p:Person){
+  if(['大學','研究生'].includes(p.education))return true
+  const at=(2022-1979)*24,post=s.inspectionCareer?.active[p.id]
+  const existing=(v:InspectionPost)=>v.kind==='國家監察'&&v.from<at&&at<(v.until??Infinity)
+  // 施行前已在監察崗位者，另經培訓、考核，不將同一例外擴及其後的新申請人。
+  return !!(post&&existing(post)||s.inspectionCareer?.profiles[p.id]?.terms.some(existing))
+}
+function canStaff(s:Society,p:Person,track:InspectionTrack,role:InspectionRole,place:number){
+  const t=s.w.t,{kind,stationed}=office(s,place,track)
+  if(!employed(s,p)||p.assignment||area(s,p)!==place||!mayHold(p,t,p.grade)||
+    track==='紀檢'&&!mayVote(p,t)||role==='主管'&&!mayLead(p,t))return false
+  if(kind==='籌備'&&(track!=='紀檢'||role!=='承辦')||role==='派駐'&&!stationed)return false
+  if(trainingDue(s,kind)&&!mayStudyAsOfficer(s,p))return false
+  const seat=s.w.seats[p.seat!]
+  return !seat.chief&&!seat.committee&&p.grade>=settings.roles[role].grade[level(place)]&&
+    p.grade<=[2,4,6][level(place)]&&s.w.resignation?.person!==p.id
+}
+function practice(s:Society,p:Person,role:InspectionRole){
+  // 初編只折認足以查核的在職訓練和實際年資，不補造過往紀檢任期、考評或薪檔。
+  const file=personFile(s,p.id),requirement=settings.roles[role]
+  return (file?.training??p.training)>=requirement.training&&
+    (file?.service??s.w.t-p.entered)>=requirement.service
+}
+function score(s:Society,p:Person){
+  const file=personFile(s,p.id),rating=file?.ratings.at(-1)?.score??60
+  return Math.round(p.skill*.25+p.integrity*.2+p.merit*.2+p.trust*.15+rating*.08+
+    Math.min(10,(file?.training??p.training)*2)+Math.min(8,(file?.service??0)/12))
+}
+function payroll(s:Society,p:Person){
+  const post=career(s).active[p.id]
+  if(post)p.supervision={at:s.w.t,title:post.title}
+  if(!post?.qualified){delete p.inspectionPay;return}
+  const file=personFile(s,p.id),cap=settings.localCeiling[payGrade(p,s.w.t)]
+  p.inspectionPay={at:s.w.t,permille:settings.permille[Math.min(file.band,cap)]}
+}
+function revoke(s:Society,id:number){
+  // 轉任或借調後 duty 當下已查不到舊授權，仍須明確截止，以免原職回任時恢復。
+  const who=officer(id)
+  for(const ref of s.cases.active){
+    if(s.book.files[ref]?.grants.some(g=>g.until>s.w.t&&g.office.holder===who))withdraw(s,ref,id)
+  }
+}
+function close(s:Society,post:InspectionPost,why:string){
+  const w=career(s),id=post.person
+  if(w.active[id]?.id!==post.id)return
+  const file=personFile(s,id)
+  file.terms.push({...post,until:s.w.t})
+  if(w.missions[id])releaseInspectionMission(s,id,w.missions[id].source)
+  delete w.active[id];delete s.w.people[id].inspectionPay;delete s.w.people[id].supervision
+  revoke(s,id)
+  log(s,id,post.title+'結束。'+why)
+}
+function course(s:Society,p:Person){
+  const file=register(s,p.id),t=s.w.t
+  if(file.course)return
+  file.course={from:t,until:t+2,seat:p.seat!,term:term(p).from}
+  career(s).courses.push(p.id)
+  log(s,p.id,'參加一個月的程序、取證及迴避訓練，期末核驗。')
+}
+function appoint(s:Society,p:Person,track:InspectionTrack,role:InspectionRole,reason:string,initial=false){
+  const w=career(s),place=area(s,p),kind=office(s,place,track).kind,t=s.w.t
+  if(w.active[p.id])close(s,w.active[p.id],'重新核定分工。')
+  const file=register(s,p.id)
+  if(initial)file.training=Math.max(file.training,Math.min(4,p.training))
+  const post:InspectionPost={id:'inspection-'+p.id+'-'+w.serial++,person:p.id,seat:p.seat!,term:term(p).from,
+    from:t,place,track,kind,role,qualified:false,title:agencyName(kind)+' · '+settings.roles[role].label}
+  if(p.assignment){post.tour=p.assignment.from;post.until=p.assignment.until}
+  w.active[p.id]=post
+  post.qualified=licensed(s,post)
+  log(s,p.id,placeName(place,t)+' · '+post.title+'。'+reason)
+  if(!post.qualified&&kind!=='籌備'&&p.id!==s.w.player)course(s,p)
+  payroll(s,p)
+  return {...post}
+}
+function pool(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
+  const {w}=s,files=career(s)
+  return index(w).byPlace[place].flatMap(seat=>{
+    if(seat.person===null)return []
+    const p=w.people[seat.person],post=files.active[p.id]
+    if(post&&(post.track!==track||post.role!==role)||!canStaff(s,p,track,role,place)||!(post?.qualified||practice(s,p,role))||
+      files.profiles[p.id]?.course||(files.profiles[p.id]?.next??0)>w.t)return []
+    return [p]
+  }).sort((a,b)=>score(s,b)-score(s,a)||a.id-b.id)
+}
+// 僅供情境選角，不能以過往經歷或姓名替代即時資格。切換視角首選已在任者。
+export function inspectionSampleCandidates(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
+  if(!s.inspectionCareer||!regions[place])return []
+  const kind=office(s,place,track).kind
+  if(kind==='籌備')return []
+  return pool(s,place,track,role).filter(p=>!inspectionMission(s,p.id)&&
+    (!trainingDue(s,kind)||personFile(s,p.id)?.certified!==undefined))
+    .sort((a,b)=>Number(!!career(s).active[b.id])-Number(!!career(s).active[a.id])).map(p=>p.id)
+}
+export function assignInspectionSample(s:Society,id:number,track:InspectionTrack,role:InspectionRole){
+  const p=s.w.people[id]
+  if(!employed(s,p)||!inspectionSampleCandidates(s,area(s,p),track,role).includes(id))throw denied()
+  return inspectionPost(s,id)??appoint(s,p,track,role,'通過職前資格複核，參與本次專項工作。',true)
+}
+function staff(s:Society,place:number){
+  const w=career(s)
+  const occupied=new Set(Object.values(w.active).filter(p=>p.place===place&&p.tour===undefined).map(p=>p.track+p.role))
+  if(w.travel?.origin.place===place)occupied.add(w.travel.origin.track+w.travel.origin.role)
+  for(const track of tracks){
+    const {kind,stationed}=office(s,place,track)
+    if(track==='監察'&&kind==='籌備')continue
+    for(const role of roles){
+      if(kind==='籌備'&&role!=='承辦'||role==='派駐'&&!stationed||occupied.has(track+role))continue
+      const p=pool(s,place,track,role).find(p=>p.id!==s.w.player&&!w.active[p.id])
+      if(p)appoint(s,p,track,role,'按現職、培訓和考察材料擇任。',true)
+    }
+  }
+}
+export function initInspectionCareer(s:Society,entry?:InspectionTrack){
+  const p=s.w.player===null?undefined:s.w.people[s.w.player]
+  if(entry&&(!p||!tracks.includes(entry)||p.entered!==s.w.t||p.terms.length!==1||
+    !canStaff(s,p,entry,'承辦',area(s,p))||s.inspectionCareer?.profiles[p.id]))throw denied()
+  const w=s.inspectionCareer??=newInspectionCareer()
+  if(p&&entry){
+    appoint(s,p,entry,'承辦','新進報到，分工另經資格覆核。')
+    course(s,p)
+  }
+  if(w.last<0)inspectionCareerTick(s)
+}
+
+function graduate(s:Society,id:number){
+  const p=s.w.people[id],file=personFile(s,id),study=file?.course
+  if(!study)return false
+  if(!employed(s,p)||p.seat!==study.seat||term(p).from!==study.term||p.assignment){
+    delete file.course
+    log(s,id,'原任期或履職情況改變，本期訓練中止。')
+    return false
+  }
+  if(s.w.t<study.until)return true
+  delete file.course
+  const points=limit(p.skill*.55+p.integrity*.25+p.trust*.2+roll(s.w.seed,id,study.from,1750,14)-4)
+  if(points<50){log(s,id,'職前訓練未通過，須重新報名。');return false}
+  file.training=Math.min(8,file.training+1)
+  if(year(s.w.t)>=2022&&mayStudyAsOfficer(s,p))file.certified=s.w.t
+  if(s.w.player===id)p.training=Math.min(36,p.training+1)
+  log(s,id,'職前訓練通過，專業訓練累計 '+file.training+' 個月。')
+  return false
+}
+function assess(s:Society,p:Person,post:InspectionPost){
+  const file=personFile(s,p.id),t=s.w.t
+  const since=file.ratings.at(-1)?.at??-Infinity
+  const work=file.credits.filter(item=>item.at>since&&item.at<=t)
+  const bad=work.filter(item=>item.kind==='失誤').length,good=work.length-bad
+  const merits=work.filter(item=>item.kind==='立功').length
+  const score=limit(p.skill*.38+p.integrity*.32+p.trust*.2+Math.min(8,file.training*2)+
+    Math.min(16,good*3+merits*5)-bad*18)
+  const rating:Appraisal={at:t,score,count:work.length,grade:score<55?'待改進':score>=80&&good>0?'優秀':'稱職'}
+  file.ratings.push(rating)
+  file.cycle=0
+  if(work.length)recordResult(p,t,'紀檢監察',score>=55,post.role==='主管'&&score>=80)
+  let text='年度考評'+rating.grade+'，核對 '+work.length+' 項任務紀錄。'
+  const cap=settings.localCeiling[payGrade(p,t)]
+  if(score>=55&&mayHold(p,t,p.grade)&&paySeniority(p,t)===t&&file.band<cap&&
+    file.service-file.lastRise>=(rating.grade==='優秀'?24:48)){
+    file.band++;file.lastRise=file.service
+    text+='核准晉至專業薪檔 '+(file.band+1)+'，行政級別另行考察。'
+  }
+  log(s,p.id,text)
+}
+export function inspectionCareerTick(s:Society){
+  const w=s.inspectionCareer,t=s.w.t
+  if(!w||t<0||t<w.last)return
+  const first=w.last<0,advance=w.last<t,r=calendar(s).r
+  const era=[r.party,r.administration,r.transition,r.stationed,year(t)>=2022].join('/')
+  const changes=new Set<number>()
+  if(first||w.era!==era||advance&&t%24===0)for(const region of regions)changes.add(region.id)
+  w.era=era
+  if(advance)w.courses=w.courses.filter(id=>graduate(s,id))
+  for(const post of Object.values(w.active)){
+    const id=post.person,p=s.w.people[id]
+    if(!status(s,post)){
+      const transition=post.kind!==office(s,post.place,post.track).kind
+      close(s,post,transition?'機關職權交接，重新核對身分。':'本次任期、交流或履職條件已變。')
+      if(transition&&p.seat===post.seat&&term(p).from===post.term&&canStaff(s,p,post.track,post.role,post.place))
+        appoint(s,p,post.track,post.role,'按現行機關職權重新核定。')
+      changes.add(post.place)
+      continue
+    }
+    const file=personFile(s,id),qualified=licensed(s,post)
+    if(post.qualified&&!qualified){
+      if(w.missions[id])releaseInspectionMission(s,id,w.missions[id].source)
+      revoke(s,id)
+      log(s,id,'職前資格待核，暫停承辦。')
+    }
+    post.qualified=qualified
+    if(!qualified&&post.kind!=='籌備'&&p.id!==s.w.player&&!file.course&&advance&&t%6===0){
+      if(canStaff(s,p,post.track,post.role,post.place))course(s,p)
+      else{close(s,post,'不符合本期專業資格。');changes.add(post.place);continue}
+    }
+    if(w.missions[id]?.until<=t)releaseInspectionMission(s,id,w.missions[id].source)
+    if(advance&&qualified&&post.from<t){
+      file.service++
+      if(++file.cycle===24)assess(s,p,post)
+    }
+    payroll(s,p)
+  }
+  if(w.travel)travelStep(s,w.travel,changes)
+  if(w.choices.length)w.choices=w.choices.filter(c=>contestStep(s,c,changes))
+  for(const place of changes)staff(s,place)
+  w.last=t
+}
+
+function free(s:Society,p:Person){
+  const {w}=s
+  if(!employed(s,p)||!mayHold(p,w.t,p.grade)||p.assignment||p.holdUntil>w.t||w.resignation?.person===p.id||
+    p.id===w.player&&(w.offer||w.pendingTour)||inspectionMission(s,p.id)||personFile(s,p.id)?.course)return false
+  return !w.pending.some(id=>w.seats[id].opening?.contest?.candidates.some(a=>a.id===p.id))
+}
+function nomination(s:Society,p:Person){
+  const w=s.w
+  return {person:p.id,term:term(p).from,seat:p.seat!,post:inspectionPost(s,p.id)?.id,
+    score:score(s,p)+roll(w.seed,p.id,w.t,1752,17)-8}
+}
+function incumbent(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
+  return inspectors(s,place,role).find(a=>a.track===track&&a.tour===undefined)
+}
+function nominate(s:Society,p:Person,mode:Contest['mode'],track:InspectionTrack,role:InspectionRole){
+  const {t}=s.w,place=area(s,p)
+  const poolList=[nomination(s,p)]
+  const current=incumbent(s,place,track,role)
+  if(mode!=='調出'){
+    const peers=pool(s,place,track,role).filter(q=>q.id!==p.id&&q.grade===p.grade&&q.id!==s.w.player&&free(s,q))
+    const ranked=peers.sort((a,b)=>Number(b.id===current?.person)-Number(a.id===current?.person))
+    poolList.push(...ranked.slice(0,2).map(q=>nomination(s,q)))
+  }
+  career(s).choices.push({mode,at:t,person:p.id,place,track,role,pool:poolList,decision:t+1,start:t+2,incumbent:current?.id})
+  log(s,p.id,mode==='調出'?'提交調出與移交申請。':'登記'+mode+' · '+track+role+'。同級初選 '+poolList.length+' 人，次期複核。')
+}
+function eligible(s:Society,c:Contest,row:Nomination){
+  const p=s.w.people[row.person]
+  return free(s,p)&&p.seat===row.seat&&term(p).from===row.term&&inspectionPost(s,p.id)?.id===row.post&&
+    (c.mode==='調出'||canStaff(s,p,c.track,c.role,c.place)&&(practice(s,p,c.role)||row.post!==undefined&&
+      inspectionPost(s,p.id)?.role===c.role))
+}
+function contestStep(s:Society,c:Contest,changes:Set<number>){
+  const {w}=s,t=w.t,id=c.person,file=personFile(s,id)
+  if(t<c.decision)return true
+  const fail=(text:string)=>{
+    file.next=t+4
+    log(s,id,text)
+    return false
+  }
+  const prior=incumbent(s,c.place,c.track,c.role)
+  if(!eligible(s,c,c.pool[0])||c.mode!=='調出'&&(prior?.id!==c.incumbent||prior&&inspectionMission(s,prior.person)))
+    return fail('分工、任期或資格已變，本次申請截止。')
+  if(t===c.decision){
+    const rows=c.pool.filter(row=>eligible(s,c,row)).sort((a,b)=>b.score-a.score||a.person-b.person)
+    if(c.mode!=='調出'&&rows.length<2)return fail('符合職務條件的同級人選不足，另期補徵。')
+    const best=rows[0]
+    if(c.mode!=='調出'&&best.score<58)return fail('本輪考察尚未達到任用要求，繼續培訓與歷練。')
+    c.winner=best.person
+    log(s,id,best.person===id?'審議通過，待下半月正式交接。':'本次同級比較未獲選，原分工保留。')
+    return true
+  }
+  const winner=c.pool.find(a=>a.person===c.winner)
+  if(t!==c.start||!winner||!eligible(s,c,winner))return fail('交接資格複核未通過，本次不予調整。')
+  file.next=t+(id===winner.person?6:4)
+  if(c.mode==='調出'){
+    close(s,career(s).active[id],'移交原卷，回到原單位一般業務。')
+  }else if(prior?.person!==winner.person){
+    if(prior)close(s,prior,'本輪職務交接。')
+    appoint(s,w.people[winner.person],c.track,c.role,'同級競爭擇任。'+
+      (c.track==='紀檢'?'經組織考察及報批。':'經機關考察，按當期程序核定分工。'),winner.person!==id)
+  }
+  changes.add(c.place)
+  return false
+}
+
+// 交流使用既有人事徵詢與交接程序。接受徵詢時仍留原崗，正式到任才啟用借調分工。
+function hosts(s:Society,p:Person,post:InspectionPost){
+  const {w}=s,t=w.t,here=post.place
+  if(p.id!==w.player||!post.qualified||w.nextOffer>t||career(s).travel||!free(s,p))return []
+  const selected=new Map<number,InspectionPost>()
+  const changing=new Set(w.pending.flatMap(i=>w.seats[i].opening?.contest?.candidates.map(c=>c.id)??[]))
+  for(const host of inspectors(s)){
+    const next=host.place,seat=w.seats[host.seat],other=w.people[host.person]
+    const duration=province[next]===province[here]?12:24
+    if(changing.has(other.id)||!host.qualified||host.track!==post.track||host.tour!==undefined||next===here||selected.has(next)||
+      other.grade<=p.grade||other.retire<=t+2||p.retire<=t+2+duration||!holder(w,seat,false)||
+      !allowedDestination(w,next,t)||conflicts(w,p.id,other.id)||familyConflict(w,p.id,seat,t+2)||
+      inspectionMission(s,other.id))continue
+    selected.set(next,host)
+  }
+  return Array.from(selected.values())
+}
+function travel(s:Society,p:Person,post:InspectionPost,host:InspectionPost){
+  const {w}=s,t=w.t,localTrip=province[post.place]===province[host.place]
+  const start=t+2,until=start+(localTrip?12:24),kind=localTrip?'借調':'掛職'
+  const reason='赴'+placeName(host.place,t)+host.title+'所在單位'+kind+'，由'+w.people[host.person].name+
+    '帶教。另核逐案分工，期滿交接。'
+  w.offer={seat:host.seat,kind,reason,decision:t+1,start,until,candidates:[p.id]}
+  career(s).travel={origin:post,host:host.id,seat:host.seat,place:host.place,start,until}
+  log(s,p.id,'收到交流徵詢。'+reason)
+}
+function travelStep(s:Society,trip:Visit,changes:Set<number>){
+  const {w}=s,t=w.t,original=trip.origin,p=w.people[original.person],a=p.assignment
+  if(t<trip.start&&(w.offer?.seat===trip.seat||w.pendingTour?.seat===trip.seat))return
+  const same=employed(s,p)&&p.seat===original.seat&&term(p).from===original.term
+  if(same&&a?.from===trip.start&&a.seat===trip.seat&&a.until===trip.until){
+    if(t===trip.start){
+      const host=w.seats[trip.seat].person
+      const current=host===null?undefined:inspectionPost(s,host)
+      if(current?.id===trip.host&&current.qualified&&mayHold(p,t,p.grade)&&
+        (original.track!=='紀檢'||mayVote(p,t))){
+        appoint(s,p,original.track,'承辦',a.kind+'期間協助接收機關，另核個案授權。')
+      }else log(s,p.id,'帶教或資格已變，僅參加一般交流。')
+    }
+    return
+  }
+  delete career(s).travel
+  changes.add(original.place)
+  if(same&&t>=trip.until&&p.tours.some(v=>v.from===trip.start&&v.seat===trip.seat)&&
+    canStaff(s,p,original.track,original.role,original.place)){
+    appoint(s,p,original.track,original.role,'交流期滿，重新核對原職後回任。')
+  }else log(s,p.id,'未完成此次交流，原案不另授權。')
+}
+
+type Option={label:string;description:string;action:InspectionAction}
+export type InspectionCareerView={post?:InspectionPost;title:string;detail:string[];history:Line[];options:Option[]}
+export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
+  const {w}=s,t=w.t,p=w.people[id],post=inspectionPost(s,id)
+  const detail:string[]=[],options:Option[]=[]
+  const result:InspectionCareerView={post,title:post?.title??'地方紀檢監察',detail,history:[],options}
+  if(!s.inspectionCareer||!p||id!==w.player)return result
+  const state=career(s),file=personFile(s,id),training=file?.training??0
+  const pending=state.choices.find(c=>c.person===id),mission=inspectionMission(s,id)
+  const add=(mode:InspectionAction['mode'],label:string,description:string,params:Partial<InspectionAction>={})=>{
+    options.push({label,description,action:{type:'inspectionCareer',mode,...params}})
+  }
+  if(file){
+    result.history=file.history.slice().reverse().map(item=>({...item}))
+    const latest=file.ratings.at(-1)
+    detail.push('專業訓練 '+training+' 個月 · 有效資歷 '+file.service+' 個半月 · 專業薪檔 '+(file.band+1)+
+      (latest?' · 上次考評'+latest.grade:''))
+  }
+  if(!employed(s,p))return result
+  const place=area(s,p)
+  if(post){
+    detail.push(placeName(place,t)+' · '+ym(post.from)+' 起'+(post.tour!==undefined?' · 交流期間':'')+
+      (post.qualified?' · 分工有效，承辦另看逐案授權':post.kind==='籌備'?' · 地方機關待核，限籌備及收轉':' · 職前資格待核'))
+    if(post.qualified&&trainingDue(s,post.kind))detail.push('監察官等級試點 · '+settings.ranks[file.band])
+    if(post.qualified)detail.push('薪檔按試點月薪加計 '+((p.inspectionPay?.permille??0)/10)+'%，與行政職級分列。')
+    if(post.role==='主管')detail.push('分管本線業務，紀委書記和監委主任另依不同程序產生。')
+  }
+  if(mission){detail.push('正參加'+mission.kind+'，至 '+ym(mission.until)+' 交接。');return result}
+  if(pending){
+    detail.push('已申請'+pending.mode+'，'+ym(pending.decision)+' 複核，'+ym(pending.start)+' 交接。')
+    if(t<pending.decision)add('撤回','撤回申請','考察前撤回，保留原分工。')
+    return result
+  }
+  if(state.travel||p.assignment){detail.push('交流期間另核任務，期滿再辦理一般選拔。');return result}
+  if(file?.course){detail.push('職前訓練至 '+ym(file.course.until)+'，期滿考核。');return result}
+  if(!mayHold(p,t,p.grade)||w.resignation?.person===id)return result
+  if(training<8||year(t)>=2022&&file?.certified===undefined&&mayStudyAsOfficer(s,p))
+    add('培訓','報名專業訓練','用一個月研習程序、證據與迴避。通過後登記培訓，調職或停權會中止。')
+  const after=Math.max(p.holdUntil,file?.next??0)
+  if(after>t){detail.push('留任或再次申請期限至 '+ym(after)+'。');return result}
+  if(!free(s,p)){detail.push('本期另有人事程序，完成後再申請。');return result}
+  if(!post){
+    const mode=file?.terms.length?'回歸':'轉入'
+    if(!mayVote(p,t))detail.push('紀檢線須有當期黨員資格。')
+    if(year(t)>=2022&&!mayStudyAsOfficer(s,p))detail.push('新選任監察官須有大學本科以上學歷，另核職前培訓。')
+    if(office(s,place,'監察').kind==='籌備')detail.push('本地監察建制或交接日期待核，暫停調入監察線。')
+    if(!training)detail.push('參加選拔前，先完成一個月專業訓練。')
+    for(const track of tracks){
+      const kind=office(s,place,track).kind
+      if(training&&canStaff(s,p,track,'承辦',place)&&(!trainingDue(s,kind)||file?.certified!==undefined))
+        add(mode,mode+track+'線','原單位擇優派任，先參加同級比較，通過複核及交接後開始承辦。',{track})
+    }
+    return result
+  }
+  add('調出','申請調出','正式移交後返回原單位一般業務，保留歷次分工、培訓與考評。')
+  if(!post.qualified)return result
+  for(const role of roles){
+    if(post.role===role||!canStaff(s,p,post.track,role,place))continue
+    const rule=settings.roles[role],previous=incumbent(s,place,post.track,role)
+    if(previous&&inspectionMission(s,previous.person))continue
+    if(!practice(s,p,role)){
+      detail.push(role+'需專業訓練 '+rule.training+' 個月、有效資歷 '+rule.service+' 個半月。')
+      continue
+    }
+    add('競聘','競聘'+role+'分工','經同級比較及複核，擇優交接。行政級別晉升仍依正式人事程序。',{role})
+  }
+  const available=hosts(s,p,post)
+  for(const cross of [false,true]){
+    const targets=available.filter(v=>(province[v.place]!==province[place])===cross)
+    for(const host of targets.slice(0,3))
+      add('交流',(cross?'跨省掛職 · ':'省內借調 · ')+placeName(host.place,t),
+        '由'+host.title+'帶教，'+(cross?'一年':'半年')+'期滿回任。須另行答覆人事徵詢。',{place:host.place})
+  }
+  return result
+}
+export function inspectionCareerAction(s:Society,id:number,a:InspectionAction){
+  const parsed=inspectionCareerSchema.safeParse(a)
+  if(!parsed.success)throw denied()
+  const {mode,track,role,place}=parsed.data
+  if(!inspectionCareerView(s,id).options.some(({action:q})=>q.mode===mode&&q.track===track&&q.role===role&&q.place===place))
+    throw denied()
+  const p=s.w.people[id],post=inspectionPost(s,id)
+  if(mode==='培訓')return course(s,p)
+  if(mode==='撤回'){
+    const state=career(s)
+    state.choices=state.choices.filter(c=>c.person!==id)
+    log(s,id,'本人於考察前撤回申請。')
+    return
+  }
+  if(mode==='交流'){
+    const host=hosts(s,p,post!).find(person=>person.place===place)
+    if(!host)throw denied()
+    return travel(s,p,post!,host)
+  }
+  nominate(s,p,mode,track??post!.track,role??post?.role??'承辦')
+}

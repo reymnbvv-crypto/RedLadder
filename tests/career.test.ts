@@ -9,6 +9,7 @@ import {pending,step,start,parseAction,parseSetup} from '../packages/career/game
 import {display,dossier,findPeople} from '../packages/career/view.ts'
 import {rules} from '../packages/career/service.ts'
 import type {Game} from '../packages/career/life.ts'
+import {initInspectionCareer} from '../packages/career/inspectionCareer.ts'
 import {isoEnd} from '../packages/career/time.ts'
 
 const book=release(rebuild(approved()))
@@ -31,9 +32,11 @@ test('開局核對入仕資格、未知指令與越界種子，兩個年代共�
   expect(()=>parseAction({type:'choose',id:'accept',grade:5})).toThrow()
   const s=newSociety(58)
   for(let t=1;t<=300;t++)societyStep(s,t)
+  initInspectionCareer(s)
   const g=rules(book).start({...defaults,seed:58,year:1991,place:-1,sex:'女',month:12})
   expect(g.w.t).toBe(300)
   expect(g.w.player).toBe(s.w.people.length)
+  expect(digest(g.inspectionCareer)).toBe(digest(s.inspectionCareer))
   expect(digest(g.w.people.slice(0,-1))).toBe(digest(s.w.people))
   expect(digest(g.families.slice(0,-1))).toBe(digest(s.families))
   expect(display(g,book).me.age).toBe(22)
@@ -99,12 +102,12 @@ for(const year of origins)test(year+' 開局十五年，快轉、查人、交接
   expect(me(g).tours.map(t=>t.kind)).toContain('掛職')
   expect(me(g).terms[1].reason).toBe('提拔')
   expect(me(g).grade).toBe(me(g).terms.filter(x=>x.reason==='提拔').length)
-  // 1C.5 在任者自行接洽、介入人事與工程，受處分時改變空缺。兩局均由本人拒絕，保留確切任用月份和落選次數。
+  // 1C.6 紀檢專職不兼任地方工程，處分和調任均可改變空缺。兩局均由本人拒絕，保留確切任用月份和落選次數。
   expect(g.deals.rows.filter(d=>d.actor===me(g).id).every(d=>!d.agreed&&!d.intervention)).toBe(true)
   expect(g.deals.rows.some(d=>d.actor!==me(g).id&&d.intervention&&d.outcome)).toBe(true)
-  expect(me(g).grade).toBe(year===1979?3:1)
-  expect(me(g).terms.map(x=>x.from)).toEqual(year===1979?[0,122,194,306,356]:[300,422,547])
-  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?1:8)
+  expect(me(g).grade).toBe(3)
+  expect(me(g).terms.map(x=>x.from)).toEqual(year===1979?[0,122,196,309]:[300,428,501,620])
+  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?1:2)
   const major=g.works.filter(v=>v.player?.consulted)
   expect(major).toHaveLength(Math.floor(g.projects.length/2))
   expect(new Set(major.map(v=>v.topic)).size).toBe(major.length)
