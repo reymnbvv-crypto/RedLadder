@@ -2,7 +2,7 @@ import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
 import {me,newSociety,type Society} from '../packages/career/society.ts'
-import {policyView,policyEvidence,policyStep,proposePolicy} from '../packages/career/policy.ts'
+import {policyView,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
 import {holder,index,type Seat} from '../packages/career/officials.ts'
 import dossiers from '../data/scenarios/portfolios.json' with {type:'json'}
 
@@ -73,7 +73,8 @@ test('表決有人保留仍可通過，跨年複驗並保留原任署名、預�
   const funds=g.locals[0].budget
   assign(g)
   const saved:Game=JSON.parse(JSON.stringify(g))
-  for(const branch of [g,saved]){
+  const absent:Game=JSON.parse(JSON.stringify(g))
+  for(const branch of [g,saved,absent]){
     expect(branch.locals[0].budget).toBe(funds)
     decide(branch,'mandate-share-0')
     const m=branch.mandates![0]
@@ -82,9 +83,16 @@ test('表決有人保留仍可通過，跨年複驗並保留原任署名、預�
     expect(branch.locals[0].budget).toBe(funds-m.cost)
     expect(policyEvidence(branch,m.seat)).toBe(0)
     for(let at=1;at<=m.due;at++){
+      if(branch!==absent)workOnPolicy(branch)
       branch.w.t=at
       policyStep(branch)
       if(at===36)decide(branch,'mandate-field-0')
+    }
+    if(branch===absent){
+      expect(m.status).toBe('未達標')
+      expect(policyEvidence(branch,m.seat)).toBe(0)
+      expect(m.record.some(r=>r.value.includes('協調延誤'))).toBe(true)
+      continue
     }
     expect(m.status).toBe('達標')
     expect(policyEvidence(branch,m.seat)).toBeGreaterThan(0)
@@ -94,6 +102,44 @@ test('表決有人保留仍可通過，跨年複驗並保留原任署名、預�
     expect(policyEvidence(branch,m.seat)).toBe(0)
   }
   expect(g.mandates).toEqual(saved.mandates)
+})
+test('按承辦人專長預選，會前合併重複關切、列出來源，投票結果不洩漏',()=>{
+  const g=asOfficial(chief)
+  for(const lead of policyView(g).leads)g.w.people[lead.id].field='農業'
+  const other=policyView(g).leads.find(p=>p.field!=='水利')!
+  g.w.people[other.id].field='水利'
+  const v=policyView(g),issue=v.topics.find(t=>t.id==='levee')!
+  expect(issue.recommended).toBe(other.id)
+  const members=v.members.filter(p=>p.id!==me(g).id)
+  for(const p of members)g.w.people[p.id].goal='安穩任滿'
+  g.w.people[members.at(-1)!.id].goal='培養後進'
+  proposePolicy(g,{type:'policy',lead:other.id,topic:issue.id,fund:1})
+  const remarks=g.agenda[0].facts.filter(f=>f.label==='會前意見')
+  expect(remarks).toHaveLength(2)
+  expect(remarks[0].value).toContain('應急經費')
+  expect(remarks[1].value).toContain('具名負責')
+  for(const p of members)expect(remarks.some(f=>f.value.includes(p.name))).toBe(true)
+  expect(g.mandates![0].votes).toEqual([])
+})
+test('本人兼任承辦人時，調離同時留下接續與承辦分工',()=>{
+  const g=asOfficial(s=>s.grade===0&&s.field==='農業')
+  const p=me(g),w=g.w
+  proposePolicy(g,{type:'policy',lead:p.id,topic:'grain',fund:0})
+  decide(g,'mandate-vote-0')
+  const m=g.mandates![0],other=index(w).byPlace[1].find(s=>s.grade===0&&holder(w,s,false))!
+  const next=w.people[other.person!]
+  w.t=1
+  next.seat=m.seat;w.seats[m.seat].person=next.id
+  p.seat=other.id;other.person=p.id
+  for(const official of [next,p]){
+    official.terms.at(-1)!.to=1
+    official.terms.push({seat:official.seat!,from:1,reason:'平調'})
+  }
+  policyStep(g)
+  expect(m.receiver).toBe(next.id)
+  expect(m.operator).toBe(next.id)
+  expect(m.record.filter(r=>r.label.endsWith('分工'))).toHaveLength(1)
+  expect(m.record.filter(r=>r.label.endsWith('接續'))).toHaveLength(1)
 })
 test('財力不足可使提案退回，退回不扣地方經費，半年後才能重提',()=>{
   const g=asOfficial(chief)

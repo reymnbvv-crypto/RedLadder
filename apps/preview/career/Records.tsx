@@ -6,17 +6,20 @@ import {Relations} from './Relations.tsx'
 import {Scores} from './Desk.tsx'
 
 export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossier;close:()=>void;error:string}){
+  const [visited,mark]=useState(false)
   return <Modal title="人物檔案" close={close}>
     <div className="st-bio"><span className="st-id">{p.name.slice(0,1)}</span>
       <div><h3>{p.name} <small>{p.age} 歲　{p.grade}</small></h3><p>{p.place} · {p.post}</p></div>
     </div>
     <p className="st-note">{p.relation}　{p.hint}</p>
     {!view.ended&&<>
+      {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
         <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||!p.canVisit||!!o.disabled} onClick={async()=>{
-          if(await act({type:'visit',id:p.id,intent:o.id as Intent}))close()
+          if(await act({type:'visit',id:p.id,intent:o.id as Intent}))mark(true)
         }}>{o.title}</button>)}
       </div>
+      {visited&&<p className="st-note" role="status"><strong>接洽回覆</strong>　{view.briefing}</p>}
       <p className="st-muted">每次接洽占一個時段和五點精力，還有 {3-view.visits} 個時段。</p>
       {p.actions.find(o=>o.id==='推薦')?.disabled&&<p className="st-muted">推薦受限 · {p.actions.find(o=>o.id==='推薦')?.disabled}</p>}
       <details className="st-notes"><summary>接洽條件與承諾</summary>
@@ -26,7 +29,7 @@ export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossi
     {error&&<p role="alert" className="st-alert">{error}</p>}
     <Facts facts={p.bio}/>
     <h3>任職履歷</h3>
-    <Facts facts={p.terms}/>
+    <div className="st-dates"><Facts facts={p.terms}/></div>
     <h3>已知往來</h3>
     {p.links.length?<Facts facts={p.links}/>:<p className="st-muted">未得知其他往來。曾經共事也不代表立場相同。</p>}
   </Modal>
@@ -113,6 +116,9 @@ export function Family({view,busy,act,inspect}:Play){
   const [chosen,invite]=useState<number>()
   const guest=guests.find(o=>o.id===chosen)??guests[0]
   const net=f.income-f.expenses
+  const isAgreement=(id:string)=>['separate','match','together','arrange','split'].includes(id)
+  const expenses=f.options.filter(o=>!isAgreement(o.id))
+  const agreements=f.options.filter(o=>isAgreement(o.id))
   return <>
     <div className="st-heading">
       <h1>家庭帳</h1><p>{f.spouse}　·　{f.children}</p>
@@ -130,18 +136,22 @@ export function Family({view,busy,act,inspect}:Play){
           <h3>生活安排</h3>
           <div className="st-filters">{budgets.map(budget=><button key={budget} disabled={busy} aria-pressed={budget===f.budget}
             onClick={()=>{if(f.budget!==budget)void act({type:'budget',budget},'家計已改為'+budget+'。')}}>{budget}</button>)}</div>
-          <h3>家事與額外支出</h3>
-          {guest&&f.options.some(o=>o.id==='gather')&&<div className="st-guests">
+          <h3>額外收支</h3>
+          {guest&&expenses.some(o=>o.id==='gather')&&<div className="st-guests">
             <label className="st-input"><span>聚餐邀請對象</span>
               <select value={guest.id} aria-label="聚餐邀請對象" onChange={e=>invite(Number(e.target.value))}>
                 {guests.map(p=><option value={p.id} key={p.id}>{p.name} · {p.post}</option>)}
               </select>
             </label>
           </div>}
-          {f.options.length?<Options items={f.options.map(o=>view.decision&&['separate','match','together','arrange','split'].includes(o.id)?
-            {...o,disabled:'先回辦公桌處理待辦，再展開協商。'}:o)}
+          {expenses.length?<Options items={expenses}
             choose={id=>void act(id==='gather'?{type:'spend',id,guest:guest?.id}:{type:'spend',id})} busy={busy}/>:
-            <p className="st-muted">本月已安排一筆額外開支，請到下個月再決定。</p>}
+            <p className="st-muted">本月已安排一筆額外收支，下個月可再安排。</p>}
+          {agreements.length>0&&<>
+            <h3>家庭協商</h3>
+            <Options items={agreements.map(o=>view.decision?{...o,disabled:'先回辦公桌處理待辦，再展開協商。'}:o)}
+              choose={id=>void act({type:'spend',id})} busy={busy}/>
+          </>}
         </>}
       </div>
       <section className="st-sheet">
@@ -174,7 +184,7 @@ export function Life({view}:Play){
         <p className="st-note">{view.goal}</p>
         <Facts facts={view.bio}/>
         <h3>任職年表</h3>
-        <Facts facts={me.terms}/>
+        <div className="st-dates"><Facts facts={me.terms}/></div>
         <p className="st-muted">起點 {start.year} 年　·　世界種子 {start.seed}</p>
       </section>
       <div className="st-sheet st-summary">

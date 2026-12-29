@@ -1,6 +1,7 @@
 import {parentPort,Worker,workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
 import {newSociety,societyStep} from '../../packages/career/society.ts'
+import {coalition} from '../../packages/career/network.ts'
 import {age,date} from '../../packages/career/time.ts'
 import {holder,reconcileActing,placeName,gradeName,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
 import {gzipSync} from 'node:zlib'
@@ -94,6 +95,8 @@ function simulate(seed:number,start:number,stress:Stress){
   if(start)s=JSON.parse(JSON.stringify(s))
   const w=s.w
   const base={...w.totals},previous=base.vacancies.length
+  const before={...w.council!.counts}
+  let prior=new Set<string>(),formed=0,dissolved=0,peak=0
   const flags:Record<string,number>={}
   const long=new Set<number>()
   const grades=new Set<string>()
@@ -115,6 +118,18 @@ function simulate(seed:number,start:number,stress:Stress){
       periods.push(performance.now()-tick)
       if(typeof stress==='string'&&t===start+120)shock=inject(w,stress)
       audit(w,shock)
+      if(t%24===0){
+        // 每年只檢視有往來的方向。重組後再次出現也算一次，不能當成派系人數。
+        const active=new Set<string>()
+        for(const [from,people] of Object.entries(s.network?.help??{}))
+          for(const to of Object.keys(people))if(coalition(s,+to,+from))active.add(from+'-'+to)
+        if(t>start+24){
+          for(const key of active)if(!prior.has(key))formed++
+          for(const key of prior)if(!active.has(key))dissolved++
+        }
+        prior=active
+        peak=Math.max(peak,active.size)
+      }
       if(t%6===0){
         maxOpen=Math.max(w.pending.length,maxOpen)
         pressure=Math.max(pressure,w.supply.demand-w.supply.matched)
@@ -154,7 +169,9 @@ function simulate(seed:number,start:number,stress:Stress){
     }
   }
   const vacancies=w.totals.vacancies.slice(previous)
-  return {seed,start,stop,stress,shock,live,ages,people:w.people.length,retired:w.totals.retired-base.retired,
+  const counts=w.council!.counts
+  const meetings=Object.fromEntries(Object.entries(counts).map(([k,n])=>[k,n-before[k as keyof typeof counts]]))
+  return {seed,start,stop,stress,shock,live,ages,meetings,alliances:{peak,formed,dissolved,active:prior.size},people:w.people.length,retired:w.totals.retired-base.retired,
     promoted:w.totals.promoted-base.promoted,arrivals:w.totals.hired-base.hired,across:w.totals.crossed-base.crossed,
     gapAlerts:w.totals.gaps-base.gaps,flags,pressure,restored,maxOpen,open:w.pending.length,
     long:[...long],grades:[...grades],longest,endLong,recover,
@@ -198,6 +215,9 @@ if(parentPort){
       overYear:runs.filter(r=>r.long.length).length,levels:[...new Set(runs.flatMap(r=>r.grades))],
       unfilledLong:runs.filter(r=>r.endLong.length).length,followUp:runs.flatMap(r=>r.recover.map(a=>({seed:r.seed,...a}))),maxWaiting:range(r=>r.longest),gapAlerts:range(r=>r.gapAlerts),
       gaps:Object.entries(flags).sort((a,b)=>b[1]-a[1]).slice(0,5),maxActing:range(r=>r.maxActing),
+      decisions:range(r=>r.meetings.heard),changed:range(r=>r.meetings.changed),delayed:range(r=>r.meetings.delayed),
+      deals:range(r=>r.meetings.deals),kept:range(r=>r.meetings.kept),broken:range(r=>r.meetings.broken),swaps:range(r=>r.meetings.swaps),
+      formed:range(r=>r.alliances.formed),dissolved:range(r=>r.alliances.dissolved),
       seedOneGzip:runs.find(r=>r.seed===1)?.bytes,tickP95:range(r=>r.tickP95),durationMs:range(r=>r.ms)}))
     console.log(JSON.stringify(simulate(1,start,true)))
   }

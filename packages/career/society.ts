@@ -1,4 +1,4 @@
-import {backing,partners,jointWork,type Network} from './network.ts'
+import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
   createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
@@ -65,6 +65,9 @@ export function newSociety(seed:number,protectedCities?:readonly string[]):Socie
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
     support:(id,seat)=>backing(s,id,seat),
+    speaker:(from,to)=>speaker(s,from,to),
+    political:(from,to,kind,detail)=>political(s,from,to,kind,detail),
+    needs:place=>s.locals[place],
     family:id=>s.families[id]?pressure(s.families[id]):0,
     newcomer:p=>{s.families[p.id]=household(p,atWork(s.w,p),s.w.t,s.w.seed)},
     event
@@ -74,6 +77,7 @@ export function hooks(s:Society,event:Hooks['event']):Hooks{
 function localWork(s:Society,t:number){
   const {w}=s
   for(const [i,seats] of index(w).byPlace.entries()){
+    if(t%12===0)localDelegation(s,i)
     const rng=(channel:number)=>roll(w.seed,i,t,channel,seats.length)
     const first=seats[rng(26)].person
     if(first===null||first===w.player)continue
@@ -97,6 +101,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   staffStep(w,t,h)
   player?.sync()
   if(t%6===0)localWork(s,t)
+  if(t%24===0)expireHelp(s)
   if(t%2===1){
     const full=new Set(s.detail)
     for(const seat of w.seats){

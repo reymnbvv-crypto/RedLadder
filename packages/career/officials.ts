@@ -1,8 +1,9 @@
+import {ballot,councilStep,openMeeting} from './council.ts'
 import {canTransfer} from '../domain/authority.ts'
 import {adjudicate,recordResult,shortlist} from './officials/review.ts'
-import type {Answer,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
+import type {Answer,Candidate,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
 import {boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,title,yearAt} from './officials/regions.ts'
-import {requestedPlace,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
+import {develop,recordSetback,requestedPlace,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
 import {enroll,initialize,scheduleRetirement} from './officials/generation.ts'
 
 export type * from './officials/model.ts'
@@ -21,7 +22,7 @@ export function createOffices(seed:number,protectedCities?:readonly string[]){
   while(w.t<0)staffStep(w,w.t+1,noObserver)
   return w
 }
-function leave(w:OfficeWorld,p:Person){
+export function leave(w:OfficeWorld,p:Person){
   const s=w.seats[p.seat!],term=p.terms.at(-1)!
   if(!canTransfer(s.person,p.id,null)||s.opening||term.seat!==s.id||term.to!==undefined||term.from>=w.t)throw Error('交接前提無效 '+s.id)
   term.to=w.t
@@ -76,10 +77,13 @@ function retire(w:OfficeWorld,t:number,h:Hooks){
 }
 function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>){
   const t=w.t, o=s.opening!
-  const candidates=nominees(w,s,t,h,reserved)
+  const extras:Candidate[]=[]
+  const candidates=nominees(w,s,t,h,reserved,extras)
   if(!candidates.length){o.next=t+2;return}
   const c=shortlist(w,s,candidates,h)
+  if(extras.length)c.alternates=extras
   o.contest=c
+  openMeeting(w,s,c,h)
   o.next=c.decision
   for(const a of candidates)reserved.add(a.id)
   const player=candidates.find(x=>x.id===w.player)
@@ -100,17 +104,19 @@ function decide(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
     h.event({kind:'落選',seat:s.id,people:[w.player],text:label(s,t)+'資格複核未通過，'+why+'。原職保留。'})
   }
   if(!pool.length){delete o.contest;o.next=t+1;return}
-  const chosen=pool[0]
+  const chosen=ballot(w,s,c,pool,h)
+  if(!chosen){delete o.contest;o.next=t+2;return}
   c.winner=chosen.id
   o.next=c.start
-  for(const loser of pool.slice(1)){
+  for(const loser of pool){
+    if(loser===chosen)continue
     const p=w.people[loser.id]
-    p.setbacks++
+    const next=recordSetback(w,p,s,c.priority)
     link(w,p.id,chosen.id,'競逐')
     if(p.id===w.player){
       h.event({kind:'落選',seat:s.id,people:[p.id,chosen.id],text:label(s,t)+'考察結束。'+w.people[chosen.id].name+
         chosen.reason+'，'+chosen.proof+'，比較「'+c.priority+'」後獲選。你'+loser.proof+'，留在原職。'+
-        (s.field!==p.field?'可加強對口業務。':p.merit<70?'本職成果仍需累積。':'可爭取更多主持及跨地經驗。')})
+        next})
     }
   }
   if(chosen.id===w.player){
@@ -184,7 +190,7 @@ function tours(w:OfficeWorld,t:number,h:Hooks){
     me.tours.push(a)
     delete me.assignment
     me.training=Math.min(36,me.training+(a.kind==='掛職'?3:1))
-    me.skill=clamp(me.skill+(a.kind==='掛職'?6:3))
+    me.skill=clamp(me.skill+(me.skill>=80?1:a.kind==='掛職'?5:3))
     h.event({kind:'回任',seat:seat.id,people:[me.id],text:me.name+a.kind+'期滿，返回'+label(seat,t)+'。交流經歷記入履歷。'})
   }
   const o=w.pendingTour
@@ -257,6 +263,7 @@ function evaluateOfficials(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
     }else if(success&&p.skill<80&&draw(8,2)===0)p.skill++
     if(p.recommend&&p.recommend.at+48<t)delete p.recommend
   }
+  develop(w,t,h)
   rotate(w,t,h,reserved)
 }
 
@@ -345,6 +352,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
     fill(w,s,h,occupied,agents)
     if(s.opening)w.pending.push(id)
   }
+  councilStep(w,h,occupied)
   if(t%24===0)evaluateOfficials(w,t,h,occupied)
   reconcileActing(w)
   if(t%6===0){

@@ -1,6 +1,8 @@
 import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
 import {backgrounds,defaults,difficulties,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import scenes from '../../../data/scenarios/careerScenes.json'
+import type {Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
 import {Back,Modal,Select,numbers,url,type Session} from './ui.tsx'
 
@@ -52,6 +54,8 @@ export function Start({data,busy,run}:Session){
         <h3>人事與家庭</h3><p>從人事頁查詢同僚，請益、合作或推薦人選。收到調任徵詢，先看看家庭帳。異地分居、舉家搬遷的代價各不相同，願意前往也不保證獲任。</p>
         <h3>任期目標</h3><p>從辦公桌的任期目標提出計畫。經辦人可調研，主管能挑選承辦幹部，進入地方領導班子後還要爭取議事支持。調離後仍會收到舊案回查。</p>
         <h3>去向與人脈</h3><p>在「調整方針」表達交流或黨務意願。人事名冊可以查消息來源、主動爭取推薦或公開表態。對手也會準備材料，考察時要留意補件期限。</p>
+        <h3>班子用人</h3><p>任職後，從人事議事簿查本地任免權限。重點案件會送到桌前。提議後先看不同意見，再考慮補核分工、改議或交換支持。多席同批討論，表決與交接逐席進行。</p>
+        <h3>試玩與存檔</h3><p>「調任試玩」裡的六段接任情境可以直接體驗這些決定。建議在出現異議時手動存檔，之後可讀回比較其他做法。</p>
         <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。</p>
       </div>
     </Modal>}
@@ -61,7 +65,16 @@ export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>一紙調令</h1>
-      <p>從第一次調任、人事考察或班子議事開始。每段都由同一套生涯規則推演，保留先前的履歷和決定。</p></div>
+      <p>每段試玩另開一局。決定後可以繼續任職，或從存檔簿回到「決定前」，試試另一種選擇。</p></div>
+    <h2>人事風雲 · 六個轉折</h2>
+    <p className="st-muted">接手 1995 年的虛構幹部。職缺、卷宗及往來依情境預設，從第一個決定起依正式規則推演。</p>
+    <div className="st-scenes st-cases">{scenes.samples.map(({id,name,hint,post},i)=>
+      <button key={id} className="st-sheet" type="button" aria-label={name+'試玩'} disabled={busy}
+        onClick={()=>void run({type:'sample',year:1991,scene:id as Scenario},'desk')}>
+        <span className="st-between"><em>{'壹貳參肆伍陸'[i]}　{post}</em><ArrowRight/></span>
+        <b>{name}</b><small>{hint}</small>
+      </button>)}</div>
+    <h2>從入仕推演 · 第一次調任</h2>
     <div className="st-samples">{origins.map(year=><button className="st-sheet" key={year} disabled={busy} aria-label={'從 '+year+' 年劇本試玩'}
       onClick={()=>void run({type:'sample',year},'desk')}>
       <span className={'st-crop st-crop-'+year}><b>{year}</b> 年入仕</span>
@@ -71,7 +84,7 @@ export function Samples({data,busy,run}:Session){
     <div className="st-scenes">
       {([
         ['review','考察補件','比較兩份經歷，決定要查原卷還是請人核實。',1991],
-        ['policy','班子議事','在水利副職上安排防汛經費，試著爭取班子支持。',1979],
+        ['policy','班子議事','為扶植集體工廠安排預算，爭取班子支持。',1979],
         ['family','雙職家庭','配偶也有任期。考慮異地工作和兩地開銷。',1991]
       ] as const).map(([scene,name,hint,year])=>
         <button className="st-sheet" key={scene} type="button" aria-label={name+'試玩'} disabled={busy}

@@ -38,18 +38,18 @@ export function Career(){
   const page=screen()
   const [data,update]=useState<Result>(blank)
   const [busy,working]=useState(false)
-  const [offline,ready]=useState(false)
+  const [offline,ready]=useState<'連線版'|'離線就緒'|'版本不同'>('連線版')
   useEffect(()=>{
     if(!import.meta.env.PROD||!('serviceWorker' in navigator))return
     let port:MessagePort|undefined
     function check(){
       port?.close()
-      ready(false)
+      ready('連線版')
       const controller=navigator.serviceWorker.controller
       if(!controller)return
       const channel=new MessageChannel()
       port=channel.port1
-      port.onmessage=e=>{ready(e.data===__COMMIT__);port?.close()}
+      port.onmessage=e=>{ready(e.data===__COMMIT__?'離線就緒':'版本不同');channel.port1.close()}
       controller.postMessage('career',[channel.port2])
     }
     check()
@@ -94,7 +94,10 @@ export function Career(){
           positions.current={};window.scrollTo(0,0)
         }else if(request.action.type==='spend'&&next.view?.decision&&!view?.decision){
           panel='desk'
-        }else if(request.action.type==='visit'||request.action.type==='spend')tell(next.view?.briefing??'已記入本局。')
+        }else if(request.action.type==='visit'&&next.person){
+          const current=next.person
+          show(open=>open?.id===current.id?current:open)
+        }else if(request.action.type==='spend')tell(next.view?.briefing??'已記入本局。')
       }
       if(success)tell(success)
       if(panel){
@@ -165,6 +168,10 @@ export function Career(){
     <div className="st-content" aria-busy={busy}>
       {busy&&<div className="st-progress" aria-hidden="true"/>}
       {(alert||notice||dirty)&&warning}
+      {offline==='版本不同'&&<div className="st-shell st-update" role="status">
+        <span>離線資料與本頁版本不同。{dirty?'請先另存或匯出本局。':'請連線後重新整理，讓兩者同步。'}</span>
+        <button className="st-quiet" type="button" disabled={busy||dirty} onClick={()=>location.reload()}>重新整理</button>
+      </div>}
       {page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
         page==='files'?<Files {...session}/>:page==='samples'?<Samples {...session}/>:active?<main className="st-wrap">
           {page!=='desk'&&<div className="st-context">
@@ -179,7 +186,7 @@ export function Career(){
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}
         </div></main>}
     </div>
-    <div className="st-colophon"><div className="st-shell"><span>《仕途》　{edition}　{__COMMIT__.slice(0,8)}　{offline?'離線就緒':'連線版'}</span>
+    <div className="st-colophon"><div className="st-shell"><span>《仕途》　{edition}　{__COMMIT__.slice(0,8)}　{offline}</span>
       {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
         <span>劇情人物均為虛構　·　進度儲存在本機</span>}
     </div></div>

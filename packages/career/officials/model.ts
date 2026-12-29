@@ -33,6 +33,11 @@ export interface Person {
   training:number
   /** 最近三年核實過的工作。以點數整合卷宗，僅供當時的考察查對。 */
   results?:[number,string,boolean,boolean][]
+  /** 每年只保留一筆代表性的主持成果，核實原件另由三年工作紀錄提供。 */
+  achievements?:[number,string][]
+  /** 同級同區年度考察，調升即失效。 */
+  reserve?:{at:number;grade:number;place:number}
+  feedback?:{at:number;grade:number;priority:string;field:string}
   /** 開放年份之前、沒有特定席位及職權的工作經歷。 */
   early:string
   seat:number|null
@@ -69,6 +74,8 @@ export type Answer='accept'|'defer'|'refuse'|'local'|'province'
 export type Review='review-file'|'review-cross'|'review-pass'
 export type Preference='服從安排'|'留在本地'|'爭取交流'|'爭取黨務'|'主動爭取'
 export interface Contest {
+  consult?:import('../council.ts').Consultation
+  alternates?:Candidate[]
   since:number
   decision:number
   start:number
@@ -114,6 +121,9 @@ export interface Offer {
   candidates:number[]
 }
 export interface Hooks {
+  political?:(from:number,to:number,kind:'提名'|'支持'|'分歧'|'履約'|'失約'|'提攜',detail:string)=>void
+  speaker?:(from:number,to:number)=>number
+  needs?:(place:number)=>{budget:number;service:number;work:number;safety:number;support:number}
   family:(id:number)=>number
   evidence?:(id:number,seat:number)=>number
   support?:(id:number,seat:number)=>number
@@ -127,6 +137,7 @@ export interface Supply {
   gaps:{place:number;grade:number;count:number}[]
 }
 export interface OfficeWorld {
+  council?:import('../council.ts').CouncilState
   seed:number
   t:number
   people:Person[]

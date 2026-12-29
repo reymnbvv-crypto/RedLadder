@@ -1,0 +1,38 @@
+import {useState} from 'react'
+import {BookOpenCheck,Landmark} from 'lucide-react'
+import {meetingModes} from '../../../packages/career/api.ts'
+import {Facts,Modal,type Play} from './ui.tsx'
+
+export function Council({view,act,inspect,busy}:Play){
+  const [visible,show]=useState(false)
+  const board=view.council
+  if(!board)return null
+  const modes={
+    '重點親議':'要職、分歧與有約在先的個案送到桌前。其餘由班子照常辦理。',
+    '逐案親議':'本期尚未議決的案件和往後的任免都送到桌前。',
+    '委託日常':'日常案件按考察辦理，重大分歧仍會請你表態。'
+  }
+  return <section className="st-board">
+    <div className="st-between"><h2><Landmark/>人事議事</h2>
+      <button type="button" className="st-text" onClick={()=>show(true)}><BookOpenCheck/>議事簿</button></div>
+    <p>{board.position}</p>
+    {board.warning&&<p className="st-alert">{board.warning}</p>}
+    {board.promises.length>0&&<><h3>交換支持 · 待兌現</h3><Facts facts={board.promises}/></>}
+    {board.agenda.length>0&&<Facts facts={board.agenda}/>}
+    <div className="st-filters">{meetingModes.map(mode=>
+      <button type="button" disabled={busy} key={mode} aria-pressed={mode===board.mode}
+        onClick={()=>void act({type:'meeting',mode})}>{mode}</button>)}</div>
+    <p className="st-muted">{modes[board.mode]}已送達的議題仍須答覆。</p>
+    {board.minutes[0]&&<div className="st-ruling"><small>{board.minutes[0].label}</small><p>{board.minutes[0].value}</p></div>}
+    {visible&&<Modal title="人事議事簿" close={()=>show(false)}>
+      <p>{board.position}。只能議決所管的人選。本人或配偶列入名單時須迴避。每一席都要分開投票，表態後仍須等候交接。</p>
+      <h3>同席幹部</h3>
+      <div className="st-filters">{board.members.map(m=><button key={m.id} disabled={busy} type="button"
+        onClick={()=>{show(false);inspect(m.id)}}>{m.name}</button>)}</div>
+      {board.promises.length>0&&<><h3>尚待履行的承諾</h3><Facts facts={board.promises}/></>}
+      <h3>議決與回訪</h3>
+      {board.minutes.length?<Facts facts={board.minutes}/>:<p className="st-muted">目前沒有議決紀錄。</p>}
+      <p className="st-muted">這裡留存最近十二筆。更早的結果可查閱紀事。名單、發言與票數依本局虛構班子推演。</p>
+    </Modal>}
+  </section>
+}

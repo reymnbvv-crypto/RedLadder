@@ -3,6 +3,7 @@ import {type Game,enqueue,note} from './life.ts'
 import {boss,committee,conflicts,holder,index,local,placeName,provincial,recordResult,reviewOptions,title,type Person,type Seat} from './officials.ts'
 import {me,meet,type Civic} from './society.ts'
 import {alignment,recordTie} from './network.ts'
+import {hasMeeting} from './council.ts'
 import {limit,roll,year,ym} from './time.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import dossiers from '../../data/scenarios/portfolios.json' with {type:'json'}
@@ -16,6 +17,7 @@ export type Mandate={
   lead:number;desk:number;fund:number;cost:number;status:Status;progress:number
   collective:boolean;paper:boolean;votes:Vote[];record:Fact[]
   work:{id:number;ticks:number}[]
+  slots?:number;handover?:boolean
   receiver?:number|null;operator?:number|null;shared?:boolean;revised?:boolean;guarantee?:'政策'|'經費'
 }
 type PersonRow={id:number;name:string;post:string;field:string;specialty:string}
@@ -23,11 +25,16 @@ const metricNames:Record<string,string>={safety:'安全',service:'公共服務',
 const subject=(m:Mandate)=>topics.find(topic=>topic.id===m.topic)!
 const current=(g:Game,m:Mandate)=>me(g).seat===m.seat&&me(g).terms.at(-1)?.from===m.tenure
 const boardLevel=(seat:Seat)=>seat.grade>=(local(seat.place)?3:5)
-const count=(m:Mandate)=>m.collective?6:4
 const active=(g:Game)=>g.mandates?.find(m=>m.status==='執行中'&&current(g,m))
 export function agendaField(g:Game){
   const m=active(g)
   return m&&!me(g).assignment?subject(m).field:undefined
+}
+// 實際主持才計入。接洽、照護、進修或精力不足所占的時段不重複計算。
+export function workOnPolicy(g:Game){
+  if(me(g).assignment)return
+  const m=active(g)
+  if(m?.collective)m.slots=(m.slots??0)+1
 }
 
 // 與考察時已核實的個人紀錄取較高者。原單位的主持證明可隨調任攜帶，未結案不算成果。
@@ -55,7 +62,7 @@ function jurisdiction(g:Game,seat:Seat|undefined){
   if(me(g).assignment)return '交流期間可協辦原有案件，暫停行使原職的提案與分工權。'
   if(!seat.grade)return '可選一項調研工作，成果送上級核閱。無分配公帑或指派下屬的權限。'
   if(!boardLevel(seat))return '可選本部門的承辦人，向主管提交兩年工作計畫。只使用核准的部門額度。'
-  if(provincial(seat.place))return '由省直相關部門協調專項工作。試點只模擬部務會商，不涉及省委常委席位。'
+  if(provincial(seat.place))return '由省直綜合、財政部門正職及黨務代表會商。其餘分管副職可提案、列席說明，無表決權。試點只模擬部務會商，不涉及省委常委席位。'
   if(seat.party)return seat.chief?'主持常委會，協調各方同意任內重點，由政府及業務部門執行。':'向班子提出分工建議，執行經費須經集體討論。'
   return seat.chief?'提出行政方案及承辦人選，經班子討論後組織實施。':'可提交分管業務的預算與承辦人選，列席及表決資格依本期職務。'
 }
@@ -81,14 +88,18 @@ function officers(g:Game,seat:Seat){
   // 機關最基層的科長可能沒有編制內下屬；可親自承辦，但不能越級調人。
   return list.length?list:[member(g,owner)]
 }
+function preferredLead(leads:PersonRow[],field:string){
+  return (leads.find(p=>p.specialty===field&&p.field===field)??leads.find(p=>p.specialty===field)??
+    leads.find(p=>p.field===field)??leads[0])?.id
+}
 function budget(seat:Seat|undefined){
   if(!seat)return []
   if(!seat.grade)return [{id:0,name:'本人調研',cost:0,hint:'不動用地方財力，依報告及回訪核驗。'}]
   const base=boardLevel(seat)?seat.chief?5:4:2
   return [
     {id:0,name:'小規模試辦',cost:base,hint:'保留財力，進度較依賴承辦經驗。'},
-    {id:1,name:'分區推行',cost:base*2,hint:'按期撥足經費，降低缺人帶來的延誤。'},
-    ...(boardLevel(seat)?[{id:2,name:'全面推行',cost:base*4,hint:'結案效益較高，財力吃緊時容易遭反對。'}]:[])
+    {id:1,name:'分區推行',cost:base*2,hint:boardLevel(seat)?'人手較足，跨區仍需協調。':'按期撥足經費，降低缺人帶來的延誤。'},
+    ...(boardLevel(seat)?[{id:2,name:'全面推行',cost:base*4,hint:'達標效益最高，跨區協調較易延誤。財力不足或交接時尤其吃力。'}]:[])
   ]
 }
 function proposals(g:Game,seat:Seat){
@@ -104,7 +115,7 @@ function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number)
   const last=g.mandates?.findLast(m=>current(g,m))
   if(last&&last.status!=='退回')return '本任已有一項重點。'
   if(last&&g.w.t<last.from+12)return '退回後可於 '+ym(last.from+12)+' 重新提案。'
-  if(g.w.offer||g.agenda.length||reviewOptions(g.w).length)return '先處理辦公桌上的待辦。'
+  if(g.w.offer||g.agenda.length||reviewOptions(g.w).length||hasMeeting(g.w))return '先處理辦公桌上的待辦。'
   if(boardLevel(seat)&&members.length<3)return '扣除空缺與迴避，至少需三人到會。'
   if(g.locals[seat.place].budget<minimum)return '本期地方財力不敷最低支出。'
   if(g.energy<6)return '提案需六點精力。'
@@ -116,6 +127,7 @@ export function policyView(g:Game){
   const members=seat&&collective&&!p.assignment?board(g,seat.place):[]
   const funds=budget(seat)
   const blocked=eligibility(g,seat,members,funds[0]?.cost??0)
+  const leads=seat&&!blocked?officers(g,seat):[]
   const history=(g.mandates??[]).toReversed().map(m=>{
     const issue=subject(m)
     return {name:issue.name,goal:issue.goal,status:m.status,progress:m.progress,record:m.record,
@@ -132,8 +144,8 @@ export function policyView(g:Game){
     role:scope(seat),advice:jurisdiction(g,seat),blocked,collective,funds,history,cases,
     budget:g.locals[seat?.place??p.home].budget,
     members:members.map(person=>member(g,person)),
-    leads:seat&&!blocked?officers(g,seat):[],
-    topics:seat&&!blocked?proposals(g,seat).map(a=>({...a,metric:metricNames[a.metric]})):[]
+    leads,
+    topics:seat&&!blocked?proposals(g,seat).map(a=>({...a,metric:metricNames[a.metric],recommended:preferredLead(leads,a.field)})):[]
   }
 }
 export type PolicyView=ReturnType<typeof policyView>
@@ -171,7 +183,15 @@ export function proposePolicy(g:Game,a:MandateAction){
   ]
   if(m.collective){
     const boardMembers=board(g,m.place).filter(a=>a.id!==m.owner)
-    for(const other of boardMembers.slice(0,2))facts.push({label:other.name,value:concerns(other,issue,view.budget,m.cost)})
+    const remarks=new Map<string,string[]>()
+    for(const other of boardMembers){
+      const concern=concerns(other,issue,view.budget,m.cost)
+      const names=remarks.get(concern)??[]
+      names.push(other.name)
+      remarks.set(concern,names)
+    }
+    for(const [concern,names] of [...remarks].sort((a,b)=>b[1].length-a[1].length))
+      facts.push({label:'會前意見',value:concern+'（'+names.join('、')+'）'})
     if(m.fund)options.push({id:'mandate-trim-'+id,title:'縮小規模再表決',detail:'減少財力用額至 '+view.funds[m.fund-1].cost+'，較易取得謹慎成員支持，驗收目標不變。'})
     if(seat.chief){
       if(seat.party)options.push({id:'mandate-chair-'+id,title:'以書記身分作出驗收承諾',detail:'親自為成效負責，說服部分觀望成員。未達標時組織評價另扣六點。'})
@@ -249,8 +269,9 @@ export function resolvePolicy(g:Game,id:string){
   if(m.status!=='執行中'||!current(g,m)||me(g).assignment)throw Error('已交接，不能變更原定分工。')
   if(method==='field'){
     g.energy=limit(g.energy-8)
-    m.progress=limit(m.progress+7)
-    append(g,m,'督辦','親自核對責任分工，下一輪按原範圍查驗。')
+    const gain=m.progress<50?8:4
+    m.progress=limit(m.progress+gain)
+    append(g,m,'督辦','親自核對責任分工，進度增加 '+gain+' 個百分點，下一輪按原範圍查驗。')
   }else if(method==='staff'){
     const person=holder(g.w,g.w.seats[m.desk],false)
     if(person&&person.id!==m.owner&&!conflicts(g.w,m.owner,person.id)){
@@ -270,6 +291,7 @@ function transfer(g:Game,m:Mandate){
   const {w}=g,seat=w.seats[m.seat]
   const next=holder(w,seat,false)
   if(!current(g,m)&&m.receiver!==(next?.id??null)){
+    m.handover=true
     m.receiver=next?.id??null
     if(!next)append(g,m,'交接','原席待補，保留原卷和已動支的經費。')
     else{
@@ -281,7 +303,8 @@ function transfer(g:Game,m:Mandate){
   }
   const person=holder(w,w.seats[m.desk],false)
   const operator=person&&!conflicts(w,m.owner,person.id)?person:undefined
-  if(m.desk!==m.seat&&(m.operator===undefined?m.lead:m.operator)!==(operator?.id??null)){
+  if((m.operator===undefined?m.lead:m.operator)!==(operator?.id??null)){
+    m.handover=true
     m.operator=operator?.id??null
     append(g,m,'分工',operator?'由'+operator.name+'接手，按後續分工核驗。':'原承辦人離任或須迴避，暫交單位保管。',operator?.id)
   }
@@ -337,19 +360,29 @@ export function policyStep(g:Game){
     const fit=operator?.field===issue.field
     const experience=operator?Math.round((operator.skill-60)/12)+(fit?2:0):-5
     const support=(m.collective&&m.votes.every(v=>v.support)?1:0)+(m.guarantee==='經費'?1:0)
-    const priorities=here&&(g.focus==='主持工作'||m.paper&&g.focus==='實地調研')?2:0
+    const slots=m.slots??0
+    const priorities=m.collective?(slots>=12?2:slots>=6?1:0):here&&(g.focus==='主持工作'||m.paper&&g.focus==='實地調研')?2:0
     const link=g.projects.find(v=>v.due>w.t-12&&v.due<=w.t&&v.place===m.place&&v.result&&dossiers[v.id][8]===issue.field)
     const effort=roll(w.seed,m.seat,w.t,714,11)-5
-    const pace=Math.round(100/count(m))-3+experience+support+priorities+effort+m.fund*2+
-      (link?link.result==='達標'?3:-3:0)-(q.budget<10?3:0)-(m.receiver===null?3:0)
+    // 班子案增加人手仍有跨區協調成本，交接與財力不足會放大風險。抽取只決定當期有無延誤。
+    const risk=8+m.fund*10+(!fit?10:0)+(m.handover?16:0)+(q.budget<20?14:0)-
+      (m.shared?8:0)-(m.guarantee==='經費'?12:0)
+    const delay=m.collective&&roll(w.seed,m.seat,w.t,715,100)<risk
+    const capacity=m.collective?12+Math.min(m.fund,1):22+m.fund*2
+    const pace=capacity+experience+support+priorities+effort+(link?link.result==='達標'?3:-3:0)-
+      (q.budget<10?3:0)-(m.receiver===null?3:0)-(delay?4:0)
     m.progress=limit(m.progress+Math.max(0,pace))
-    if(w.t>=m.due){finish(g,m);continue}
-    const progress='完成 '+m.progress+'%。'+(!operator?'承辦人待補。':q.budget<10?'地方財力吃緊。':fit?'承辦人有對口經驗。':'承辦單位仍在協調。')
+    const progress='完成 '+m.progress+'%。'+(!operator?'承辦人待補。':fit?'承辦人有對口經驗。':'承辦單位跨業務協作。')+
+      (m.collective?'本期主持 '+slots+' 個時段。':'')+(m.handover?'本期有人事交接。':'')+
+      (q.budget<20?'地方財力吃緊。':'')+(delay?'協調延誤，少完成四個百分點。':'')+
+      (link?'對口公文'+link.result+'，影響本期進度。':'')
     m.record.push({label:ym(w.t)+' 進度',value:progress})
+    m.slots=0;m.handover=false
+    if(w.t>=m.due){finish(g,m);continue}
     if(here&&elapsed===36&&m.collective&&m.progress<100){
       const delegate=operator&&operator.id!==p.id
       enqueue(g,'任中評議',issue.name+' · 半程核對',progress+issue.risk+'。',[
-        {id:'mandate-field-'+i,title:'親自督辦',detail:'投入八點精力，帶隊核對進度並排除延誤。',disabled:g.energy<8?'精力不足':undefined},
+        {id:'mandate-field-'+i,title:'親自督辦',detail:'投入八點精力，帶隊核對進度。'+(m.progress<50?'落後過半目標，可集中補救。':'目前進度已過半，能追回的工期有限。'),disabled:g.energy<8?'精力不足':undefined},
         ...(delegate?[{id:'mandate-staff-'+i,title:'交給'+operator.name+'匯報',detail:'培養接手人選，對口經驗有助趕上進度，結案時由雙方分享成果。'}]:[]),
         {id:'mandate-hold-'+i,title:'按原計畫續辦',detail:'保留原分工，把時間留給手頭其他工作。'}
       ],[{label:'驗收期限',value:ym(m.due)},{label:'驗收項目',value:issue.goal}])

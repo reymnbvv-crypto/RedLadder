@@ -1,5 +1,8 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1AB.2'
+export const edition='1AB.3'
+export const meetingModes=['重點親議','逐案親議','委託日常'] as const
+export const scenarios=['study','race','arrival','finance','slate','retirement'] as const
+export type Scenario=typeof scenarios[number]
 export const origins=[1979,1991] as const
 export const backgrounds=['工農家庭','知識分子','基層幹部','高幹子弟','經商家庭'] as const
 export const schools=['中專','大專','大學','研究生'] as const
@@ -8,10 +11,11 @@ export const focuses=['實地調研','主持工作','進修培訓','經營人脈
 export const difficulties=['寬鬆','標準','寫實'] as const
 export const preferences=['服從安排','留在本地','爭取交流','爭取黨務','主動爭取'] as const
 export const spouseTypes=['一般','幹部','隨機'] as const
-export const intents=['請益','合作','推薦','探詢消息','爭取推薦','公開支持','承接要務','邀請協辦','跟隨調任'] as const
+export const intents=['請益','合作','推薦','探詢消息','爭取推薦','公開支持','承接要務','邀請協辦','跟隨調任','培養後進'] as const
 export type Intent=typeof intents[number]
 export const budgets=['節儉','適中','寬裕'] as const
 export type Setup={
+  scenario?:Scenario
   year:1979|1991;seed:number;name:string;sex:'男'|'女';age:number;month:number
   background:typeof backgrounds[number];education:typeof schools[number];major:typeof majors[number]
   place:number;party:boolean;married:boolean;difficulty?:typeof difficulties[number];spouseType?:typeof spouseTypes[number]
@@ -27,10 +31,11 @@ export type Action=
   |{type:'visit';id:number;intent:Intent} // 消耗本半月一個時段
   |{type:'spend';id:string;guest?:number}
   |{type:'preference';value:typeof preferences[number]}
+  |{type:'meeting';mode:typeof meetingModes[number]}
   |{type:'policy';topic:string;lead:number;fund:number}
 export type Fact={label:string;value:string}
 export type Option={id:string;title:string;detail:string;disabled?:string}
-export type Decision={kind:string;title:string;body:string;options:Option[];facts:Fact[]}
+export type Decision={people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]}
 export type Officer={id:number;name:string;age:number;place:string;post:string;grade:string;relation:string}
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;canRecommend:boolean;hint:string;actions:Option[]}
 export type RecordLine={date:string;kind:string;text:string;person?:number;source?:string}
@@ -46,6 +51,8 @@ export type View={
   focus:typeof focuses[number];schedule:typeof focuses[number][];visits:number
   decision:Decision|null;family:FamilyView;log:RecordLine[];news:RecordLine[]
   briefing:string;objective:string;preference:typeof preferences[number]
+  careWarning:string
+  council:import('./council.ts').CouncilView|null
   policy:import('./policy.ts').PolicyView
   relations:import('./network.ts').KnownNetwork
 }
@@ -54,7 +61,7 @@ export type Slot={key:string;mode:'自動'|'手動'|'決定前';time:number;name
 export type Request=
  |{type:'list'}
  |{type:'create';setup:Setup}
- |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'}
+ |{type:'sample';year:1979|1991;scene?:'review'|'policy'|'family'|Scenario}
  |{type:'load'|'forget';key:string}
  |{type:'rename';key:string;label:string}
  |{type:'manual'|'current'}

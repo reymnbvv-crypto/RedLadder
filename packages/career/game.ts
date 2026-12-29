@@ -1,16 +1,20 @@
+import {scenarioTime,stageScenario,takeRole,sceneWorld} from './scenes.ts'
+import {resolveApproach,approachStep} from './approach.ts'
+import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {z} from 'zod'
-import {backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
+import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,note,enqueue,resolve,scheduleEvents} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,transferOptions,offerFacts,reservedCare,syncHousehold} from './household.ts'
-import {contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
-import {proposePolicy,policyEvidence} from './policy.ts'
+import {offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
+import {proposePolicy,policyEvidence,workOnPolicy} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
 const setupSchema=z.strictObject({
+  scenario:z.enum(scenarios).optional(),
   year:z.union([z.literal(1979),z.literal(1991)]),seed:z.int().min(0).max(999999),
   name:z.string().trim().min(1).max(12).regex(/^[^\u0000-\u001f<>]+$/),sex:z.enum(['男','女']),
   age:z.int().min(19).max(29),month:z.int().min(1).max(12),
@@ -25,6 +29,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('plan'),focus:z.enum(focuses),schedule:z.array(z.enum(focuses)).refine(a=>!a.length||a.length===3)}),
   z.strictObject({type:z.literal('visit'),id:z.int().nonnegative(),intent:z.enum(intents)}),
   z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
+  z.strictObject({type:z.literal('meeting'),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('policy'),topic:z.string().min(1).max(32),lead:z.int().nonnegative(),fund:z.int().min(0).max(2)}),
   z.strictObject({type:z.literal('preference'),value:z.enum(preferences)})
 ])
@@ -43,21 +48,23 @@ export function parseAction(raw:unknown):Action{
   return parsed.data
 }
 export function start(raw:Setup,protectedCities?:readonly string[]):Game{
-  const setup=parseSetup(raw)
-  const {seed}=setup
-  const s=newSociety(seed,protectedCities)
-  const joined=setup.year===1979?0:300
-  for(let t=1;t<=joined;t++)societyStep(s,t)
+  let setup=parseSetup(raw)
+  let {seed}=setup
+  const s=setup.scenario?sceneWorld(protectedCities):newSociety(seed,protectedCities)
+  const joined=setup.scenario?scenarioTime:setup.year===1979?0:300
+  for(let t=s.w.t+1;t<=joined;t++)societyStep(s,t)
+  const role=setup.scenario?takeRole(s,setup.scenario):null
+  if(role){setup=role.setup;seed=setup.seed}
   const place=setup.place===-1?roll(seed,0,joined,41,places.length):setup.place
   const birth=joined-(month(joined)-setup.month+12)%12*2-24*setup.age
   const education=setup.education,bg=setup.background
   const skill=52+schools.indexOf(education)*5+(bg==='知識分子'?4:0)
   const trust=54+(bg==='高幹子弟'?8:bg==='基層幹部'?5:0)
   const field=({財經:'財政',中文:'文教',法律:'綜合',工業:'工業',農業:'農業'} as const)[setup.major]
-  const p=addPlayer(s.w,joined,{...setup,birth,home:place,field,skill,trust})
+  const p=role?.p??addPlayer(s.w,joined,{...setup,birth,home:place,field,skill,trust})
   s.w.difficulty=setup.difficulty
   s.w.preference='服從安排'
-  p.early=''
+  if(!role)p.early=''
   const f=household(p,place,joined,seed,setup)
   s.families[p.id]=f
   const g:Game={...s,start:{...setup,place},joined,agenda:[],projects:[],visits:[],energy:85,
@@ -65,6 +72,11 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
     appraisal:'尚待首次考核',reputation:0,log:[],briefing:'',ended:false}
   initHousehold(g)
   updateCircle(g)
+  if(setup.scenario){
+    stageScenario(g)
+    if(setup.scenario==='study')courseOffer(g)
+    return g
+  }
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
   const lead=boss(s.w,p.id)
   note(g,'報到',path+'。在'+placeName(place,joined)+'擔任'+personPost(g.w,p)+'，'+
@@ -112,7 +124,7 @@ export function pending(g:Game):Decision|null{
           {label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
         options:options.map(v=>v.id!=='review-pass'&&g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:v)}
     }
-    return g.agenda[0]??null
+    return g.agenda[0]??(hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null)
   }
   const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g)
   const tour=o.kind==='掛職'||o.kind==='借調'
@@ -163,14 +175,17 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
   const success=p.field===other.field||roll(w.seed,a.id,Math.floor(t/6),74,100)<other.trust+guidance
   const relation=g.circle.find(c=>c.id===a.id)
   const train=a.intent==='請益',refer=a.intent==='推薦'
-  const reply=refer?'已提交後備培訓推薦，須經正式任免才算升遷。':train?
-    (success?'取得業務指點，專業能力有所提升。':'對方讓你先補齊手邊材料。'):
+  let reply=refer?'已提交後備培訓推薦，須經正式任免才算升遷。':train?
+    (success?'取得業務指點。':'對方讓你先補齊手邊材料。'):
     (success?'分工獲認同，兩人共同承擔這份工作。':'兩人對時程意見不合。')
   if(refer)other.recommend={by:p.id,at:t}
-  else if(train&&success)p.skill=limit(p.skill+1)
-  else if(!train)p.trust=limit(p.trust+(success?1:-1))
-  if(other.id!==w.spouse&&!other.assignment&&!refer&&success&&relation&&relation.respect>=65&&other.grade>p.grade&&other.goal==='培養後進'){
-    p.recommend={by:other.id,at:t}
+  else if(train&&success){
+    if(p.skill<100&&(p.skill<80||roll(w.seed,a.id,t,73,5)===0)){
+      p.skill=limit(p.skill+1)
+      reply+='專業能力有所提升。'
+    }else reply+='熟悉的做法還須在新工作中驗證。'
+  }else if(!train)p.trust=limit(p.trust+(success?1:-1))
+  if(other.id!==w.spouse&&!other.assignment&&!refer&&success&&relation&&relation.respect>=65&&other.grade>p.grade&&other.goal==='培養後進'&&offerRecommendation(g,other)){
     note(g,'推薦',other.name+'願意為你具名推薦，下次考察仍須達到任職資格。',other.id)
   }
   recordTie(g,a.id,refer?'提攜':success?(train?'請益':'合作'):'分歧',reply)
@@ -184,7 +199,7 @@ function courseOffer(g:Game){
   const w=g.w,p=me(g),t=w.t
   if(g.course||p.grade<2||p.grade>=6||(p.discipline??0)>t||p.assignment||w.offer||p.seat===null||t-p.inGrade<24)return
   const target=trainingNeed(p,t,p.grade+1),left=6*(target-p.training)-(g.study??0)
-  const key=p.grade+'-'+target
+  const key=p.grade+'-'+target+'-'+year(t)
   if(left<=0||p.retire<=t+Math.ceil(left/2)||g.offeredCourse===key)return
   const rating=(q:typeof p)=>q.trust+q.merit+Math.min(12,Math.floor((t-q.inGrade)/12))
   for(const seat of index(w).byPlace[town(g)]){
@@ -197,7 +212,7 @@ function courseOffer(g:Game){
   g.offeredCourse=key
   enqueue(g,'培訓','年度在職進修選派','本地同級有一個進修名額，按本年實績、評價和任職時間比較。接下後每半月優先用兩個空閒時段上課，原工作、家庭與承諾仍要照辦。',[
     {id:'course-attend',title:'參加在職進修',detail:'最快 '+ym(t+Math.ceil(left/2))+' 完成。接洽或照護占用時段會推遲結業，期限內只按實際出席認列。'},
-    {id:'course-decline',title:'保留目前的工作安排',detail:'放棄本次名額。同一級別及要求不重問，仍可自行排課。'}
+    {id:'course-decline',title:'保留目前的工作安排',detail:'放棄本次名額。明年可重新競逐，也可自行排課。'}
   ],[{label:'下一級要求',value:target+' 個月（試點）'},{label:'尚缺',value:left+' 個培訓時段'},{label:'課程截止',value:ym(t+left)}])
 }
 function routine(g:Game,t:number){
@@ -217,6 +232,7 @@ function routine(g:Game,t:number){
       if(lucky(2,6))p.merit=limit(p.merit-1)
     }else if(task==='主持工作'){
       workFor(g)
+      workOnPolicy(g)
       if(lucky(3,3))g.energy--
       if(lucky(1,p.merit<75?10:36)){q.work=limit(q.work+1);p.merit=limit(p.merit+1)}
     }else if(task==='經營人脈'){
@@ -229,10 +245,10 @@ function routine(g:Game,t:number){
         g.study=(g.study??0)+1
         if(g.study>=6){p.training++;g.study-=6}
       }
-      if(lucky(4,p.skill<80?14:88))p.skill=limit(p.skill+1)
+      if(lucky(4,p.skill<80?18:350))p.skill=limit(p.skill+1)
     }else{
       if(lucky(1,p.merit<75?16:70)){q.service=limit(q.service+1);p.merit=limit(p.merit+1)}
-      if(lucky(2,p.skill<80?40:168))p.skill=limit(p.skill+1)
+      if(lucky(2,p.skill<80?46:620))p.skill=limit(p.skill+1)
     }
   }
   if(t%2===1)g.energy=limit(g.energy+(f.harmony>=55?2:1)-(f.pressure>1?2:0))
@@ -282,6 +298,7 @@ function tick(g:Game){
     note(g,'季報',g.focus+'，本季末實績 '+p.merit+'、組織評價 '+p.trust+'。家庭每月預估'+(m.delta>=0?'結餘 ':'短缺 ')+money(Math.abs(m.delta))+'。')
   }
   scheduleEvents(g)
+  approachStep(g)
 }
 export function step(g:Game,a:Action){
   if(g.ended)throw Error('本局已交接退休。')
@@ -291,7 +308,7 @@ export function step(g:Game,a:Action){
       if(pending(g))throw Error('請先處理當前的決定。')
       for(let i=0;i<a.ticks&&!g.ended;i++){
         tick(g)
-        if(w.offer||g.agenda.length)break
+        if(w.offer||g.agenda.length||hasMeeting(w))break
       }
       return
     }
@@ -301,6 +318,8 @@ export function step(g:Game,a:Action){
       if(w.offer){
         if(a.id!=='accept'&&a.id!=='defer'&&a.id!=='refuse'&&a.id!=='province'&&a.id!=='local')throw Error('須答覆組織徵詢。')
         answerOffer(w,t,a.id,hooks(g,notify(g)))
+      }else if(a.id.startsWith('meeting-')){
+        answerMeeting(w,a.id,hooks(g,notify(g)),g.visits)
       }else if(a.id.startsWith('review-')){
         submitReview(w,a.id)
         if(a.id!=='review-pass')g.visits.push(-1)
@@ -312,7 +331,7 @@ export function step(g:Game,a:Action){
           g.course={target,due:t+left}
           note(g,'培訓','參加在職進修，每半月優先安排兩個空閒時段，至 '+ym(t+left)+' 截止。')
         }else if(a.id==='course-decline')note(g,'培訓','放棄選派名額，維持原工作安排。')
-        else if(!familyResolve(g,a.id))resolve(g,a.id)
+        else if(!resolveApproach(g,a.id)&&!familyResolve(g,a.id))resolve(g,a.id)
         g.agenda.shift()
       }
       return
@@ -322,6 +341,7 @@ export function step(g:Game,a:Action){
       w.preference=a.value
       note(g,'去向','已向組織表達「'+a.value+'」的意願。已開始的考察和暫緩約定仍有效。')
       return
+    case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));return
     case 'policy':proposePolicy(g,a);return
     case 'budget':
       home(g).budget=a.budget;g.briefing='日常開銷改為'+a.budget+'，下次月結生效。';return

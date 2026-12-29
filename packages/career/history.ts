@@ -24,8 +24,8 @@ export function historyFacts(bundle:Bundle,t:number){
   let book=books.get(bundle)
   if(!book){book=archiveBook(bundle.archive);books.set(bundle,book)}
   const at=isoEnd(t)
-  if(at>bundle.world.cutoff)return []
   return history.protected.map(({seat,org,post})=>{
+    if(at>bundle.world.cutoff)return {label:org+post,value:'已過史料截至日，在任者待考 · 史料保留席，未開放任用'}
     const {current,status}=officeAt(book!,seat,at)
     const names=current.map(term=>book!.people.find(p=>p.id===term.person)?.name).filter(Boolean)
     return {label:org+post,value:(names.join('、')||status)+' · 史料保留席，未開放任用'}

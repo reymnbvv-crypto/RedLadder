@@ -6,7 +6,7 @@ import './policy.css'
 type Agenda=Play['view']['policy']
 function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:boolean;close:()=>void}){
   const [topic,setTopic]=useState(policy.topics[0])
-  const [lead,setLead]=useState(policy.leads.find(a=>a.field===topic.field)??policy.leads[0])
+  const [lead,setLead]=useState(policy.leads.find(a=>a.id===topic.recommended)??policy.leads[0])
   const [fund,setFund]=useState(policy.funds.find(f=>f.id===1&&f.cost<=policy.budget)??policy.funds[0])
   const label=(s:Agenda['leads'][number])=>s.name+' · '+s.post+'（'+s.specialty+'）'
   const choose=async()=>{
@@ -18,7 +18,7 @@ function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:bo
     <div className="st-filters">{policy.topics.map(a=>
       <button key={a.id} type="button" aria-pressed={a.id===topic.id} onClick={()=>{
         setTopic(a)
-        setLead(policy.leads.find(row=>row.field===a.field)??lead)
+        setLead(policy.leads.find(row=>row.id===a.recommended)??lead)
       }}>{a.name}</button>)}</div>
     <div className="st-note" aria-live="polite">
       <strong>{topic.field} · {topic.metric}</strong>
@@ -33,7 +33,9 @@ function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:bo
       <button key={f.id} disabled={f.cost>policy.budget} aria-pressed={f.id===fund.id} type="button"
         onClick={()=>setFund(f)}>{f.name} · {f.cost}</button>)}</div>
     <p className="st-muted" aria-live="polite">{fund.hint}按原案通過後剩餘 {policy.budget-fund.cost} 點。提案需六點精力。</p>
-    <p className="st-muted">每半年核對進度，驗收時需完成 100%。{policy.funds[0].cost===0?'實地調研或主持工作都有幫助。':'主持工作、對口案卷達標都有幫助。'}調任後由接任者續辦。</p>
+    <p className="st-muted">每半年核對進度，驗收時需完成 100%。{policy.collective?
+      '每半年實際主持工作滿六個時段有助推進，十二個時段以上效果更好。對口案卷達標、具名分工與應急經費有助降低風險。':
+      policy.funds[0].cost===0?'實地調研或主持工作都有幫助。':'主持工作、對口案卷達標都有幫助。'}調任後由接任者續辦。</p>
     <button type="button" className="st-primary" disabled={busy} onClick={()=>void choose()}>
       {policy.collective?'提交議案':'送出工作計畫'}<ArrowRight/>
     </button>

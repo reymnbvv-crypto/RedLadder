@@ -32,6 +32,10 @@ test('同日交接順序、未核空缺及史料保留席',()=>{
   expect(protection(archive,1979)).toEqual(['寧德市'])
   expect(historyFacts(archive,9*24)[0].value).toContain('交接待考')
   expect(historyFacts(archive,10*24)[0].value).toContain('習近平')
+  const protectedPost=historyFacts(archive,14*24)[0]
+  expect(protectedPost.label).toBe('中共寧德地委書記')
+  expect(protectedPost.value).toContain('未開放任用')
+  expect(protectedPost.value).not.toContain('習近平')
   const bad=structuredClone(archive)
   bad.world.openings.south.seats.find(x=>x.id==='nd-s')!.holders=['other']
   expect(()=>protection(bad,1991)).toThrow('對應失效')
@@ -87,7 +91,7 @@ test('共事不自動入派，承接要務後履約與失約留下不同紀錄�
 },30000)
 test('實際徵詢的同版分支能因原卷核實翻盤，接受到任前仍無新職權',()=>{
   const g=begin({year:1991,seed:1991,married:true,party:true})
-  while(pending(g)?.kind!=='考察核實'&&!g.ended){
+  while(!g.ended&&!(pending(g)?.kind==='考察核實'&&g.w.pending.some(i=>g.w.seats[i].title==='財政部門正職'&&g.w.seats[i].opening?.contest?.answer==='accept'))){
     const d=pending(g)
     if(d)step(g,{type:'choose',id:d.options.find(o=>!o.disabled)!.id})
     else step(g,{type:'advance',ticks:240})
@@ -99,7 +103,7 @@ test('實際徵詢的同版分支能因原卷核實翻盤，接受到任前仍�
   expect(view.relations.people.some(row=>row.events.some(e=>e.label.includes('共事')))).toBe(true)
   expect(view.decision?.kind).toBe('考察核實')
   expect(JSON.stringify(view)).not.toMatch(/"candidates"|"score"|"verified"/)
-  for(const id of ['review-file','review-pass']){
+  for(const id of ['review-file','review-cross','review-pass']){
     const branch=copy(g)
     step(branch,{type:'choose',id})
     expect(branch.visits.length).toBe(id==='review-pass'?0:1)
@@ -135,12 +139,7 @@ test('親自邀請同僚協辦，交卷分功與失約各留三方紀錄，不�
 },30000)
 
 test('同一年度選派可接受或放棄，入班不直接給資歷，六個時段才折一個月',()=>{
-  const g=begin({seed:202})
-  while(!g.ended&&pending(g)?.kind!=='培訓'){
-    const d=pending(g)
-    if(d)step(g,{type:'choose',id:d.options.find(o=>!o.disabled)!.id})
-    else step(g,{type:'advance',ticks:240})
-  }
+  const g=begin({scenario:'study',year:1991})
   expect(pending(g)?.title).toBe('年度在職進修選派')
   const base=me(g).training,old=me(g).seat,skip=copy(g)
   step(skip,{type:'choose',id:'course-decline'})
@@ -152,6 +151,9 @@ test('同一年度選派可接受或放棄，入班不直接給資歷，六個�
   advance(skip,3)
   expect([me(g).training,me(skip).training]).toEqual([base+1,base])
   expect([me(g).seat,me(skip).seat]).toEqual([old,old])
+  expect(g.course?.target).toBeGreaterThan(base+1)
+  advance(g,9)
+  expect(me(g).training).toBe(base+4)
   expect(g.course).toBeUndefined()
   expect(g.log.some(r=>r.text.includes('進修結業'))).toBe(true)
 },60000)

@@ -9,6 +9,7 @@
   "scripts": {
     "data": "node tools/history/build.ts",
     "career:bench": "npm run data && node tools/career/bench.ts",
+    "career:competition": "node tools/career/competition.ts",
     "career:verify": "node tools/career/verify.ts",
     "benchmark": "node tools/history/benchmark.ts",
     "check": "tsc --noEmit",

@@ -4,12 +4,14 @@ import type {Dossier,Fact,Officer,RecordLine,View} from './api.ts'
 import {pending,visiting} from './game.ts'
 import type {Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
-import {boss,canRecommend,eligibility,gradeName,index,officeStats,placeName,regions,trainingNeed,type Person} from './officials.ts'
+import {boss,canRecommend,gradeName,officeStats,placeName,regions,type Person} from './officials.ts'
 import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
 import {policyView} from './policy.ts'
-import {requestedPlace} from './officials/appointments.ts'
+import {careWarning} from './household.ts'
+import {councilView} from './council.ts'
+import {careerGuidance,requestedPlace} from './officials/appointments.ts'
 import {familyView} from './family.ts'
 
 const inclinations:Record<string,string>={
@@ -72,12 +74,7 @@ export function dossier(g:Game,id:number):Dossier{
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
   const local=dossier(g,p.id)
-  const path=w.preference==='爭取黨務'
-  const higher=index(w).byGrade[p.grade+1]??[]
-  const next=higher.find(s=>!!s.party===path&&s.field===p.field)??higher.find(s=>!!s.party===path&&!s.chief)??higher[0]
-  const need=next?trainingNeed(p,t,next.grade):0
-  const missing=next?eligibility(w,p.id,next.id,t):''
-  const goal=g.ended?'已到齡交接':next?'下一級 '+gradeName(next.grade,t)+' · '+(missing||'基本條件已具備，仍須有缺額並通過考察。'):'已達地方試點開放的最高層級。'
+  const {goal,hints,need}=careerGuidance(w,p,t)
   const outstanding=g.projects.filter(v=>!v.result)
   const relations=visibleNetwork(g),request=requestedPlace(w)
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
@@ -90,14 +87,15 @@ export function display(g:Game,b:Bundle):View{
       {label:'難度與去向',value:w.difficulty+' · '+w.preference},
       ...(request!==undefined&&w.follow?[{label:'跟隨意願',value:placeName(request,t)+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
       ...(w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major},
-      {label:'身分',value:g.ended?'退休':t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field},
+      {label:'身分',value:g.ended?'退休':!g.start.scenario&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field},
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
-      ...(p.assignment&&next?[{label:'回任再審',value:eligibility(w,p.id,next.id,p.assignment.until)||'屆時依缺額及資格重審'}]:[]),
+      ...hints,
       {label:'最近評語',value:g.appraisal}],
     governance:[{label:'地方財力',value:String(q.budget)},{label:'就業',value:String(q.work)},
       {label:'公共服務',value:String(q.service)},{label:'安全',value:String(q.safety)},{label:'民意',value:String(q.support)}],
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
+    careWarning:g.ended?'':careWarning(g),council:councilView(w),
     relations,preference:w.preference??'服從安排',policy:policyView(g),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision:pending(g),
     family:familyView(p,f,t,town(g)),log:g.log.toReversed(),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}

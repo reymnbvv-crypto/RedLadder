@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {defaults,type Fact,type Option} from '../packages/career/api.ts'
 import {estimate,familyView,household,maintenance,payFor,rates,settle,spend,willing} from '../packages/career/family.ts'
 import {pending,start,step} from '../packages/career/game.ts'
-import {offerFacts,transferOptions} from '../packages/career/household.ts'
+import {careWarning,familyTick,offerFacts,transferOptions} from '../packages/career/household.ts'
 import type {Game} from '../packages/career/life.ts'
 import {conflicts,conflictsInPost} from '../packages/career/officials.ts'
 import {home,me,town} from '../packages/career/society.ts'
@@ -18,6 +18,61 @@ function until(g:Game,t:number){
   }
 }
 const member={id:9,grade:0,birth:-530,entered:0}
+test('周轉壓力有上限，清償後不再引發財務危機，家庭失約仍須履行承諾來修復',()=>{
+  const g=start({...defaults,married:true}),f=home(g),a=f.arrangement!
+  a.misses=1;a.trust=42
+  for(let i=0;i<12;i++)payFor(f,0,rates(0)[0],'看護',0,'父母')
+  expect(f.pressure).toBe(6)
+  familyTick(g,town(g))
+  expect(pending(g)?.title).toBe('下個月的錢從哪裡來')
+  choose(g,'house-save')
+  f.pressure=118;f.debt=100;f.unpaid=0;f.cash=30000
+  a.relief=0
+  settle(me(g),f,1,town(g),g.w.seed,true,true)
+  expect([f.debt,f.pressure]).toEqual([0,0])
+  expect([a.misses,a.trust]).toEqual([1,42])
+  f.pressure=118
+  familyTick(g,town(g))
+  expect(pending(g)).toBeNull()
+})
+test('季末前顯示剩餘時段與失約風險，非探親日不誤報',()=>{
+  const g=start({...defaults,married:true}),f=home(g)
+  f.home=town(g)+1;f.arrangement!.visits=true
+  g.w.t=3
+  expect(careWarning(g)).toBe('')
+  g.w.t=4;g.visits=[1,2]
+  expect(careWarning(g)).toContain('再接洽一次')
+  g.visits.push(3)
+  expect(careWarning(g)).toContain('無法依約探親')
+})
+test('分帳後兩戶的月結與年結含扶養費及債務移轉，已成年子女教育費另在協議揭露',()=>{
+  const g=start({...defaults,married:true,spouseType:'幹部'}),id=g.w.spouse!
+  const f=home(g),other=g.families[id]
+  f.childDue=-1;f.children=[-20*24,0];f.debt=6000;f.unpaid=500;f.cash=10001
+  const opening=[f,other].map(h=>({cash:h.cash,debt:h.debt}))
+  request(g,'separate')
+  expect(pending(g)?.body).toContain('仍由本人負擔教育費至各滿 22 歲')
+  choose(g,'divorce-away')
+  expect(f.children).toEqual([-20*24])
+  expect(familyView(me(g),f,0,town(g)).children).toContain('本戶負擔教育費')
+  until(g,25)
+  for(const [k,h] of [f,other].entries()){
+    const rows=h.monthly.filter(([t])=>t>=0)
+    expect(rows.length).toBe(13)
+    for(const entries of [rows,h.annual.filter(([t])=>t>=0)]){
+      let {cash,debt}=opening[k]
+      expect(entries[0][9]).toBe(k===0?-3600:3600)
+      for(const [,i,o,c,d,borrow,paid,,,transfer] of entries){
+        cash+=i+borrow-o
+        debt+=borrow-paid+transfer
+        expect([cash,debt]).toEqual([c,d])
+      }
+    }
+  }
+  const ex=f.arrangement!.previous[0]
+  expect(ex.received).toBe(12*672+747)
+  expect(familyView(me(g),f,25,town(g)).ledger.some(row=>row.text.includes('轉出債務 36.00 元'))).toBe(true)
+})
 test('購房借款只撥一次，年結後同日支出回補當年，月帳及次年可逐分對帳',()=>{
   const t=456,base=rates(t)[0],initial=30*base
   const f=household(member,0,t,99,defaults)

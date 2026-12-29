@@ -27,6 +27,7 @@ export type Household={
   // 同一筆薪資只從任職者家庭入帳一次，轉給共同帳的部分由玩家家計申報。
   contributions?:{shared:number;pay:number}
   financing?:number;principal?:number;purchase?:number;unpaid?:number
+  linked?:boolean;debtTransfer?:number
   monthBefore?:number[]
 }
 // 逐年插值後以整數分結算。家庭財產、配偶保留部分與地方公款不共用餘額。
@@ -81,6 +82,8 @@ export function salary(p:Member,t:number,place:number,grade=p.grade){
   return Math.round(rates(t)[0]*(1+grade*.125+Math.min(35,age(p.entered,t))*.009)*(place>=18?1.12:1))
 }
 export const maintenance=(ex:PreviousHome,t:number)=>ex.children.filter(b=>age(b,t)<18).length*Math.round(rates(t)[1]*.28)
+export const schooling=(children:number[],t:number,living=rates(t)[1])=>children.reduce((v,b)=>
+  v+Math.round(living*(age(b,t)<15?.33:age(b,t)<22?.69:0)),0)
 export const credit=(f:Household,t:number)=>Math.max(0,rates(t)[0]*6-f.debt)
 export const monthlyTravel=(t:number)=>Math.round(rates(t)[2]*.25)
 export function willing(f:Household,t:number){
@@ -102,7 +105,7 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
     Math.min(spouse,Math.round(living*.85)):Math.round(spouse*.72)
   const privatePay=a&&f.spouse?Math.round(pay*.1):0
   const costs=Math.round(living*(f.budget==='節儉'?.83:f.budget==='適中'?1:1.58)*(f.spouse?1.66:1)*unit)
-  const tuition=f.children.reduce((v,b)=>v+Math.round(living*(age(b,t)<15?.33:age(b,t)<22?.69:0)),0)
+  const tuition=schooling(f.children,t,living)
   const care=Math.round(living*(age(p.birth,t)>=33?.23:.1))
   const housing=away?rent:0
   const travel=away&&a?.visits?monthlyTravel(t):0
@@ -120,17 +123,18 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   const expenses=necessary+arrears+loan
   return {pay,privatePay,spouse,shared,costs,tuition,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,delta:income-expenses}
 }
-// 月結與年結前五欄沿用時間、收入、實支、存款、債務。玩家另列融資、還本、購屋與期末未付。
-// 還本和購屋均是實支的子項，對帳只加一次融資。結清後同日交易回補原月份。
-function adjust(row:number[],f:Household,i:number,o:number,loan:number,paid:number,purchase:number){
+// 玩家與有分帳往來的幹部另列融資、還本、購屋、期末未付與債務移轉。
+// 結存＝上期＋收入＋融資－實支。債務＝上期＋融資－還本＋移轉，分帳不產生新借款。
+function adjust(row:number[],f:Household,i:number,o:number,loan:number,paid:number,purchase:number,transfer:number){
   row[1]+=i;row[2]+=o;row[3]=f.cash;row[4]=f.debt
-  if(f.arrangement){
+  if(f.arrangement||f.linked||loan||paid){
     row[5]=(row[5]??0)+loan;row[6]=(row[6]??0)+paid;row[7]=(row[7]??0)+purchase;row[8]=f.unpaid??0
+    row[9]=(row[9]??0)+transfer
   }
 }
-export function post(f:Household,t:number,i:number,o:number,borrow=0,paid=0,purchase=0){
+export function post(f:Household,t:number,i:number,o:number,borrow=0,paid=0,purchase=0,transfer=0){
   f.cash+=i+borrow-o
-  f.debt+=borrow-paid
+  f.debt+=borrow-paid+transfer
   if(f.cash<0){
     const short=-f.cash
     const loan=f.arrangement?Math.min(short,credit(f,t)):short
@@ -139,22 +143,25 @@ export function post(f:Household,t:number,i:number,o:number,borrow=0,paid=0,purc
       f.unpaid=(f.unpaid??0)+deferred
       o-=deferred
     }
-    f.debt+=loan;borrow+=loan;f.cash=0;f.pressure++
+    f.debt+=loan;borrow+=loan;f.cash=0
+    f.pressure=Math.min(6,f.pressure+1)
   }
+  if(!f.debt&&!f.unpaid)f.pressure=0
   const closedYear=t%24===23&&f.annual.at(-1)?.[0]===t
-  if(closedYear)adjust(f.annual.at(-1)!,f,i,o,borrow,paid,purchase)
+  if(closedYear)adjust(f.annual.at(-1)!,f,i,o,borrow,paid,purchase,transfer)
   else{
     f.income+=i;f.out+=o
-    if(f.arrangement){
+    if(f.arrangement||f.linked||borrow||paid){
       f.financing=(f.financing??0)+borrow;f.principal=(f.principal??0)+paid;f.purchase=(f.purchase??0)+purchase
+      f.debtTransfer=(f.debtTransfer??0)+transfer
     }
   }
   const row=f.monthly.at(-1)
-  if(row&&row[0]===t)adjust(row,f,i,o,borrow,paid,purchase)
-  else if(f.arrangement){
+  if(row&&row[0]===t)adjust(row,f,i,o,borrow,paid,purchase,transfer)
+  else if(f.arrangement||f.linked){
     const end=t%2?t:t+1
     if(f.monthBefore?.[0]!==end)f.monthBefore=[end,0,0,0,0]
-    adjust(f.monthBefore,f,i,o,borrow,paid,purchase)
+    adjust(f.monthBefore,f,i,o,borrow,paid,purchase,transfer)
   }
 }
 export function payFor(f:Household,t:number,amount:number,reason:string,place:number,beneficiary:string){
@@ -177,13 +184,13 @@ export function relocate(f:Household,place:number,t:number){
 }
 // 不因玩家開關人物檔案而變化。明細只影響存放方式，早年無憑據的消費不能變成新證據。
 function close(f:Household,t:number,detail:boolean,income:number,out:number){
-  if(detail)f.monthly.push(f.monthBefore??[t,income,out,f.cash,f.debt])
+  if(detail||f.linked)f.monthly.push(f.monthBefore??[t,income,out,f.cash,f.debt])
   if(f.monthBefore)delete f.monthBefore
   if(t%24===23){
     const row=[t,f.income,f.out,f.cash,f.debt]
-    if(f.arrangement){
-      row.push(f.financing??0,f.principal??0,f.purchase??0,f.unpaid??0)
-      f.financing=f.principal=f.purchase=0
+    if(f.arrangement||f.linked||f.financing||f.principal){
+      row.push(f.financing??0,f.principal??0,f.purchase??0,f.unpaid??0,f.debtTransfer??0)
+      f.financing=f.principal=f.purchase=f.debtTransfer=0
     }
     f.annual.push(row)
     f.income=f.out=0
@@ -218,7 +225,8 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   const m=estimate(p,f,t,place),a=f.arrangement
   if(a)a.own+=m.privatePay
   if(m.arrears)f.unpaid!-=m.arrears
-  if(f.cash+m.delta>=0&&!f.unpaid)f.pressure=Math.max(0,f.pressure-1)
+  // 只保留近期周轉壓力。關係上的失約、信任和和睦沿用自己的復原規則。
+  if(f.cash+m.delta>=0&&!f.unpaid)f.pressure=Math.max(0,f.pressure-(m.delta>=0?2:1))
   post(f,t,m.income,m.expenses,0,m.loan)
   if(f.spouse)f.spouse.reserve+=m.spouse-m.shared
   f.apart=m.housing?f.apart+1:0
@@ -286,9 +294,10 @@ export function familyActions(p:Member,f:Household,t:number,place:number):Option
   return options
 }
 function accountLine(row:number[]){
-  const [,i,o,c,d,fin,paid,price,unpaid]=row
+  const [,i,o,c,d,fin,paid,price,unpaid,transfer]=row
   return '家用流入 '+money(i)+(fin?'，融資 '+money(fin):'')+'，實支 '+money(o)+
     (price?'（含購屋 '+money(price)+'）':'')+(paid?'（含還本 '+money(paid)+'）':'')+
+    (transfer?'，分帳'+(transfer>0?'轉入':'轉出')+'債務 '+money(Math.abs(transfer)):'')+
     '，結存 '+money(c)+(d?'，負債 '+money(d):'')+(unpaid?'，未付 '+money(unpaid):'')
 }
 export function familyView(p:Member,f:Household,t:number,place:number):FamilyView{
@@ -300,9 +309,11 @@ export function familyView(p:Member,f:Household,t:number,place:number):FamilyVie
     ...f.major.map(row=>({at:row.at,kind:row.reason,text:row.source+'支出 '+money(row.amount)+'，用於'+row.beneficiary+'。'})),
     ...f.changes.map(([at,text])=>({at,kind:'家書',text}))
   ].sort((a,b)=>b.at-a.at).map(({at,kind,text})=>({date:ym(at),kind,text}))
-  const children=f.children.map(b=>ym(b)+' 生，'+age(b,t)+' 歲')
+  const studying=(b:number)=>age(b,t)>=18&&age(b,t)<22
+  const children=f.children.map(b=>ym(b)+' 生，'+age(b,t)+' 歲'+(studying(b)?'，本戶負擔教育費至滿 22 歲':''))
   const former=(a?.previous??[]).map(ex=>{
-    if(ex.guardian==='對方')for(const b of ex.children)children.push(ym(b)+' 生，'+age(b,t)+' 歲，隨'+ex.partner.name+'生活')
+    if(ex.guardian==='對方')for(const b of ex.children)children.push(ym(b)+' 生，'+age(b,t)+' 歲，隨'+ex.partner.name+'生活'+
+      (studying(b)?'，對方負擔教育費至滿 22 歲':''))
     return {label:'前配偶 '+ex.partner.name,value:ym(ex.partner.from)+' 至 '+ym(ex.until)+
       (ex.children.length?'，'+ex.guardian+'照顧，扶養費累計'+(ex.guardian==='本人'?'收取 '+money(ex.paid):'支付 '+money(ex.received)):'')}
   })

@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
+import {Council} from './Council.tsx'
 import {Policy} from './Policy.tsx'
 import {focuses,preferences,type View} from '../../../packages/career/api.ts'
 import {month,year} from '../../../packages/career/time.ts'
@@ -87,11 +88,15 @@ export function Desk(props:Play){
     <div className="st-grid">
       <section className="st-sheet st-dispatch">
         <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:'辦公桌'}</span>
-          <small>{d?'待辦':'入仕 '+view.elapsed}</small></header>
-        <article key={view.t+':'+d?.title} aria-live="polite" className="st-memo">
+          <small>{d?'待辦':(view.start.scenario?'接任 ':'入仕 ')+view.elapsed}</small></header>
+        <article key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
           {d?<>
             <h1>{d.title}</h1><p>{d.body}</p>
             <Facts facts={d.facts}/>
+            {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
+            {d.people?.length?<div className="st-brief-names" aria-label="查閱相關履歷">
+              {d.people.map(p=><button className="st-text" type="button" key={p.id} disabled={busy} onClick={()=>inspect(p.id)}><NotebookPen/>{p.name}</button>)}
+            </div>:null}
             <div className="st-quick">
               <a className="st-text" href="#career/team"><Users/>查人事</a>
               <a className="st-text" href="#career/family"><Banknote/>查家計</a>
@@ -119,11 +124,13 @@ export function Desk(props:Play){
           </div>
           <div className="st-plan"><b>{view.focus}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
           {!ended&&<p className="st-muted">{view.schedule.length?view.schedule.join('／'):hints[focuses.indexOf(view.focus)]}</p>}
+          {!d&&view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
           <Scores view={view}/>
           <p className="st-muted">{view.start.difficulty} · {view.preference}</p>
           {view.relations.promises.length>0&&<Facts facts={view.relations.promises}/>}
           {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
         </section>
+        <Council {...props}/>
         <Policy {...props}/>
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>

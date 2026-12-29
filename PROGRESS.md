@@ -9,11 +9,13 @@
 - `packages/career/{api,time,family,household}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
-- `packages/career/officials/review.ts`、`network.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
+- `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
+- `packages/career/scenes.ts`、`data/scenarios/careerScenes.json` — 1995 年的六個虛構接任情境，保留現任者前史和真實任免流程。
+- `packages/career/officials/review.ts`、`network.ts`、`approach.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
 - `packages/career/policy.ts`、`data/scenarios/policy.json` — 自主施政、班子議事、任期目標及交接驗收。
 - `packages/career/{game,life,service,view}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
 - `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 皖閩篇頁面、本機推演與快照壓縮。
-- [1A、1B 驗收紀錄](CAREER_DEEP_VALIDATION.md) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
+- [1AB.3 驗收紀錄](CAREER_COUNCIL_VALIDATION.md) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
 - `packages/career/storage.ts`、`packages/career/storage/` — 生涯存檔簿、分段壓縮、共用年度快照、版本與競寫保護。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
@@ -78,16 +80,22 @@
 - [1AB.2 發布驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52458410782)通過。[策略複驗](CAREER_DEEP_VALIDATION.md)涵蓋 96 局、12 局留任對照及 6 局不同背景與難度。1,385 次接受競逐，初排第一有 143 次未獲任，第二、三名合計 67 次獲任。
 - 已整理[第二輪複核](REVIEW_1AB_2.md)。已婚黨員調研選甲，標準與寫實各 9／12 局正廳。標準停用玩家異地補抽後為 11／12 局。另一項逐案擴查中，32 次廳級提拔的單人入圍由 5 次降至 1 次，玩家初排第一由 21 次降至 20 次。兩項均為獨立試算，未改動遊戲。
 
+- 1AB.3 先修家庭、推薦、施政與職權，加入三檔競爭、年度培養、落選回饋及履歷證據。三方互援、政治請託與履約會影響議事。官員自行協調，玩家按職權提議及表態。任免議事與施政議案分開結算。
+- [1AB.3 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)新增六段接任情境，舊版三段試玩與兩年代借調仍可用。同版讀取、備份、匯出重播，1AB.1／1AB.2 舊檔只供匯出。
+- 1AB.3 本機型別、建置、交接、130 項 Vitest 及 27 項 Playwright 通過。完成兩年代共 8 局自治、10 局壓測與 48 局生涯。上輪 12 組標準調研重跑由 9 局正廳改為 4 局，均在 1979 開局。1991 年高階入圍時點和主官僵持的自然發生率仍待觀察。
+- 1979 標準局在本機 Chromium 實點至退休。113 次推進含 35 次跨年，最慢 937.9 毫秒。另有 214 次決定，沒有操作達 3 秒。詳見[回合量測](CAREER_COUNCIL_VALIDATION.md#回合與存檔)。
+
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.2，暫緩 1C，先討論 1AB.3 的升遷競逐、三檔難度、政治班底及任免影響。家庭壓力、離婚分帳、省直職權、重複推薦與施政等問題見[第二輪清單](REVIEW_1AB_2.md)。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
+4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.3，3A 至 3D 一次人工驗收。等玩家回饋後再討論升遷、任免與難度。1C 仍暫緩。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
+- [1AB.3 實測](CAREER_COUNCIL_VALIDATION.md) · [人事風雲共識](DECISIONS.md#皖閩篇人事風雲) · [一次驗收](README.md#皖閩篇驗收)
 - [1AB.2 第二輪審查與複核](REVIEW_1AB_2.md) · [升遷與難度對照](REVIEW_1AB_2.md#三升遷與難度p1-1) · [互援與施政](REVIEW_1AB_2.md#四人際與施政) · [1AB.3 討論範圍與回合等待時間](DECISIONS.md#皖閩篇第二輪複核後)
 - [皖閩篇審查與複核](REVIEW_1AB.md) · [獨立生涯對照](REVIEW_1AB.md#二獨立生涯對照) · [深化版驗收及效能](CAREER_DEEP_VALIDATION.md) · [首輪基準](CAREER_VALIDATION.md) · [深化修正版討論稿](PLAN_PHASE_ONE.md#08-皖閩篇深化修正版討論稿)
 - [難度、家庭與本局派系](PLAN_PHASE_ONE.md#09-難度家庭與本局派系) · [考察與難度共識](DECISIONS.md#深化版的考察與難度) · [派系與婚姻共識](DECISIONS.md#深化版的派系與婚姻) · [職權與施政範圍](PLAN_PHASE_ONE.md#10-黨政職權與施政範圍) · [深化版試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)

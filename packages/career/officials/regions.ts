@@ -82,7 +82,7 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
         add(field,4,'省直'+field+'計畫處處長')
         add(field,4,'省直'+field+'綜合處處長')
         add(field,5,'省直'+field+'部門副職')
-        if(fields.indexOf(field)<2)add(field,6,'省直'+field+'部門正職')
+        if(fields.indexOf(field)<2)add(field,6,'省直'+field+'部門正職',true)
       }
       for(const field of config.partyOffices){
         const office=field==='綜合'?'省委辦公廳':'省委'+field+'部'
@@ -133,24 +133,27 @@ export function title(s:Seat,t:number){
     if(s.grade===5)return '行署副專員（'+s.field+'）'
     return '行署'+s.title
   }
+  if(local(s.place)&&s.field==='財政'&&s.grade===2)return '縣財政局局長'
   if(s.grade===0&&y>=1993)return s.title.replace('辦事員','科員')
   return s.title
 }
 
 // 索引僅含席位的固定位置。實際現任、掛職及代理均讀本局，讀檔後按需重建。
-type SeatIndex={byPlace:Seat[][];byGrade:Seat[][];retained:number}
+type SeatIndex={byPlaceGrade:Seat[][][];byPlace:Seat[][];byGrade:Seat[][];retained:number}
 const indexes=new WeakMap<OfficeWorld,SeatIndex>()
 export function index(w:OfficeWorld){
   let ix=indexes.get(w)
   if(!ix||ix.retained!==w.seats.length){
     const byPlace:Seat[][]=regions.map(()=>[])
     const byGrade:Seat[][]=config.grades.map(()=>[])
+    const byPlaceGrade:Seat[][][]=regions.map(()=>config.grades.map(()=>[]))
     for(const s of w.seats){
       if(s.closedAt!==undefined)continue
       byPlace[s.place].push(s)
+      byPlaceGrade[s.place][s.grade].push(s)
       byGrade[s.grade].push(s)
     }
-    ix={byPlace,byGrade,retained:w.seats.length}
+    ix={byPlaceGrade,byPlace,byGrade,retained:w.seats.length}
     indexes.set(w,ix)
   }
   return ix
@@ -189,7 +192,8 @@ export function boss(w:OfficeWorld,id:number){
       if(s.grade<=work.grade||!!s.party!==!!work.party)continue
       const manager=holder(w,s)
       if(!manager||manager===p||conflicts(w,id,manager.id))continue
-      const weight=s.grade+(s.field===work.field||s.chief?0:4)
+      // 省直各廳彼此平行，不能讓先列出的綜合廳長取代財政廳長。
+      const weight=s.grade+(s.field===work.field||s.chief&&!provincial(place)?0:4)
       if(weight<best){best=weight;found=manager}
     }
     if(found||provincial(place))return found
@@ -202,7 +206,7 @@ export function boss(w:OfficeWorld,id:number){
 export function committee(w:OfficeWorld,place:number):Person[]{
   const board:Person[]=[]
   for(const seat of index(w).byPlace[place]){
-    const government=!seat.party&&(seat.chief||seat.field==='綜合'&&seat.grade===(local(place)?3:5))
+    const government=!seat.party&&(seat.chief||!provincial(place)&&seat.field==='綜合'&&seat.grade===(local(place)?3:5))
     if(!seat.committee&&!government)continue
     const officer=holder(w,seat,false)
     if(officer?.party)board.push(officer)
@@ -216,7 +220,8 @@ export function conflicts(w:OfficeWorld,a:number,b:number){
 // 這是虛構試點的職務衝突範圍。僅有個案利害關係時另查個案迴避。
 export function conflictsInPost(_w:OfficeWorld,a:Seat,b:Seat,t:number){
   if(a.place!==b.place)return false
-  if(a.chief||b.chief)return true
+  // 縣市主官管轄全地。省直部門正職僅管本部門，組織線仍另查。
+  if(!provincial(a.place)&&(a.chief||b.chief))return true
   if(yearAt(t)>=1995&&(a.field==='組織'||b.field==='組織'))return true
   return !!a.party===!!b.party&&a.field===b.field
 }

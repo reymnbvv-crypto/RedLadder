@@ -31,7 +31,7 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   const id=w.people.length
   const draw=(channel:number,n:number)=>pick(w.seed,id,t,channel+60,n)
   const sex=entry?.sex??(draw(0,100)<(s.grade>=3?19:33)?'女':'男')
-  const home=entry?.home??(!initial||!s.chief?draw(1,3)===0&&s.place<places.length?s.place:draw(2,places.length):
+  const home=entry?.home??(!initial||!s.chief||s.place>=places.length?draw(1,3)===0&&s.place<places.length?s.place:draw(2,places.length):
     (s.place+1+draw(1,places.length-1))%places.length)
   const tenure=initial?draw(3,6*24):0
   const from=t-tenure
