@@ -101,17 +101,19 @@
 
 ## 進行中與待辦事項
 
-**1C 第五輪[晚年人生六項均選 C，確認鏡像架構及刑事死亡結局](DECISIONS.md#1c-晚年人生與鏡像架構)。** 前五輪共 23 項選擇。正常回合以低於 3 秒為目標，少數可到 5 秒，罕見可到 10 秒。正討論[自治規模、操作、案件、難度、效能、資料介面及開發批次](HANDOFF.md#1c-整合複核與待議批次)。0.1～0.9 已完成，1A、1B 及深化修正先告一段落。1C、1D 尚未實作。
+**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已定案，六輪共 30 項選擇。** 第六輪依序 C、C、B、B、B、C、C。0.1～0.9 已完成，1A、1B 及深化修正告一段落。1C、1D 均未實作。待開發指示後從 [1C.1](HANDOFF.md#1c-開工前核對)開始，逐批自動驗證，僅於 1C.8 發布後集中人工驗收一次。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [1AB.4.1 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)保留作接續基準。1C 討論利益往來、調查、申辯、處分及人生結局。1D 整合完整生涯、省部級、中央交流及高層路徑。兩批合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。
+4. [1AB.4.1 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)保留作接續基準。1C 先驗同一筆代付的帳目、權限、知情時間與重播，再接入利益往來、調查、司法、紀檢仕途及完整晚年。1D 整合完整生涯、省部級、中央交流及高層路徑。兩批合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
-- [1C 第五輪六項共識、鏡像架構及死刑](DECISIONS.md#1c-晚年人生與鏡像架構) · [刑事制度複核、1AB.4.1 量測與 1C 整合提案](HANDOFF.md#1c-整合複核與待議批次)
+- [1C 正式計畫與六輪共識](DECISIONS.md#1c-正式開發計畫) · [第六輪七項選擇](DECISIONS.md#1c-整合與交付) · [難度與貪腐風險](DECISIONS.md#難度與貪腐風險) · [開工前核對](HANDOFF.md#1c-開工前核對)
+- [八個開發批次](DECISIONS.md#八個開發批次) · [跨批驗收標準](DECISIONS.md#跨批驗收標準) · [等待時間](DECISIONS.md#等待時間) · [集中試玩與交接](DECISIONS.md#集中驗收與交接)
+- [1C 第五輪六項共識、鏡像架構及死刑](DECISIONS.md#1c-晚年人生與鏡像架構) · [刑事制度複核、1AB.4.1 量測與整合複核](HANDOFF.md#1c-整合複核)
 - [1C 第四輪五項共識](DECISIONS.md#1c-紀檢監察仕途) · [同案視角、離職與人生結局複核](HANDOFF.md#1c-同案視角與人生結局複核) · [原企劃的三份評語](PLAN_GAME_DESIGN.md#s6-退休落馬與人生傳記)
 - [1C 第三輪五項共識](DECISIONS.md#1c-調查與落馬) · [紀檢監察職務與辦案權限複核](HANDOFF.md#1c-紀檢監察職務與辦案權限複核)
 - [1C 首輪三項共識](DECISIONS.md#1c-利益往來與家庭財產) · [第二輪四項共識](DECISIONS.md#1c-家族財富與政治利益) · [紀律制度與案例複核](HANDOFF.md#1c-紀律制度與案例複核) · [資料介面複核與合成測試限制](HANDOFF.md#1c-資料介面複核)
