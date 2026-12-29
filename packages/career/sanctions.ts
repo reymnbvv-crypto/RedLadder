@@ -1,5 +1,5 @@
 import {eventDay,type Finding} from './evidence.ts'
-import {leave} from './officials.ts'
+import {leave,withdrawActing} from './officials.ts'
 import {scheduleRetirement} from './officials/generation.ts'
 import {mayHold,mayLead,mayRecruit,mayServe,mayVote,type Departure,type Person,type Placement,type Restriction,type Seat} from './officials/model.ts'
 import {familyConflict,index} from './officials/regions.ts'
@@ -275,6 +275,7 @@ function vacate(s:Society,p:Person,set:SanctionSet,state:SanctionState){
     if(p.terms.at(-1)!.from===t){
       // 同一半月才交接的席位，先停權，下一期補齊任期終點，避免產生零長度任期。
       p.pendingRelease={at:t,source:set.source}
+      withdrawActing(w,p)
       ;(p.restrictions??=[]).push({scope:'履職',from:t,until:t+2,source:set.source,line:releasingLine(set)})
       queue(s,p)
     }else leave(w,p)

@@ -34,7 +34,7 @@
 | 1C.5 司法 | 申辯與救濟、刑事制度查證、期限及改判測試 | 固定證據和裁量條件核對三檔一致。快轉保留上訴機會，死緩與執行分開。 | 本機交接、型別、352 項 Vitest、建置、35 項 Playwright 及發布核對程式通過。 `f2f4c6a` [主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52601651447)及[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52601651476)成功，未發布。 |
 | 1C.6 紀檢 | 地方職位與授權、團隊與巡視、迴避及內部追責測試 | 同案換角色仍遵守調查、審理、批准的分工。干預可另案追責。 | 本機交接、型別、406 項 Vitest、建置、36 項 Playwright 及發布核對程式通過。 `f423692` [主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52606609224)及[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52606609431)成功，未發布。 |
 | 1C.7 人生 | 離職與健康、家族接班、傳記及身後紀錄 | 只卸一職不結束人生，死亡與繼承只結算一次，評語有出處。 | 本機交接、型別、489 項 Vitest、建置、38 項 Playwright 及發布核對程式通過。 `d9fb770` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52613056128)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52613056338)成功，未發布。 |
-| 1C.8 整合 | 兩起點長局、手機與離線測試、獨立複核 | 對照三十項選擇、補充決議及跨批條件。核對已驗證提交、線上版本與四組試玩。 | 候選版通過本機交接、型別、599 項 Vitest、建置、48 項 Playwright 及發布核對程式。 |
+| 1C.8 整合 | 兩起點長局、手機與離線測試、獨立複核 | 對照三十項選擇、補充決議及跨批條件。核對已驗證提交、線上版本與四組試玩。 | 候選版通過本機交接、型別、599 項 Vitest、建置、48 項 Playwright 及發布核對程式。 `415cc48` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756710)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756765)成功，未發布。 補核代理、交接與司法移送，交接、型別、604 項 Vitest、建置、48 項 Playwright 及本機發布核對通過。 |
 
 **1C.1 開批檢核**
 
@@ -134,6 +134,8 @@
 
 - 增加同一筆代付的主管初核支線。第二封函只提工程失職，核簽前不預閱兩人原件。核對兩案委派、主管當期職權及兩個登記版本才接受併案。下一期另派調查後可按後來件分卷。留在同卷共同初核者，報批前由機關按人分卷，重核權限與立案條件。舊授權不轉移。自動與手動分工均使用相同權限及原件。見[主管試玩](tests/browser/oversight.spec.ts)與[案件分工](tests/oversight.test.ts)。
 - [同名真人後補](tests/archive-partitions.test.ts)只在合成資料進行。比對開局正式人選與代理的授權鍵、部署包和存檔世界摘要。未核實交接期或改隸時不自動搬動個人案件。
+- [職缺與接班壓測](CAREER_1C_VALIDATION.md#壓測資料複核)查到兩種跨期交接。到任當期免職先停權，次期須結束舊任期。另案在同一期人事結算後免職的代理人應立即從空缺名冊撤下。合資格的同縣平調以新任開始後的資格為準，兩種名冊順序都要相同。
+- [檢察受案](tests/prosecutor.test.ts)在移送日先核對職權。監察改革交接日不明時不啟動刑事追訴，原處分的救濟照常。[司法稽核](tools/career/justice-audit.ts)重跑各局，按當事人和輪次對回移送及告知、待核原因和期末拘束。
 
 **每批更新方式**
 

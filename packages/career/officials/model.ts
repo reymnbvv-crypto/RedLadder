@@ -141,7 +141,8 @@ export interface Contest {
 export interface Opening {
   since:number
   next:number
-  previous:number
+  /** 新設席位沒有前任，不從已撤銷的別席任選一人代填。 */
+  previous?:number
   agent:number|null
   expires:number
   contest?:Contest

@@ -4,12 +4,13 @@ import {lodge,newCases} from '../packages/career/cases.ts'
 import type {Finding} from '../packages/career/evidence.ts'
 import {newBook,officer,record,unit} from '../packages/career/events.ts'
 import {salary} from '../packages/career/family.ts'
-import {leave} from '../packages/career/officials.ts'
+import {holder,leave,type Seat} from '../packages/career/officials.ts'
 import {enroll} from '../packages/career/officials/generation.ts'
 import {mayHold,mayJoin,mayLead,mayRecruit,mayServe,mayVote,payGrade,paySeniority} from '../packages/career/officials/model.ts'
 import {correct,impose,remedyDeadline,remedyResponse,resumeOffice,sanctions,sanctionTick} from '../packages/career/sanctions.ts'
 import {newSociety,type Society} from '../packages/career/society.ts'
 import {civilDay,firstDay,periodOf} from '../packages/career/time.ts'
+import {checkPost,checkRelease} from '../tools/career/tenure-audit.ts'
 
 const base=newSociety(831)
 const when=(iso:string)=>periodOf(civilDay(iso))
@@ -268,12 +269,69 @@ test('組織免職與黨紀政務並列，限制不相加。交接當期先停�
   expect(mayLead(p,t+24)).toBe(true)
   expect(mayServe(p,t)).toBe(false)
   expect(p.pendingRelease).toBeDefined()
+  expect(checkPost(w,office)).toMatchObject({at:t,person:p.id})
+  const release=p.pendingRelease
+  delete p.pendingRelease
+  expect(()=>checkPost(w,office)).toThrow('任職資格或職級不符')
+  p.pendingRelease=release
   w.t++
   sanctionTick(s)
   expect(p.terms[0].to).toBe(t+1)
   expect(w.pending).toContain(office.id)
   expect(p.pendingRelease).toBeUndefined()
   expect(p.retire).toBeGreaterThan(w.t)
+})
+
+test('免職及到任當期停權都立即撤回代理，原補缺時程不變',()=>{
+  for(const arrived of [false,true]){
+    const {s,p,w,t,office,fact}=sample()
+    if(arrived)p.terms[0].from=t
+    const previous=w.people.find(q=>q.id!==p.id)!.id
+    const opening={since:t-1,previous,agent:p.id,next:t+1,expires:t+5}
+    const acting:Seat={...office,id:w.seats.length,key:office.key+'/代理測試',grade:3,person:null,opening:{...opening}}
+    w.seats.push(acting)
+    w.pending.push(acting.id)
+    expect(holder(w,acting)).toBe(p)
+    impose(s,sanctions(s,p.id,[fact('失職',{grave:true,loss:9000})],'事故'))
+    expect(acting.opening).toEqual({...opening,agent:null})
+    expect(w.pending).toContain(acting.id)
+    expect(acting.person).toBeNull()
+    expect(holder(w,acting)).toBeUndefined()
+    expect(p.seat).toBe(arrived?office.id:null)
+  }
+})
+
+test('到任同一期撤職，停權須能對回處分及移交佇列，次期舊任期必須結束',()=>{
+  const {s,p,w,t,office,fact}=sample()
+  p.terms[0].from=t
+  expect(checkPost(w,office)).toBeUndefined()
+  p.terms[0].predecessor=p.id
+  expect(()=>checkPost(w,office)).toThrow('前任沒有同席交接紀錄')
+  delete p.terms[0].predecessor
+  p.grade--
+  expect(()=>checkPost(w,office)).toThrow('任職資格或職級不符')
+  p.grade++
+  impose(s,sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'當期撤職',{lines:['政務']}))
+  expect(p.grade).toBe(office.grade-1)
+  const release=checkPost(w,office)!
+  expect(release).toEqual({at:t,seat:office.id,person:p.id,term:0})
+  expect(mayServe(p,t)).toBe(false)
+  for(const change of [
+    ()=>{p.pendingRelease!.source='別案'},()=>{p.terms[0].from--},()=>{p.restrictions=[]},
+    ()=>{w.reassignments=[]},()=>{p.grade--},()=>{p.sanctionEffects![0].corrected=t}
+  ]){
+    const copy=structuredClone(p),queue=w.reassignments
+    change()
+    expect(()=>checkPost(w,office)).toThrow('交接當期停權與處分不符')
+    Object.assign(p,copy);w.reassignments=queue
+  }
+  w.t++
+  expect(()=>checkPost(w,office)).toThrow()
+  expect(()=>checkRelease(w,release)).toThrow()
+  sanctionTick(s)
+  expect(p.terms[0].to).toBe(t+1)
+  expect(()=>checkRelease(w,release)).not.toThrow()
+  expect(office.person).toBeNull()
 })
 
 test('原處分撤銷，同一席位仍為空缺時另起任期，黨籍及錄用復權，既有交接歷史不改寫',()=>{

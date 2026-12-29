@@ -3,15 +3,25 @@ import {availableParallelism} from 'node:os'
 import {newSociety,societyStep} from '../../packages/career/society.ts'
 import {coalition} from '../../packages/career/network.ts'
 import {age,date} from '../../packages/career/time.ts'
-import {holder,reconcileActing,placeName,gradeName,places,local,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
+import {holder,reconcileActing,placeName,gradeName,places,local,regionKey,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
 import {gzipSync} from 'node:zlib'
+import {checkPost,checkRelease,type Handover} from './tenure-audit.ts'
 
 type Report=ReturnType<typeof simulate>
 const percentile=(v:number[],p:number)=>v.length?v.slice().sort((a,b)=>a-b)[Math.ceil(v.length*p)-1]:0
 const stresses=['專業外流','鄰縣爭人','機關合併','多人受限'] as const
 type Stress=boolean|typeof stresses[number]
 type Shock={out:number;closed:number;affected:number;after:number}
+// 合併後舊席仍可查閱，新增職位也須具備獨立的地區與職位鍵。建制變動當期即核對。
+function auditKeys(w:OfficeWorld){
+  const keys=new Set<string>()
+  for(const s of w.seats){
+    if(!s.key?.startsWith(regionKey(s.place)+'/')||keys.has(s.key))throw Error('職位識別碼不符或重複 '+s.id)
+    keys.add(s.key)
+  }
+}
 function audit(w:OfficeWorld,shock?:Shock){
+  const handovers:Handover[]=[]
   // 撤職、候任、死亡和再任都可能改變在職人數，不能把所有離席都歸為退休。
   let absent=0,transferred=0
   for(const p of w.people){
@@ -40,12 +50,12 @@ function audit(w:OfficeWorld,shock?:Shock){
         reserved.add(row.id)
       }
     }else{
-      const p=w.people[s.person]
-      if(s.opening||s.party&&!p.party||p.seat!==s.id||p.retire<=w.t||p.grade!==s.grade||p.terms.at(-1)?.seat!==s.id)
-        throw Error('任職、席次或退離不符 '+s.id)
+      const handover=checkPost(w,s)
+      if(handover)handovers.push(handover)
     }
   }
   if(w.pending.length!==empty)throw Error('重複出缺')
+  return handovers
 }
 // 隔離的壓力世界。只在開始時注入一次衝擊，不改出生、級別、任職資格或一般補缺次序。
 // 調出按淨流出另計，不列退休。合併後舊編號只能查前史，新缺循同一提名程序。
@@ -79,7 +89,6 @@ function inject(w:OfficeWorld,kind:Exclude<Stress,boolean>):Shock{
     for(const {id:place} of places){
       const pair=settled.filter(s=>s.place===place&&s.grade===2&&['工業','商業'].includes(s.field))
       if(pair.length!==2)continue
-      const previous=pair[0].person!
       for(const s of pair){
         depart(s)
         w.pending.pop()
@@ -87,13 +96,15 @@ function inject(w:OfficeWorld,kind:Exclude<Stress,boolean>):Shock{
         s.closedAt=t
         shock.closed++
       }
-      const id=w.seats.length
-      w.seats.push({id,place,field:'工業',title:'縣工商部門主任',grade:2,chief:false,person:null,
-        opening:{since:t,previous,next:t+1,agent:null,expires:t+6}})
+      const id=w.seats.length,field='工業',title='縣工商部門主任'
+      const key=[regionKey(place),field,title,1].join('/')
+      w.seats.push({id,key,place,field,title,grade:2,chief:false,person:null,
+        opening:{since:t,next:t+1,agent:null,expires:t+6}})
       w.pending.push(id)
     }
   }
   reconcileActing(w)
+  auditKeys(w)
   if(!shock.affected)throw Error('壓力未觸發 '+kind)
   return shock
 }
@@ -105,6 +116,7 @@ function simulate(seed:number,start:number,stress:Stress){
   for(let t=1;t<=start;t++)societyStep(s,t)
   if(start)s=JSON.parse(JSON.stringify(s))
   const w=s.w
+  auditKeys(w)
   const base={...w.totals},previous=base.vacancies.length
   const before={...w.council!.counts}
   let prior=new Set<string>(),formed=0,dissolved=0,peak=0
@@ -115,6 +127,8 @@ function simulate(seed:number,start:number,stress:Stress){
   let longest=0
   let maxOpen=0,pressure=0,restored:number|null=null
   let shock:Shock|undefined
+  const handovers:Handover[]=[]
+  let pending:Handover[]=[]
   const periods:number[]=[]
   for(let t=start+1;t<=stop;t++){
     try{
@@ -129,7 +143,9 @@ function simulate(seed:number,start:number,stress:Stress){
       societyStep(s,t)
       periods.push(performance.now()-tick)
       if(typeof stress==='string'&&t===start+120)shock=inject(w,stress)
-      audit(w,shock)
+      for(const row of pending)checkRelease(w,row)
+      pending=audit(w,shock)
+      handovers.push(...pending)
       if(t%6===0){
         const sites=new Map<number,Set<number>>()
         let changes=0
@@ -188,12 +204,13 @@ function simulate(seed:number,start:number,stress:Stress){
   }
   const endLong=w.pending.filter(i=>stop-w.seats[i].opening!.since>=24)
   const recover:{seat:number;after:number|null}[]=[]
-  if(endLong.length){
+  if(endLong.length||pending.length){
     const continuation=structuredClone(s)
     for(const seat of endLong)recover.push({seat,after:null})
-    for(let extra=1;extra<=120&&recover.some(q=>q.after===null);extra++){
+    for(let extra=1;extra<=120&&(pending.length||recover.some(q=>q.after===null));extra++){
       societyStep(continuation,stop+extra)
-      audit(continuation.w,shock)
+      for(const row of pending)checkRelease(continuation.w,row)
+      pending=audit(continuation.w,shock)
       for(const row of recover)if(row.after===null&&continuation.w.seats[row.seat].person!==null)row.after=extra
     }
   }
@@ -204,7 +221,7 @@ function simulate(seed:number,start:number,stress:Stress){
     continued:s.works.filter(v=>v.transfers?.length).length,reviewed:s.works.filter(v=>v.later!==undefined).length,peakWorks,peakHandovers}
   return {seed,start,stop,stress,shock,live,ages,meetings,works,alliances:{peak,formed,dissolved,active:prior.size},people:w.people.length,retired:w.totals.retired-base.retired,
     promoted:w.totals.promoted-base.promoted,arrivals:w.totals.hired-base.hired,across:w.totals.crossed-base.crossed,
-    gapAlerts:w.totals.gaps-base.gaps,flags,pressure,restored,maxOpen,open:w.pending.length,
+    gapAlerts:w.totals.gaps-base.gaps,flags,pressure,restored,maxOpen,open:w.pending.length,handovers,
     long:[...long],grades:[...grades],longest,endLong,recover,
     median:percentile(vacancies,.5),p95:percentile(vacancies,.95),worst:percentile(vacancies,1),
     maxActing:w.totals.maxActing,tickP95:+percentile(periods,.95).toFixed(2),ms:Math.round(performance.now()-begin),

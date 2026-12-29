@@ -5,6 +5,7 @@ import {admitOrigin,evidenceOptions,findings,investigate,originConductAt,submitP
 import {jurisdiction,regime,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {me,type Society} from './society.ts'
+import {reconcileActing} from './officials.ts'
 import {mayServe} from './officials/model.ts'
 import {parentOf,placeName,regionKey} from './officials/regions.ts'
 import {date,dayLabel,firstDay,roll,ym} from './time.ts'
@@ -570,6 +571,8 @@ export function casesTick(s:Society){
   const active=w.active.slice()
   for(const id of active)proceed(s,w.files[id])
   if(s.inspectionCareer&&w.active.length){teamTick(s);supervisionTick(s)}
+  // 人事結算後，案件仍可能改變羈押、緩刑或黨籍狀態。
+  if(active.length)reconcileActing(s.w)
   w.active=w.active.filter(id=>!terminal(w.files[id])&&w.files[id].stage!=='暫存')
 }
 

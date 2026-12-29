@@ -23,13 +23,22 @@ export function createOffices(seed:number,protectedCities?:readonly string[]){
   while(w.t<0)staffStep(w,w.t+1,noObserver)
   return w
 }
-export function leave(w:OfficeWorld,p:Person,reason?:'死亡'){
+// 交還原職或當期停權時一併解除代理，保留該席的補缺時程和既有提名。
+export function withdrawActing(w:OfficeWorld,p:Person){
+  for(const id of w.pending){
+    const opening=w.seats[id].opening
+    if(opening?.agent===p.id)opening.agent=null
+  }
+}
+export function leave(w:OfficeWorld,p:Person,reason?:'死亡'|'調任'){
   const s=w.seats[p.seat!],term=p.terms.at(-1)!
   if(!canTransfer(s.person,p.id,null)||s.opening||term.seat!==s.id||term.to!==undefined||term.from>w.t||
     term.from===w.t&&reason!=='死亡')throw Error('交接前提無效 '+s.id)
   // 死亡日精確到日。報到當期死亡保留該期任職痕跡，當日交還席位，次期才能另選。
   term.to=reason==='死亡'&&p.assignment?.from===w.t?w.t+1:Math.max(w.t,term.from+1)
   s.person=p.seat=null
+  // 同期調任時補缺名冊正逐席重建。待新職生效後和同級交流一樣按現職統一複核。
+  if(reason!=='調任')withdrawActing(w,p)
   s.opening={previous:p.id,since:w.t,next:w.t+1,agent:null,expires:w.t+6}
   w.pending.push(s.id)
   return s
@@ -40,7 +49,7 @@ function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
   const nomination=c.candidates.find(x=>x.id===p.id)!
   if(!nomination||c.winner!==p.id||s.opening.contest!==c)throw Error('交接人選與決定不符')
   const promoted=s.grade>p.grade
-  const old=leave(w,p)
+  const old=leave(w,p,'調任')
   if(!promoted)old.opening!.viaExchange=true
   const reason=promoted?'提拔':'平調'
   const term:Term={seat:s.id,from:t,predecessor:s.opening.previous,reason,assessed:c.since,decided:c.decision}
@@ -94,8 +103,9 @@ function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>){
   if(player){
     const p=w.people[player.id]
     const kind=p.grade<s.grade?'提拔':'平調'
-    const previous=w.people[o.previous]
-    const reason='前任'+previous.name+(previous.resigned!==undefined?'辭職':previous.seat===null?'交接':'調離')+'後出缺。你'+player.reason+
+    const previous=o.previous===undefined?undefined:w.people[o.previous]
+    const cause=previous?'前任'+previous.name+(previous.resigned!==undefined?'辭職':previous.seat===null?'交接':'調離')+'後出缺。':'新設職務首次補實。'
+    const reason=cause+'你'+player.reason+
       '，進入'+c.procedure+'程序。本次重視「'+c.priority+'」，接受徵詢仍須比較實績。'
     w.offer={seat:s.id,kind,reason,decision:c.decision,start:c.start,candidates:candidates.map(x=>x.id)}
     h.event({kind:'考察',seat:s.id,people:[p.id],text:'組織徵詢你是否願意'+kind+'至'+label(s,t)+'。'})

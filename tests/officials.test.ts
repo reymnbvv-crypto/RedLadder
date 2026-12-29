@@ -331,6 +331,38 @@ test('正式考察只取前三，補件只比對當時原卷，核實可改變�
   expect(c.candidates.every(row=>row.verified===undefined)).toBe(true)
 })
 
+test.each(['代理席在前','平調席在前'])('同縣行政副職跨業務平調，仍合資格者保留原代理與到期日（%s）',order=>{
+  const w=initialize(129,0),county=index(w).byPlace[0]
+  const old=county.find(s=>!s.party&&s.grade===1&&w.people[s.person!].terms.at(-1)!.from<=-72&&w.people[s.person!].retire>30)!
+  const p=w.people[old.person!]
+  const acting=county.find(s=>!s.party&&s.grade===2&&s.field===old.field)!
+  const target=county.find(s=>!s.party&&s.grade===1&&s.field!==old.field)!
+  // 同期兩席出缺。只改處理順序，固定已核准的平調人選，代理席尚未到補缺日。
+  const seats=order==='代理席在前'?[acting,target]:[target,acting]
+  w.departures[1]=seats.map(s=>s.person!)
+  for(const id of w.departures[1])w.people[id].retire=1
+  staffStep(w,1,silent)
+  acting.opening!.agent=p.id
+  acting.opening!.next=5
+  target.opening!.next=4
+  staffStep(w,2,silent)
+  const c=target.opening!.contest=shortlist(w,target,[{id:p.id,score:7500,reason:'同縣平調',sponsor:null}],silent)
+  staffStep(w,c.decision,silent)
+  c.winner=p.id
+  expect(w.pending.slice(0,2)).toEqual(seats.map(s=>s.id))
+  expect(eligibility(w,p.id,target.id,c.start)).toBe('')
+  expect(holder(w,acting)).toBe(p)
+  const prior={...acting.opening}
+  staffStep(w,c.start,silent)
+  expect(holder(w,target,false)).toBe(p)
+  expect(p.terms.at(-1)).toMatchObject({seat:target.id,reason:'平調',from:c.start})
+  expect(old.opening?.previous).toBe(p.id)
+  expect(acting.opening).toEqual(prior)
+  expect(holder(w,acting)).toBe(p)
+  expect(holder(w,acting,false)).toBeUndefined()
+  audit(w)
+})
+
 test('代理限本線，原職失效即撤權，掛職期間的配偶迴避兼查保留席與接收單位',()=>{
   const w=initialize(129,0),p=addPlayer(w,0,entry)
   const stations=index(w).byPlace

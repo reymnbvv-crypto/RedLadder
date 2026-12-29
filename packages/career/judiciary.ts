@@ -67,7 +67,9 @@ export function transferCourt(s:Society,c:FileCase,h:Hearing){
   h.court={stage:'移送',next:s.w.t+1,transfer:day,referral:referral(c,h,day),judgments:[],supplements:0}
   h.court.matters=identified(s,h.rows)
   registerReferral(s,h)
-  h.court.referralSource=event(s,c,h,'移送','案件及相關原件已移請司法機關另行查核。尚未起訴。')
+  const pending=h.court.referral==='待核'
+  h.court.referralSource=event(s,c,h,'移送',pending?'已登記移送，受理權限待核，尚未受案。':'案件及相關原件已移請司法機關另行查核。尚未起訴。',day,true,pending?c.primary:undefined)
+  if(pending)stay(s,c,h,'移送時的司法管轄待核。')
 }
 function context(s:Society,c:FileCase,h:Hearing){
   const q=h.court!,taken=h.keys.reduce((n,id)=>n+s.cases.treasury.charges[id].taken,0)
@@ -98,7 +100,7 @@ function announce(s:Society,c:FileCase,h:Hearing,kind:Judgment['kind'],reason:st
 }
 function stay(s:Society,c:FileCase,h:Hearing,text:string){
   const q=h.court!
-  const by=q.stage==='審查起訴'||q.stage==='不起訴復查'?'人民檢察院':courtName
+  const by=q.referral==='待核'?c.primary:q.stage==='審查起訴'||q.stage==='不起訴復查'?'人民檢察院':courtName
   q.stage='待核'
   q.progress=text
   event(s,c,h,'程序待核',text+' 未依此作有罪認定或執行。',now(s),true,by)
@@ -436,6 +438,11 @@ export function advanceCourt(s:Society,c:FileCase,h:Hearing){
     q.stage='終結'
     event(s,c,h,'終止審理','被告死亡，保留既有裁判與死亡原因，涉案財物另按適用程序處理。',day,false)
     return
+  }
+  // 由移送日鎖定條線。補查或跨期審查時不能改用今天的機關倒推當時已有權受理。
+  if(q.stage==='移送'||q.stage==='審查起訴'||q.stage==='補充偵查'){
+    q.referral??=referral(c,h,q.transfer)
+    if(q.referral==='待核')return stay(s,c,h,'移送時的司法管轄待核。')
   }
   if(q.stage==='不起訴復查')return recheck(s,c,h)
   if(q.stage==='不起訴申訴期'){

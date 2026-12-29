@@ -141,6 +141,25 @@ test('交接時點不明時保留待核，不推定已取得監委移送案的�
   expect(q.approval).toBeUndefined()
   expect(q.judgments).toEqual([])
 })
+test('監察交接期未核實管轄，已有實證也不能受案、起訴或繼續本案羈押',()=>{
+  for(const options of [{partial:true},{refuse:true},{whole:true,success:true}]){
+    const {g,c,h,q,p}=file('2017-12-01',options)
+    expect(q).toMatchObject({stage:'待核',referral:'待核',progress:'移送時的司法管轄待核。',judgments:[]})
+    expect(q.charged).toBeUndefined()
+    expect(q.investigation).toBeUndefined()
+    expect(q.finalDay).toBeUndefined()
+    expect(c.entries.filter(e=>['受案','起訴','羈押','不起訴'].includes(e.kind))).toEqual([])
+    if(p.custody)expect(p.custody.until).toBeLessThanOrEqual(g.w.t)
+    if(options.whole){
+      expect(g.book.facts[q.referralSource!]).toMatchObject({subject:p.id,day:q.transfer,kind:'移送'})
+      expect(c.entries.filter(e=>e.kind==='程序待核')).toHaveLength(2)
+      expect(h.applications.some(a=>a.declined!==undefined&&a.declined>=q.transfer)).toBe(true)
+    }
+    g.w.t=periodOf(civilDay('2018-07-01'))
+    advanceCourt(g,c,h)
+    expect(q.stage).toBe('待核')
+  }
+})
 test('在正常申辯、審理、批准及移送後獨立審查起訴，原處分救濟不代替免予起訴申訴',()=>{
   const {g,c,h,q}=file('1991-05-16',{whole:true})
   expect(q.referral).toBe('檢察偵辦')
