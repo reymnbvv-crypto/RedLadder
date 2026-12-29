@@ -27,6 +27,7 @@
 - `tests/`、`package.json` — Node 24，執行 npm ci、npm run check、npm test、npm run data。
 - `PLAN_GAME_DESIGN.md` — 遊戲企劃討論稿，收錄設計方向、首版六個系統、驗收情境與查核來源。
 - [0.9 審查與複核](REVIEW_0_9.md) — 以 6b30fad 為準的外部 AI 審查摘要、重現條件、限縮結論及建議驗收。
+- [皖閩篇 1A、1B 審查與複核](REVIEW_1AB.md) — 以 fa1cf2b 為準，分列外部 64 局、獨立 96 局、分支實驗及待修項目。
 - `PLAN_HISTORY_DATA.md` — 歷史資料、名冊試讀、第零階段安排、人物交集、地圖回放及 B 方案的遊戲讀寫規則。
 - `PLAN_PHASE_ZERO.md` — 第零階段技術提案，列出資料歸屬、匯入審核、共用查詢、任免分歧、離線存檔、網頁驗收與採集批次。
 - [第一階段技術設計討論稿](PLAN_PHASE_ONE.md) — 1A 官場運行與長期接班測試、1B 入仕升遷及家庭收支、1C 紀律銜接。
@@ -64,17 +65,19 @@
 - 報刊與名冊按當選事件、名額和出處查詢，新屆次以隔離樣本測試，沒有擴大核定名單。鳳陽案另顯原件、補件與現行工日，指定年月可改用選單，0.9 儲存規則保留。
 - 1A 已接入 [官場引擎](packages/career/officials.ts)、[世界結算](packages/career/society.ts)與[開局依賴](data/scenarios/dependencies.json)。安徽、福建共 6 地市、18 縣與省直機關，1,278 席另加玩家報到員額。按任期推演新進、考察、輪崗、跨省與退休。用 `npm run career:verify -- 100 --detail` 分別推演 56 年、50 年。
 - 1B 皖閩篇 `1AB.1` 已接入 20 組地方決策、見習與定職、調任和回任、班子互動、推薦、家庭與退休交接。上限正廳級。79 項 Vitest、23 項 Playwright、型別及建置驗證通過。兩年代共 200 局無玩家推演，113 局曾有滿一年空缺，期末剩 3 局 4 席，延長推演後均補實。
+- 已整理[皖閩篇首輪審查](REVIEW_1AB.md)。逐筆比對 792 次正式競逐與實際任期，初排第一的 665 次全部獲任。另核對培訓、家庭帳、調任與報刊等問題，目前尚未修正。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)待人工驗收。可選[徵詢前測例](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)比較兩條去向。收集升遷節奏、家庭與同僚回饋，追蹤廳級長缺及實機效能。下一步討論 1C 的紀律、調查、申辯和結局，1D 整合省部級、中央交流及完整生涯。
+4. 先討論 [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)深化修正版，暫緩 1C。以[本輪複核](REVIEW_1AB.md)為基準討論歷史職權整合、升遷考察、家庭、施政、效能及存檔。現有[徵詢前測例](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)可供比較。1D 仍留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
+- [皖閩篇審查與複核](REVIEW_1AB.md) · [獨立生涯對照](REVIEW_1AB.md#二獨立生涯對照) · [首輪驗收及效能](CAREER_VALIDATION.md)
 - [《仕途》遊戲企劃書](PLAN_GAME_DESIGN.md) · [四批驗收](PLAN_GAME_DESIGN.md#第零階段與第一階段) · [0.9 審查紀錄](REVIEW_0_9.md)
 - [1A、1B 試點共識](DECISIONS.md#1a-與-1b-的試點和家庭) · [1A 共用世界](PLAN_PHASE_ONE.md#02-1a-共用的世界與日程) · [開局履歷](PLAN_PHASE_ONE.md#03-官員的第一份履歷從哪裡來) · [長期接班](PLAN_PHASE_ONE.md#04-官場如何連續運作五十年) · [1B 仕途](PLAN_PHASE_ONE.md#05-1b-怎麼讓玩家參與) · [金錢與調查](PLAN_PHASE_ONE.md#06-家庭財務與紀律線索)
 - [第零階段技術設計](PLAN_PHASE_ZERO.md) · [資料結構與時間](PLAN_PHASE_ZERO.md#02-資料結構與時間) · [遊戲讀取](PLAN_PHASE_ZERO.md#05-發布與遊戲讀取) · [十年提拔案例](PLAN_PHASE_ZERO.md#十年後的屆中任命) · [九步自動驗證](PLAN_PHASE_ZERO.md#08-交付與驗收)
