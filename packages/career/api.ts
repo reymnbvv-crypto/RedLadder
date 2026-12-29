@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1AB.4'
+export const edition='1AB.4.1'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy'] as const
 export type Scenario=typeof scenarios[number]

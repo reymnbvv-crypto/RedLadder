@@ -126,7 +126,7 @@ export function Team(props:Play){
           {view.boss?<Contact person={view.boss} inspect={inspect} disabled={busy}/>:<p className="st-muted">目前沒有直屬上司資料。</p>}
           <p className="st-muted">{view.goal}</p>
         </section>
-        <section>
+        <section className="st-dates">
           <h2><MessageSquare/>我的往來</h2>
           <p className="st-muted">{perception}</p>
           {view.me.links.length?<Facts facts={view.me.links.slice(0,8)}/>:<p className="st-muted">尚無紀錄，從認識一位同事開始。</p>}

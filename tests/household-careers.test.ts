@@ -1,11 +1,11 @@
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {estimate,familyView,rates,salary,willing} from '../packages/career/family.ts'
+import {estimate,familyView,money,rates,salary,willing} from '../packages/career/family.ts'
 import {pending,start,step} from '../packages/career/game.ts'
-import {familyTick,syncHousehold} from '../packages/career/household.ts'
+import {familyTick,offerFacts,syncHousehold} from '../packages/career/household.ts'
 import type {Game} from '../packages/career/life.ts'
 import {eligibility,index,leave} from '../packages/career/officials.ts'
-import {home,me,societyStep,town} from '../packages/career/society.ts'
+import {home,me,personPost,societyStep,town} from '../packages/career/society.ts'
 
 const ask=(g:Game)=>step(g,{type:'spend',id:'arrange'})
 const choose=(g:Game,id:string)=>step(g,{type:'choose',id})
@@ -116,6 +116,7 @@ test('配偶能拒絕辭職，迴避、地方編制、兩年暫緩及三年任�
 test('確認後保留一個月辦交接，停止公職薪資並支付一次遷費，原職待補，留家與求職可分支重播',()=>{
   const {g,w,q,p,f,other,balance}=apart(),old=q.seat!,t=0
   ask(g);choose(g,'resign-talk')
+  expect(pending(g)!.body).toContain('願意辭去'+personPost(w,q))
   expect(pending(g)!.facts.map(a=>a.label)).toContain('停薪同住月餘')
   const no=copy(g)
   choose(no,'house-cancel')
@@ -131,6 +132,7 @@ test('確認後保留一個月辦交接，停止公職薪資並支付一次遷�
   expect(w.totals.hired-w.totals.retired-w.totals.resigned!).toBe(w.seats.filter(x=>x.person!==null).length)
   expect([w.seats[old].opening?.previous,w.resignation]).toEqual([q.id,undefined])
   expect(f.spouse!.stage).toBe('待業')
+  expect(f.changes.some(([,text])=>text.includes('可先到家庭帳商量配偶的工作'))).toBe(true)
   expect(f.home).toBe(town(g))
   expect(balance()-before).toBe(m.pay+m.spouse-m.expenses-2*rates(t)[2])
   expect(f.major.filter(row=>row.reason==='舉家搬遷')).toHaveLength(1)
@@ -154,9 +156,29 @@ test('確認後保留一個月辦交接，停止公職薪資並支付一次遷�
   }
   expect(f).toEqual(home(again))
   expect(f.spouse!.reserve).toBe(other.cash)
+  const facts:{label:string;value:string}[]=[],target=(town(g)+1)%18
+  offerFacts(g,target,p.grade,facts)
+  expect(facts.filter(v=>['一次搬遷費','搬遷支出'].includes(v.label))).toHaveLength(1)
+  expect(facts.find(v=>v.label==='隨遷首月結餘')?.value).toBe(money(estimate(p,f,w.t,target,'move').delta-2*rates(w.t)[2]))
   const next=w.t+1,resumed=estimate(p,f,next,town(g)),cash=balance()
   tick(g)
   expect(balance()-cash).toBe(resumed.pay+resumed.spouse-resumed.expenses)
+  q.retire=w.t+2
+  tick(g)
+  const beforeRetirement=balance(),wage=f.spouse!.salary!
+  tick(g)
+  const pension=Math.round(wage*.65),retired=estimate(p,f,w.t,town(g))
+  expect([f.spouse!.stage,f.spouse!.pension,retired.spouse]).toEqual(['退休','再就業',pension])
+  expect(familyView(p,f,w.t,town(g)).spouse).toContain('再就業退休收入')
+  expect(other.contributions).toEqual({pay:pension,shared:retired.shared})
+  expect(balance()-beforeRetirement).toBe(retired.pay+pension-retired.expenses)
+  expect(willing(f,w.t)).toBe(true)
+  f.home=target
+  ask(g)
+  expect(option(g,'move').detail).toContain('再就業退休收入照領')
+  choose(g,'move')
+  expect(f.spouse!.salary).toBe(pension)
+  expect(f.spouse!.stage).toBe('退休')
 })
 test('退休配偶另議住所，可隨遷且不失原任地退休收入',()=>{
   const {g,w,q,p,f,place}=apart()
@@ -218,4 +240,51 @@ test('按季探親仍要面對長期分居、升學和進修，陪伴承諾會�
   expect(failed.w.people[q.id].training).toBe(initial)
   expect(a.trust).toBeGreaterThan(home(failed).arrangement!.trust)
   expect(familyView(p,f,w.t,town(g)).ledger.some(o=>o.text.includes('進修'))).toBe(true)
+})
+
+test('辭職後待業、顧家和求職回覆當日到齡都停止求職，原公職待遇不恢復',()=>{
+  const {g}=apart()
+  ask(g);choose(g,'resign-talk');choose(g,'resign-confirm')
+  tick(g);tick(g)
+  for(const id of ['job-search','job-home','house-cancel']){
+    const branch=copy(g),f=home(branch),s=f.spouse!,w=branch.w,q=w.people[s.officer!]
+    ask(branch);choose(branch,id)
+    q.retire=w.t+1
+    s.jobReview=q.retire
+    branch.locals[f.home].work=100
+    tick(branch)
+    expect([s.stage,s.pension,s.salary,s.jobReview,s.application]).toEqual(['退休','無',0,undefined,undefined])
+    expect(pending(branch)).toBeNull()
+    expect(familyView(me(branch),f,w.t,town(branch)).spouse).toContain('無退休收入')
+    f.home=(town(branch)+1)%18
+    ask(branch)
+    expect(option(branch,'move').detail).toContain('無退休收入')
+    expect(option(branch,'job-search')).toBeUndefined()
+    choose(branch,'move')
+    expect([f.home,s.salary]).toEqual([town(branch),0])
+  }
+})
+
+test('收到求職來文後可以花錢或周轉，重新核對共同存款才能支付',()=>{
+  const {g,w,f}=apart()
+  ask(g);choose(g,'resign-talk');choose(g,'resign-confirm')
+  tick(g);tick(g);tick(g)
+  const loan=copy(g),low=home(loan)
+  low.cash=0
+  tick(g);tick(loan)
+  f.cash=rates(w.t)[1]
+  expect(option(g,'job-search').disabled).toBeUndefined()
+  step(g,{type:'spend',id:'parents'})
+  expect(f.cash).toBe(0)
+  expect(pending(g)?.facts.find(v=>v.label==='共同存款')?.value).toBe(money(0))
+  expect(option(g,'job-search').disabled).toContain('存款不足')
+  expect(()=>choose(g,'job-search')).toThrow()
+  expect(f.spouse!.stage).toBe('待業')
+  expect(option(loan,'job-search').disabled).toContain('存款不足')
+  step(loan,{type:'spend',id:'bridge'})
+  expect(option(loan,'job-search').disabled).toBeUndefined()
+  const before=low.cash
+  choose(loan,'job-search')
+  expect(low.cash).toBe(before-Math.round(rates(w.t)[1]/2))
+  expect(low.spouse!.stage).toBe('求職')
 })

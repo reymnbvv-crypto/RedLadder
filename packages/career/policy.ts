@@ -1,4 +1,4 @@
-import type {Action,Fact,Option} from './api.ts'
+import type {Action,Decision,Fact,Option} from './api.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {boss,committee,conflicts,holder,index,local,placeName,provincial,recordResult,reviewOptions,title,type Person,type Seat} from './officials.ts'
 import {me,meet,type Civic} from './society.ts'
@@ -196,10 +196,10 @@ export function proposePolicy(g:Game,a:MandateAction){
     if(m.fund)options.push({id:'mandate-trim-'+id,title:'縮小規模再表決',detail:'減少財力用額至 '+view.funds[m.fund-1].cost+'，較易取得謹慎成員支持，驗收目標不變。'})
     if(seat.chief){
       if(seat.party)options.push({id:'mandate-chair-'+id,title:'以書記身分作出驗收承諾',detail:'親自為成效負責，說服部分觀望成員。未達標時組織評價另扣六點。'})
-      else options.push({id:'mandate-reserve-'+id,title:'增列應急經費後表決',detail:'多預留三點地方財力，減少執行風險。達標後返還，未達標用於善後。',disabled:view.budget<m.cost+3?'可用財力不足':undefined})
+      else options.push({id:'mandate-reserve-'+id,title:'增列應急經費後表決',detail:'多預留三點地方財力，減少執行風險。達標後返還，未達標用於善後。'})
     }
   }
-  options.push({id:'mandate-share-'+id,title:m.lead===p.id?'主動承諾入戶回訪':'讓承辦人具名匯報',detail:m.lead===p.id?'多花四點精力補訪，核驗時有原始資料可供查證。':'多花四點精力向承辦人交底。由他分享成果，也要一同承擔失敗責任。',disabled:g.energy<10?'精力不足':undefined})
+  options.push({id:'mandate-share-'+id,title:m.lead===p.id?'主動承諾入戶回訪':'讓承辦人具名匯報',detail:m.lead===p.id?'多花四點精力補訪，核驗時有原始資料可供查證。':'多花四點精力向承辦人交底。由他分享成果，也要一同承擔失敗責任。'})
   g.energy-=6
   enqueue(g,m.collective?'班子議事':'任內分工',issue.name+' · '+view.role,body,options,facts)
   append(g,m,'提案',scope(seat)+'，擬由'+lead.name+'承辦。')
@@ -220,18 +220,42 @@ function ballot(g:Game,m:Mandate,voter:Person):Vote{
   const support=score+roll(g.w.seed,id,m.from,702,19)>=8
   return {id,support,reason:concerns(voter,issue,q.budget,m.cost)}
 }
+function funding(g:Game,m:Mandate,method:string){
+  return method==='trim'?budget(g.w.seats[m.seat])[m.fund-1]?.cost:m.cost+(method==='reserve'?3:0)
+}
+function mandateBlock(g:Game,m:Mandate,method:string){
+  const {w}=g,p=me(g)
+  if(!current(g,m)||p.assignment||p.id!==m.owner||holder(w,w.seats[m.seat],false)!==p)return '提案職權已變。'
+  const person=holder(w,w.seats[m.desk],false)
+  if(['field','staff','hold'].includes(method)){
+    if(m.status!=='執行中')return '本案已結束。'
+    if(method==='field'&&g.energy<8)return '精力不足，督辦需 8 點。'
+    if(method==='staff'&&(!person||person===p||conflicts(w,m.owner,person.id)))return '請核對現任承辦人。'
+    return
+  }
+  if(m.status!=='送議'||person?.id!==m.lead||conflicts(w,m.owner,m.lead))return '原承辦人或案件已變動。'
+  if(method==='share'&&g.energy<4)return '精力不足，需另付 4 點。'
+  const cost=funding(g,m,method)
+  if(cost===undefined||g.locals[m.place].budget<cost)return '可用財力不足'
+}
+export function policyDecision(g:Game,entry:Decision):Decision{
+  const id=entry.options[0]?.id
+  if(!id?.startsWith('mandate-'))return entry
+  const n=id.split('-')[2],m=g.mandates?.[Number(n)]
+  const options:Option[]=entry.options.map(o=>({...o,disabled:m?mandateBlock(g,m,o.id.split('-')[1]):'查無原提案。'}))
+  if(options.every(o=>o.disabled))options.push({id:'mandate-return-'+n,title:'退回重核',detail:'交回單位核對分工及財力，不動用經費。'})
+  const facts=m?entry.facts.map(f=>f.label==='財力用額'?{...f,value:m.cost+' / '+g.locals[m.place].budget}:f):entry.facts
+  return {...entry,options,facts}
+}
 function approve(g:Game,m:Mandate,method:string){
-  if(m.status!=='送議'||!current(g,m)||me(g).assignment)throw Error('提案職權已變，請重核。')
   const {w}=g,p=me(g),q=g.locals[m.place]
-  const cost=method==='trim'?budget(w.seats[m.seat])[m.fund-1]?.cost:m.cost+(method==='reserve'?3:0)
-  if(cost===undefined||q.budget<cost)throw Error('財力不足。')
-  if(holder(w,w.seats[m.desk],false)?.id!==m.lead||conflicts(w,m.owner,m.lead))throw Error('原承辦人已不適任。')
+  const cost=funding(g,m,method)!
   m.shared=method==='share'
   m.cost=cost
   if(method==='trim'){m.revised=true;m.fund--}
   else if(method==='chair')m.guarantee='政策'
   else if(method==='reserve')m.guarantee='經費'
-  if(m.shared)g.energy=limit(g.energy-4)
+  if(m.shared)g.energy-=4
   if(m.collective){
     m.votes=board(g,m.place).map(person=>ballot(g,m,person))
     const yes=m.votes.filter(a=>a.support).length
@@ -263,13 +287,18 @@ function approve(g:Game,m:Mandate,method:string){
   append(g,m,'立項',conditions+'使用地方財力 '+cost+'，由'+w.people[m.lead].name+(m.shared&&!m.paper?'具名匯報':'承辦')+'，'+ym(m.due)+' 驗收。',m.lead)
 }
 export function resolvePolicy(g:Game,id:string){
-  if(!g.agenda[0]?.options.some(item=>item.id===id&&!item.disabled))throw Error('目前無權變更此項提案。')
+  const entry=g.agenda[0]
+  if(!entry||!policyDecision(g,entry).options.some(item=>item.id===id&&!item.disabled))throw Error('目前無權變更此項提案。')
   const [,method,n]=id.split('-'),m=g.mandates?.[Number(n)]
+  if(method==='return'){
+    if(m?.status==='送議')m.status='退回'
+    note(g,'退回','分工或可用財力已變，退回單位重核。')
+    return
+  }
   if(!m)throw Error('查無原提案。')
   if(['vote','trim','share','chair','reserve'].includes(method))return approve(g,m,method)
-  if(m.status!=='執行中'||!current(g,m)||me(g).assignment)throw Error('已交接，不能變更原定分工。')
   if(method==='field'){
-    g.energy=limit(g.energy-8)
+    g.energy-=8
     const gain=m.progress<50?8:4
     m.progress=limit(m.progress+gain)
     append(g,m,'督辦','親自核對責任分工，進度增加 '+gain+' 個百分點，下一輪按原範圍查驗。')
@@ -386,7 +415,7 @@ export function policyStep(g:Game){
     if(here&&elapsed===36&&m.collective&&m.progress<100){
       const delegate=operator&&operator.id!==p.id
       enqueue(g,'任中評議',issue.name+' · 半程核對',progress+issue.risk+'。',[
-        {id:'mandate-field-'+i,title:'親自督辦',detail:'投入八點精力，帶隊核對進度。'+(m.progress<50?'落後過半目標，可集中補救。':'目前進度已過半，能追回的工期有限。'),disabled:g.energy<8?'精力不足':undefined},
+        {id:'mandate-field-'+i,title:'親自督辦',detail:'投入八點精力，帶隊核對進度。'+(m.progress<50?'落後過半目標，可集中補救。':'目前進度已過半，能追回的工期有限。')},
         ...(delegate?[{id:'mandate-staff-'+i,title:'交給'+operator.name+'匯報',detail:'培養接手人選，對口經驗有助趕上進度，結案時由雙方分享成果。'}]:[]),
         {id:'mandate-hold-'+i,title:'按原計畫續辦',detail:'保留原分工，把時間留給手頭其他工作。'}
       ],[{label:'驗收期限',value:ym(m.due)},{label:'驗收項目',value:issue.goal}])

@@ -307,6 +307,7 @@ test('雙職家庭窄螢幕，團聚候缺與辭職交接分支各自保留住�
   await expect(memo).toContainText('停薪同住月餘',{timeout:60_000})
   await btn(p,'商量辭去公職並隨遷').click()
   await expect(memo).toContainText('交接日期')
+  await expect(memo).toContainText('願意辭去縣水利部門科員')
   await btn(p,'確認辭職，交接後團聚').click()
   await ready(p)
   await link(p,'家庭').click()

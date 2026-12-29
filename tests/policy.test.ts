@@ -2,7 +2,7 @@ import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
 import {me,newSociety,type Society} from '../packages/career/society.ts'
-import {policyView,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
+import {policyView,policyDecision,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
 import {holder,index,type Seat} from '../packages/career/officials.ts'
 import dossiers from '../data/scenarios/portfolios.json' with {type:'json'}
 
@@ -308,4 +308,39 @@ test('同一份試點材料在科員及縣長手上，分工改變預算、精�
   expect(clerk.projects[0].capacity).toBeGreaterThan(mayor.projects[0].capacity)
   expect(clerk.projects[0].lead).toBe(false)
   expect(mayor.projects[0].lead).toBe(true)
+})
+
+test('財力變動重算應急經費與縮編，交接後退回不會動支原地預算',()=>{
+  const g=asOfficial(chief)
+  assign(g)
+  const original=g.agenda[0],q=g.locals[0],m=g.mandates![0]
+  const options=()=>policyDecision(g,original).options
+  q.budget=m.cost
+  expect(options().find(o=>o.id==='mandate-reserve-0')?.disabled).toContain('財力不足')
+  expect(()=>resolve(g,'mandate-reserve-0')).toThrow()
+  q.budget+=3
+  expect(options().find(o=>o.id==='mandate-reserve-0')?.disabled).toBeUndefined()
+  q.budget=m.cost-1
+  expect(options().filter(o=>!o.disabled).map(o=>o.id)).toEqual(['mandate-trim-0'])
+  me(g).assignment={kind:'掛職',place:2,seat:index(g.w).byPlace[2].find(chief)!.id,from:0,until:24}
+  expect(options().filter(o=>!o.disabled).map(o=>o.id)).toEqual(['mandate-return-0'])
+  expect(()=>resolve(g,'mandate-trim-0')).toThrow()
+  resolve(g,'mandate-return-0')
+  expect([q.budget,m.status]).toEqual([m.cost-1,'退回'])
+})
+
+test('任中督辦須留足八點精力，拒絕送件不會增加進度',()=>{
+  const g=asOfficial(chief)
+  assign(g)
+  decide(g,'mandate-share-0')
+  for(let t=1;t<=36;t++){g.w.t=t;policyStep(g)}
+  const m=g.mandates![0],progress=m.progress
+  g.energy=7
+  expect(policyDecision(g,g.agenda[0]).options[0].disabled).toContain('8 點')
+  expect(()=>resolve(g,'mandate-field-0')).toThrow()
+  expect([m.progress,g.energy]).toEqual([progress,7])
+  g.energy=8
+  decide(g,'mandate-field-0')
+  expect(g.energy).toBe(0)
+  expect(m.progress).toBeGreaterThan(progress)
 })

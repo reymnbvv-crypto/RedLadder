@@ -6,12 +6,16 @@ import {jointWork,speaker} from './network.ts'
 import type {Civic,Society} from './society.ts'
 import {limit,roll,year} from './time.ts'
 
+// 收文時的原件隨本案歸檔。只有查核後才能在玩家畫面顯示隱情。
+export type Original={
+  serial:number;at:number;place:number;topic:number;seat:number;local:Civic;fault:boolean;checked?:number
+}
 export type Work={
   id:number;place:number;topic:number;from:number;end:number;plan:number;cost:number;loan:number
   author:number;chair:number;original:number;desk:number;manager:number;executor:number
   yes:number;total:number;opposed?:number;fault:boolean;progress:number;quality:number
   // 僅發生換人才記錄。日期、接手主責人、承辦人
-  transfers?:[number,number,number][]
+  transfers?:[number,number,number][];originalFile?:Original
   warned?:number;response?:'修正'|'協調'|'照舊';done?:number;pass?:boolean;later?:boolean
   player?:{from:number;role:string;proposed?:number;checked?:number;direct?:boolean;assigned?:number
     badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number
@@ -63,7 +67,7 @@ export function selectTopic(s:Society,place:number,lead:Person,player=false,prio
 export const planCost=(plan:number)=>[4,7,2][plan]
 export const planDebt=(plan:number)=>[7,0,2][plan]
 // 有公議阻力的方案會被縮減。沒有表態的玩家不被記入自動表決。
-export function launch(s:Society,place:number,topic:number,author:Person,plan:number,proposal?:number){
+export function launch(s:Society,place:number,topic:number,author:Person,plan:number,proposal?:Original){
   const {w}=s,t=w.t,q=s.locals[place],team=localTeam(s,place),field=topics[topic].field
   const staff=team.filter(p=>p.id!==w.player&&!conflicts(w,author.id,p.id))
   const head=staff.find(p=>w.seats[p.seat!].chief&&!w.seats[p.seat!].party)??staff.reduce((a,b)=>a.grade>b.grade?a:b)
@@ -79,7 +83,8 @@ export function launch(s:Society,place:number,topic:number,author:Person,plan:nu
     Number(w.seats[b.seat!].field===field)-Number(w.seats[a.seat!].field===field)||b.grade-a.grade||b.skill-a.skill)[0]??author
   const v:Work={id:s.works.length,place,topic,from:t,end:t+[36,48,42][decision],author:author.id,chair:head.id,desk:head.seat!,
     manager:head.id,original:operator.id,executor:operator.id,plan:decision,cost,loan,yes:support.length,total:voters.length,opposed:voters.find(p=>!support.includes(p))?.id,
-    progress:0,quality:0,fault:hiddenRisk(s,place,topic)}
+    progress:0,quality:0,fault:proposal?.fault??hiddenRisk(s,place,topic)}
+  if(proposal)v.originalFile=proposal
   // 玩家以在任主官身分正式提案才接手監督，基層擬稿不會取得主官權。
   if(proposal!==undefined&&canDirect(s,v,w.people[w.player!])){
     const p=w.people[w.player!]

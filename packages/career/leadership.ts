@@ -5,7 +5,7 @@ import {conflicts,dutySeat,local,placeName,provincial,title,reviewOptions} from 
 import {hasMeeting} from './council.ts'
 import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
-import {type Work,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,responsibility} from './works.ts'
+import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,responsibility} from './works.ts'
 import {limit,roll,ym} from './time.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
@@ -42,26 +42,27 @@ function minute(g:Game,v:Work,text:string,id?:number){
   engage(g,v).marks.push([g.w.t,text])
   note(g,'地方專案','「'+story(v).name+'」'+text,id)
 }
-function counsel(g:Game,i:number,checked=false){
-  const q=g.locals[town(g)],topic=topics[i],data=stories[topic.id as keyof typeof stories]
-  const fault=hiddenRisk(g,town(g),i)
-  const facts=[{label:'你的分工',value:role(g)},{label:'現況',value:'財力 '+q.budget+' · 債務 '+q.debt+' · '+topic.risk},
+export const submissionCost=(g:Game)=>seatOf(g).chief&&!me(g).assignment?8:4
+function counsel(g:Game,i:number,serial:number){
+  const place=town(g),q={...g.locals[place]},topic=topics[i],data=stories[topic.id as keyof typeof stories]
+  const original:Original={serial,at:g.w.t,place,topic:i,seat:seatOf(g).id,local:q,fault:hiddenRisk(g,place,i)}
+  const facts=[{label:'收文',value:ym(original.at)+' · 第 '+serial+' 號'},{label:'你的分工',value:role(g)},
+    {label:'收文時現況',value:'財力 '+q.budget+' · 債務 '+q.debt+' · '+topic.risk},
     {label:'追蹤至',value:data.after+'，驗收兩年後回查'}]
-  if(checked)facts.push({label:'查核筆錄',value:fault?data.find:data.clear})
   const a=seatOf(g),p=me(g)
   const tips=['先帶動就業，安全薄弱的地方工期吃緊','留時間把關，就業不足時難讓工人久等','分攤成本，民意低落時協調困難']
   facts.push({label:'基礎條件',value:'就業 '+q.work+' · 生態安全 '+q.safety+' · 民意 '+q.support})
   const sign=p.assignment||p.grade<(local(a.place)?2:4)?'呈報建議，須經主管簽發':a.chief&&a.party?'主持議案，協調相左立場':
     a.chief?'編列經費，承擔執行責任':'提請部門會簽，對口業務可增強執行'
-  facts.push({label:'送議代價',value:sign+' · '+(a.chief&&!p.assignment?8:4)+' 精力'})
-  const options:Decision['options']=data.plans.map((title,k)=>({id:'major-'+i+'-'+k+'-'+Number(checked),title,
+  facts.push({label:'送議代價',value:sign+' · '+submissionCost(g)+' 精力'})
+  const options:Decision['options']=data.plans.map((title,k)=>({id:'major-'+i+'-'+k+'-0',title,
     detail:tips[k]+'。擬支 '+planCost(k)+'、舉債 '+planDebt(k)+'。財力缺口轉借款，未獲過半支持須縮編。'}))
-  if(!checked)options.push({id:'survey-'+i,title:'暫不表態，先查原件',detail:'用一條調研線索與 5 精力，核實隱情後再選方案。',
-    disabled:!g.insight?'先在日程安排實地調研，累積線索':g.energy<30?'過勞，無法查證':undefined})
-  enqueue(g,'重大卷宗',data.name,placeName(town(g),g.w.t)+' · '+data.issue,options,facts)
+  options.push({id:'survey-'+i,title:'暫不表態，先查原件',detail:'精力須達 30。用一條調研線索與 5 精力，核實隱情後再選方案。'})
+  g.agenda.push({kind:'重大卷宗',title:data.name,body:placeName(place,g.w.t)+' · '+data.issue,options,facts,original})
 }
-function decide(g:Game,i:number,plan:number,checked:boolean){
-  const a=seatOf(g),place=town(g),p=me(g)
+function decide(g:Game,original:Original,plan:number){
+  const {place,topic:i}=original,checked=original.checked!==undefined
+  const a=seatOf(g),p=me(g)
   const lead=localTeam(g,place).filter(b=>b!==p&&!conflicts(g.w,p.id,b.id))
     .sort((x,y)=>Number(y.field===topics[i].field)-Number(x.field===topics[i].field)||y.grade-x.grade)[0]
   const drafting=p.assignment||p.grade<(local(place)?2:4)
@@ -69,16 +70,20 @@ function decide(g:Game,i:number,plan:number,checked:boolean){
   // 經辦意見先由上級簽發，主官則要通過集體討論。
   const signed=!drafting||checked||p.skill+alignment(g,lead.id)*5+(p.field===topics[i].field?10:0)>=
     36+roll(g.w.seed,i,g.w.t,390,45)
-  const v=launch(g,place,i,author,signed?plan:1,plan)
+  const v=launch(g,place,i,author,signed?plan:1,original)
   const involvement=engage(g,v)
   involvement.proposed=plan;involvement.consulted=true
-  if(checked){involvement.checked=g.w.t;v.quality+=4}
+  if(checked){
+    involvement.checked=original.checked
+    involvement.marks.push([original.checked!,'查核第 '+original.serial+' 號原件 · '+concern(v)])
+    v.quality+=4
+  }
   const q=g.locals[place]
   v.quality+=Math.round(((v.plan===0?q.safety:v.plan===1?q.work:q.support)-55)/5)
   if(v.plan===1&&q.work<50)q.stability=limit(q.stability-4)
   if(!drafting&&a.field===topics[i].field)v.quality+=4
   if(g.energy<30)v.quality-=5
-  g.energy=limit(g.energy-(a.chief&&!p.assignment?8:4))
+  g.energy-=submissionCost(g)
   const data=story(v)
   minute(g,v,(drafting?author.name+(signed?'採用建議。':'覆核後改按穩妥方案提案。'):'提案送議。')+
     '會簽 '+v.yes+'／'+v.total+' 支持，'+(v.yes*2<=v.total?'改按縮編方案。':'')+'核定「'+data.plans[v.plan]+'」，'+who(g,v.executor)+'經辦。')
@@ -88,37 +93,68 @@ function alert(g:Game,v:Work){
   a.alert=g.w.t
   const warning=v.warned?'有異常報告':'進入中期查驗'
   const options:Decision['options']=[
-    {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:'追加 5 財力，不足舉債。工期延長一季，補救風險。耗 8 精力。',disabled:g.energy<8?'精力不足':undefined},
-    {id:'convene-'+v.id,title:here?'由承辦召集協調':'整理證詞，請主管協調',detail:'短期減少用工，成效視承辦人的組織評價而定。耗 3 精力。',disabled:g.energy<3?'精力不足':undefined},
+    {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:'追加 5 財力，不足舉債。工期延長一季，補救風險。耗 8 精力。'},
+    {id:'convene-'+v.id,title:here?'由承辦召集協調':'整理證詞，請主管協調',detail:'短期減少用工，成效視承辦人的組織評價而定。耗 3 精力。'},
     {id:'retain-'+v.id,title:here?'維持原定期限':'按原案覆文',detail:'保住眼前進度和用工，已收到的警報與處置會一併存卷。'}
   ]
   if(here){
     const a=seatOf(g)
     if(a.chief&&a.party)options.unshift({id:'consult-'+v.id,title:'請班子逐一表態，爭取部門支援',
-      detail:'耗 6 精力。支持者願意分攤，反對者多時只能維持原案，留下協商紀錄。',disabled:g.energy<6?'精力不足':undefined})
+      detail:'耗 6 精力。支持者願意分攤，反對者多時只能維持原案，留下協商紀錄。'})
     else if(a.chief)options.unshift({id:'reserve-'+v.id,title:provincial(v.place)?'調整省直專項撥款':'調用預備費，增派現場人手',
-      detail:'耗 6 精力和 8 財力，不延後驗收。',disabled:g.energy<6||g.locals[v.place].budget<8?'精力或預備費不足':undefined})
-    else options.unshift({id:'technical-'+v.id,title:'以部門名義出具專項覆驗報告',detail:'耗 6 精力。對口經驗能抵銷更多施工風險。',disabled:g.energy<6?'精力不足':undefined})
+      detail:'耗 6 精力和 8 財力，不延後驗收。'})
+    else options.unshift({id:'technical-'+v.id,title:'以部門名義出具專項覆驗報告',detail:'耗 6 精力。對口經驗能抵銷更多施工風險。'})
   }
   if(a.checked===undefined)options.push({id:'auditwork-'+v.id,title:'請人覆核原始報告',
-    detail:'用 1 條調研線索、1 個時段和 5 精力，核實後再決定。',disabled:!g.insight?'缺少調研線索':undefined})
+    detail:'精力須達 30。用 1 條調研線索、1 個時段和 5 精力，核實後再決定。'})
   enqueue(g,'中期查驗',d.name+' · '+warning,d.turn+' 原定採「'+d.plans[v.plan]+'」。'+(here?'你能主持調整。':'你可建議處置，由主管核定。'),options,
     [{label:'承辦',value:who(g,v.executor)+' · 進度 '+v.progress+'%'},{label:'財力',value:String(g.locals[v.place].budget)},
       {label:'查核',value:a.checked!==undefined?concern(v):'尚未查驗原件。'}])
 }
-// 閱卷期間仍能往來，答覆時按剩餘時段、財力與精力重算可用選項。
-export function workDecision(g:Game,entry:Decision){
+// 閱卷期間仍能往來。畫面與提交共用此判斷，不把舊的禁用理由寫回原件。
+function checkFile(g:Game,command:string,file?:Original,v?:Work){
+  if(file){
+    if(file.place!==town(g)||file.seat!==seatOf(g)?.id)return '分工已交接，請移交現任。'
+    if(command==='major'&&g.energy<submissionCost(g))return '精力不足，無法送議。'
+  }else{
+    if(!v?.player||v.done!==undefined||v.response)return '案件已處理或已結束。'
+    if(v.place!==town(g))return '已無正式處置權。'
+    if(['consult','reserve','technical'].includes(command)){
+      const seat=seatOf(g)
+      const role=seat?.chief?(seat.party?'consult':'reserve'):'technical'
+      if(!canDirect(g,v,me(g))||role!==command)return '已無正式處置權。'
+      if(command==='reserve'&&g.locals[v.place].budget<8)return '預備費不足'
+    }
+    const cost=command==='rectify'?8:command==='convene'?3:command==='retain'||command==='auditwork'?0:6
+    if(g.energy<cost)return '精力不足'
+  }
+  if(command==='auditwork'||command==='survey'){
+    if(file?.checked!==undefined||v?.player?.checked!==undefined)return '原件已核實'
+    if(g.energy<30)return '過勞，無法查證（精力須達 30）'
+    if(!g.insight)return '缺少調研線索'
+    if(command==='auditwork'&&g.visits.length>=3)return '本期時段已用完'
+  }
+}
+export function workDecision(g:Game,entry:Game['agenda'][number]):Decision{
   if(entry.kind!=='中期查驗'&&entry.kind!=='重大卷宗')return entry
-  return {...entry,options:entry.options.map(o=>{
-    const key=o.id.split('-')[0],research=key==='auditwork'||key==='survey'
-    const need=research?30:key==='rectify'?8:key==='convene'?3:['technical','consult','reserve'].includes(key)?6:0
-    const reason=g.energy<need?'精力不足':research&&!g.insight?'缺少調研線索':key==='auditwork'&&g.visits.length>=3?'本期時段已用完':
-      key==='reserve'&&g.locals[town(g)].budget<8?'預備費不足':o.disabled
-    return reason?{...o,disabled:reason}:o
-  })}
+  const {original,...visible}=entry
+  const v=entry.kind==='中期查驗'?g.works[Number(entry.options[0].id.split('-')[1])]:undefined
+  const options:Decision['options']=entry.options.map(o=>({
+    ...o,disabled:checkFile(g,o.id.split('-')[0],original,v)
+  }))
+  if(options.every(o=>o.disabled))options.push({id:'return-file',title:'將來文退回辦公室',detail:'交回現任單位處理，不代簽也不動用經費。'})
+  const facts=v?visible.facts.map(f=>f.label==='財力'?{...f,value:String(g.locals[v.place].budget)}:f):visible.facts
+  return {...visible,options,facts}
 }
 export function answerWork(g:Game,id:string){
-  const [command,key,k,checked]=id.split('-'),i=Number(key)
+  const entry=g.agenda[0]
+  if(!entry||entry.kind!=='中期查驗'&&entry.kind!=='重大卷宗')return false
+  if(!workDecision(g,entry).options.some(o=>o.id===id&&!o.disabled))throw Error('案件條件已變，請重新核對。')
+  if(id==='return-file'){
+    note(g,'地方專案','「'+entry.title+'」已退回辦公室。')
+    return true
+  }
+  const [command,key,k]=id.split('-'),i=Number(key)
   if(command==='auditwork'){
     const v=g.works[i],a=engage(g,v)
     g.insight--;g.energy-=5;g.visits.push(-1);a.checked=g.w.t;a.supervised=g.w.t;v.quality+=4
@@ -129,12 +165,18 @@ export function answerWork(g:Game,id:string){
     return true
   }
   if(command==='survey'){
-    g.insight--;g.energy-=5;counsel(g,i,true);return true
+    const original={...entry.original!,checked:g.w.t}
+    const data=stories[topics[original.topic].id as keyof typeof stories]
+    const finding=original.fault?data.find:data.clear
+    const options=entry.options.filter(o=>o.id.startsWith('major-')).map(o=>({...o,id:o.id.replace(/-0$/,'-1')}))
+    const facts=[...entry.facts,{label:'查核筆錄',value:finding}]
+    g.insight--;g.energy-=5
+    g.agenda.splice(1,0,{...entry,original,options,facts})
+    return true
   }
-  if(command==='major'){decide(g,i,Number(k),checked==='1');return true}
+  if(command==='major'){decide(g,entry.original!,Number(k));return true}
   if(['consult','reserve','technical'].includes(command)){
     const v=g.works[i],p=v.player!
-    if(!canDirect(g,v,me(g)))throw Error('已無正式處置權。')
     p.supervised=g.w.t;g.energy-=6
     if(command==='reserve'){
       g.locals[v.place].budget-=8;v.cost+=8;v.quality+=12;v.response='修正'
@@ -201,7 +243,7 @@ export function workStep(g:Game,last:number){
   const count=g.works.filter(v=>v.player?.consulted).length
   if(g.projects.length<2*(count+1))return
   const i=selectTopic(g,place,p,true,agendaField(g))
-  if(i!==undefined)counsel(g,i)
+  if(i!==undefined&&g.energy>=submissionCost(g))counsel(g,i,count+1)
 }
 
 function messenger(g:Game,v:Work){

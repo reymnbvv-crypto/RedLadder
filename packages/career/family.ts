@@ -10,6 +10,7 @@ export type Partner={
   officer?:number;salary?:number;willing?:boolean
   /** 已離任者仍沿用原本的人物編號和個人帳。 */
   stage?:'交接'|'退休'|'待業'|'求職'|'再就業'|'顧家'
+  pension?:'公職'|'再就業'|'無'
   target?:string;application?:string;jobReview?:number;courseAt?:number
 }
 export type PreviousHome={
@@ -91,6 +92,8 @@ export const schooling=(children:number[],t:number,living=rates(t)[1])=>children
   v+Math.round(living*(age(b,t)<15?.33:age(b,t)<22?.69:0)),0)
 export const credit=(f:Household,t:number)=>Math.max(0,rates(t)[0]*6-f.debt)
 export const monthlyTravel=(t:number)=>Math.round(rates(t)[2]*.25)
+export const retiredMove=(s:Partner)=>s.pension==='無'?'配偶已退休，無退休收入。':
+  s.pension==='再就業'?'配偶再就業退休收入照領。':'配偶退休收入照領。'
 export function willing(f:Household,t:number){
   const s=f.spouse,a=f.arrangement
   if(!s||s.resume>t)return false
@@ -309,7 +312,7 @@ export function familyActions(p:Member,f:Household,t:number,place:number):Option
   if(f.home!==place||s.officer!==undefined&&s.stage!=='退休')options.unshift({id:'arrange',
     title:f.home!==place?'重談兩地安排':'商量配偶的工作',
     detail:s.officer===undefined?'比較定期往返、分居到學期末與隨遷。':!s.stage?'比較雙薪、申請調動與辭職後的生活。':
-      s.stage==='退休'?'退休收入不受搬遷影響。':'比較求職、顧家與安頓住處。',disabled:s.stage==='交接'?'已約定交接日期，先等交接完成。':
+      s.stage==='退休'?retiredMove(s):'比較求職、顧家與安頓住處。',disabled:s.stage==='交接'?'已約定交接日期，先等交接完成。':
       s.stage==='求職'&&f.home===place?'正在求職，'+ym(s.jobReview!)+' 回覆。':undefined})
   options.push({id:'separate',title:'商談離婚',detail:'先看財產、債務及子女扶養安排，確認後才生效。',
     disabled:s.stage==='交接'?'先完成辭職交接與搬遷再分帳。':undefined})
@@ -342,7 +345,7 @@ export function familyView(p:Member,f:Household,t:number,place:number):FamilyVie
   return {
     spouseId:s?.officer,
     spouse:s?s.name+' · '+(s.resume>t?'待業至 '+ym(s.resume):s.job)+' · '+
-      (s.officer!==undefined?(s.stage?s.stage==='退休'?'保留退休收入':s.stage==='交接'?'辭職交接中':'已辭去公職':'獨立任職與調動'):(willing(f,t)?'願意隨遷':'希望留任')):former.length?'離婚後單身':'未婚',
+      (s.officer!==undefined?(s.stage?s.stage==='退休'?(s.pension==='無'?'無退休收入':s.pension==='再就業'?'再就業退休收入':'保留退休收入'):s.stage==='交接'?'辭職交接中':'已辭去公職':'獨立任職與調動'):(willing(f,t)?'願意隨遷':'希望留任')):former.length?'離婚後單身':'未婚',
     children:children.join('、')||'尚無子女',
     note:[f.pressure?'家計吃緊，可用周轉額度 '+money(credit(f,t))+'，短缺超額部分列為未付。':'',
       '本月預算按當年幣值估算，月結含大額往來。'+(year(t)<1998?'單位住房與實物供應已反映在基本開銷中。':'')].join(''),

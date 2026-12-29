@@ -1,7 +1,7 @@
 import type {Fact,Option} from './api.ts'
 import {affordable,estimate,money,payFor,rates,relocate,salary,type Partner} from './family.ts'
 import {enqueue,type Game} from './life.ts'
-import {conflictsInPost,eligibility,index,placeName,province,regions,type Person,type Seat} from './officials.ts'
+import {conflictsInPost,eligibility,index,placeName,province,regions,title,type Person,type Seat} from './officials.ts'
 import {reunionWait} from './officials/appointments.ts'
 import {home,me,town,type Society} from './society.ts'
 import {date,limit,roll,ym} from './time.ts'
@@ -28,7 +28,8 @@ export function outlook(g:Society){
   if(g.w.resignation)return date(g.w.resignation.at)+' 辦交接。'
   if(q.seat===null){
     if(a.trust<45)return '希望先履行陪伴承諾，再決定住所。'
-    if(s.stage==='退休')return '已退休，可以遷居，仍領原任地計算的退休收入。'
+    if(s.stage==='退休')return s.pension==='無'?'已退休，可以遷居，無退休收入。':
+      s.pension==='再就業'?'已退休，可以遷居，仍領再就業退休收入。':'已退休，可以遷居，仍領原任地計算的退休收入。'
     return s.stage==='再就業'?'搬家後需重新求職。':'能一起搬家，工作可再商量。'
   }
   return '想要'+q.goal+'。'+(a.trust<45?'先履行陪伴承諾，再談自己的去留。':
@@ -63,7 +64,7 @@ function waitingFor(g:Society,p:Person,place:number){
   if(!seats.length)return '當地無同級編制'
   if(!possible(g,p,place).length)return '同級崗位均須迴避或限黨員'
   const active=seats.find(s=>s.opening?.contest?.candidates.some(c=>c.id===p.id))
-  if(active)return active.title+'已入圍，待考察交接'
+  if(active)return title(active,w.t)+'已入圍，待考察交接'
   const reason=reunionWait(w,p,place)
   if(reason)return reason
   const open=seats.filter(s=>s.opening&&!s.opening.contest&&!s.opening.viaExchange)
@@ -107,7 +108,7 @@ function transferOptions(g:Game):Option[]{
   }
   return options
 }
-function resignReason(g:Game){
+export function resignReason(g:Game){
   const {w}=g,t=w.t,q=partner(g),f=home(g),a=plan(g)
   if(q.seat===null||w.resignation)return '已離任或正在交接。'
   if(me(g).retire<=t+2)return '你即將退休，先等自己辦完交接。'
@@ -145,7 +146,7 @@ function confirmExit(g:Game){
   const facts:Fact[]=[{label:'交接日期',value:date(t+2)},{label:'現行每月結餘',value:money(estimate(me(g),f,t,place).delta)},
     {label:'共同存款',value:money(f.cash)}]
   householdComparison(g,place,me(g).grade,facts)
-  enqueue(g,'家事','確認辭職與交接',q.name+'願意辭去'+w.seats[q.seat!].title+'。交接當期起停止公職收入，原職由組織補缺。日後可到其他單位求職，也可以留家。'+
+  enqueue(g,'家事','確認辭職與交接',q.name+'願意辭去'+title(w.seats[q.seat!],t)+'。交接當期起停止公職收入，原職由組織補缺。日後可到其他單位求職，也可以留家。'+
     (me(g).assignment?'你只是暫時借掛職，回任可能再次搬家。':''),[
     place===f.home?cancel:{...cancel,title:'保留公職，另談安排',detail:'回到兩地生活的選擇，原有任期與申請均不變。'},
     {id:'resign-confirm',title:'確認辭職'+(place!==f.home?'，交接後團聚':''),detail:'結束這段公職生涯，撤回團聚調動申請。搬家費按交接當月結算。',disabled:resignReason(g)}],facts)
@@ -190,7 +191,9 @@ export function careerChoice(g:Game,id:string):string|undefined{
 export function partnerIncome(q:Person,s:Partner,t:number,place:number){
   if(q.seat!==null)return salary(q,t,place)
   if(q.resigned===undefined)return Math.round(salary(q,t,place)*.65)
-  return s.stage==='再就業'?Math.round(rates(t)[0]*s.rate/100):0
+  if(s.stage!=='再就業'&&s.pension!=='再就業')return 0
+  const wage=Math.round(rates(t)[0]*s.rate/100)
+  return t>=q.retire?Math.round(wage*.65):wage
 }
 export function careerStep(g:Society){
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,q=partner(g),a=plan(g),here=town(g)
@@ -199,7 +202,7 @@ export function careerStep(g:Society){
     if(q.resigned!==undefined){
       s.stage='待業';s.job='離職待業';s.jobReview=t+2;s.salary=0
       delete s.application
-      f.changes.push([t,q.name+'完成辭職交接，公職薪資停止。'])
+      f.changes.push([t,q.name+'完成辭職交接，公職薪資停止。預計 '+ym(s.jobReview)+' 再談求職或顧家，也可先到家庭帳商量配偶的工作。'])
       if(exit.move&&here!==f.home){
         relocate(f,here,t)
         f.harmony=limit(f.harmony+8)
@@ -209,9 +212,13 @@ export function careerStep(g:Society){
     }
     delete w.resignation
   }
-  if(q.seat===null&&q.resigned===undefined&&s.stage!=='退休'){
-    s.stage='退休';s.job='已退休';delete s.application
-    f.changes.push([t,q.name+'已退休。住所可以重新商量，收入仍按原任地試算。'])
+  // 辭職後沿用人物的到齡日期，先結束工作或求職，再處理同日來文和收入。
+  if(q.seat===null&&s.stage!=='退休'&&(q.resigned===undefined||t>=q.retire)){
+    s.pension=q.resigned===undefined?'公職':s.stage==='再就業'?'再就業':'無'
+    s.stage='退休';s.job='已退休';delete s.application;delete s.jobReview
+    const detail=s.pension==='公職'?'收入仍按原任地試算。':s.pension==='再就業'?
+      '按再就業薪資的 65% 試算退休收入，原公職待遇不恢復。':'到齡時沒有工作，不再安排求職，無退休收入。'
+    f.changes.push([t,q.name+'已退休。住所可以重新商量，'+detail])
     if(f.home!==here)a.review=t
   }
   const r=w.reunion
@@ -260,7 +267,7 @@ export function careerProposal(g:Game){
   if(term.from>s.from&&term.from!==a.careerTerm&&t>=term.from+24&&t<term.from+30){
     a.careerTerm=term.from
     const cost=rates(t)[1]*2
-    enqueue(g,'家事',q.name+'想進修',q.name+'在'+w.seats[q.seat].title+'任上已滿一年，希望'+q.goal+'。這次進修需要有人分擔家務。結業認列半年培訓，累計最多 36 個月，仍須正常考察。',[
+    enqueue(g,'家事',q.name+'想進修',q.name+'在'+title(w.seats[q.seat],t)+'任上已滿一年，希望'+q.goal+'。這次進修需要有人分擔家務。結業認列半年培訓，累計最多 36 個月，仍須正常考察。',[
       {id:'course-care',title:'接手半年的家務',detail:'半年內照顧家庭六個時段。履約後配偶才能完成進修。'+(w.difficulty==='寫實'?'須自行排入時段。':'每月底優先預留一個時段。')},
       {id:'course-help',title:'出錢請人幫忙',detail:'支付 '+money(cost)+'，讓配偶專心進修。',disabled:affordable(f,cost)},
       {id:'course-later',title:'請對方先緩一緩',detail:'暫時維持家計。配偶對錯過這次進修會有些失望。'}

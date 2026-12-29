@@ -296,3 +296,24 @@ test('固定同一名冊、材料與提議，只有確實多次互援的班底�
   expect(supported.w.seats[s.id].opening!.contest?.winner).toBe(id)
   expect(supported.w.council?.minutes.at(-1)?.value).toMatch(new RegExp(w.people[id].name+' [5-7] 票'))
 },60000)
+
+test('自治班子調整只剩一對合格席位時，任一方正辦辭職都不能交換',()=>{
+  const g=play('finance'),place=town(g),a=me(g),old=a.seat!
+  const mayor=committee(g.w,place).find(v=>v!==a&&g.w.seats[v.seat!].chief)!
+  const t=g.w.t+=26
+  a.trust=10;mayor.trust=80;a.holdUntil=t;mayor.holdUntil=t+30
+  g.w.council!.conflict={[place]:{secretary:a.id,mayor:mayor.id,level:8,last:t-2,warning:t-6,change:t}}
+  g.w.player=null
+  function exchange(other?:number,resigning?:number){
+    const path=copy(g),w=path.w
+    if(resigning!==undefined)w.resignation={person:resigning,at:t+1,move:false}
+    const reserved=new Set(w.people.filter(p=>other!==undefined&&p.id!==a.id&&p.id!==other).map(p=>p.id))
+    councilStep(w,hooks(path,()=>{}),reserved)
+    return w.seats[old].person!
+  }
+  const b=exchange()
+  expect(b).not.toBe(a.id)
+  expect(exchange(b)).toBe(b)
+  expect(exchange(b,a.id)).toBe(a.id)
+  expect(exchange(b,b)).toBe(a.id)
+},60000)

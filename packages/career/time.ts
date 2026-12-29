@@ -11,7 +11,7 @@ export const limit=(v:number)=>Math.max(0,Math.min(100,Math.round(v)))
 export const months=(ticks:number)=>Math.floor(ticks/2)
 export function span(ticks:number){
   const m=months(ticks)
-  return [m>=12?Math.floor(m/12)+' 年':'',m%12?m%12+' 個月':'',ticks%2?'半個月':''].filter(Boolean).join(' ')||'未滿半月'
+  return [m>=12?Math.floor(m/12)+' 年':'',m%12?m%12+(ticks%2?' 個半月':' 個月'):ticks%2?'半個月':''].filter(Boolean).join(' ')||'未滿半月'
 }
 // 每個事件按領域、人物與發生時點各自抽取。查閱順序不進入結算。
 export function roll(seed:number,id:number,t:number,channel:number,max:number){

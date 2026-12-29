@@ -24,6 +24,7 @@
 .st-dispatch{box-shadow:0 3px 0 #f5efdb,0 4px 0 #d1c5a9,0 8px 19px #44361514}
 .st-memo{animation:st-slide .23s ease-in-out}
 @keyframes st-slide{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}
+.st-memo h1.st-appointment{word-break:keep-all;overflow-wrap:anywhere}
 .st-memo h1{font-size:clamp(23px,2.15vw,30px);margin:16px auto 10px;letter-spacing:.04em;text-wrap:balance}
 .st-memo>p{line-height:1.95;font-size:17px;letter-spacing:.025em}
 .st-note{font-size:15px;line-height:1.75;margin:17px 0 20px;background:#f3ead2;color:#5c4824;

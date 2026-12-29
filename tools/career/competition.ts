@@ -1,64 +1,25 @@
 // 逐半月重播同起點、同策略的三種難度。決策只看可見條件，候選排序只進統計。
 // node tools/career/competition.ts --seed=101,202 --year=1979 --difficulty=標準 --strategy=調研,熟練,失誤
 import {parseArgs} from 'node:util'
-import {defaults,difficulties,origins,type Decision,type Intent,type Setup} from '../../packages/career/api.ts'
+import {defaults,difficulties,origins,type Intent,type Setup} from '../../packages/career/api.ts'
 import {pending,start,step,visiting} from '../../packages/career/game.ts'
 import {home,me} from '../../packages/career/society.ts'
-import {boss,gradeName,trainingNeed} from '../../packages/career/officials.ts'
+import {boss,gradeName} from '../../packages/career/officials.ts'
 import {age,roll} from '../../packages/career/time.ts'
 import {contactActions} from '../../packages/career/network.ts'
 import {policyView} from '../../packages/career/policy.ts'
-import type {Game} from '../../packages/career/life.ts'
+import {active,choose,routine,strategies,type Strategy} from './strategy.ts'
 
-const strategies=['調研','新手','一般','熟練','失誤','留任'] as const
-type Strategy=typeof strategies[number]
 type Contest={grade:number;start:number;age:number;seat:number;rank:number;solo:boolean;accepted:boolean;promoting:boolean}
 type Difficulty=NonNullable<Setup['difficulty']>
 type Job={year:Setup['year'];seed:number;difficulty:Difficulty;strategy:Strategy}
-const active=(s:Strategy)=>s==='熟練'||s==='失誤'
-
-function routine(g:Game,strategy:Strategy){
-  const p=me(g),w=g.w,f=home(g)
-  const care=g.promise>=w.t||f.harmony<45||g.energy<30
-  const need=p.grade<6?trainingNeed(p,w.t,p.grade+1):0
-  if(strategy==='調研')return '實地調研'
-  if(strategy==='留任')return '照顧家庭'
-  if(strategy==='新手')return g.energy<15?'照顧家庭':'主持工作'
-  if(care)return '照顧家庭'
-  if(p.training<need||active(strategy)&&p.training<12)return '進修培訓'
-  return '主持工作'
-}
-
-function choose(g:Game,d:Decision,strategy:Strategy,miss:boolean){
-  const options=d.options.filter(o=>!o.disabled)
-  const prefer=(...ids:string[])=>ids.find(id=>options.some(o=>o.id===id))??options[0].id
-  const normal=()=>{
-    if(strategy==='調研'||strategy==='留任')return options[0].id
-    if(strategy==='新手')return prefer('course-decline','review-pass')
-    if(d.kind==='施政')return options.at(-1)!.id
-    if(active(strategy)){
-      const check=options.find(o=>o.id.startsWith('survey-'))
-      if(check)return check.id
-      const share=options.find(o=>o.id.startsWith('mandate-share-'))
-      if(share)return share.id
-      if(d.kind==='考察核實')return /異地|跨區/.test(d.body)?prefer('review-cross','review-file'):prefer('review-file','review-cross')
-      if(options.some(o=>o.id==='move')&&home(g).harmony<55)return 'move'
-    }
-    return options[0].id
-  }
-  const plan=normal()
-  if(!miss)return {plan,id:plan}
-  const alternative=options.find(o=>['defer','review-pass','course-decline'].includes(o.id)&&o.id!==plan)
-  const other=options.find(o=>o.id!==plan)
-  return {plan,id:alternative?.id??other?.id??plan}
-}
-
 export function simulate(job:Job){
   const {strategy,seed}=job
   const g=start({...defaults,year:job.year,difficulty:job.difficulty,seed,married:true,party:true})
   const w=g.w,p=me(g)
   const mistakes:Record<string,number>={}
   const contests:Contest[]=[]
+  let restPeriods=0,checkedDaily=0
   let choices=0,visits=0,reviewed=0,missed=0,attempted=0,debt=0,low=0,unhappy=0,changes=0
   const count=(k:string)=>{mistakes[k]=(mistakes[k]??0)+1}
   // 偏差抽籤有獨立通道，沒有改寫遊戲的亂數、角色屬性、對手或結果。
@@ -71,6 +32,7 @@ export function simulate(job:Job){
     if(d){
       const {id,plan}=choose(g,d,strategy,lapse(choices++))
       if(plan!==id)count(d.kind)
+      if(d.kind==='施政'&&d.facts.some(f=>f.label==='實地調研 · 已核實'))checkedDaily++
       const o=w.offer
       if(o&&(o.kind==='提拔'||o.kind==='平調')){
         const rank=o.candidates.indexOf(p.id)+1
@@ -112,6 +74,7 @@ export function simulate(job:Job){
         }
       }
     }
+    if(focus==='休養調整')restPeriods++
     const before=p.terms.length
     step(g,{type:'advance',ticks:1})
     if(p.terms.length>before)changes++
@@ -132,7 +95,7 @@ export function simulate(job:Job){
   const mandates=g.mandates??[]
   const works=g.works.filter(v=>v.player?.consulted)
   const daily=g.projects
-  return {...job,daily:daily.length,major:works.length,subjects:new Set(works.map(v=>v.topic)).size,
+  return {...job,daily:daily.length,checkedDaily,restPeriods,major:works.length,subjects:new Set(works.map(v=>v.topic)).size,
     failedDaily:daily.filter(v=>v.result==='限期整改').length,failedMajor:works.filter(v=>v.pass===false).length,
     delayed:works.filter(v=>v.later===false).length,health:g.health,grade:p.grade,title:gradeName(p.grade,w.t),choices,visits,changes,
     firstListed:contests.find(c=>c.promoting)?.age??null,firstPromoted:byGrade[0].appointed,

@@ -93,7 +93,7 @@ export function Desk(props:Play){
           <small>{d?'待辦':(view.start.scenario?'接任 ':'入仕 ')+view.elapsed}</small></header>
         <article key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
           {d?<>
-            <h1>{d.title}</h1><p>{d.body}</p>
+            <h1 className={d.kind.startsWith('人事議事')?'st-appointment':undefined}>{d.title}</h1><p>{d.body}</p>
             <Facts facts={d.facts}/>
             {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
             {d.people?.length?<div className="st-brief-names" aria-label="查閱相關履歷">

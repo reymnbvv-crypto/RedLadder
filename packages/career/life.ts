@@ -1,4 +1,5 @@
 import type {Decision,RecordLine,Setup,View} from './api.ts'
+import type {Original} from './works.ts'
 import {type Civic,type Society,me,town,meet} from './society.ts'
 import {date,limit,roll,year,ym} from './time.ts'
 import {boss,holder,placeName,recordResult} from './officials.ts'
@@ -12,7 +13,7 @@ type Project={
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'log'|'ended'> & {
   insight:number;exhaustion:number;health:number
-  joined:number;agenda:(Decision & {file?:number})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
+  joined:number;agenda:(Decision & {file?:number;original?:Original})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
   mandates?:Mandate[];network?:Network;study?:number
   course?:{target:number;due:number};offeredCourse?:string
   appraisal:string;partyReview:number;exam:number;documents:number;reputation:number
@@ -21,8 +22,8 @@ export function appraisalCase(project:Project){
   const d=dossiers[project.id]
   return ym(project.from)+'「'+d[2]+'」採取「'+d[4+project.method]+'」，'+(project.result??'仍待回查')+'。'
 }
-export function note(g:Game,kind:string,text:string,person?:number){
-  const row:RecordLine={date:date(g.w.t),kind,text}
+export function note(g:Game,kind:string,text:string,person?:number,at=g.w.t){
+  const row:RecordLine={date:date(at),kind,text}
   if(person!==undefined)row.person=person
   g.log.push(row)
   g.briefing=text
@@ -159,7 +160,7 @@ function review(g:Game,v:Project,t:number){
   recordResult(p,t,String(d[8]),pass,v.lead)
   note(g,'復核',result,now??undefined)
   if(!pass)enqueue(g,'舊案','「'+d[2]+'」的來函',result,[
-    {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，消耗精力，組織評價回升。'},
+    {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，消耗 8 精力，組織評價回升。'},
     {id:'field',title:'聯繫原班子一起補救',detail:'協調受影響的一方。當地可以挽回部分民意。'}
   ],[{label:'原任地',value:placeName(v.place,v.from)},{label:'登記時間',value:date(t)}],v.serial)
 }
@@ -174,7 +175,7 @@ export function scheduleEvents(g:Game){
   }
   if(!p.party&&t===g.partyReview){
     enqueue(g,'組織','支部徵詢入黨意願','支部願意安排培養聯絡人。近年的工作和群眾評價將隨材料一併考察。',[
-      {id:'join',title:'遞交申請',detail:'投入培訓，滿一年後再看考察結果。'},
+      {id:'join',title:'遞交申請',detail:'投入培訓，消耗 8 精力，滿一年後再看考察結果。'},
       {id:'wait',title:'先專心業務',detail:'保留目前身分，三年後重新考慮。'}
     ])
   }

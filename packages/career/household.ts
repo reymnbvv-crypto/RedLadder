@@ -1,7 +1,7 @@
-import type {Fact,Option} from './api.ts'
+import type {Decision,Fact,Option} from './api.ts'
 import {
   affordable,credit,estimate,familyActions,introduction,maintenance,marriageAge,marriageType,
-  marry,money,monthlyTravel,payFor,post,rates,relocate,salary,schooling,settle,willing,
+  marry,money,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,willing,
   type Household,type PreviousHome
 } from './family.ts'
 import {type Game,enqueue,note} from './life.ts'
@@ -9,7 +9,7 @@ import {boss,conflictsInPost,placeName,regions,type Person} from './officials.ts
 import {atWork,home,me,meet,personPost,town,type Society} from './society.ts'
 import {age,limit,month,roll,ym} from './time.ts'
 import {hasMeeting} from './council.ts'
-import {careerChoice,careerProposal,careerStep,coupleOptions,householdComparison,outlook,partnerIncome} from './couple.ts'
+import {careerChoice,careerProposal,careerStep,coupleOptions,householdComparison,outlook,partnerIncome,resignReason} from './couple.ts'
 
 const plan=(s:Society)=>home(s).arrangement!
 const cancel:Option={id:'house-cancel',title:'維持現況',detail:'保留目前的安排。'}
@@ -213,12 +213,18 @@ export function offerFacts(g:Game,place:number,grade:number,facts:Fact[]){
     {label:'配偶意向',value:f.spouse.officer!==undefined?outlook(g):agree?'願意商量搬遷，約三個月沒有工作收入。':intent(f,t)})
   if(f.spouse.officer!==undefined)householdComparison(g,place,grade,facts)
   if(m.delta<0)facts.push({label:'存款可支應',value:Math.floor(f.cash/-m.delta)+' 個月'})
-  if(agree)facts.push({label:'一次搬遷費',value:money(move)},
-    {label:'隨遷首月結餘',value:money(estimate(p,f,t,place,'move',grade).delta-move)})
+  if(agree){
+    if(!facts.some(item=>item.label==='搬遷支出'))facts.push({label:'一次搬遷費',value:money(move)})
+    facts.push({label:'隨遷首月結餘',value:money(estimate(p,f,t,place,'move',grade).delta-move)})
+  }
 }
 function semesterEnd(t:number){
   const current=month(t)
   return t+2*(current<7?7-current:13-current)-t%2
+}
+function moveReason(g:Game){
+  const f=home(g),t=g.w.t
+  return willing(f,t)?affordable(f,2*rates(t)[2]):f.spouse!.officer!==undefined?outlook(g):intent(f,t)
 }
 function livingApart(g:Game):Option[]{
   const f=home(g),s=f.spouse!,t=g.w.t,cost=2*rates(t)[2]
@@ -226,9 +232,9 @@ function livingApart(g:Game):Option[]{
   if(s.stage==='交接')return [{id:'ack',title:'等候交接',detail:outlook(g)}]
   if(!g.w.reunion)options.push({id:'semester',title:'先分居到學期末',detail:'保留原住處，暫不固定往返。'+ym(semesterEnd(t))+' 再協商。'})
   if(s.officer===undefined||s.stage)options.push({id:'move',title:'全家隨遷',detail:'搬家 '+money(cost)+'，'+
-    (s.stage==='退休'?'配偶退休收入照領。':s.officer===undefined?'配偶約三個月沒有收入。':
+    (s.stage==='退休'?retiredMove(s):s.officer===undefined?'配偶約三個月沒有收入。':
       s.stage==='再就業'||s.stage==='求職'?'配偶需在新居地重新求職。':'不改變配偶目前的工作安排。'),
-    disabled:willing(f,t)?affordable(f,cost):s.officer!==undefined?outlook(g):intent(f,t)})
+    disabled:moveReason(g)})
   options.push(...coupleOptions(g))
   return options
 }
@@ -330,13 +336,14 @@ function careDecision(g:Game){
   ],[{label:'可動用存款',value:money(f.cash)},{label:'可借額度',value:money(credit(f,t))}])
   f.nextCare=t+120+2*roll(g.w.seed,me(g).id,t,12,48)
 }
+const schoolCost=(t:number,years:number)=>rates(t)[1]*(years===6?1:years===14?2:3)
 function education(g:Game){
   const f=home(g),a=plan(g),t=g.w.t
   for(const birth of f.children){
     const years=age(birth,t),when=birth+years*24
     if(![6,14,17].includes(years)||a.school?.includes(when))continue
     a.school??=[];a.school.push(when)
-    const cost=rates(t)[1]*(years===6?1:years===14?2:3)
+    const cost=schoolCost(t,years)
     const what=years===6?'入學接送':years===14?'升學備考':'報考與住宿'
     const subject=years===6?'孩子要上小學，放學以後還沒人接。':years===14?'孩子面臨升學考試，晚自習後需要有人照應。':
       '孩子想去外地讀書，希望家人幫忙選校、報名和安頓住宿。'
@@ -365,6 +372,10 @@ function distanceReview(g:Game){
   ],[{label:'每月兩地費用',value:money(rates(t)[2]+(a.visits?monthlyTravel(t):0))},
     ...(f.spouse?.application?[{label:'現行協議',value:f.spouse.application}]:[])])
 }
+function aidOption(g:Game){
+  const amount=Math.min(plan(g).own,3*rates(g.w.t)[0])
+  return {id:'house-aid',title:'由本人補貼',detail:'從個人積蓄撥入 '+money(amount)+'。',disabled:amount?undefined:'沒有個人存款'}
+}
 function financialReview(g:Game){
   const t=g.w.t,f=home(g),a=plan(g),m=estimate(me(g),f,t,town(g))
   const more=Math.round(m.spouse*.72)-m.shared
@@ -372,10 +383,43 @@ function financialReview(g:Game){
     {id:'house-save',title:'縮減日常開支',detail:'改採節儉預算，優先補繳欠款。'},
     ...(more>0?[{id:'share-rate',title:'重談家用，改按比例',detail:'本月可多分攤 '+money(more)+'。'+shareText,
       disabled:a.trust<45?'配偶希望先履行陪伴約定。':undefined}]:[]),
-    {id:'house-aid',title:'由本人補貼',detail:'從個人積蓄撥入 '+money(Math.min(a.own,rates(t)[0]*3))+'。',disabled:a.own?undefined:'沒有個人存款'},
+    aidOption(g),
     {id:'house-continue',title:'先維持預算',detail:'若不足將繼續借款，欠款會影響家人意願和精力。'}
   ],[{label:'每月預估結餘',value:money(m.delta)},{label:'待還借款',value:money(f.debt)},{label:'未付帳款',value:money(f.unpaid??0)}])
   a.relief=t+72
+}
+// 待辦期間仍能開銷、還款或更換預算。只更新當下條件，保留原來的當事人與來文順序。
+export function familyDecision(g:Game,entry:Decision):Decision{
+  if(!['家事','任免','回任','交流'].includes(entry.kind))return entry
+  const f=home(g),t=g.w.t,p=me(g),here=town(g),current=estimate(p,f,t,here)
+  const options=entry.options.map(o=>{
+    if(o.id==='house-aid')return aidOption(g)
+    if(o.id==='move')return {...o,disabled:moveReason(g)}
+    if(o.id==='course-help')return {...o,disabled:affordable(f,2*rates(t)[1])}
+    if(o.id.startsWith('school-help-'))return {...o,disabled:affordable(f,schoolCost(t,Number(o.id.split('-')[2])))}
+    if(o.id==='resign-confirm'||o.id==='resign-talk')return {...o,disabled:resignReason(g)}
+    if(o.id==='job-search')return {...o,disabled:affordable(f,Math.round(rates(t)[1]/2))}
+    return o
+  })
+  const facts=entry.facts.flatMap((fact):Fact[]=>{
+    const {label}=fact
+    switch(label){
+      case '共同存款':case '可動用存款':case '家庭可動用':return [{label,value:money(f.cash)}]
+      case '可借額度':return [{label,value:money(credit(f,t))}]
+      case '待還借款':return [{label,value:money(f.debt)}]
+      case '現行每月結餘':case '每月結餘':case '每月預估結餘':case '每月家庭結餘':
+      case '分居每月結餘':case '未計探親月餘':return [{label,value:money(current.delta)}]
+      case '存款可支應':return current.delta<0?[{label,value:Math.floor(f.cash/-current.delta)+' 個月'}]:[]
+      case '兩地探親月餘':return [{label,value:money(estimate(p,{...f,arrangement:{...plan(g),visits:true}},t,here,'apart').delta)}]
+      case '停薪同住月餘':case '隨遷首月結餘':case '遷後存款可撐':{
+        const delta=estimate(p,f,t,here,'move').delta,cost=f.home===here?0:2*rates(t)[2]
+        if(label==='遷後存款可撐')return delta<0?[{label,value:Math.floor(Math.max(0,f.cash-cost)/-delta)+' 個月'}]:[]
+        return [{label,value:money(label==='停薪同住月餘'?delta:delta-cost)}]
+      }
+      default:return [fact]
+    }
+  })
+  return {...entry,options,facts}
 }
 export function familyTick(g:Game,last:number){
   const {w}=g,t=w.t,f=home(g),a=plan(g)
@@ -483,7 +527,7 @@ export function familyResolve(g:Game,id:string){
       relocate(f,place,t)
       if(w.spouse!==undefined)syncPartner(g)
       f.harmony=limit(f.harmony+6)
-      text='一家人搬到新任地，'+(f.spouse!.stage==='退休'?'配偶退休收入照領。':f.spouse!.stage==='顧家'?'配偶繼續照顧家庭。':'配偶可在當地重新找工作。');break
+      text='一家人搬到新任地，'+(f.spouse!.stage==='退休'?retiredMove(f.spouse!):f.spouse!.stage==='顧家'?'配偶繼續照顧家庭。':'配偶可在當地重新找工作。');break
     case 'semester':case 'apart':
       a.visits=id==='apart';a.review=a.visits?-1:semesterEnd(t)
       text=a.visits?'保留兩地住處，按季探親，按月分攤交通與居住費。':'先分居到 '+ym(a.review)+'，學期結束再議。';break
@@ -508,7 +552,7 @@ export function familyResolve(g:Game,id:string){
       f.spouse!.courseAt=t+12
       text='已請人幫忙，配偶預計 '+ym(t+12)+' 結業。';break
     case 'school-help-6':case 'school-help-14':case 'school-help-17':
-      payFor(f,t,rates(t)[1]*(id==='school-help-6'?1:id==='school-help-14'?2:3),'就學協助',f.home,'子女')
+      payFor(f,t,schoolCost(t,Number(id.split('-')[2])),'就學協助',f.home,'子女')
       f.harmony=limit(f.harmony+4)
       text='已安排孩子就學所需的額外開支。';break
     case 'school-leave':case 'course-later':case 'distance-wait':

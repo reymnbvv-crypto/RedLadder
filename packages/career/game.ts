@@ -1,4 +1,4 @@
-import {workDecision,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
+import {workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
 import {access} from './directory.ts'
 import {stageScenario,takeRole,sceneWorld} from './scenes.ts'
@@ -10,9 +10,9 @@ import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview
 import {type Game,appraisalCase,note,enqueue,resolve,scheduleEvents} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
-import {initHousehold,familyTick,familyResolve,familySpend,offerFacts,reservedCare,syncHousehold} from './household.ts'
+import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,reservedCare,syncHousehold} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
-import {proposePolicy,policyEvidence,workOnPolicy} from './policy.ts'
+import {proposePolicy,policyDecision,policyEvidence,workOnPolicy} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
@@ -144,7 +144,14 @@ export function pending(g:Game):Decision|null{
           {label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
         options:options.map(v=>v.id!=='review-pass'&&g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:v)}
     }
-    if(g.agenda.length)return workDecision(g,g.agenda[0])
+    if(g.agenda.length){
+      const entry=g.agenda[0]
+      if(entry.kind==='中期查驗'||entry.kind==='重大卷宗')return workDecision(g,entry)
+      if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
+      if(entry.kind==='舊案'||entry.kind==='組織')return {...entry,options:entry.options.map(o=>
+        o.id==='join'||o.id==='correct'?{...o,disabled:g.energy<8?'精力不足，需 8 點。':undefined}:o)}
+      return familyDecision(g,entry)
+    }
     return hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null
   }
   const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g)
@@ -174,6 +181,7 @@ export function visiting(g:Game,id:number){
   if(!p||id===g.w.player||g.ended||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
   if(g.visits.includes(id)||g.visits.length>=3)return '本半月已接洽或時段已滿'
   if(g.energy<5)return '先安排休養'
+  if(g.agenda.some(d=>d.original)&&g.energy-5<submissionCost(g))return '需為重大卷宗送議保留 '+submissionCost(g)+' 點精力'
   const past=g.circle.find(c=>c.id===id)
   const missing=access(g,id)
   if(missing)return missing
@@ -285,11 +293,12 @@ function routine(g:Game,t:number){
   else if(t%6===0)g.insight=Math.max(0,g.insight-1)
   const recovery=7+(g.energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)
   g.energy=Math.min(g.health,limit(g.energy+recovery))
-  g.exhaustion=g.energy<30?g.exhaustion+1:Math.max(0,g.exhaustion-(rest?3:1))
-  if(g.exhaustion>=4&&g.exhaustion%4===0)g.health=Math.max(65,g.health-2)
+  const tired=g.energy<30
+  g.exhaustion=tired?g.exhaustion+1:Math.max(0,g.exhaustion-(rest?3:1))
+  if(tired&&g.exhaustion%4===0)g.health=Math.max(65,g.health-2)
   if(rest&&g.exhaustion===0)g.health=limit(g.health+1)
-  if(oldEnergy>=30&&g.energy<30||g.exhaustion===4)
-    note(g,'過勞','精力不足，現場查證與工作品質下降。調整方針可安排休養，連續四期過勞會影響健康。')
+  if(tired&&(oldEnergy>=30||g.exhaustion===4))
+    note(g,'過勞','精力不足，現場查證與工作品質下降。調整方針可安排休養，連續四期過勞會影響健康。',undefined,t)
   g.visits=[]
 }
 function tick(g:Game){

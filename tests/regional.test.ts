@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {defaults,scenarios,type Setup} from '../packages/career/api.ts'
-import {parseAction,pending,start,step} from '../packages/career/game.ts'
+import {parseAction,pending,start,step,visiting} from '../packages/career/game.ts'
 import {home,me,town} from '../packages/career/society.ts'
 import {sceneWorld} from '../packages/career/scenes.ts'
 import {regionView,workStep} from '../packages/career/leadership.ts'
@@ -8,6 +8,10 @@ import {canDirect,concern,hiddenRisk,operatives,responsibility,selectTopic,story
 import {policyView} from '../packages/career/policy.ts'
 import {type Game} from '../packages/career/life.ts'
 import {index} from '../packages/career/officials.ts'
+import {contactActions} from '../packages/career/network.ts'
+import {date,roll,span} from '../packages/career/time.ts'
+import {choose as strategyChoice,routine} from '../tools/career/strategy.ts'
+import dossiers from '../data/scenarios/portfolios.json' with {type:'json'}
 import topics from '../data/scenarios/policy.json' with {type:'json'}
 import stories from '../data/scenarios/works.json' with {type:'json'}
 
@@ -124,13 +128,52 @@ test('16 個主題均有適用年代、三案及查核原件，調研不會重�
     if(d)choose(g,d.options.find(o=>!o.disabled)!.id)
     else step(g,{type:'advance',ticks:1})
   }
+  // 另建受控分支，挑選在債務 30 和 35 之間會翻轉的案子。兩次判斷都走真正的收件流程。
+  const branch=copy(g),place=town(branch),local=branch.locals[place]
+  local.debt=30
+  for(let seed=0;seed<2000;seed++){
+    branch.agenda=[];branch.w.seed=seed
+    workStep(branch,place)
+    const file=branch.agenda[0].original!
+    if(roll(seed,place,branch.w.t,350+file.topic,100)===50)break
+  }
+  const savedFile=branch.agenda[0].original!
+  expect(savedFile.fault).toBe(false)
+  choose(branch,'survey-'+savedFile.topic)
+  local.debt=35
+  expect(hiddenRisk(branch,place,savedFile.topic)).toBe(true)
+  choose(branch,pending(branch)!.options[0].id)
+  expect(branch.works.at(-1)!.fault).toBe(false)
+  expect(branch.works.at(-1)!.originalFile!.local.debt).toBe(30)
   const research=pending(g)!.options.find(o=>o.id.startsWith('survey-'))!
   const i=Number(research.id.split('-')[1])
-  const expected=hiddenRisk(g,town(g),i)
+  const expected=hiddenRisk(g,town(g),i),original=g.agenda[0].original!
+  const decision=pending(g)!
+  expect(decision).not.toHaveProperty('original')
+  expect(decision.facts.some(f=>f.label==='查核筆錄')).toBe(false)
+  expect(research.detail).toContain('30')
+  g.energy=29
+  const clues=g.insight
+  expect(()=>choose(g,research.id)).toThrow('不具備條件')
+  expect([g.insight,g.energy]).toEqual([clues,29])
+  g.energy=30
+  g.agenda.push({kind:'家事',title:'另一件事',body:'',facts:[],options:[{id:'ack',title:'確認',detail:''}]})
+  const q=g.locals[town(g)],debt=q.debt
+  q.debt=expected?0:100
   choose(g,research.id)
+  expect([g.insight,g.energy]).toEqual([clues-1,25])
+  expect(pending(g)?.title).toBe(decision.title)
+  expect(pending(g)?.facts.slice(0,decision.facts.length)).toEqual(decision.facts)
+  expect(pending(g)?.options.some(o=>o.id===research.id)).toBe(false)
+  expect(()=>choose(g,decision.options[0].id)).toThrow()
   const evidence=pending(g)!.facts.find(f=>f.label==='查核筆錄')!.value
-  choose(g,pending(g)!.options[0].id)
+  const saved=copy(g)
+  for(const path of [g,saved])choose(path,pending(path)!.options[0].id)
+  expect(pending(g)?.title).toBe('另一件事')
   const v=g.works.find(v=>v.player?.consulted)!
+  expect(saved.works[v.id]).toEqual(v)
+  expect(v.originalFile).toEqual({...original,checked:g.w.t})
+  expect(v.originalFile!.local.debt).toBe(debt)
   expect(v.fault).toBe(expected)
   expect(concern(v)).toBe(evidence)
   expect(canDirect(g,v,p)).toBe(false)
@@ -159,3 +202,100 @@ test('來安工業分工完整送議可退回，縮編才通過，個案仍按�
   expect(b.mandates![0].status).toBe('執行中')
   expect(g.mandates![0].votes.map(v=>v.id)).toEqual(b.mandates![0].votes.map(v=>v.id))
 },60000)
+
+test('查驗按案件所在地重驗財力、時段、過勞、線索與職權，失效點擊無副作用',()=>{
+  const g=sample()
+  choose(g,'ack')
+  walk(g,g.w.t+1)
+  const v=g.works.find(v=>v.player?.follow)!,q=g.locals[v.place]
+  const option=(name:string)=>pending(g)!.options.find(o=>o.id===name+'-'+v.id)!
+  g.agenda=[];delete v.player!.alert
+  g.energy=2;q.budget=2;g.insight=0
+  workStep(g,town(g))
+  expect(option('reserve').disabled).toContain('預備費')
+  expect(option('rectify').disabled).toContain('精力')
+  g.energy=80;q.budget=50
+  expect(option('reserve').disabled).toBeUndefined()
+  expect(option('rectify').disabled).toBeUndefined()
+  expect(option('auditwork').disabled).toContain('線索')
+  g.insight=2;g.energy=29
+  expect(option('auditwork').disabled).toContain('30')
+  g.energy=30;g.visits=[1,2,3]
+  expect(option('auditwork').disabled).toContain('時段')
+  expect(()=>choose(g,'auditwork-'+v.id)).toThrow()
+  expect([g.energy,g.insight]).toEqual([30,2])
+  g.visits=[]
+  expect(option('auditwork').disabled).toBeUndefined()
+  const from=g.w.t,place=(v.place+1)%18,seat=index(g.w).byPlace[place][0].id
+  me(g).assignment={place,seat,from,until:from+12,kind:'掛職'}
+  for(const funds of [0,50]){
+    g.locals[place].budget=funds
+    expect(option('reserve').disabled).toContain('處置權')
+    expect(pending(g)?.facts.find(f=>f.label==='財力')?.value).toBe('50')
+    expect(()=>choose(g,'reserve-'+v.id)).toThrow()
+    expect([g.energy,q.budget,g.locals[place].budget,v.response]).toEqual([30,50,funds,undefined])
+  }
+  choose(g,'return-file')
+  expect(g.agenda).toHaveLength(0)
+},60000)
+
+test('已送議後兩次請益只餘兩點，不能透支回訪，仍可照原案送議',()=>{
+  const g=start({...defaults,party:true})
+  step(g,{type:'plan',focus:'主持工作',schedule:[]})
+  walk(g,16)
+  while(pending(g))choose(g,pending(g)!.options.find(o=>!o.disabled)!.id)
+  const view=policyView(g),topic=view.topics[0]
+  step(g,{type:'policy',topic:topic.id,lead:topic.recommended??view.leads[0].id,fund:view.funds[0].id})
+  const share=()=>pending(g)!.options.find(o=>o.id.startsWith('mandate-share-'))!
+  expect(share().disabled).toBeUndefined()
+  for(let i=0;i<2;i++){
+    const id=g.contacts.find(id=>!visiting(g,id)&&contactActions(g,id).some(o=>!o.disabled&&o.id==='請益'))!
+    step(g,{type:'visit',id,intent:'請益'})
+  }
+  expect(g.energy).toBe(2)
+  expect(share().disabled).toContain('4 點')
+  expect(()=>choose(g,share().id)).toThrow()
+  expect(g.mandates![0].status).toBe('送議')
+  choose(g,'mandate-vote-0')
+  expect(g.energy).toBe(2)
+  expect(g.mandates![0].shared).toBe(false)
+},60000)
+
+test('休養使過勞從七降到四時不重扣上限，也不重發過勞警告',()=>{
+  const g=start({...defaults,party:true})
+  step(g,{type:'plan',focus:'主持工作',schedule:[]})
+  walk(g,18)
+  expect([g.exhaustion,g.health]).toEqual([7,98])
+  expect(g.log.filter(v=>v.kind==='過勞').at(-1)?.date).toBe(date(15))
+  expect(routine(g,'熟練')).toBe('休養調整')
+  expect(routine(g,'調研')).toBe('實地調研')
+  step(g,{type:'plan',focus:'休養調整',schedule:[]})
+  walk(g,19)
+  expect([g.exhaustion,g.health]).toEqual([4,98])
+  expect(g.log.some(v=>v.date===date(19)&&v.kind==='過勞')).toBe(false)
+},60000)
+
+test('模擬沿用可見線索與分工，未核實時不讀隱情，調研基線仍選首項',()=>{
+  const g=start({...defaults,party:true})
+  while(pending(g)?.kind!=='施政'&&g.w.t<60){
+    const d=pending(g)
+    if(d)choose(g,d.options.find(o=>!o.disabled)!.id)
+    else step(g,{type:'advance',ticks:1})
+  }
+  const d=pending(g)!
+  expect(d.facts.some(f=>f.label==='實地調研 · 已核實')).toBe(true)
+  const preferred=strategyChoice(g,d,'熟練',false).id
+  const first=d.options[0].id
+  expect(strategyChoice(g,d,'調研',false).id).toBe(first)
+  const clear={...d,facts:[],options:d.options.map((o,i)=>({...o,detail:i===1?'符合現職分工。':''}))}
+  expect(strategyChoice(g,clear,'熟練',false).id).toBe(d.options[1].id)
+  const plans=dossiers[Number(d.options[1].id.split('-')[1])][10]
+  if(!Array.isArray(plans))throw Error('缺少卷宗方案')
+  const checked={...clear,facts:[{label:'實地調研 · 已核實',value:plans[1].finding+'。用去 1 點調研情報。'}]}
+  expect(strategyChoice(g,checked,'熟練',false).id).not.toBe(d.options[1].id)
+  expect(strategyChoice(g,d,'失誤',true).id).not.toBe(preferred)
+},60000)
+
+test('任期間距把月與半月連讀，保留不足一月與跨年',()=>{
+  expect([0,1,2,3,24,25,199].map(span)).toEqual(['未滿半月','半個月','1 個月','1 個半月','1 年','1 年 半個月','8 年 3 個半月'])
+})
