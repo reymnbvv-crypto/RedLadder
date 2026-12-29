@@ -1,3 +1,4 @@
+import {activeAt,canTransfer,mandate} from './authority.ts'
 import type { Action, Archive, Grant, Seat } from './schema.ts'
 
 // 同一職務可以有多個具名席次。舊史料不知名額時只記群組，不能據此推得獨佔權。
@@ -44,10 +45,8 @@ const before=(start:string,end:string,first=0,last=0)=>start<end||start===end&&f
 const overlaps=(a:Term,b:Term)=>before(day(a.from),confirmedDay(b.until),a.fromOrder,b.untilOrder)&&
   before(day(b.from),confirmedDay(a.until),b.fromOrder,a.untilOrder)
 const single=(s:Seat)=>s.exclusive||!!s.slot
-const during=(t:Span,at:string,order=Infinity)=>!before(at,day(t.from),order,t.fromOrder)&&
-  before(at,confirmedDay(t.until),order,t.untilOrder)
-const precise=(t:Term,at:string,order=Infinity)=>!before(at,confirmedDay(t.from),order,t.fromOrder)&&
-  before(at,day(t.until),order,t.untilOrder)
+const during=(t:Span,at:string,order=Infinity)=>activeAt(at,day(t.from),confirmedDay(t.until),order,t.fromOrder,t.untilOrder)
+const precise=(t:Term,at:string,order=Infinity)=>activeAt(at,confirmedDay(t.from),day(t.until),order,t.fromOrder,t.untilOrder)
 const established=(s:Seat,at:string)=>(!s.established||at>=s.established)&&(!s.abolished||at<s.abolished)
 export const unit=(s:Seat)=>s.unit??s.place+' / '+s.org
 
@@ -151,9 +150,10 @@ export function resolveAuthority(book:OfficeBook,id:string,at:string,action:Acti
   if(!seat.powers)return deny('權限待核')
   if(!seat.powers.includes(action))return deny('不在職掌內')
   const grant=agents.find(g=>g.powers.includes(action))
-  if(grant)return {actor:grant.person,reason:'代理授權',source:grant.source}
+  const actor=mandate(current.length===1?current[0].person:null,grant?.person??null,true,single(seat))
+  if(grant)return {actor,reason:'代理授權',source:grant.source}
   if(!single(seat))return deny('席次待核')
-  if(current.length===1)return {actor:current[0].person,reason:'正式職權',source:current[0].source}
+  if(actor!==null)return {actor,reason:'正式職權',source:current[0].source}
   return deny(agents.length?'代理未獲此權限':status)
 }
 
@@ -168,7 +168,7 @@ export function transfer(book:OfficeBook,id:string,at:string,expected:string|nul
   replacement:Omit<Term,'seat'|'from'|'until'|'untilOrder'>&{until?:string}){
   const {current,vacant}=officeAt(book,id,at,replacement.fromOrder)
   const prior=expected===null?vacant:current.find(r=>r.person===expected)
-  if(!prior||!single(seatOf(book,id))||prior.person===replacement.person)
+  if(!prior||!canTransfer(prior.person,expected,replacement.person,single(seatOf(book,id))))
     throw Error('不符合交接前提 '+id)
   // 同日到任後再次移交，保留兩筆及其先後。舊測例未指定任期時沿用原交接上限。
   const order=replacement.fromOrder??(day(prior.from)===at?(prior.fromOrder??0)+1:0)

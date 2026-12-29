@@ -15,6 +15,7 @@
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
 - `data/approved/events.json`、`packages/domain/events.ts` — 依事件查當時任職、隸屬與中央名冊。佐證只連結既有事件。
+- `packages/domain/authority.ts` — 史料與生涯共用任期界線、代理職掌及交接前提，分辨待考與已核空缺。
 - `packages/domain/offices.ts` — 依時點查正式任職、分工、代理、明確空缺與兩人交集。史料與隔離測例使用同一套查詢。
 - `apps/preview/`、`packages/runtime/`、`public/` — 查閱版、試玩劇本與存檔簿、城樓及雙年代插畫。`tools/history/offline.ts` 依建置內容產生離線快取。
 - `data/scenarios/`、`packages/runtime/{calendar,appointment,replay}.ts` — 獨立虛構劇本、程序與日內順序、兩局快轉及因果回查。
@@ -72,7 +73,7 @@
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. 先討論 [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)深化修正版，暫緩 1C。已確認[考察情報、爭取職務與難度](DECISIONS.md#深化版的考察與難度)及[局部觀察派系、行動站隊、官員配偶與重組家庭](DECISIONS.md#深化版的派系與婚姻)。[縣級黨政分工與任內重點](PLAN_PHASE_ONE.md#10-待討論的職權與施政範圍)待議。職權整合、難度細節、家庭與人際運作、效能及驗收安排仍屬提案。1D 留待後續整合。
+4. 開發 [1A、1B 皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)深化修正版，暫緩 1C。已確認[考察情報、爭取職務與難度](DECISIONS.md#深化版的考察與難度)及[局部觀察派系、行動站隊、官員配偶與重組家庭](DECISIONS.md#深化版的派系與婚姻)。已選 C 方案，皖閩縣、地市黨政雙線及省直黨務，並採自主施政搭配任期目標。1D 留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
