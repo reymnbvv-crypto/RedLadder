@@ -12,7 +12,7 @@
 
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
-- **1C [首輪 C、C、C](DECISIONS.md#1c-利益往來與家庭財產)、[第二輪 C、C、B、C](DECISIONS.md#1c-家族財富與政治利益)、[第三輪 C、C、B、C、C](DECISIONS.md#1c-調查與落馬)，仍在討論，尚未實作。** 接著討論[玩家從事紀檢監察及巡視巡察](#1c-紀檢監察職務與辦案權限複核)。1A、1B 及深化修正先告一段落。依[最新排程](DECISIONS.md#1c-與-1d-討論範圍)於議定批次完成後集中驗收。全量採集和持續模式留待第一個完整可玩版本完成後再議。
+- **1C 前四輪已確認 17 項，仍在討論，尚未實作。** 依序見[首輪 C、C、C](DECISIONS.md#1c-利益往來與家庭財產)、[第二輪 C、C、B、C](DECISIONS.md#1c-家族財富與政治利益)、[第三輪 C、C、B、C、C](DECISIONS.md#1c-調查與落馬)、[第四輪五項 C](DECISIONS.md#1c-紀檢監察仕途)。第五輪討論[同案視角與人生結局](#1c-同案視角與人生結局複核)。1A、1B 及深化修正先告一段落。依[最新排程](DECISIONS.md#1c-與-1d-討論範圍)於議定批次完成後集中驗收。全量採集和持續模式留待第一個完整可玩版本完成後再議。
 - **可玩基準為 1AB.4.1**，程式提交 `f524cba` 的 [Actions 驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)已通過。只更新交接與決策文件時，main 可比 Pages 的程式提交更新。讀[第四輪審查、複核與驗證](REVIEW_1AB_4.md)、[修正規則](DECISIONS.md#皖閩篇第四輪複核後)及[原版驗證](CAREER_LOCAL_VALIDATION.md)。生涯請另開新局，1AB.4 舊局可匯出。從[調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)選「接過前任的帳本」，先簽收後手動存檔。幹部配偶調動與辭職從「雙職家庭」的任職通知比較。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
@@ -67,6 +67,18 @@
 - [監督執紀工作規則](https://github.com/lawtext/cpc/blob/6d979b318e952a3734eafa6b0992eee5c346d85c/content/党规/规则/中国共产党纪律检查机关监督执纪工作规则.md)第 7～11、22、54～55、64～65 條、[監察法修正本](https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国监察法（2024）.md)第 16～17 條及[處分違紀黨員批准權限和程序規定](https://github.com/lawtext/cpc/blob/6d979b318e952a3734eafa6b0992eee5c346d85c/content/党规/规定/中国共产党处分违纪党员批准权限和程序规定.md)第 3～7、10、17 條。按對象、案由及幹部管理權限判斷管轄，考慮上級提級或指定管轄。分開派案、調查、審理和批准，同案審查調查人員不得參與審理。黨紀處分的批准機關隨職務、身分和擬處分種類而變。
 - **待議案例。** 同一虛構工程分別從巡視組、承辦人、審理人及主管視角試玩。檢查移交後權限、親屬迴避、不同來源實為同一消息、上級干預另案、調職中斷與後續整改。待定可玩職位與轉任、玩家主動選題和團隊分工、權限外行為及追責、考核與驗收順序。
 - 資料交接通過。既有 `council`、`personnel`、`relations`、`alliances`、`offices` 共 5 檔 36 項測試通過，僅驗證 1AB.4.1 的議事、人事、關係與職權。
+
+## 1C 同案視角與人生結局複核
+
+**第四輪共識已記入決策檔。下列架構、遊戲內容及驗收情境仍在討論。** 制度依據為公開轉錄，引用時須核對施行日期、人員身分、特殊規定及地方實施情況。各時期的待遇金額與疾病發生率尚未校準。
+
+- **同案多視角提案。** 同一件事只記一次。分開保存客觀事件、各人知情時間、材料來源、機關實際取得時間和程序上可揭露的內容。依當下角色與授權產生操作。玩家及自治人物的選擇走相同的結算規則。以[一座橋的三十年](PLAN_GAME_DESIGN.md#08-一座橋的三十年)測試雙方看到的材料不同、調查者因干預另案受查、同一組行動重播結果一致，閱卷不改變既有事實。
+- **程式基準。** [半月推進](packages/career/game.ts)以健康值限定精力上限，現職為空即清待辦並結束。[家庭](packages/career/household.ts)已有配偶辭職及退休安排，[人際](tests/relations.test.ts)可向退休前輩請益或透過引薦接洽。第五輪待議卸任、辭去公職、退休、落馬後生活、失能與死亡的銜接，以及[三份評語](PLAN_GAME_DESIGN.md#s6-退休落馬與人生傳記)和身後追記。
+- **退休。** [1993 年暫行條例](https://github.com/LawRefBook/Laws/blob/8d57497a5ccc2961de01be76bde61f8a34dd3589/行政法规/国家公务员暂行条例%281993-08-14%29.md)第 3、71～73、77～80、88 條適用當時範圍，勿回套 1991 年開局。[2018 年修訂公務員法](https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国公务员法.md)第 85～87、91～94、107、111 條區分辭去領導職務、辭去公職、自願申請提前退休、完全喪失工作能力及到齡退休。依[漸進式延退決定](https://github.com/lean-cn-law/lean-cn-law/blob/994bcae249039eb252579d36a18cce6efb72b804/corpus/gradual_retirement_decision.md)及[彈性退休暫行辦法](https://github.com/lean-cn-law/lean-cn-law/blob/994bcae249039eb252579d36a18cce6efb72b804/corpus/flexible_retirement_interim_measures.md)核對。現版[到齡試算](packages/career/officials/appointments.ts)一般男性 1969 年 1 月出生對應 2030 年 2 月。若 1991 年 7 月起連續工作，2021 年 7 月滿 30 年可申請提前退休，仍須批准。分辨當年可見的預計日期及後來制度變動。
+- **離職經商。** [2020 年公務員辭去公職規定](https://github.com/lawtext/cpc/blob/6d979b318e952a3734eafa6b0992eee5c346d85c/content/党规/规定/公务员辞去公职规定.md)第 6～9、13～18 條分辨審批、交接、停薪、社保、從業限制與報告。對照[職業年金辦法](https://github.com/lean-cn-law/lean-cn-law/blob/88c8d9680247f1b5d494cc8c4713f594bd025010/corpus/occupational_annuity_measures.md)第 8～9 條的轉移、保留與待遇條件，[監察官法](https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国监察官法.md)第 49 條的離任限制，另查前述黨紀處分條例第 105～106 條的離職受聘與利用原職影響問題。
+- **死亡與後續。** [繼承法](https://github.com/LawRefBook/Laws/blob/8d57497a5ccc2961de01be76bde61f8a34dd3589/民法商法/继承法%281985-04-10%29.md)第 2～3、26、33 條及[民法典](https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/法律/中华人民共和国民法典.md)第 1121～1122、1127、1130、1153、1161 條涉及個人合法遺產、共有財產、繼承與債務。存續案件依前述政務處分法第 27 條、黨紀處分條例第 38 條、2024 年修正監察法第 55 條分別核對。本人死亡、家族財產變動、他人責任及案件後續各有自己的結論。
+
+本輪資料交接及既有家庭、關係、地方專案、生涯與重播測試共 6 檔 49 項通過。尚未實作或驗證 1C 的案件及晚年玩法。
 
 ## 結束工作前
 
