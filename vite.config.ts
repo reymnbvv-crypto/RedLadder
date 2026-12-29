@@ -10,7 +10,15 @@ export default defineConfig(({command,isPreview})=>({
     __RELEASE__:JSON.stringify(createHash('sha256').update(readFileSync('public/archive/manifest.json')).digest('hex')),
     __COMMIT__:JSON.stringify(process.env.GITHUB_SHA||'local'),
   },
-  plugins:[react(),localReview()],
+  plugins:[react(),localReview(),{
+    // 目標瀏覽器已支援 WOFF2。移除同一字型的重複 WOFF 檔，保留分段按需載入。
+    name:'fontsource-woff2',enforce:'pre',apply:'build',
+    transform(code,id){
+      if(/\/node_modules\/@fontsource\/noto-(sans|serif)-tc\/\d+\.css$/.test(id)){
+        return code.replace(/,\s*url\([^)]*\.woff\) format\('woff'\)/g,'')
+      }
+    }
+  }],
   build:{rollupOptions:{output:{manualChunks(id){
     if(id.includes('/node_modules/opencc-js/'))return 'text-search'
   }}}},

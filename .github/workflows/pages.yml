@@ -75,7 +75,7 @@ jobs:
     env:
       SITE: ${{ needs.deploy.outputs.url }}
     steps:
-      - name: 核對線上提交、頁面和資料包
+      - name: 核對線上提交、生涯模組、頁面和資料包
         run: |
           node --input-type=module <<'JS'
           import {setTimeout as sleep} from 'node:timers/promises'
@@ -101,6 +101,10 @@ jobs:
               const [data,world,index,worker,art]=await Promise.all([
                 get('archive/data.json'),get('archive/world.json'),get('archive/manifest.json'),get('sw.js'),get('canal.webp',true)
               ])
+              if(!version.career||!/^assets\/careerWorker-[\w-]+\.js$/.test(version.careerWorker))throw Error('生涯版本或檔名不符')
+              const career=await get(version.careerWorker,true)
+              const signature=createHash('sha256').update(career).digest('base64')
+              if(!career.includes(version.career)||!worker.includes(signature))throw Error('線上生涯模組與離線快取不一致')
               const pack=JSON.parse(data)
               const manifest=JSON.parse(index)
               if(version.world!==manifest.revision||manifest.rules!==version.rules||manifest.coverage.blocked.length||

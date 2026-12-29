@@ -21,7 +21,7 @@
 - `data/scenarios/`、`packages/runtime/{calendar,appointment,replay}.ts` — 獨立虛構劇本、程序與日內順序、兩局快轉及因果回查。
 - `packages/runtime/{canal,saves,inspection}.ts`、`data/scenarios/canal.json` — 鳳陽雙開局、存檔與驗收測例。
 - `tests/browser/`、`playwright.config.ts` — 以獨立的本機審核資料及 /RedLadder/ 靜態版跑瀏覽器驗證。
-- `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證及 Pages 發布後核對提交版本。
+- `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證及 Pages 發布後核對提交、生涯模組版本與快取摘要。字型只發布按需載入的 WOFF2。
 - `apps/editor/`、`tools/history/review.ts` — 本機審核、匯入與修訂，OfficeForm 與 offices 在草稿副本查核名額、代理、交接。npm run dev 後開啟 `/apps/editor/`。
 - `data/approved/`、`tools/history/` — 版本化事實檔與可重建的 SQLite 工作庫，產物留在本機。
 - `data/trial.json`、`packages/domain/report.ts` — 固定試收分母與時段抽核。`node tools/history/audit.ts` 可從本機原文摘段複核。
