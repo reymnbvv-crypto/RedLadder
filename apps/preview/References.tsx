@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, LibraryBig, MapPin, ClipboardCheck, FileText } from 'lucide-react'
 import inspection from '../../data/inspection.json'
 import county from '../../data/approved/era/county.json'
+import {committeeEvents,elections,eventSources} from '../../packages/domain/events.ts'
 import { Head, db, trial, Back, Empty, Filter, Badge, PersonLink, matches, matchesPerson, More, SourceCard, SourceLink, SearchBar, termTitle } from './shared.tsx'
 import { ProfileCard } from './People.tsx'
 
@@ -14,12 +15,13 @@ export function Sources({id}:{id:string}){
     const s=db.sources.find(x=>x.id===id)
     const found=new Set(db.careers.filter(c=>[c.source,c.detailSource,c.reliefSource].includes(id)).map(c=>c.person))
     const related=db.people.filter(p=>p.source===id||found.has(p.id))
+    const events=committeeEvents(db).filter(e=>eventSources(db,e).includes(id))
     return <>
       <Back to="sources">史料來源</Back>
       {!s?<Empty/>:<section className="panel">
         <Head title={s.title}/><SourceCard id={id}/>
         <h2 className="section-title"><LibraryBig/>收錄位置</h2>
-        {s.kind==='名單'||id==='plenum'||id==='attendance'?<More to={id==='plenum'?'roster/after':id==='term19'?'roster/19':'roster/20'}>查看名冊</More>:
+        {events.length?events.map(e=><More key={e.id} to={'roster/event-'+e.id}>查看名冊 · {termTitle(e.term)} {e.kind}</More>):
         s.kind==='區劃'?<More to={/199[67]/.test(id)?'map/fd':'map/zd'}>查看區劃沿革</More>:
           <div className="profile-grid">{related.map(p=><ProfileCard key={p.id} p={p}/>)}</div>}
       </section>}
@@ -44,7 +46,7 @@ export function SearchPage({q}:{q:string}){
   const areas=db.places.filter(p=>matches(q,p.name)||db.seats.some(s=>s.place===p.id&&matches(q,s.org,s.post))||
     db.authorities.some(a=>a.place===p.id&&matches(q,a.parent)))
   const refs=db.sources.filter(s=>matches(q,s.title,s.detail))
-  const terms=[19,20].filter(n=>matches(q,termTitle(n),n+'屆','中央委員會','候補委員'))
+  const terms=elections(db).map(e=>e.term).filter(n=>matches(q,termTitle(n),n+'屆','中央委員會','候補委員'))
   return <>
     <Head title="查詢史料"/><SearchBar initial={q} focus/>
     {!q?<p className="note">輸入人名、地名、機關或史料標題開始查詢。</p>:<>

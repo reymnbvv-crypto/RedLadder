@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { approved, applyChanges, digest, rebuild, type Edit } from './library.ts'
-import { keys } from '../../packages/domain/schema.ts'
+import { keys,termNumber } from '../../packages/domain/schema.ts'
+import {declarations} from '../../packages/domain/events.ts'
 import { candidates,problem } from './extract.ts'
 export { problem } from './extract.ts'
 
@@ -14,7 +15,7 @@ const input = z.strictObject({
   edits:z.array(edit).default([]), count:z.int().positive().optional(),
   target:z.union([
     z.strictObject({prefix:note,person:note}),
-    z.strictObject({prefix:note,term:z.union([z.literal(19),z.literal(20)]),rank:z.enum(['委員','候補委員'])}),
+    z.strictObject({prefix:note,term:termNumber,rank:z.enum(['委員','候補委員'])}),
   ]).optional()
 })
 const decision = z.strictObject({
@@ -66,7 +67,7 @@ export function desk(dir = 'data/approved', work = '.local/inbox') {
   }
   function ingest(lines:string, limit=100) {
     const rows = lines.split(/\r?\n/).filter(l=>l.trim())
-    const {queue} = state()
+    const {queue,data} = state()
     let added = 0
     for (const line of rows) {
       const row = input.parse(JSON.parse(line))
@@ -75,7 +76,8 @@ export function desk(dir = 'data/approved', work = '.local/inbox') {
       let issue = problem(row.body,row.target && 'person' in row.target ? undefined : row.count)
       if(row.target && !issue){
         try{
-          row.edits.push(...candidates(row.body,row.source,row.target,row.count))
+          const lists='term' in row.target?declarations(data):undefined
+          row.edits.push(...candidates(row.body,row.source,row.target,row.count,lists))
         }catch(error){issue=String(error)}
       }
       queue.drafts.push({...row,key,issue,status: issue ? '阻擋':'待查',notes:[],imported:new Date().toISOString()})

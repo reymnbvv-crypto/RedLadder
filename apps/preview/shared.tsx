@@ -37,7 +37,13 @@ export const person=(id:string)=>people.get(id)!
 export const titleOf=(p:Person)=>p.name+(p.hint?'（'+p.hint+'）':'')
 export const date=(s:string)=>s.replace(/^(\d{4})(?:-(\d\d))?$/,(_,y,m)=>y+' 年'+(m?' '+Number(m)+' 月':''))
 export const period=(s:string)=>s.replace('-','.')
-export const termTitle=(n:number)=>n===20?'二十屆':'十九屆'
+export function chineseNumber(n:number){
+  if(!Number.isInteger(n)||n<0||n>=100)return String(n)
+  const digits='零一二三四五六七八九'
+  if(n<10)return digits[n]
+  return (n<20?'':digits[Math.floor(n/10)])+'十'+(n%10?digits[n%10]:'')
+}
+export const termTitle=(n:number)=>chineseNumber(n)+'屆'
 // 原字形留給資料頁。兩側使用同一套字典查詢，不把同名者併為同一人。
 const simplify=Converter({from:'tw',to:'cn'})
 const normalized=new Map<string,string>()

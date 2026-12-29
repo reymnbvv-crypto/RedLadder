@@ -2,6 +2,7 @@ import {useState,type ReactNode} from 'react'
 import {ArrowRight,ChevronRight,ChevronsRight,ExternalLink,LockKeyhole,MapPin,Newspaper,NotepadText,ScrollText,UsersRound} from 'lucide-react'
 import {type Bundle,careerInWorld} from '../../packages/runtime/world.ts'
 import {type Game,action,age,eventsFor,finale,hasSurvey,isSenior,periodLabel,powers,scene,shift,unavailable,witness} from '../../packages/runtime/canal.ts'
+import {displayRecord,ledgerDisplay,validCanalTarget} from './canalDisplay.ts'
 
 function Plan({s}:{s:Game}){
   const bypass=action(s,'bypass')
@@ -32,8 +33,8 @@ function Plan({s}:{s:Game}){
 
 function Evidence({s}:{s:Game}){
   const spring=isSenior(s)
-  const transfer=action(s,'file')||s.borrowed
-  const drawer=spring||s.copied||s.pending==='review'||!!s.outcome
+  const ledger=ledgerDisplay(s)
+  const drawer=spring||s.copied||s.pending==='review'||!!ledger.supplement
   const items=['出工簿','交接清冊','廠址草圖']
   const [doc,view]=useState(s.day>='1991-07-01'?2:s.day>='1985-02-01'?1:0)
   return <div className="evidence">
@@ -42,18 +43,25 @@ function Evidence({s}:{s:Game}){
     <article className="slip"><h3>{['冬修出工簿','移交清冊','機械廠選址圖'][doc]}</h3>
       {doc===2?<Plan s={s}/>:!drawer?<p>未取得舊卷。請先到庫房查閱或等候案卷移交。</p>:doc===1?
         <dl>
-          <dt>卷宗</dt><dd>{spring?transfer?s.borrowed?'冬修材料一箱':'原簿、散頁三張':'待逐項點收':'冬修材料一箱'}</dd>
+          <dt>卷宗</dt><dd>{action(s,'file')?'原簿 · '+ledger.pages:spring&&!s.borrowed?'待逐項點收':'冬修材料一箱'}</dd>
           <dt>保管人</dt><dd>{s.owner}</dd>
           <dt>抄件</dt><dd>{s.copied?'已取得':'未持有'}</dd>
-          <dt>原經手</dt><dd>{spring?s.playerSigned?s.name:s.pending==='ledger'?'待簽':'許桂蘭代核':'另案待核'}</dd>
+          <dt>原經手</dt><dd>{ledger.signed}</dd>
+          {action(s,'file')&&<><dt>交接簽字</dt><dd>{s.name}、許桂蘭</dd></>}
         </dl>:<>
           <dl>
             <dt>原表合計</dt><dd>八十四工日</dd>
-            <dt>散頁三張</dt><dd>三 ＋ 四 ＋ 五</dd>
+            <dt>三戶出工</dt><dd>三 ＋ 四 ＋ 五</dd>
             <dt>應記合計</dt><dd>九十六工日</dd>
-            <dt>簿上登記</dt><dd>{s.ledger==='已補'?'九十六':spring?'八十四':'待核原件'}</dd>
+            <dt>原簿登記</dt><dd>{ledger.original}</dd>
+            <dt>原經手</dt><dd>{ledger.signed}</dd>
+            <dt>憑據</dt><dd>{ledger.pages}</dd>
+            {action(s,'attach')&&<><dt>1991 附卷</dt><dd>清冊、出工條</dd></>}
+            {ledger.supplement&&<><dt>1992 核查</dt><dd>{ledger.supplement}</dd></>}
+            {ledger.appended&&<><dt>1993 補正</dt><dd>補登十二工日</dd></>}
+            <dt>現行合計</dt><dd>{ledger.current}</dd>
           </dl>
-          <span className="seal-mark">{s.ledger==='壓件'?'無異議':s.ledger==='已補'?'已補登':'待核'}</span>
+          <span className="seal-mark">{ledger.status}</span>
         </>}
     </article>
     <small>本局材料 · 虛構　{doc===2?'示意圖，非實測地圖':'按交接記錄更新'}</small>
@@ -66,19 +74,21 @@ function RecordBook({s}:{s:Game}){
     <label className="yr"><input checked={annual} type="checkbox" onChange={e=>set(e.target.checked)}/>包含年度結轉</label>
     <div className="notes-scroll">
       {s.log.filter(r=>annual||r.tag!=='年結').reverse().map((r,i)=><article key={i}>
-        <small>{r.day}　·　{r.tag}</small><strong>{r.title}</strong><p>{r.body}</p>
+        <small>{r.day}　·　{r.tag}</small><strong>{r.title}</strong><p>{displayRecord(s,r)}</p>
       </article>)}
     </div>
   </div>
 }
 
 function Personnel({s}:{s:Game}){
+  const ledger=ledgerDisplay(s)
   return <div className="personnel">
     <h3>{s.name} · {s.officer}</h3>
     <p>{powers(s)}。{s.trained?'已參加縣裡培訓。':''}</p>
-    <p>出工簿保管人　{s.owner}<br/>1979 年經手簽字　{s.playerSigned?s.name:s.pending==='ledger'?'尚未簽字':isSenior(s)?'同事代核':'到任前，與你無涉'}</p>
+    <p>出工簿保管人　{s.owner}<br/>1979 年經手簽字　{ledger.signed}
+      {ledger.supplement&&<><br/>1992 年核查　{ledger.supplement}</>}</p>
     <h3>許桂蘭 · 保管員</h3>
-    <p>{s.debt?'你還欠她一次替班。':s.stats.trust>0?'她願意替你找舊卷，也會據實作證。':s.stats.trust<0?'她對你的處理方式心存疑慮。':'還沒有答應替你作證。'}</p>
+    <p>{action(s,'testify')?'已出示值班簿，據實作證。':s.debt?'你還欠她一次替班。':s.stats.trust>0?'她願意替你找舊卷，也會據實作證。':s.stats.trust<0?'她對你的處理方式心存疑慮。':'還沒有答應替你作證。'}</p>
     <p>本年值班　{witness(s)}<br/>種子 {s.seed}　·　已過 {s.steps} 個半月</p>
     <details><summary>查看 {s.staff.length} 位虛構值班人員</summary><p className="names">{s.staff.join('　')}</p></details>
   </div>
@@ -123,16 +133,24 @@ function Sidebar({s,b}:{s:Game;b:Bundle}){
 
 type DeskProps={b:Bundle;s:Game;busy:boolean;move:(to:string,key?:string)=>void;controls:ReactNode;restart:()=>void}
 function Next({s,busy,move}:{s:Game;busy:boolean;move:DeskProps['move']}){
-  const [month,setMonth]=useState(shift(s.day).slice(0,7))
+  const first=shift(s.day).slice(0,7)
+  const [month,setMonth]=useState(first)
+  const [menus,toggle]=useState(()=>{
+    if(typeof document==='undefined')return true
+    const field=document.createElement('input')
+    field.type='month'
+    return field.type!=='month'
+  })
+  const year=Number(first.slice(0,4))
   const [half,setHalf]=useState(shift(s.day).slice(8))
   const next=eventsFor(s.origin).find(e=>e.day>s.day)?.day??finale
   const target=month+'-'+half
-  const valid=!!month&&target>s.day&&target<=finale
+  const valid=validCanalTarget(s.day,month,half)
   const last=s.log.filter(l=>l.tag==='選擇').at(-1)!
   return <>
     <div className="doc-head">辦理回音 <small>{last.day}</small></div>
     <h1>{last.title}</h1>
-    <p className="reading">{last.body}</p>
+    <p className="reading">{displayRecord(s,last)}</p>
     {s.day!==last.day&&<p className="ink-note">你已推進至 {periodLabel(s.day)}，事件與年度結轉保留在紀事裡。</p>}
     <div className="time-skip">
       <button disabled={busy} className="jade-btn" onClick={()=>move(finale)}>
@@ -143,10 +161,21 @@ function Next({s,busy,move}:{s:Game;busy:boolean;move:DeskProps['move']}){
       </div>
       <details><summary>指定年月</summary>
         <div className="file-ops">
-          <input type="month" aria-label="指定年月" value={month} min={s.day.slice(0,7)} max="1993-01" onChange={e=>setMonth(e.target.value)}/>
+          {menus?<><select aria-label="指定年份" value={month.slice(0,4)} onChange={e=>setMonth(e.target.value+month.slice(4))}>
+            {Array.from({length:Number(finale.slice(0,4))-year+1},(_,i)=><option key={i} value={year+i}>{year+i} 年</option>)}
+          </select><select aria-label="指定月份" value={month.slice(5)} onChange={e=>setMonth(month.slice(0,5)+e.target.value)}>
+            {Array.from({length:12},(_,i)=><option key={i} value={String(i+1).padStart(2,'0')}>{i+1} 月</option>)}
+          </select></>:<input type="month" aria-label="指定年月" value={month} min={first} max={finale.slice(0,7)} onChange={e=>setMonth(e.target.value)}/>}
           <select value={half} aria-label="半月" onChange={e=>setHalf(e.target.value)}><option value="01">上半月</option><option value="16">下半月</option></select>
           <button disabled={busy||!valid} onClick={()=>move(target)}>前往</button>
         </div>
+        <button className="month-mode" type="button" onClick={()=>{
+          if(!valid){setMonth(first);setHalf(shift(s.day).slice(8))}
+          toggle(!menus)
+        }}>
+          {menus?'改用年月輸入框':'改用年份、月份選單'}
+        </button>
+        {!valid&&<p className="ink-note">請選擇 {periodLabel(shift(s.day))} 至 {periodLabel(finale)}，年月格式為 YYYY-MM。</p>}
       </details>
       <small>推進途中遇到需要你決定的事就會停下。</small>
     </div>
@@ -187,12 +216,13 @@ export function CanalDesk({s,b,busy,move,controls,restart}:DeskProps){
             <h3>回到家</h3><p>{end.family}</p>
           </div>
           <details className="trail"><summary>回看本局 {current} 次決定</summary>
-            {s.log.filter(r=>r.action).map(l=><p key={l.action}><strong>{l.day}　{l.title}</strong><br/>{l.body}</p>)}</details>
+            {s.log.filter(r=>r.action).map(l=><p key={l.action}><strong>{l.day}　{l.title}</strong><br/>{displayRecord(s,l)}</p>)}</details>
           <p className="ink-note">史料止於 {b.world.cutoff}，此後只結算你的選擇。短篇至此完結。</p>
           <button className="jade-btn" onClick={restart}>返回劇本選擇 <ArrowRight size={17}/></button>
         </>:e?<div key={e.id}>
           <div className="doc-head"><span>第 {current} / {items.length} 卷　·　{e.chapter}</span><small>{e.doc}</small></div>
-          <h1>{e.title}</h1><p className="reading">{e.body}</p>
+          <h1>{e.title}</h1><p className="reading">{e.id==='transfer'?
+            '舊辦公室拆了牌子。縣水利組正借調人手。你翻開桌上的出工簿，'+ledgerDisplay(s).pages+'。許桂蘭拿來清冊，要你一項項點清楚再交接。':e.body}</p>
           {e.id==='grain'&&s.debt&&<p className="ink-note">那年是許桂蘭替你挨戶跑的，你還欠她一次替班。</p>}
           {e.id==='flood'&&<p className="ink-note">{flood?.body}</p>}
           {e.id==='plan'&&s.borrowed&&<p className="ink-note">你可以動用縣裡的測量隊，免去鄉裡的重測費。</p>}
@@ -202,7 +232,8 @@ export function CanalDesk({s,b,busy,move,controls,restart}:DeskProps){
             const locked=unavailable(s,o.id)
             return <button key={o.id} disabled={busy||!!locked} onClick={()=>move(s.day,o.id)}>
               <b>{'甲乙丙丁'[i]}</b>
-              <span><strong>{o.title}</strong><small>{locked||o.cost}</small></span>
+              <span><strong>{o.title}</strong><small>{locked||(!isSenior(s)&&o.id==='disclose'?'協助三戶補件，只就到任後的報告負責。':
+                !isSenior(s)&&o.id==='testify'?'請保管員見證舊卷交接，你只說明本次選址。':o.cost)}</small></span>
               {locked?<LockKeyhole size={16}/>:<ChevronRight size={18}/>}
             </button>
           })}</div>

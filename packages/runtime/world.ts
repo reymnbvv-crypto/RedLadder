@@ -1,6 +1,7 @@
 import type {Pack} from '../domain/schema.ts'
 import {careerAsOf,getJurisdiction,getRoster,roll} from '../domain/index.ts'
 import {confirmedDay} from '../domain/offices.ts'
+import {electedTerm} from '../domain/events.ts'
 import {validDay} from './calendar.ts'
 
 export const origins={spring:'1979-01-01',south:'1991-07-01'} as const
@@ -29,7 +30,8 @@ export function historyAt(data:Pack,era:Era,day:string){
   })))
   const jurisdictions=data.places.map(p=>({place:p.id,parent:getJurisdiction(data,p.id,at)?.parent??null}))
   const careers=data.careers.filter(c=>(c.effective??confirmedDay(c.start))<=at).map(c=>c.id)
-  const committee=[19,20].flatMap(term=>roll(data,term,at).map(e=>({id:e.id,rank:e.effective})))
+  const term=electedTerm(data,at)
+  const committee=term===undefined?[]:roll(data,term,at).map(e=>({id:e.id,rank:e.effective}))
   const next=era.bulletins.findIndex(n=>n.printed>at)
   const cursor=next===-1?era.bulletins.length:next
   return {asOf:at,seats,jurisdictions,careers,committee,cursor,

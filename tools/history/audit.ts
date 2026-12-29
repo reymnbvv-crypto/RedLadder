@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { intervals,nominees } from './extract.ts'
 import { approved,rebuild } from './library.ts'
 import { getCareer } from '../../packages/domain/index.ts'
+import {originalLists} from '../../packages/domain/events.ts'
 
 const pack=rebuild(approved())
 const input: {docs:{id:string;original:string;body:string}[]; lists:string[][][]}
@@ -9,8 +10,9 @@ const input: {docs:{id:string;original:string;body:string}[]; lists:string[][][]
 const index=new Map(pack.people.map(p=>[p.id,p]))
 let total=0
 for(const [i,lists] of input.lists.entries()) for(const [j,raw] of lists.entries()){
-  const list=nominees(raw.join(' '),[[204,172],[205,171]][i][j])
-  const entries=pack.entries.filter(e=>e.term===19+i&&e.rank===(j?'候補委員':'委員'))
+  const {term,members,alternates}=originalLists[i]
+  const list=nominees(raw.join(' '),j?alternates:members)
+  const entries=pack.entries.filter(e=>e.term===term&&e.rank===(j?'候補委員':'委員'))
   for(const n of list){
     const entry=entries.find(e=>e.position===n.position)
     if(!entry||index.get(entry.person)?.original!==n.original) throw Error('原序或姓名不符 '+n.position)

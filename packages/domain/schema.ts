@@ -36,19 +36,20 @@ export const career = z.strictObject({
   effective:z.iso.date().optional(), relieved:z.iso.date().optional(), reliefSource:id.optional(),
   type: z.enum(['學習', '工作', '任職']),
 })
+export const termNumber=z.int().positive()
 const entry = z.strictObject({
-  ...record, person: id, term: z.union([z.literal(19), z.literal(20)]),
+  ...record, person: id, term:termNumber,
   position: z.int().positive(), rank: z.enum(['委員', '候補委員']),
   annotation: text.optional()
 })
 const change = z.strictObject({ ...record, entry: id, day: z.iso.date() })
 const milestone = {...record,title:text}
-const congress = {...milestone,when:z.iso.date(),term:z.union([z.literal(19),z.literal(20)])}
+const congress = {...milestone,when:z.iso.date(),term:termNumber}
 const event = z.discriminatedUnion('kind',[
   z.strictObject({...milestone,kind:z.literal('任職'),when:period,place:id,career:id}),
   z.strictObject({...milestone,kind:z.literal('批准'),when:z.iso.date(),place:id}),
   z.strictObject({...milestone,kind:z.literal('區劃快照'),when:period.refine(s=>s.length===7),place:id}),
-  z.strictObject({...congress,kind:z.literal('當選')}),
+  z.strictObject({...congress,kind:z.literal('當選'),members:z.int().positive().optional(),alternates:z.int().nonnegative().optional()}),
   z.strictObject({...congress,kind:z.literal('出席'),members:z.int().nonnegative(),alternates:z.int().nonnegative()}),
   z.strictObject({...congress,kind:z.literal('遞補')})
 ])

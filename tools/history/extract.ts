@@ -1,5 +1,6 @@
 import { Converter } from 'opencc-js/cn2t'
 import type { Edit } from './library.ts'
+import {originalLists} from '../../packages/domain/events.ts'
 
 export function problem(body:string, expected?:number) {
   if (!body.trim() || /(?:^|\s)(nan|null|undefined)(?=\s|$)/i.test(body)) return '來源缺文'
@@ -28,9 +29,9 @@ export function intervals(text:string) {
     text:main.slice(m.index+m[0].length,hits[i+1]?.index).trim()}))
 }
 
-type Target={prefix:string;person:string}|{prefix:string;term:19|20;rank:'委員'|'候補委員'}
+type Target={prefix:string;person:string}|{prefix:string;term:number;rank:'委員'|'候補委員'}
 let convert:ReturnType<typeof Converter>
-export function candidates(body:string,source:string,target:Target,count?:number):Edit[] {
+export function candidates(body:string,source:string,target:Target,count?:number,lists=originalLists):Edit[] {
   convert ??= Converter({from:'cn',to:'tw'})
   const edits:Edit[]=[]
   if ('person' in target) {
@@ -44,7 +45,10 @@ export function candidates(body:string,source:string,target:Target,count?:number
     }
   }else{
     const {term,rank,prefix}=target
-    const expected=(term===19?[204,172]:[205,171])[rank==='委員'?0:1]
+    const event=lists.find(row=>row.source===source&&row.term===term)
+    if(!event)throw Error('缺少對應的當選事件與名單來源')
+    const expected=rank==='委員'?event.members:event.alternates
+    if(!expected)throw Error('該屆無此名額')
     if (count!==undefined && count!==expected)throw Error('名額不符')
     for(const {original,hint,position} of nominees(body,expected)){
       const id=prefix+'-'+position

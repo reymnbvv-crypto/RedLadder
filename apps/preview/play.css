@@ -98,6 +98,9 @@
 .time-skip .jade-btn{font-size:17px}
 .time-skip .file-ops button{flex:1;justify-content:center}
 .time-skip select{appearance:auto}
+.time-skip .month-mode{font-size:14px;color:var(--forest);text-decoration:underline;text-underline-offset:4px;padding:9px 0 4px}
+.time-skip .file-ops select{min-height:39px}
+.time-skip .file-ops input{max-width:100%}
 .outcomes h3{color:var(--rust);font-size:17px;margin:18px 0 6px}
 .trail{margin:20px auto}
 .trail p,.time-skip details>div{margin-top:12px}

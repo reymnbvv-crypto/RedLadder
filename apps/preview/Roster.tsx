@@ -2,42 +2,53 @@ import {useState} from 'react'
 import { BookOpenCheck } from 'lucide-react'
 import { roll } from '../../packages/domain/index.ts'
 import {committeeEvents,eventSources} from '../../packages/domain/events.ts'
-import { db,person,termTitle,Filter,Badge,Head,Empty,PersonLink,SourceLink,matchesPerson } from './shared.tsx'
+import { db,person,termTitle,chineseNumber,Filter,Badge,Head,Empty,PersonLink,SourceLink,matchesPerson } from './shared.tsx'
 
 export function Roster({initial,q0}:{initial:string;q0:string}){
-  const [term,change]=useState(initial==='19'?19:20)
-  const [stage,choose]=useState(initial==='after'?'遞補':initial==='attendance'?'出席':'當選')
-  const after=stage==='遞補'
-  const toggle=(v:boolean)=>choose(v?'遞補':'當選')
+  const calendar=committeeEvents(db)
+  const elections=calendar.filter(e=>e.kind==='當選').reverse()
+  const [selected,choose]=useState(()=>{
+    if(!initial)return elections[0]?.id
+    if(initial==='after'||initial==='attendance')return calendar.findLast(e=>e.kind===(initial==='after'?'遞補':'出席'))?.id
+    if(initial.startsWith('event-'))return initial.slice(6)
+    return elections.find(e=>String(e.term)===initial)?.id
+  })
   const [filter,show]=useState(initial==='after'?'遞補':'全部')
   const [q,set]=useState(q0)
   const [page,go]=useState(0)
-  const events=committeeEvents(db).filter(e=>e.term===term)
-  const event=events.find(e=>e.kind===stage)!
+  const event=calendar.find(e=>e.id===selected)
+  if(!event)return <Empty>沒有對應的屆次或程序紀錄。</Empty>
+  const term=event.term
+  const election=elections.find(e=>e.term===term)!
+  const events=calendar.filter(e=>e.term===term)
+  const lastReplacement=events.findLast(e=>e.kind==='遞補')
+  const after=events.some(e=>e.kind==='遞補'&&e.when<=event.when)
   const day=event.when
-  const attendance=events.find(e=>e.kind==='出席')
+  const attendance=event.kind==='出席'?event:events.find(e=>e.kind==='出席')
   const list=roll(db,term,day)
   const base=list.filter(e=>e.rank==='委員').length
+  const replaced=lastReplacement?roll(db,term,lastReplacement.when).filter(e=>e.change).length:0
   const rows=list.filter(e=>(filter==='全部'||(filter==='遞補'?!!e.change:filter===e.effective))&&matchesPerson(q,person(e.person)))
   const count=25
   return <>
     <Head title="中央名冊" sub="依當選原序查閱中央委員與候補委員。括註沿用名單中的身分線索。"/>
     <section className="panel">
       <div className="panel-head">
-        <div className="tabs">{[20,19].map(t=><button key={t} aria-pressed={term===t}
-          onClick={()=>{change(t);go(0);show('全部');toggle(false);set('')}}>{termTitle(t)} · {t===20?2022:2017}</button>)}</div>
-        <SourceLink id={'term'+term}/>
+        <div className="tabs">{elections.map(e=><button key={e.id} aria-pressed={term===e.term}
+          onClick={()=>{choose(e.id);go(0);show('全部');set('')}}>{termTitle(e.term)} · {e.when.slice(0,4)}</button>)}</div>
+        <SourceLink id={election.source}/>
       </div>
+      {!list.length?<Empty>此屆已登記當選日期，名冊仍待核。</Empty>:<>
       <div className="roll-summary"><span>原選委員 <b>{base}</b> 人</span><span>原選候補 <b>{list.length-base}</b> 人</span>
-        {attendance&&<span>次日全會出席 {attendance.members} ＋ {attendance.alternates} 人 <SourceLink id={attendance.source} small/></span>}</div>
-      {term===20&&<>
-        <div className="tabs switch-date">{events.map(e=><button key={e.id} aria-pressed={stage===e.kind}
-          onClick={()=>{choose(e.kind);go(0);show('全部')}}>{e.when.replaceAll('-','.')} {e.kind==='當選'?'大會當選':e.kind==='出席'?'一中全會出席':'遞補後'}</button>)}</div>
+        {attendance&&<span>{attendance.when} 出席 {attendance.members} ＋ {attendance.alternates} 人 <SourceLink id={attendance.source} small/></span>}</div>
+      {events.length>1&&<>
+        <div className="tabs switch-date">{events.map(e=><button key={e.id} aria-pressed={selected===e.id}
+          onClick={()=>{choose(e.id);go(0);show('全部')}}>{e.when.replaceAll('-','.')} {e.kind==='當選'?'大會當選':e.kind==='出席'?'全會出席':'遞補後'}</button>)}</div>
         <div className="notice"><BookOpenCheck size={18}/>
-          <span>{stage==='出席'?'出席統計不改變當選資格。':after?'已套用三筆遞補。':'可比較三中全會的三筆遞補。'}未收齊去職資料，總數僅計原始名單。</span>
-          <button className="text-button" onClick={()=>{toggle(true);show('遞補');set('');go(0)}}>只看三人</button>
+          <span>{event.kind==='出席'?'出席統計不改變當選資格。':after?'截至當日已核對 '+list.filter(e=>e.change).length+' 筆遞補。':''}未收齊去職資料，總數僅計原始名單。</span>
+          {lastReplacement&&replaced>0&&<button className="text-button" onClick={()=>{choose(lastReplacement.id);show('遞補');set('');go(0)}}>只看{chineseNumber(replaced)}人</button>}
           {eventSources(db,event).map(id=><SourceLink key={id} id={id} small/>)}
-          {event.kind!=='遞補'&&<SourceLink id="plenum" small/>}</div>
+          {lastReplacement&&event.id!==lastReplacement.id&&<SourceLink id={lastReplacement.source} small/>}</div>
       </>}
       <div className="panel-head toolbar"><div className="tabs">
         {['全部','委員','候補委員',...(after?['遞補']:[])].map(k=><button key={k} aria-pressed={filter===k}
@@ -45,7 +56,7 @@ export function Roster({initial,q0}:{initial:string;q0:string}){
         <Filter q={q} onChange={v=>{set(v);go(0)}} placeholder="搜尋姓名或括註"/>
       </div>
       <div className="table-wrap"><table>
-        <thead><tr><th>原序</th><th>姓名與括註</th><th>當選資格</th><th>{term===20&&after?'套用遞補':'人物編號'}</th></tr></thead>
+        <thead><tr><th>原序</th><th>姓名與括註</th><th>當選資格</th><th>{after?'套用遞補':'人物編號'}</th></tr></thead>
         <tbody>{rows.slice(page*count,(page+1)*count).map(e=><tr key={e.id}>
           <td>{e.position}</td><td><PersonLink id={e.person}/></td>
           <td>{e.rank}</td><td>{after?(e.change?<Badge tone="red">遞補為委員</Badge>:e.effective):e.person}</td>
@@ -58,6 +69,7 @@ export function Roster({initial,q0}:{initial:string;q0:string}){
         {page+1} / {Math.max(1,Math.ceil(rows.length/count))}
         <button disabled={(page+1)*count>=rows.length} onClick={()=>go(page+1)}>下一頁</button>
       </div>
+      </>}
     </section>
   </>
 }
