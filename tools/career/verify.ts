@@ -100,6 +100,7 @@ function simulate(seed:number,start:number,stress:Stress){
   const flags:Record<string,number>={}
   const long=new Set<number>()
   const grades=new Set<string>()
+  let peakWorks=0,peakHandovers=0
   let longest=0
   let maxOpen=0,pressure=0,restored:number|null=null
   let shock:Shock|undefined
@@ -118,6 +119,23 @@ function simulate(seed:number,start:number,stress:Stress){
       periods.push(performance.now()-tick)
       if(typeof stress==='string'&&t===start+120)shock=inject(w,stress)
       audit(w,shock)
+      if(t%6===0){
+        const sites=new Map<number,Set<number>>()
+        let changes=0
+        for(const v of s.works){
+          if(v.transfers?.at(-1)?.[0]===t)changes++
+          if(v.done)continue
+          if(!w.people[v.author]||!w.people[v.chair]||v.progress<0||v.progress>100||v.end<=t)
+            throw Error('地方專案原議或工期失效')
+          const ids=sites.get(v.place)??new Set<number>()
+          if(ids.has(v.topic))throw Error('同地重複立案')
+          ids.add(v.topic);sites.set(v.place,ids)
+        }
+        peakWorks=Math.max(peakWorks,[...sites.values()].reduce((n,x)=>n+x.size,0))
+        peakHandovers=Math.max(peakHandovers,changes)
+        for(const q of s.locals)if(Object.keys(q).length!==8||Object.values(q).some(x=>!Number.isInteger(x)||x<0||x>100))
+          throw Error('地方指標超出範圍')
+      }
       if(t%24===0){
         // 每年只檢視有往來的方向。重組後再次出現也算一次，不能當成派系人數。
         const active=new Set<string>()
@@ -171,7 +189,9 @@ function simulate(seed:number,start:number,stress:Stress){
   const vacancies=w.totals.vacancies.slice(previous)
   const counts=w.council!.counts
   const meetings=Object.fromEntries(Object.entries(counts).map(([k,n])=>[k,n-before[k as keyof typeof counts]]))
-  return {seed,start,stop,stress,shock,live,ages,meetings,alliances:{peak,formed,dissolved,active:prior.size},people:w.people.length,retired:w.totals.retired-base.retired,
+  const works={total:s.works.length,complete:s.works.filter(v=>v.done).length,passed:s.works.filter(v=>v.pass).length,
+    continued:s.works.filter(v=>v.transfers?.length).length,reviewed:s.works.filter(v=>v.later!==undefined).length,peakWorks,peakHandovers}
+  return {seed,start,stop,stress,shock,live,ages,meetings,works,alliances:{peak,formed,dissolved,active:prior.size},people:w.people.length,retired:w.totals.retired-base.retired,
     promoted:w.totals.promoted-base.promoted,arrivals:w.totals.hired-base.hired,across:w.totals.crossed-base.crossed,
     gapAlerts:w.totals.gaps-base.gaps,flags,pressure,restored,maxOpen,open:w.pending.length,
     long:[...long],grades:[...grades],longest,endLong,recover,

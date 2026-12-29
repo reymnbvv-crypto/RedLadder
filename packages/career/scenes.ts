@@ -1,5 +1,6 @@
 // 試玩局接手當期在任的虛構幹部。只布置初始關係、卷宗及待議名冊，
 // 其後的考察、投票、接補和交接全部走正常半月結算。
+import {story} from './works.ts'
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {type Scenario,type Setup,defaults} from './api.ts'
 import {type Game,enqueue,note} from './life.ts'
@@ -12,9 +13,10 @@ import {shortlist} from './officials/review.ts'
 import {openMeeting} from './council.ts'
 import {recordTie} from './network.ts'
 import {month,age} from './time.ts'
+import {reviewCase,reviewRoster} from './reviewScenario.ts'
 
 export const scenarioTime=scenes.t
-// 六段情境共用同一份無玩家前史。只快取不可變的序列化資料，每次接任都還原為獨立世界。
+// 接任情境共用同一份無玩家前史。只快取不可變的序列化資料，每次接任都還原為獨立世界。
 let openingWorld:{key:string;json:string}|undefined
 export function sceneWorld(protectedCities?:readonly string[]):Society{
   const key=JSON.stringify(protectedCities??[])
@@ -43,6 +45,18 @@ function office(w:OfficeWorld,place:number,field:string,skip:Set<number>){
 export function takeRole(s:Society,id:Scenario){
   const {w}=s,skip=booked(w),seats=w.seats.filter(v=>available(w,v,skip))
   const player=()=>{
+    if(id==='review')return reviewRoster(w,skip).role
+    // 1995 年來安縣工業線的原班人馬，原有財力可支持兩種送議規模。
+    if(id==='policy')return seats.find(v=>v.place===2&&v.grade===3&&v.field==='工業'&&!v.party)
+    if(id==='takeover'){
+      const jobs=s.works.filter(v=>local(v.place)&&!v.done&&v.manager!==v.chair&&v.end>=w.t+12&&v.warned)
+        .sort((a,b)=>b.loan-a.loan||b.end-a.end)
+      for(const v of jobs){
+        const a=seats.find(r=>r.person===v.manager&&r.chief&&!r.party&&r.place===v.place)
+        if(a)return a
+      }
+      return seats.find(r=>r.chief&&!r.party&&local(r.place)&&s.works.some(v=>v.place===r.place&&!v.done&&v.manager!==v.chair))
+    }
     if(id==='study'||id==='retirement')return seats.find(v=>{
       if(!local(v.place)||v.grade!==2||v.party)return false
       const p=w.people[v.person!],supervisor=boss(w,p.id)
@@ -76,8 +90,9 @@ export function takeRole(s:Society,id:Scenario){
     p.education='中專';p.training=2;p.merit=88;p.trust=82
     p.reserve={place:seat.place,grade:p.grade,at:w.t}
   }
+  const fields:Record<string,Setup['major']>={財政:'財經',農業:'農業',工業:'工業',水利:'工業',交通:'工業',文教:'中文'}
   const setup:Setup={...defaults,year:1991,seed:scenes.seed,name:p.name,scenario:id,married:true,party:p.party,sex:p.sex,place:seat.place,
-    age:age(p.birth,w.t),month:month(p.birth),education:p.education as Setup['education'],major:p.field==='財政'?'財經':'中文'}
+    age:age(p.birth,w.t),month:month(p.birth),education:p.education as Setup['education'],major:fields[p.field]??'法律'}
   return {setup,p}
 }
 function opening(g:Game,s:Seat,skip:Set<number>,pool:Person[]){
@@ -102,6 +117,27 @@ function opening(g:Game,s:Seat,skip:Set<number>,pool:Person[]){
 }
 function brief(g:Game,scene:Scenario){
   const w=g.w,t=w.t,place=town(g),p=me(g),skip=booked(w),player=w.seats[p.seat!]
+  if(scene==='review')return reviewCase(g,skip,opening)
+  if(scene==='policy'){
+    note(g,'情境試玩','縣裡正等你擬定工業方案。請在「任期目標」選扶植集體工廠，對照全面推行和縮小規模的表決結果。')
+    return
+  }
+  if(scene==='takeover'){
+    const v=g.works.filter(v=>v.place===place&&!v.done&&v.manager!==v.chair).sort((a,b)=>b.loan-a.loan||b.end-a.end)[0]
+    const d=story(v)
+    const former=w.people[v.chair].name
+    v.player={from:t,role:'接手縣長',follow:true,marks:[[t,'接手覆核。前次處置 · '+(v.response??'未辦結')+'。']]}
+    // 試玩額外來文。新增一次異常，保留先前處置已付的成本、進度及年度考察。
+    v.warned=t
+    delete v.response
+    const text=former+'任內立案的「'+d.name+'」再次上報。'+d.turn
+    note(g,'情境試玩',text)
+    enqueue(g,'交接','接過前任的帳本',text+' 先簽收，在「地方專案」查核、親辦或委派。下半月承辦人會來請示。',[
+      {id:'ack',title:'簽收交接清冊',detail:'可在辦公桌手動存檔，比較不同分工的結果。'}
+    ],[{label:'現任',value:placeName(place,t)+' · '+title(player,t)},{label:'原議人',value:w.people[v.author].name},
+      {label:'累計借款',value:String(v.loan)},{label:'原定方案',value:d.plans[v.plan]},{label:'進度',value:v.progress+'%'}])
+    return
+  }
   const info=scenes.samples.find(v=>v.id===scene)!
   note(g,'情境試玩',info.name+' · 接手'+placeName(place,t)+' '+title(player,t)+'。'+info.hint)
   if(scene==='study')return
@@ -143,10 +179,13 @@ function brief(g:Game,scene:Scenario){
       link(w,p.id,ally.id,'推薦','獲薦');link(w,mayor.id,rival.id,'推薦','獲薦')
       meet(g,ally.id,'曾經帶教的部下',16)
       recordTie(g,ally.id,'提攜','曾協辦財政專項，由你提攜。')
+      // 縣長有自己推薦的人，但過去雙方守約交卷，願意聽取原卷佐證。
+      if(scene==='finance')recordTie(g,mayor.id,'履約','上次核對專項支出，你按約送交了逐戶核算的撥款清冊。')
       // 同期受評的兩人，一人曾協辦專項，一人有主持和對口經驗。
       for(const x of [ally,rival]){
         x.results=[];delete x.feedback;delete x.reserve
-        x.skill=78;x.trust=69;x.merit=x===rival?(scene==='slate'?84:88):72;x.ambition=68;x.integrity=84
+        x.skill=78;x.trust=69;x.ambition=68;x.integrity=84
+        x.merit=scene==='slate'?(x===rival?84:72):(x===rival?76:88)
         x.field='財政'
         recordResult(x,t-7,'財政',true,true)
         recordResult(x,t-2,'財政',true,x===rival)

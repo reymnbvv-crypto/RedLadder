@@ -2,6 +2,7 @@ import type {Action,Fact,Option} from './api.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {boss,committee,conflicts,holder,index,local,placeName,provincial,recordResult,reviewOptions,title,type Person,type Seat} from './officials.ts'
 import {me,meet,type Civic} from './society.ts'
+import {topicOf,story} from './works.ts'
 import {alignment,recordTie} from './network.ts'
 import {hasMeeting} from './council.ts'
 import {limit,roll,year,ym} from './time.ts'
@@ -363,19 +364,22 @@ export function policyStep(g:Game){
     const slots=m.slots??0
     const priorities=m.collective?(slots>=12?2:slots>=6?1:0):here&&(g.focus==='主持工作'||m.paper&&g.focus==='實地調研')?2:0
     const link=g.projects.find(v=>v.due>w.t-12&&v.due<=w.t&&v.place===m.place&&v.result&&dossiers[v.id][8]===issue.field)
+    const works=g.works.filter(v=>v.place===m.place&&v.done!==undefined&&v.done>w.t-12&&v.done<=w.t&&topicOf(v).field===issue.field)
+    const follow=works.reduce((n,v)=>n+(v.pass?3:-3),0)
     const effort=roll(w.seed,m.seat,w.t,714,11)-5
     // 班子案增加人手仍有跨區協調成本，交接與財力不足會放大風險。抽取只決定當期有無延誤。
     const risk=8+m.fund*10+(!fit?10:0)+(m.handover?16:0)+(q.budget<20?14:0)-
       (m.shared?8:0)-(m.guarantee==='經費'?12:0)
     const delay=m.collective&&roll(w.seed,m.seat,w.t,715,100)<risk
     const capacity=m.collective?12+Math.min(m.fund,1):22+m.fund*2
-    const pace=capacity+experience+support+priorities+effort+(link?link.result==='達標'?3:-3:0)-
+    const pace=capacity+follow+experience+support+priorities+effort+(link?link.result==='達標'?3:-3:0)-
       (q.budget<10?3:0)-(m.receiver===null?3:0)-(delay?4:0)
     m.progress=limit(m.progress+Math.max(0,pace))
     const progress='完成 '+m.progress+'%。'+(!operator?'承辦人待補。':fit?'承辦人有對口經驗。':'承辦單位跨業務協作。')+
       (m.collective?'本期主持 '+slots+' 個時段。':'')+(m.handover?'本期有人事交接。':'')+
       (q.budget<20?'地方財力吃緊。':'')+(delay?'協調延誤，少完成四個百分點。':'')+
-      (link?'對口公文'+link.result+'，影響本期進度。':'')
+      (link?'對口公文'+link.result+'，影響本期進度。':'')+
+      works.map(v=>'「'+story(v).name+'」'+(v.pass?'驗收通過，進度加三。':'驗收未過，進度減三。')).join('')
     m.record.push({label:ym(w.t)+' 進度',value:progress})
     m.slots=0;m.handover=false
     if(w.t>=m.due){finish(g,m);continue}

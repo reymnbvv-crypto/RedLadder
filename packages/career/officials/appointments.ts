@@ -77,6 +77,7 @@ export function eligibility(w:OfficeWorld,id:number,seat:number,t:number):string
 function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false):string{
   const p=w.people[id],s=w.seats[seat]
   if(!p||!s||p.seat===null||p.seat===seat||p.entered>t||p.retire<=t)return '不在職或已到齡'
+  if(w.resignation?.person===id)return '辭職交接中'
   if(s.closedAt!==undefined&&t>=s.closedAt)return '原席已撤銷'
   if((p.discipline??-Infinity)>t)return '考察暫停'
   if(p.assignment&&p.assignment.until>t)return '交流至 '+ym(p.assignment.until)+'，回任後再審'
@@ -318,21 +319,54 @@ export function evaluate(w:OfficeWorld,p:Person,s:Seat,t:number,focus=s.opening?
   return {id:p.id,score,sponsor:endorsed,reason}
 }
 
+// 團聚申請只把本人或配偶列入指定地的同級平調名冊。沒有額外評分，
+// 不得略過三年現職、留任、迴避、雙重提名限制或跨地暫緩的約定。
+export function reunionWait(w:OfficeWorld,p:Person,place:number){
+  const t=w.t
+  if(p.seat===null)return '已離崗'
+  if(w.seats[p.seat].place===place)return '已在當地任職'
+  if(p.id===w.player){
+    if(!allowedDestination(w,place,t))return w.deferred&&w.deferred.until>t?'暫緩異地至 '+ym(w.deferred.until):'方針限留在本地'
+    if(w.offer||w.pendingTour)return '正處理另一份徵詢'
+    if(t<w.nextOffer)return '下次徵詢在 '+ym(w.nextOffer)+' 以後'
+  }
+  const ready=Math.max(p.terms.at(-1)!.from+72,p.holdUntil,p.assignment?.until??t)
+  if(p.retire<=Math.max(t,ready)+26)return '交接後距退休不足一年'
+  if(ready>t)return '現職滿三年並可調動在 '+ym(ready)
+  return ''
+}
+function reunionCandidates(w:OfficeWorld,s:Seat,reserved:Set<number>){
+  const r=w.reunion,t=w.t
+  if(!r||r.until<=t||r.place!==s.place||s.opening?.viaExchange||w.spouse===undefined||w.player===null)return []
+  const applicants=r.who==='雙方'?[w.player,w.spouse]:[r.who==='本人'?w.player:w.spouse]
+  return applicants.filter(id=>{
+    const p=w.people[id]
+    return p.grade===s.grade&&!reserved.has(id)&&!reunionWait(w,p,s.place)&&!rejection(w,id,s.id,t+2)
+  })
+}
+
 // 先由所在地推薦，再從同省及跨省交流名冊補入。其他地區也能爭取該缺。
 // 每個職位的候選人獨立判定，正式生效前再核一次當時的任職資格。
 export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<number>,alternates?:Candidate[]){
-  if(s.grade===0)return []
+  const family=w.reunion?reunionCandidates(w,s,reserved):undefined
+  if(s.grade===0&&!family?.length)return []
   const ix=index(w)
   const interested:Candidate[]=[]
   const start=t+2
   const focus=s.opening?.priority??priority(w,s,h)
   if(s.opening)s.opening.priority=focus
+  for(const id of family??[]){
+    const row=evaluate(w,w.people[id],s,t,focus)
+    row.reason='申請夫妻團聚平調，'+row.reason
+    interested.push(row)
+  }
+  if(s.grade===0)return interested.sort((a,b)=>b.score-a.score||a.id-b.id)
   const openToPlayer=w.nextOffer<=t&&!w.offer&&!w.pendingTour
   const allowTransfer=!s.opening?.viaExchange&&s.grade>0&&pick(w.seed,s.id,t,44,5)===0
   const cross=pick(w.seed,s.id,t,42,5)===0
   function consider(old:Seat){
     const id=old.person
-    if(id===null||reserved.has(id))return
+    if(id===null||reserved.has(id)||family?.includes(id))return
     const p=w.people[id]
     if(id===w.player&&(!openToPlayer||p.assignment||!allowedDestination(w,s.place,t)))return
     if(old.grade===s.grade&&s.grade>0&&!allowTransfer)return

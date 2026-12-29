@@ -37,6 +37,8 @@ function choose(g:Game,d:Decision,strategy:Strategy,miss:boolean){
     if(strategy==='新手')return prefer('course-decline','review-pass')
     if(d.kind==='施政')return options.at(-1)!.id
     if(active(strategy)){
+      const check=options.find(o=>o.id.startsWith('survey-'))
+      if(check)return check.id
       const share=options.find(o=>o.id.startsWith('mandate-share-'))
       if(share)return share.id
       if(d.kind==='考察核實')return /異地|跨區/.test(d.body)?prefer('review-cross','review-file'):prefer('review-file','review-cross')
@@ -128,7 +130,11 @@ export function simulate(job:Job){
       attempts:rows.length,solo:rows.filter(v=>v.solo).length,firstRank:rows.filter(v=>v.rank===1).length}
   })
   const mandates=g.mandates??[]
-  return {...job,grade:p.grade,title:gradeName(p.grade,w.t),choices,visits,changes,
+  const works=g.works.filter(v=>v.player?.consulted)
+  const daily=g.projects
+  return {...job,daily:daily.length,major:works.length,subjects:new Set(works.map(v=>v.topic)).size,
+    failedDaily:daily.filter(v=>v.result==='限期整改').length,failedMajor:works.filter(v=>v.pass===false).length,
+    delayed:works.filter(v=>v.later===false).length,health:g.health,grade:p.grade,title:gradeName(p.grade,w.t),choices,visits,changes,
     firstListed:contests.find(c=>c.promoting)?.age??null,firstPromoted:byGrade[0].appointed,
     offers:contests.length,accepted:accepted.length,declined:contests.length-accepted.length,
     won:success.length,retries:byGrade.reduce((sum,r)=>sum+Math.max(0,r.attempts-1),0),byGrade,
@@ -160,8 +166,8 @@ for(const seed of seeds)for(const year of selected(values.year,origins))for(cons
 for(const difficulty of difficulties)for(const strategy of strategies){
   const rows=output.filter(r=>r.strategy===strategy&&r.difficulty===difficulty)
   if(!rows.length)continue
-  const average=(key:'accepted'|'won'|'missed'|'retries'|'low')=>
+  const average=(key:'accepted'|'won'|'missed'|'reviewed'|'retries'|'low')=>
     +(rows.reduce((sum,r)=>sum+r[key],0)/rows.length).toFixed(1)
   console.error(JSON.stringify({difficulty,strategy,runs:rows.length,grades:Array.from({length:7},(_,i)=>rows.filter(r=>r.grade===i).length),
-    accepted:average('accepted'),won:average('won'),passedReview:average('missed'),retries:average('retries'),low:average('low')}))
+    accepted:average('accepted'),won:average('won'),reviewed:average('reviewed'),missed:average('missed'),retries:average('retries'),low:average('low')}))
 }

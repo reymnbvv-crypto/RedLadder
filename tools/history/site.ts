@@ -22,9 +22,11 @@ for(const path of readdirSync('dist',{recursive:true,encoding:'utf8'})){
 }
 const notices=['@fontsource/noto-sans-tc','@fontsource/noto-serif-tc','lucide-react','react','react-dom','scheduler','zod','opencc-js']
 writeFileSync('dist/licenses.txt',notices.map(name=>name+'\n'+readFileSync('node_modules/'+name+'/LICENSE','utf8')).concat(['THIRD_PARTY_LICENSES.md','LICENSES/Apache-2.0.txt'].map(file=>readFileSync('node_modules/opencc-js/'+file,'utf8'))).join('\n\n'))
-offline(manifest,artwork)
+const buildId=readFileSync('dist/index.html','utf8').match(/name="shitu-build" content="([\w-]+)"/)?.[1]
+if(!buildId||process.env.GITHUB_SHA&&buildId!==process.env.GITHUB_SHA)throw Error('靜態頁建置識別不一致')
+offline(manifest,artwork,buildId)
 const worker=readdirSync('dist/assets').find(path=>/^careerWorker-[\w-]+\.js$/.test(path))
 if(!worker||!readFileSync('dist/assets/'+worker,'utf8').includes(edition))throw Error('生涯模組缺少版本標記')
-const version={career:edition,careerWorker:'assets/'+worker,commit:process.env.GITHUB_SHA||'local',version:pack.version,format:pack.format,rules:manifest.rules,world:manifest.revision}
+const version={career:edition,careerWorker:'assets/'+worker,commit:buildId,version:pack.version,format:pack.format,rules:manifest.rules,world:manifest.revision}
 writeFileSync('dist/version.json',JSON.stringify(version)+'\n')
 console.log(version)

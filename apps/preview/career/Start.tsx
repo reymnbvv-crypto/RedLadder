@@ -51,11 +51,13 @@ export function Start({data,busy,run}:Session){
       <div className="st-explanation">
         <h3>報到</h3><p>選擇入仕年代和第一個縣。出身帶來不同的家計與牽掛，晉升還要看職缺、年資和實績。想先試一次抉擇，可以從「調任試玩」進入。</p>
         <h3>辦公桌</h3><p>訂下長期方針，或自行安排三個時段。每回合半個月。推進至下一件事，遇到需要你表態的要緊事就會停下。</p>
-        <h3>人事與家庭</h3><p>從人事頁查詢同僚，請益、合作或推薦人選。收到調任徵詢，先看看家庭帳。異地分居、舉家搬遷的代價各不相同，願意前往也不保證獲任。</p>
+        <h3>精力和調研</h3><p>主持工作消耗較大，持續過勞會壓低健康上限。安排一格休養，或調整整個半月的方針。實地調研能帶回線索，用來查閱卷宗原件。</p>
+        <h3>地方專案</h3><p>交接簿保留原議、借款和歷次分工。掌握職權後可親自督辦或選派下屬，異常來文要看清責任。離任後只能透過熟悉的舊部表達意見。驗收兩年後再查成效。</p>
+        <h3>人事與家庭</h3><p>從人事頁查詢同僚，請益、合作或推薦人選。收到調任徵詢，先看看家庭帳。在職幹部夫妻可商量調動或辭職。候缺仍有雙薪，辭職後須交接，再決定求職或留家。</p>
         <h3>任期目標</h3><p>從辦公桌的任期目標提出計畫。經辦人可調研，主管能挑選承辦幹部，進入地方領導班子後還要爭取議事支持。調離後仍會收到舊案回查。</p>
-        <h3>去向與人脈</h3><p>在「調整方針」表達交流或黨務意願。人事名冊可以查消息來源、主動爭取推薦或公開表態。對手也會準備材料，考察時要留意補件期限。</p>
+        <h3>去向與人脈</h3><p>在「調整方針」表達交流或黨務意願。人事名冊可以查消息來源、主動爭取推薦或公開表態。難度會改變對手的培養投入與跨區競爭範圍，考察時要留意補件期限。</p>
         <h3>班子用人</h3><p>任職後，從人事議事簿查本地任免權限。重點案件會送到桌前。提議後先看不同意見，再考慮補核分工、改議或交換支持。多席同批討論，表決與交接逐席進行。</p>
-        <h3>試玩與存檔</h3><p>「調任試玩」裡的六段接任情境可以直接體驗這些決定。建議在出現異議時手動存檔，之後可讀回比較其他做法。</p>
+        <h3>試玩與存檔</h3><p>從「調任試玩」可直接接手前任留下的堤防專案，或參與一次人事調整。建議在出現異議時手動存檔，之後可讀回比較其他做法。</p>
         <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。</p>
       </div>
     </Modal>}
@@ -66,6 +68,12 @@ export function Samples({data,busy,run}:Session){
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>一紙調令</h1>
       <p>每段試玩另開一局。決定後可以繼續任職，或從存檔簿回到「決定前」，試試另一種選擇。</p></div>
+    <h2>為官一方 · 地方交接</h2>
+    <button className="st-sheet st-inherit" type="button" aria-label="接過前任的帳本試玩" disabled={busy}
+      onClick={()=>void run({type:'sample',year:1991,scene:'takeover'},'desk')}>
+      <span>縣長 · 1995</span><strong>接過前任的帳本</strong>
+      <small>接手在建工程與借款，查核原議，親辦或另選承辦。試玩另設一次異常來文。</small><ArrowRight/>
+    </button>
     <h2>人事風雲 · 六個轉折</h2>
     <p className="st-muted">接手 1995 年的虛構幹部。職缺、卷宗及往來依情境預設，從第一個決定起依正式規則推演。</p>
     <div className="st-scenes st-cases">{scenes.samples.map(({id,name,hint,post},i)=>
@@ -83,9 +91,9 @@ export function Samples({data,busy,run}:Session){
     <h2>深化版 · 關鍵抉擇</h2>
     <div className="st-scenes">
       {([
-        ['review','考察補件','比較兩份經歷，決定要查原卷還是請人核實。',1991],
-        ['policy','班子議事','為扶植集體工廠安排預算，爭取班子支持。',1979],
-        ['family','雙職家庭','配偶也有任期。考慮異地工作和兩地開銷。',1991]
+        ['review','考察補件','接任副處級幹部，競逐財政部門正職。核對歷練，還是調回核過的專項原卷？',1991],
+        ['policy','班子議事','接手 1995 年來安縣工業分工，為集體工廠安排預算。',1991],
+        ['family','雙職家庭','兩地赴任後，試算雙薪與單薪，商量調動或辭職團聚。',1991]
       ] as const).map(([scene,name,hint,year])=>
         <button className="st-sheet" key={scene} type="button" aria-label={name+'試玩'} disabled={busy}
           onClick={()=>void run({type:'sample',year,scene},'desk')}>
@@ -164,9 +172,9 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <h3>生涯難度</h3>
           <div className="st-filters">{difficulties.map(d=><button key={d} type="button" aria-pressed={d===difficulty}
             onClick={()=>edit({difficulty:d})}>{d}</button>)}</div>
-          <p aria-live="polite" className="st-muted">{{寬鬆:'原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
-            標準:'主動核實消息，考察補件會用去一個工作時段，家庭安排由雙方協商。',
-            寫實:'對手更積極準備材料。打聽消息需要交情，跨單位核實更看重既有歷練。'}[difficulty]}</p>
+          <p aria-live="polite" className="st-muted">{{寬鬆:'對手培養與跨區競逐較少。原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
+            標準:'同省與外地後備幹部也會爭取職缺。主動核實消息，考察補件會用去一個工作時段，家庭安排由雙方協商。',
+            寫實:'對手更積極培訓及準備材料，跨區競爭範圍更大。打聽消息需要交情，跨單位核實更看重既有歷練。'}[difficulty]}</p>
         </div>
         <p className="st-muted"><CalendarDays/>{birth} 年 {form.month} 月生。{form.education}起始年齡至少 {min} 歲。{!canMarry&&'未達本劇本結婚年齡。' }相同種子可重現初始官場。</p>
         <button type="submit" className="st-primary" disabled={busy||!form.name.trim()||!data.places.length}>

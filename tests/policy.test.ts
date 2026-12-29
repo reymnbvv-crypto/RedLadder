@@ -14,7 +14,7 @@ function asOfficial(select:(s:Seat)=>boolean,place=0):Game{
   const post=index(w).byPlace[place].find(seat=>select(seat)&&holder(w,seat,false))
   if(!post)throw Error('缺少試點席位')
   w.player=post.person
-  return {...s,start:defaults,joined:0,agenda:[],projects:[],visits:[],energy:85,focus:'主持工作',schedule:[],
+  return {...s,start:defaults,joined:0,agenda:[],projects:[],visits:[],energy:85,insight:0,exhaustion:0,health:100,focus:'主持工作',schedule:[],
     nextWork:1,promise:-1,care:0,partyReview:14,exam:-1,documents:0,appraisal:'',reputation:0,log:[],briefing:'',ended:false}
 }
 function decide(g:Game,id:string){
@@ -195,27 +195,117 @@ test('同時回查兩地舊卷時，補救按唯一案號生效，不污染另�
   decide(g,'correct')
   expect(g.projects.map(s=>s.amendment?.action)).toEqual(['field','correct'])
 })
-test('後期連續二十份卷宗不重複，時限與安全壓力會改變適合的方案',()=>{
+test('後期連續二十份日常卷宗優先派未見題目，年代外的開局題不混入',()=>{
   const g=asOfficial(chief)
   g.w.t=(2012-1979)*24
-  const branches=[g,structuredClone(g)]
-  const scores:Record<string,number[]>={}
   for(let i=0;i<20;i++){
-    const results=branches.map((branch,k)=>{
-      branch.energy=60
-      me(branch).merit=me(branch).skill=branch.locals[0].safety=60
-      branch.locals[0].budget=50
-      scheduleEvents(branch)
-      decide(branch,branch.agenda[0].options[k].id)
-      const signed=branch.projects.at(-1)!
-      signed.result='達標'
-      branch.w.t=branch.nextWork
-      return signed
-    })
-    expect(results[0].id).toBe(results[1].id)
-    scores[String(dossiers[results[0].id][9])]=results.map(a=>a.capacity)
+    scheduleEvents(g)
+    decide(g,g.agenda[0].options[0].id)
+    const signed=g.projects.at(-1)!
+    signed.result='達標'
+    const year=1979+Math.floor(g.w.t/24)
+    expect(Number(dossiers[signed.id][0])).toBeLessThanOrEqual(year)
+    expect(Number(dossiers[signed.id][1])).toBeGreaterThanOrEqual(year)
+    g.w.t=g.nextWork
   }
   expect(new Set(g.projects.map(row=>row.id)).size).toBe(20)
-  expect(scores.時限[0]).toBeLessThan(scores.時限[1])
-  expect(scores.安全[0]).toBeGreaterThan(scores.安全[1])
 },30000)
+test('全題庫在各自年代皆能派案，三種具體作法、代價及現場情報都可用',()=>{
+  const g=asOfficial(chief)
+  const findings=new Set<string>()
+  expect(dossiers.length).toBeGreaterThanOrEqual(45)
+  for(const [id,d] of dossiers.entries()){
+    g.w.t=g.nextWork=Math.max(1,(Number(d[0])-1979)*24)
+    // 把其餘題目記為已見，使目標成為唯一未見題目，不改選案規則。
+    g.projects=dossiers.flatMap((_,i)=>i===id?[]:[{id:i,serial:i+1,seat:me(g).seat!,place:0,owner:me(g).id,
+      from:0,due:0,result:'達標',supervisor:null,method:0,capacity:60,lead:true}])
+    const plans=d[10]
+    if(!Array.isArray(plans))throw Error('缺少三項處置')
+    expect(plans).toHaveLength(3)
+    for(const plan of plans){
+      for(const key of [plan.needs,plan.gain,plan.risk])expect(g.locals[0]).toHaveProperty(key)
+      expect(plan.gain).not.toBe(plan.risk)
+      findings.add(plan.finding)
+    }
+    g.insight=2
+    scheduleEvents(g)
+    expect(g.insight).toBe(1)
+    const item=g.agenda.shift()!
+    expect(item.title).toBe(d[2])
+    expect(item.options.map(o=>o.id)).toEqual([0,1,2].map(k=>'work-'+id+'-'+k))
+    expect(item.options.every((o,k)=>!o.disabled&&o.detail.includes(plans[k].effect))).toBe(true)
+    expect(plans.some(x=>item.facts.some(f=>f.value.includes(x.finding)))).toBe(true)
+  }
+  expect(findings.size).toBe(dossiers.length*3)
+},30000)
+function grain(){
+  const g=asOfficial(s=>s.grade===0&&s.field==='農業')
+  g.w.t=1
+  me(g).field='農業'
+  me(g).merit=me(g).skill=me(g).trust=60
+  return g
+}
+test('同一民意案與同一批人，服務和就業條件相反時，甲乙得失也反轉',()=>{
+  const base=grain()
+  for(const services of [true,false]){
+    const branches=[structuredClone(base),structuredClone(base)]
+    for(const [k,g] of branches.entries()){
+      const q=g.locals[0]
+      q.service=services?90:10
+      q.work=services?10:90
+      const before={...q}
+      scheduleEvents(g)
+      expect(g.agenda[0].facts.find(f=>f.label==='首要壓力')?.value).toBe('民意')
+      expect(g.agenda[0].options[services?1:0].detail).toContain('不足')
+      decide(g,'work-0-'+k)
+      if(k===0){
+        expect(q.stability).toBeGreaterThan(before.stability)
+        expect(q.economy).toBeLessThan(before.economy)
+      }else{
+        expect(q.stability).toBeLessThan(before.stability)
+        expect(q.economy).toBeGreaterThan(before.economy)
+      }
+    }
+    expect(branches[0].projects[0].capacity>branches[1].projects[0].capacity).toBe(services)
+  }
+})
+test('實地調研先查明本案隱患，無情報仍遇同一事實，低精力另損工作品質',()=>{
+  const informed=grain(),blind=structuredClone(informed),tired=structuredClone(informed)
+  informed.insight=1
+  tired.energy=29
+  for(const g of [informed,blind,tired])scheduleEvents(g)
+  expect(informed.insight).toBe(0)
+  expect(blind.agenda[0].facts.at(-1)?.value).toContain('尚未核實')
+  expect(tired.agenda[0].facts.at(-1)?.label).toBe('精力不濟')
+  const hints=dossiers[0][10]
+  if(!Array.isArray(hints))throw Error('缺案情')
+  const hazard=hints.findIndex(x=>informed.agenda[0].facts.at(-1)?.value.includes(x.finding))
+  expect(hazard).toBeGreaterThanOrEqual(0)
+  for(const g of [informed,blind,tired])decide(g,'work-0-'+hazard)
+  expect(blind.projects).toEqual(informed.projects)
+  expect(tired.projects[0].capacity).toBeLessThan(blind.projects[0].capacity)
+  const loaded:Game=JSON.parse(JSON.stringify(informed))
+  for(const g of [informed,blind,loaded]){
+    g.w.t=g.projects[0].due
+    scheduleEvents(g)
+    expect(g.log.find(r=>r.kind==='復核')?.text).toContain(hints[hazard].finding)
+  }
+  expect(loaded.projects).toEqual(informed.projects)
+})
+test('同一份試點材料在科員及縣長手上，分工改變預算、精力與具名責任',()=>{
+  const clerk=grain(),mayor=asOfficial(chief)
+  mayor.w.t=clerk.w.t
+  me(mayor).field='農業'
+  me(mayor).skill=me(clerk).skill
+  for(const g of [clerk,mayor])scheduleEvents(g)
+  expect(clerk.agenda[0].body).toContain('擬具報告送核')
+  expect(mayor.agenda[0].body).toContain('統籌預算並提案')
+  expect(clerk.agenda[0].options[0].detail).toContain('符合現職分工')
+  expect(mayor.agenda[0].options[0].detail).not.toContain('符合現職分工')
+  for(const g of [clerk,mayor])decide(g,'work-0-0')
+  expect(clerk.energy).toBeGreaterThan(mayor.energy)
+  expect(clerk.locals[0].budget).toBeGreaterThan(mayor.locals[0].budget)
+  expect(clerk.projects[0].capacity).toBeGreaterThan(mayor.projects[0].capacity)
+  expect(clerk.projects[0].lead).toBe(false)
+  expect(mayor.projects[0].lead).toBe(true)
+})

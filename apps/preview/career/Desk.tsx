@@ -1,12 +1,13 @@
 import {useState} from 'react'
 import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
+import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
 import {Policy} from './Policy.tsx'
 import {focuses,preferences,type View} from '../../../packages/career/api.ts'
 import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
 
-const hints=['走訪現場，了解地方需求。','親自督辦，爭取實績也消耗精力。','補足專業，為下一次考察做準備。','與班子同事往來，爭取合作。','把時間留給家人，也讓自己喘口氣。']
+const hints=['每格耗 3 精力，累積線索供查案。','每格耗 5 精力，督辦任期工作與承諾。','每格耗 3 精力，為下一次考察做準備。','每格耗 4 精力，爭取合作。','同住每格回復 1 精力，兩地奔波耗 2。','每格回復 7 精力。過勞解除後逐步恢復健康。']
 function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;close:()=>void}){
   const [focus,prefer]=useState(view.focus)
   const [destination,setDestination]=useState(view.preference)
@@ -15,6 +16,7 @@ function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;clos
     <h3>長期方針</h3>
     <div className="st-filters">{focuses.map(f=><button key={f} aria-pressed={focus===f} onClick={()=>prefer(f)}>{f}</button>)}</div>
     <p className="st-muted">{hints[focuses.indexOf(focus)]}</p>
+    <p className="st-muted">{view.stamina}。半月自然回復約 5 至 11 點。精力低於 30 將影響工作與查核，持續過勞會降低精力上限。</p>
     <h3>去向意願</h3>
     <div className="st-filters">{preferences.map(value=><button key={value} aria-pressed={destination===value}
       onClick={()=>setDestination(value)}>{value}</button>)}</div>
@@ -106,6 +108,7 @@ export function Desk(props:Play){
           </>:<>
             <h1>{ended?'離開工作崗位':view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
             <p>{view.briefing}</p>
+            {!ended&&<WorkNotice {...props}/>}
             {view.objective&&<div className="st-note">{view.objective}</div>}
             {!ended&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
             {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">回顧履歷</a><a href="#career" className="st-primary">回到封面 <ArrowRight/></a></div>:
@@ -126,11 +129,13 @@ export function Desk(props:Play){
           {!ended&&<p className="st-muted">{view.schedule.length?view.schedule.join('／'):hints[focuses.indexOf(view.focus)]}</p>}
           {!d&&view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
           <Scores view={view}/>
+          <p className={view.energy<30?'st-alert':'st-muted'}>{view.stamina}</p>
           <p className="st-muted">{view.start.difficulty} · {view.preference}</p>
           {view.relations.promises.length>0&&<Facts facts={view.relations.promises}/>}
           {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
         </section>
         <Council {...props}/>
+        <Regional {...props}/>
         <Policy {...props}/>
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>

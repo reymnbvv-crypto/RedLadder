@@ -121,8 +121,9 @@ function App(){
       </header>
       <main key={url}>{view(page,arg,extra)}
         <footer><span><Database size={14}/>資料版本　{db.version}</span>
-          <span>規則 v0.9　·　{__COMMIT__==='local'?'本機版':
-            <a href={'https://github.com/reymnbvv-crypto/RedLadder/commit/'+__COMMIT__}>{__COMMIT__.slice(0,8)}</a>}</span></footer>
+          <span>規則 v0.9　·　{/^[0-9a-f]{40}$/i.test(__COMMIT__)?
+            <a href={'https://github.com/reymnbvv-crypto/RedLadder/commit/'+__COMMIT__}>{__COMMIT__.slice(0,8)}</a>:
+            '本機版 '+__COMMIT__.slice(0,8)}</span></footer>
       </main>
     </div>
   </div>

@@ -191,6 +191,7 @@ test('迴避、黨內資格、培訓、家庭困難與政治目標可改變任�
   expect(eligibility(w,p.id,chief.id,now)).toContain('迴避')
 })
 
+// 逐期核對 1,344 個半月包含全員履歷審計。實際操作等待另由 browser-turns 量測。
 test('年度流量守恆、限期代理與五十年接續，三年減招後能以新世代補入',()=>{
   const w=createOffices(7)
   const originals=w.people.length
@@ -216,7 +217,7 @@ test('年度流量守恆、限期代理與五十年接續，三年減招後能�
   expect(w.people.some(p=>p.seat!==null&&p.grade>=4&&p.entered>0)).toBe(true)
   expect(w.people.some(p=>p.links.some(x=>x[1]==='推薦'))).toBe(true)
   timelines(w)
-},20000)
+},60000)
 
 test('黨務席依年代與職掌分開，班子以正式黨員為限，史料保護可擴充且不能略過寧德',()=>{
   const w=initialize(51,0),seats=index(w).byPlace

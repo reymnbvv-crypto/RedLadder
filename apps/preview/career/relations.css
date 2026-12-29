@@ -1,0 +1,57 @@
+/* 名冊依問題分頁，卡片整列均可打開同一人物檔案。 */
+.st-people-tabs button b{
+  background:var(--verm);color:var(--ivory);border-radius:99px;
+  min-width:18px;padding:1px 4px;font-size:12px
+}
+.st-role-sheet .st-muted{margin:5px 0 12px}
+.st-role-sheet>.st-filters{margin-bottom:14px}
+.st-role-target{color:var(--leaf);display:block;font-size:15px;margin-top:9px}
+.st-role-sheet .st-roll{border-top:3px double var(--guide)}
+.st-role-card{
+  text-align:left;display:grid;width:100%;gap:4px;padding:14px 6px;
+  border-bottom:1px solid var(--guide);font-size:14px;line-height:1.6;color:var(--ink)
+}
+.st-role-card:enabled:hover{background:#f6f0df}
+.st-role-name,.st-known-roles{display:flex;gap:5px 12px;align-items:center;flex-wrap:wrap}
+.st-role-name strong{font:700 19px/1.6 var(--serif);letter-spacing:.08em}
+.st-role-name>span,.st-known-roles small{
+  color:var(--leaf);border:1px solid #97ad9a;font-size:13px;
+  padding:1px 7px;border-radius:3px;background:#eef1e5
+}
+.st-role-name small{margin-left:auto;color:var(--rust)}
+.st-role-plan{color:var(--leaf);font-weight:500}
+.st-role-plan:before{content:'›';color:var(--rust);padding-right:7px;font-weight:700}
+.st-known-roles{margin-top:12px;gap:6px}
+.st-tree.st-chart{width:100%;aspect-ratio:auto;position:static;margin:17px 0 8px;background:none}
+.st-tree>header{
+  width:fit-content;max-width:100%;font:600 16px/1.6 var(--serif);padding:8px 16px;
+  background:var(--jade);color:var(--ivory);border-radius:4px
+}
+.st-tier{position:relative;padding:13px 0 0 16px;margin-left:16px;border-left:1px solid var(--sand)}
+.st-tier>div{font-size:14px;font-weight:500;line-height:1.5;color:var(--leaf)}
+.st-tier>div small{font-weight:400;margin-left:7px}
+.st-tier>div:before{content:'';position:absolute;top:24px;left:0;width:12px;border-top:1px solid var(--sand)}
+.st-tier>section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:6px}
+.st-tree.st-chart button{
+  position:static;transform:none;width:auto;max-width:100%;min-width:0;
+  place-content:center;box-shadow:none;gap:2px;border-color:#99855d
+}
+.st-tree.st-chart button.st-indirect{border-style:dashed}
+.st-tree.st-chart button[aria-pressed=true]{border-color:var(--rust);background:#f8ead9}
+.st-tree.st-chart button[aria-pressed=true] small{color:var(--rust)}
+.st-network .st-filters{gap:6px}
+.st-network h3{margin:14px 0 6px}
+@media(max-width:640px){
+  .st .st-people-tabs{gap:6px}
+  .st .st-people-tabs button{padding:6px 10px;flex:auto;min-height:40px;gap:5px}
+  .st-role-card{padding:13px 0}
+  .st-role-name{gap:5px 7px}
+  .st-role-name small{margin-left:0}
+  .st-tier{margin-left:7px;padding-left:11px}
+  .st-tier>div:before{width:7px}
+  .st-tier>section{gap:5px}
+}
+@media(max-width:370px){
+  .st-tier>section{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st-network .st-filters button{font-size:13px;padding:6px}
+}

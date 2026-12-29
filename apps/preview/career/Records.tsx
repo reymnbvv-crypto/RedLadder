@@ -3,16 +3,19 @@ import {Banknote,BookOpen,CalendarDays,ContactRound,Landmark,MessageSquare,Recei
 import {budgets,type Intent,type Dossier,type Officer,type RecordLine} from '../../../packages/career/api.ts'
 import {amount,Contact,Facts,Modal,Options,Timeline,type Play} from './ui.tsx'
 import {Relations} from './Relations.tsx'
+import type {Group} from '../../../packages/career/directory.ts'
 import {Scores} from './Desk.tsx'
 
 export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossier;close:()=>void;error:string}){
   const [visited,mark]=useState(false)
+  const roles=new Set(view.relations.directory.groups.flatMap(group=>group.rows.filter(row=>row.id===p.id).map(row=>row.role)))
   return <Modal title="人物檔案" close={close}>
     <div className="st-bio"><span className="st-id">{p.name.slice(0,1)}</span>
       <div><h3>{p.name} <small>{p.age} 歲　{p.grade}</small></h3><p>{p.place} · {p.post}</p></div>
     </div>
+    {!!roles.size&&<div className="st-known-roles">{[...roles].map(role=><small key={role}>{role}</small>)}</div>}
     <p className="st-note">{p.relation}　{p.hint}</p>
-    {!view.ended&&<>
+    {!view.ended&&!!p.actions.length&&<>
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
         <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||!p.canVisit||!!o.disabled} onClick={async()=>{
@@ -37,20 +40,39 @@ export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossi
 
 export function Team(props:Play){
   const {view,busy,run,inspect}=props
-  const [graph,toggle]=useState(false)
+  const {directory,promises,perception}=view.relations
+  const [area,select]=useState<Group|'名冊'|'關係圖與消息'>('升遷關係人')
+  const tabs=[...directory.groups.map(g=>g.label),'名冊','關係圖與消息'] as const
+  const group=directory.groups.find(g=>g.label===area)
+  const [scope,filter]=useState('全部')
+  // 委派直接用交接簿當期的人選，避免另推資格或把舊案錯當現職權。
+  const projects=new Map<number,string[]>()
+  if(area==='下屬')for(const item of view.region.cards){
+    const assign=item.commands.find(c=>c.mode==='assign')
+    if(!assign)continue
+    for(const o of item.people){
+      const key='「'+item.title+'」'+(o.detail.includes('專業對口')?'對口':'')+(assign.disabled?'（'+assign.disabled+'）':'')
+      projects.set(o.id,[...projects.get(o.id)??[],key])
+    }
+  }
+  const rows=group?.rows.filter(r=>scope==='全部'||(scope==='委派人選'?projects.has(r.id):r.role===scope))??[]
   const [q,set]=useState('')
   const [results,put]=useState<Officer[]>()
   const [query,find]=useState('')
   const [count,more]=useState(24)
   const list=results??view.team
   const contacts=new Map(view.team.map(p=>[p.id,p]))
+  function change(item:typeof area){
+    select(item);filter('全部')
+    set('');put(undefined);find('');more(24)
+  }
   return <>
-    <div className="st-heading"><h1>人事名冊</h1><p>查看同僚的履歷、共事經歷與眼下的打算。每次接洽占用一個時段。</p></div>
-    <div className="st-filters">
-      <button type="button" aria-pressed={!graph} onClick={()=>toggle(false)}>名冊</button>
-      <button type="button" aria-pressed={graph} onClick={()=>toggle(true)}>關係圖與消息</button>
+    <div className="st-heading"><h1>人事名冊</h1><p>按當前職權與已知往來查人。點選姓名可看履歷、核對紀錄或安排接洽。</p></div>
+    <div className="st-filters st-people-tabs" role="group" aria-label="人事分類">
+      {tabs.map(item=><button key={item} type="button" aria-label={item} aria-pressed={item===area}
+        onClick={()=>change(item)}>{item}{item==='人情與承諾'&&!!promises.length&&<b>{promises.length}</b>}</button>)}
     </div>
-    {graph?<Relations {...props}/>:<div className="st-grid st-roster">
+    {area==='關係圖與消息'?<Relations {...props}/>:<div className="st-grid st-roster">
       <section className="st-sheet">
         <form className="st-search" role="search" onSubmit={async e=>{
           e.preventDefault()
@@ -65,22 +87,48 @@ export function Team(props:Play){
             value={q} onChange={e=>{set(e.target.value);if(!e.target.value.trim()){put(undefined);find('')}}}/>
           <button className="st-primary" type="submit" disabled={busy}>搜尋</button>
         </form>
+        {group&&!results?<div className="st-role-sheet">
+          <h2><Users/>{group.label}<small>{rows.length} 筆</small></h2>
+          {(area==='升遷關係人'||area==='競爭者')&&<strong className="st-role-target">{directory.target}</strong>}
+          <p className="st-muted">{group.hint}</p>
+          {area==='下屬'&&<div className="st-filters">{['全部','直屬下屬','委派人選'].map(key=>
+            <button key={key} type="button" aria-pressed={scope===key} onClick={()=>{filter(key);more(24)}}>{key}</button>)}</div>}
+          <div className="st-roll">
+            {rows.slice(0,count).map((r,i)=><button type="button" key={r.id+'-'+i} className="st-role-card"
+              disabled={busy} onClick={()=>inspect(r.id)}>
+              <span className="st-role-name"><strong>{r.name}</strong><span>{r.role}</span><small>{r.standing}</small></span>
+              <span>{r.place} · {r.post} · {r.grade}</span>
+              {projects.has(r.id)&&<span className="st-role-plan">交接簿委派人選 · {projects.get(r.id)!.join('、')}</span>}
+              <span className="st-role-plan">{r.next}</span>
+              <small>{r.source}</small>
+            </button>)}
+          </div>
+          {rows.length>count&&<button type="button" className="st-quiet" onClick={()=>more(c=>c+24)}>顯示更多 · 尚有 {rows.length-count} 筆</button>}
+          {!rows.length&&<p className="st-note">{scope==='委派人選'?'當前沒有可供委派的專案人選。':scope==='直屬下屬'?'目前沒有直屬下屬。':group.empty}</p>}
+        </div>:<>
         <div className="st-between">
           <h2><Users/>{results?'搜尋結果':'班子與往來'}<small>{list.length} 人</small></h2>
-          {results&&<button className="st-text" onClick={()=>{set('');put(undefined);find('')}}>回到班子</button>}
+          {results&&<button className="st-text" onClick={()=>change(area)}>回到{area}</button>}
         </div>
         {results&&<p className="st-muted">符合「{query}」{!list.length?'的名冊暫無人選。':''}</p>}
         <div className="st-roll">{list.slice(0,count).map(p=><Contact key={p.id} person={contacts.get(p.id)??p} inspect={inspect} disabled={busy}/>)}</div>
         {list.length>count&&<button className="st-quiet" onClick={()=>more(c=>c+24)}>顯示更多 · 尚有 {list.length-count} 人</button>}
+        </>}
       </section>
       <div className="st-sheet st-summary">
+        {!!promises.length&&area!=='人情與承諾'&&<section>
+          <h2><MessageSquare/>待履行承諾</h2>
+          <Facts facts={promises.slice(0,3)}/>
+          <button className="st-text" onClick={()=>change('人情與承諾')}>查看人情與承諾</button>
+        </section>}
         <section>
           <h2><ContactRound/>直屬上司</h2>
           {view.boss?<Contact person={view.boss} inspect={inspect} disabled={busy}/>:<p className="st-muted">目前沒有直屬上司資料。</p>}
-          <p className="st-muted">{view.me.place}</p>
+          <p className="st-muted">{view.goal}</p>
         </section>
         <section>
           <h2><MessageSquare/>我的往來</h2>
+          <p className="st-muted">{perception}</p>
           {view.me.links.length?<Facts facts={view.me.links.slice(0,8)}/>:<p className="st-muted">尚無紀錄，從認識一位同事開始。</p>}
         </section>
       </div>
@@ -112,7 +160,7 @@ function Records({lines,inspect}:{lines:RecordLine[];inspect?:Play['inspect']}){
 
 export function Family({view,busy,act,inspect}:Play){
   const f=view.family
-  const guests=view.team.filter(p=>p.id!==f.spouseId&&p.post!=='已退休')
+  const guests=view.team.filter(p=>p.id!==f.spouseId&&p.post!=='已退休'&&p.post!=='已辭職')
   const [chosen,invite]=useState<number>()
   const guest=guests.find(o=>o.id===chosen)??guests[0]
   const net=f.income-f.expenses
@@ -132,6 +180,10 @@ export function Family({view,busy,act,inspect}:Play){
           <div><dt>房產等資產</dt><dd>{amount(f.assets)}</dd></div>
           <div><dt>待償負債</dt><dd>{amount(f.debt)}</dd></div>
         </dl>
+        {f.agreements.length>0&&<>
+          <h3>住處與家庭約定</h3>
+          <Facts facts={f.agreements}/>
+        </>}
         {!view.ended&&<>
           <h3>生活安排</h3>
           <div className="st-filters">{budgets.map(budget=><button key={budget} disabled={busy} aria-pressed={budget===f.budget}
@@ -149,8 +201,8 @@ export function Family({view,busy,act,inspect}:Play){
             <p className="st-muted">本月已安排一筆額外收支，下個月可再安排。</p>}
           {agreements.length>0&&<>
             <h3>家庭協商</h3>
-            <Options items={agreements.map(o=>view.decision?{...o,disabled:'先回辦公桌處理待辦，再展開協商。'}:o)}
-              choose={id=>void act({type:'spend',id})} busy={busy}/>
+            {view.decision&&<p className="st-muted">請先<a href="#career/desk">處理「{view.decision.title}」</a>，再商量新安排。</p>}
+            <Options items={agreements} choose={id=>void act({type:'spend',id})} busy={busy||!!view.decision}/>
           </>}
         </>}
       </div>
@@ -174,7 +226,7 @@ export function Family({view,busy,act,inspect}:Play){
 export function Life({view}:Play){
   const {me,start}=view
   return <>
-    <div className="st-heading"><h1>個人履歷</h1><p>入仕 {view.elapsed}　·　{view.retire}</p></div>
+    <div className="st-heading"><h1>個人履歷</h1><p>{start.scenario?'接任':'入仕'} {view.elapsed}　·　{view.retire}</p></div>
     <div className="st-grid">
       <section className="st-sheet">
         <div className="st-bio"><span className="st-id">{me.name.slice(0,1)}</span>
@@ -185,7 +237,7 @@ export function Life({view}:Play){
         <Facts facts={view.bio}/>
         <h3>任職年表</h3>
         <div className="st-dates"><Facts facts={me.terms}/></div>
-        <p className="st-muted">起點 {start.year} 年　·　世界種子 {start.seed}</p>
+        <p className="st-muted">{start.scenario?'接任於 '+view.bio.find(b=>b.label==='接任日期')?.value:'起點 '+start.year+' 年'}　·　世界種子 {start.seed}</p>
       </section>
       <div className="st-sheet st-summary">
         <section>

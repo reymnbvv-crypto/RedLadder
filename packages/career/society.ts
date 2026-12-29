@@ -1,3 +1,4 @@
+import {advanceWorks,type Work} from './works.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
   createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
@@ -6,10 +7,10 @@ import {
 import {household,settle,pressure,type Household} from './family.ts'
 import {limit,roll,ym} from './time.ts'
 
-export type Civic={budget:number;work:number;service:number;safety:number;support:number}
+export type Civic={economy:number;debt:number;stability:number;budget:number;work:number;service:number;safety:number;support:number}
 export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string}
 export type Society={
-  w:OfficeWorld;families:Household[];locals:Civic[];circle:Contact[]
+  w:OfficeWorld;families:Household[];locals:Civic[];works:Work[];circle:Contact[]
   detail:number[];contacts:number[];network?:Network
 }
 export const atWork=(w:OfficeWorld,p:Person)=>dutySeat(w,p)?.place??p.home
@@ -17,7 +18,7 @@ export const me=(s:Society)=>s.w.people[s.w.player!]
 export const town=(s:Society)=>atWork(s.w,me(s))
 export const home=(s:Society)=>s.families[s.w.player!]
 export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
-  if(p.seat===null)return '已退休'
+  if(p.seat===null)return p.resigned!==undefined?'已辭職':'已退休'
   const seat=w.seats[p.seat]
   return title(seat,t)+(p.assignment?' · '+p.assignment.kind+'（'+w.seats[p.assignment.seat].field+'）':'')
 }
@@ -57,10 +58,10 @@ export function newSociety(seed:number,protectedCities?:readonly string[]):Socie
   const w=createOffices(seed,protectedCities)
   const locals=regions.map(({id})=>{
     const value=(c:number)=>42+roll(seed,id,0,c,22)
-    return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105)}
+    return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105),economy:value(106),debt:roll(seed,id,0,107,22),stability:value(108)}
   })
   const families=w.people.map(p=>household(p,atWork(w,p),0,seed))
-  return {w,families,locals,circle:[],detail:[],contacts:[]}
+  return {w,families,locals,works:[],circle:[],detail:[],contacts:[]}
 }
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
@@ -100,7 +101,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   if(player)h.evidence=player.evidence
   staffStep(w,t,h)
   player?.sync()
-  if(t%6===0)localWork(s,t)
+  if(t%6===0){localWork(s,t);advanceWorks(s)}
   if(t%24===0)expireHelp(s)
   if(t%2===1){
     const full=new Set(s.detail)

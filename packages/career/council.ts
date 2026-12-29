@@ -16,8 +16,12 @@ export type Consultation={
   peer?:number
   other?:number
   evidence?:boolean
+  adopted?:boolean
 }
-type PromiseRecord={by:number;peer:number;place:number;from:number;until:number;seat?:number;name?:number}
+// 交換的是兩次本人表態。首案未核對雙方實際投票時，回報義務仍附有條件。
+type PromiseRecord={
+  by:number;peer:number;place:number;from:number;until:number;seat?:number;name?:number;pendingFrom?:number
+}
 type Rivalry={secretary:number;mayor:number;level:number;last:number;warning?:number;change?:number}
 export type CouncilState={
   mode:Mode
@@ -78,12 +82,19 @@ function isMember(w:OfficeWorld,s:Seat,c:Contest){
   return roles(w,s,c.candidates).board.includes(p)
 }
 export function openMeeting(w:OfficeWorld,s:Seat,c:Contest,h:Hooks,force=false){
-  if(!isMember(w,s,c)||c.decision<=w.t||c.consult)return
-  const {chair,peer,place}=roles(w,s,c.candidates)
+  if(!isMember(w,s,c)||c.decision<=w.t||c.consult||c.decision-s.opening!.since>=10)return
+  const {chair,peer,place,board}=roles(w,s,c.candidates)
   const opposite=chair?.id===w.player?peer:chair
   const other=opposite&&prefer(w,s,opposite,c.candidates,h).id
   const dispute=other!==undefined&&other!==c.candidates[0].id
-  const promised=ledger(w).promises.some(x=>x.by===w.player&&x.place===place)
+  // 一般承諾落實到第一個能共同參與的後續案件。把當時說好的人選寫入，
+  // 免得核實後的重新排序悄悄改變兌現對象。
+  const promised=ledger(w).promises.find(x=>x.by===w.player&&x.place===place&&
+    (x.seat===s.id||x.seat===undefined&&x.from<c.since&&board.includes(w.people[x.peer])))
+  if(promised&&promised.seat===undefined){
+    promised.seat=s.id
+    promised.name=prefer(w,s,w.people[promised.peer],c.candidates,h).id
+  }
   const key=s.grade>=(local(place)?2:4)||dispute
   const mode=ledger(w).mode
   if(!force&&!promised&&mode!=='逐案親議'&&!(mode==='重點親議'&&key)&&!(mode==='委託日常'&&key&&dispute))return
@@ -127,11 +138,14 @@ function caseText(w:OfficeWorld,row:Candidate){
     (p.recommend?.by===w.player&&p.recommend.at>=w.t-48?'曾由你推薦。':'')
 }
 const promiseFor=(w:OfficeWorld,place:number,by:number,seat:number)=>w.council?.promises.find(p=>
-  p.place===place&&p.by===by&&p.until>=w.t&&(p.seat===undefined||p.seat===seat))
+  p.place===place&&p.by===by&&p.until>=w.t&&p.seat===seat)
 function counter(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
   const q=c.consult!,peer=w.people[q.peer??-1]
   if(!peer)return
-  const other=docket(w).find(a=>a.s!==s&&a.c.consult?.stage!=='已議'&&roles(w,a.s,a.c.candidates).board.includes(peer))
+  // 首案必須先於回報案開票。同批實際結算順序按 pending，不能假定職級就是開票次序。
+  const other=docket(w).find(a=>a.s!==s&&a.c.consult?.stage!=='已議'&&
+    (a.c.decision>c.decision||a.c.decision===c.decision&&w.pending.indexOf(a.s.id)>w.pending.indexOf(s.id))&&
+    a.c.decision-a.s.opening!.since<10&&roles(w,a.s,a.c.candidates).board.includes(peer))
   if(other)return {seat:other.s.id,name:prefer(w,other.s,peer,other.c.candidates,h).id}
 }
 const counterText=(w:OfficeWorld,target?:{seat:number;name:number})=>target?
@@ -151,7 +165,9 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
     {label:'考察重點',value:c.priority+' · '+date(c.decision)+' 決定'},
     {label:'參與範圍',value:board.length+' 人具資格，'+recused+' 人迴避。三分之二出席，贊成須過應到半數。'}]
   if(batch.length>1)facts.push({label:'本批逐案議決',value:batch.map(a=>title(a.s,w.t)+(a.c.consult?.stage==='已議'?'（已表態）':'')).join('、')})
-  if(expected!==undefined)facts.push({label:'先前承諾',value:'曾答應'+w.people[promise!.peer].name+'支持'+supportName(w,expected)+'。本案將按你的表態結算。'})
+  if(expected!==undefined)facts.push({label:'先前承諾',value:'曾答應'+w.people[promise!.peer].name+'支持'+supportName(w,expected)+'。'+
+    (promise!.pendingFrom!==undefined?'首案雙方均支持原提議才生效。':'')+
+    (c.candidates.some(r=>r.id===expected)?'按本案實際表態結算。':'原人選未列入本輪，若無法參評將解除。')})
   const options:Option[]=[]
   const add=(id:string,title:string,detail:string,disabled?:string)=>options.push({id:'meeting-'+id,title,detail,disabled})
   let body=''
@@ -160,7 +176,7 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
     for(const row of c.candidates)add('name-'+row.id,(preside?'提議 ':'建議 ')+w.people[row.id].name,caseText(w,row))
     for(const row of additional(w,s,c))add('extra-'+row.id,'補提 '+w.people[row.id].name,
       '你曾推薦的幹部，資格及調任意願已核。補入差額名單須承擔用人責任。'+caseText(w,row))
-    add('auto','依組織意見辦理','授權按考察與班子意見表態。本案不另作承諾。')
+    add('auto','依組織意見辦理',(promise?'優先履行已有的支持約定。':'按考察與班子意見表態。')+'本案不記為你個人提名。')
   }else{
     const main=c.candidates.find(r=>r.id===q.nominee)!
     const opposed=!!peer&&q.other!==q.nominee
@@ -173,17 +189,25 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
       const alt=prefer(w,s,other,c.candidates,h)
       facts.push({label:title(seatOf(w,other),w.t)+' '+other.name,value:(alt.id===main.id?'願聽取說明，':'建議一併討論'+w.people[alt.id].name+'，')+alt.reason+'。'})
     }
+    // 用同一批會前材料彙整傾向，不揭露個人票、內部評分或複核結果。
+    const rest=board.filter(p=>p!==peer&&p!==v)
+    const aligned=rest.filter(p=>prefer(w,s,p,c.candidates,h).id===main.id).length
+    const signal=rest.length<2?'可供參考的意見還少。':
+      (aligned+2)*2<=board.length?'其餘成員多另有人選。即使兩人都支持，照目前傾向仍難過半。':
+      aligned*2>rest.length?'其餘成員多傾向這項提議，仍須核實材料。':'其餘成員意見分散，補核分工可能影響結果。'
+    facts.push({label:'會前徵詢彙整',value:signal+'會前意見不等於表決結果。'})
     if(q.stage==='協調'){
       body=opposed?'兩邊的意見還沒有談攏。直接送會可能遭到擱置，反覆僵持會引來上級過問。':'會前先交換意見。發言不等同最後一票。'
       add('press','按原提議送會','以現有材料公開主張，須為提議人選任內表現負責。')
       add('verify','補核分工再送會','用一個時段查核近三年的工作。只有原卷能佐證的成果有效。',used>=3?'本半月時段已用完':!main.record?.file?'沒有可核對的近期成果':undefined)
       if(opposed){
-        add('yield','改議 '+favored,'採納對方提議，緩和分歧。原人選仍在名單內。')
-        add('deal','與'+peer.name+'交換支持','你承諾'+counterText(w,counter(w,s,c,h))+'。對方願意協調，仍可能因複核未通過而撤回。',w.council?.promises.some(p=>p.by===v.id)?'前一次承諾尚未結算':undefined)
+        add('yield','改議 '+favored,'採納對方提議，由對方承擔提名責任。原人選仍在名單內。')
+        add('deal','與'+peer.name+'交換支持','你承諾'+counterText(w,counter(w,s,c,h))+'。雙方本案都投給'+proposed+'才須回報，落選仍算支持。複核差距過大，對方可能反悔。',
+          w.council?.promises.some(p=>p.by===v.id)?'前一次承諾尚未結算':undefined)
       }
-      if(preside)add('delay','暫緩上會','退回補查，原職繼續出缺。長期擱置會由上級協調。')
+      if(preside)add('delay','暫緩上會','退回補查，原職繼續出缺。未表決不判失約，原約待再議。久懸由上級協調。')
     }else{
-      body=(q.method==='協商'?'已向對方承諾'+counterText(w,counter(w,s,c,h))+'。':q.method==='核實'?'已調閱原卷。':'')+
+      body=(q.method==='協商'?'已向對方承諾'+counterText(w,counter(w,s,c,h))+'。改投或棄權將失約，對方也不再受約束。':q.method==='核實'?'已調閱原卷。':'')+
         '聽取意見後逐人表態。最後只公布合計票數，再依職務辦理任命或提名。'
       for(const row of [main,...c.candidates.filter(r=>r!==main)])add('vote-'+row.id,'支持 '+w.people[row.id].name,row.id===main.id?'維持剛才的提議。':caseText(w,row)+' 改變立場將留下紀錄。')
       add('abstain','保留意見','出席但不支持任何人選。')
@@ -212,10 +236,10 @@ export function answerMeeting(w:OfficeWorld,id:string,h:Hooks,visits:number[]){
     q.method=cmd==='delay'?'擱置':'授權'
   }else if(q.stage==='協調'){
     if(cmd==='verify'){visits.push(-2);q.evidence=true}
-    if(cmd==='yield')q.nominee=q.other
+    if(cmd==='yield'){q.nominee=q.other;q.adopted=true}
     if(cmd==='deal'){
       const target=counter(w,s,c,h)
-      ledger(w).promises.push({by:q.member,peer:q.peer!,place:meetingPlace(s),from:w.t,until:w.t+48,...target})
+      ledger(w).promises.push({by:q.member,peer:q.peer!,place:meetingPlace(s),from:w.t,until:w.t+48,pendingFrom:s.id,...target})
       ledger(w).counts.deals++
       if(target){
         const other=w.seats[target.seat]
@@ -231,10 +255,11 @@ export function answerMeeting(w:OfficeWorld,id:string,h:Hooks,visits:number[]){
 }
 
 // 政治承諾只約定立場。席位沒有通過表決、當事人離任或喪失資格時都不能直接兌付職位。
-function settlePromise(w:OfficeWorld,h:Hooks,s:Seat,item:PromiseRecord,outcome:'履約'|'失約'|'解除'){
-  const state=ledger(w),by=w.people[item.by],peer=w.people[item.peer]
+function settlePromise(w:OfficeWorld,h:Hooks,s:Seat,item:PromiseRecord,outcome:'履約'|'失約'|'解除',
+                       reason='任職或資格變化',byId=item.by){
+  const state=ledger(w),by=w.people[byId],peer=w.people[byId===item.by?item.peer:item.by]
   state.promises=state.promises.filter(v=>v!==item)
-  const report=by.name+'與'+peer.name+'的支持約定'+(outcome==='解除'?'因任職或資格變化解除':outcome==='失約'?'未兌現，信用受損':'已兌現')+'。'
+  const report=by.name+'對'+peer.name+'的支持約定'+(outcome==='解除'?'因'+reason+'解除':outcome==='失約'?'未兌現，'+by.name+'信用受損':'已兌現')+'。'
   if(outcome!=='解除'){
     const kept=outcome==='履約'
     if(kept)state.counts.kept++
@@ -245,11 +270,31 @@ function settlePromise(w:OfficeWorld,h:Hooks,s:Seat,item:PromiseRecord,outcome:'
   minute(w,h,s,outcome,report,[by.id,peer.id])
 }
 
+// 公開結果不揭露其他常委的票。當事人按共同支持原提議的約定核對，與是否獲任分開。
+function confirmDeal(w:OfficeWorld,h:Hooks,s:Seat,item:PromiseRecord,nominee:number,voices:Map<number,number>){
+  if(!voices.has(item.by)||!voices.has(item.peer)){
+    settlePromise(w,h,s,item,'解除','雙方未能共同表決')
+    return false
+  }
+  for(const id of [item.by,item.peer]){
+    if(voices.get(id)===nominee)continue
+    settlePromise(w,h,s,item,'失約','',id)
+    return false
+  }
+  delete item.pendingFrom
+  const text=w.people[item.by].name+'與'+w.people[item.peer].name+'依約共同支持'+supportName(w,nominee)+'，'+
+    w.people[item.by].name+'尚須'+counterText(w,item.seat===undefined?undefined:{seat:item.seat,name:item.name!})+'。'
+  h.political?.(item.peer,item.by,'支持',text)
+  minute(w,h,s,'交換支持',text,[item.by,item.peer])
+  return true
+}
+
 function conflictLevel(w:OfficeWorld,h:Hooks,s:Seat,leaders:ReturnType<typeof roles>,delta:number){
   const {place,mayor,secretary}=leaders
   if(!mayor||!secretary||provincial(place))return
   const book=ledger(w).conflict
   const r=book[place]
+  if(delta===0)return
   const row=r&&r.secretary===secretary.id&&r.mayor===mayor.id?r:
     (book[place]={secretary:secretary.id,mayor:mayor.id,level:0,last:w.t} as Rivalry)
   if(delta>0||row.level>0){
@@ -260,7 +305,7 @@ function conflictLevel(w:OfficeWorld,h:Hooks,s:Seat,leaders:ReturnType<typeof ro
     row.warning=w.t
     minute(w,h,s,'上級約談','多次用人爭議，上級約談'+secretary.name+'與'+mayor.name+'。再僵持將考慮調整分工，達成共識可緩和。',[secretary.id,mayor.id])
   }else if(row.level<3){delete row.warning;delete row.change}
-  else if(row.level>=7&&row.warning!==undefined&&w.t>row.warning&&row.change===undefined){
+  else if(delta>0&&row.level>=7&&row.warning!==undefined&&w.t>row.warning&&row.change===undefined){
     row.change=w.t+2
     minute(w,h,s,'上級協調','約談後分歧仍在，上級正物色同級交流人選，可能調離一名主官。',[secretary.id,mayor.id])
   }
@@ -280,47 +325,69 @@ export function ballot(w:OfficeWorld,s:Seat,c:Contest,pool:Candidate[],h:Hooks):
   const publicTo=board.map(p=>p.id)
   const names=new Map(pool.map(a=>[a.id,a]))
   const ordered=pool[0]
-  // 班子缺員時轉上級複核，不讓空缺本身永久阻塞接補。
   const review=age>=10
   state.counts.heard++
-  if(!chair||board.length<3){
-    if(!review){state.counts.delayed++;return}
-    minute(w,h,s,'上級協調',label(w,s)+'班子缺員，經上級另行會商，按資格複核後接補。',publicTo)
-    return ordered
+  const controlled=q&&q.method!=='授權'
+  const demanded=controlled&&q.method==='擱置'&&!review
+  const attendance=board.filter(v=>v.id===w.player||pick(w.seed,v.id,t,390+s.id,100)>=4)
+  const message=label(w,s)
+  let deal=state.promises.find(p=>p.pendingFrom===s.id)
+  const old=state.promises.filter(p=>p.place===place&&p.pendingFrom===undefined&&
+    (p.seat===s.id||p.seat===undefined&&p.from<c.since&&board.some(v=>v.id===p.by)&&board.some(v=>v.id===p.peer)))
+  // 先確認有沒有開票。補查期間席位仍然出缺，既有回報約定留待該席重新提名。
+  if(review||demanded||!chair||board.length<3||attendance.length*3<board.length*2){
+    if(deal)settlePromise(w,h,s,deal,'解除','首案未表決')
+    if(review){
+      for(const p of old)if(p.seat===s.id)settlePromise(w,h,s,p,'解除','改由上級協調')
+      c.procedure='上級協調後'+(civil(s,w)?'政府首長提名及人大常委會決定任命（試點簡化）':c.procedure)
+      minute(w,h,s,'上級協調',message+'久懸，由上級另行會商，按資格複核後接補'+supportName(w,ordered.id)+'。',publicTo)
+      return ordered
+    }
+    state.counts.delayed++
+    minute(w,h,s,'議決',message+' · '+(demanded?'主持人暫緩上會':'出席不足')+'，未表決，退回補查。'+
+      (old.some(p=>p.seat===s.id)?'支持約定保留至再議。':''),publicTo)
+    if(pool.some(r=>r.id===w.player))h.event({kind:'落選',seat:s.id,people:[w.player!],text:message+'暫未表決，重新考察。原職保留。'})
+    return
   }
-  const attendance=board.filter(v=>v.id===w.player||review||pick(w.seed,v.id,t,390+s.id,100)>=4)
   const scored=new Map(board.map(v=>[v.id, pool.map(a=>inclination(w,s,v,a,h))]))
   const initial=(v:Person)=>{
     const points=scored.get(v.id)!
     return pool[points.indexOf(Math.max(...points))]
   }
-  const sponsor=q?.nominee!==undefined&&names.has(q.nominee)?w.people[q.member]:chair
-  const proposed=sponsor.id===q?.member&&q.nominee!==undefined&&names.has(q.nominee)?names.get(q.nominee)!:initial(chair)
+  const personal=controlled&&q.nominee!==undefined&&names.has(q.nominee)
+  const sponsor=personal?w.people[q.member]:chair
+  const proposed=personal?names.get(q.nominee!)!:initial(chair)
   const dissenter=sponsor===chair?peer:chair
   const objection=dissenter&&initial(dissenter)
   const disagreement=!!objection&&objection!==proposed
-  const controlled=q&&q.method!=='授權'
-  const demanded=!!controlled&&q.method==='擱置'&&!review
-  const negotiated=q?.method==='協商'&&q.peer===dissenter?.id&&q.nominee===proposed.id
-  let pact=negotiated
-  const votes=new Map<number,number>(),voices=new Map<number,number>()
-  const old=state.promises.filter(p=>p.place===place&&(p.seat===s.id||p.seat===undefined&&p.from<c.since))
-  // 他地班子也會主動協商。沒有本人的同意，不代玩家許諾。
-  if(!controlled&&disagreement&&dissenter&&sponsor.id!==w.player&&dissenter.id!==w.player&&
-    !state.promises.some(p=>p.by===sponsor.id)&&!review&&
-    pick(w.seed,s.id,c.since,sponsor.id,100)<Math.max(5,24+(h.speaker?.(sponsor.id,dissenter.id)??0)*6)){
-    state.promises.push({by:sponsor.id,peer:dissenter.id,place,from:t,until:t+48})
-    state.counts.deals++
-    pact=true
+  if(deal&&(!personal||q.method!=='協商'||deal.peer!==dissenter?.id||deal.by!==sponsor.id)){
+    settlePromise(w,h,s,deal,'解除')
+    deal=undefined
   }
-  for(const voter of attendance){
+  const votes=new Map<number,number>(),voices=new Map<number,number>()
+  // 他地班子也會主動協商。沒有本人的同意，不代玩家許諾。
+  if((!c.consult||q?.method==='授權')&&disagreement&&dissenter&&sponsor.id!==w.player&&dissenter.id!==w.player&&
+    attendance.includes(sponsor)&&attendance.includes(dissenter)&&!state.promises.some(p=>p.by===sponsor.id)&&
+    pick(w.seed,s.id,c.since,sponsor.id,100)<Math.max(5,24+(h.speaker?.(sponsor.id,dissenter.id)??0)*6)){
+    deal={by:sponsor.id,peer:dissenter.id,place,from:t,until:t+48,pendingFrom:s.id}
+    state.promises.push(deal)
+    state.counts.deals++
+  }
+  // 改投、棄權或另一方未到會均不能借用協商加成。
+  const committed=deal&&attendance.includes(sponsor)&&attendance.includes(w.people[deal.peer])&&
+    (sponsor.id!==w.player||q?.vote===proposed.id)
+  // 先核對交換雙方在舊約與本案之間的選擇。另一人也可能另有承諾，
+  // 其餘成員只會受兩人實際共同支持的影響。
+  const order=committed&&dissenter?[sponsor,dissenter,...attendance.filter(v=>v!==sponsor&&v!==dissenter)]:attendance
+  for(const voter of order){
     let vote=initial(voter).id
     const points=scored.get(voter.id)!
     const distance=Math.max(...points)-points[pool.indexOf(proposed)]
-    const weight=(chair===sponsor?130:65)+(q?.evidence?Math.min(300,(proposed.record?.file??0)*80):0)+
-      (pact?140:0)+(h.speaker?.(voter.id,sponsor.id)??0)*65
-    if(review)vote=ordered.id
-    else if(voter===sponsor||distance<=weight||pact&&voter===dissenter&&distance<950)vote=proposed.id
+    const offered=committed&&voices.get(sponsor.id)===proposed.id
+    const joint=offered&&dissenter&&voices.get(dissenter.id)===proposed.id
+    const weight=(chair===sponsor?130:65)+(personal&&q.evidence?Math.min(300,(proposed.record?.file??0)*80):0)+
+      (joint?140:0)+(h.speaker?.(voter.id,sponsor.id)??0)*65
+    if(voter===sponsor||distance<=weight||offered&&voter===dissenter&&distance<950)vote=proposed.id
     else if(disagreement&&objection&&dissenter&&voter!==dissenter&&
       (h.speaker?.(voter.id,dissenter.id)??0)>0&&Math.max(...points)-points[pool.indexOf(objection)]<220)vote=objection.id
     if(controlled&&q.vote!==undefined&&voter.id===q.member)vote=names.has(q.vote)?q.vote:-1
@@ -328,49 +395,61 @@ export function ballot(w:OfficeWorld,s:Seat,c:Contest,pool:Candidate[],h:Hooks):
     if(promise){
       const partner=board.find(p=>p.id===promise.peer)
       const target=partner?(promise.name??initial(partner).id):undefined
-      if(target===undefined||!names.has(target))settlePromise(w,h,s,promise,'解除')
-      else{
+      if(target===undefined||!names.has(target)||voter.id===q?.member&&q.vote!==undefined&&q.vote!==-1&&!names.has(q.vote)){
+        settlePromise(w,h,s,promise,'解除')
+      }else{
         // 已有不同立場時，履約要放棄原本的人選。交情、守信傾向與兩份材料的差距共同影響決定。
         if(voter.id!==w.player&&vote!==target){
           const gap=Math.max(...points)-points[pool.findIndex(a=>a.id===target)]
           const loyalty=h.speaker?.(voter.id,promise.peer)??0
           const reliability=clamp(voter.integrity+loyalty*5-Math.min(20,gap/50))
           if(pick(w.seed,voter.id,t,69,100)<reliability)vote=target
-        }
-        settlePromise(w,h,s,promise,vote===target&&!demanded?'履約':'失約')
+        }else if(voter.id===w.player&&!controlled)vote=target
+        settlePromise(w,h,s,promise,vote===target?'履約':'失約')
       }
     }
     voices.set(voter.id,vote)
     if(vote>=0)votes.set(vote,(votes.get(vote)??0)+1)
   }
-  const quorum=attendance.length*3>=board.length*2
-  let passed=quorum&&!demanded?pool.find(r=>(votes.get(r.id)??0)*2>board.length):undefined
+  for(const p of old)if(p.seat===s.id&&!voices.has(p.by))settlePromise(w,h,s,p,'解除','未能參與表決')
+  const pact=deal&&confirmDeal(w,h,s,deal,proposed.id,voices)
+  let passed=pool.find(r=>(votes.get(r.id)??0)*2>board.length)
   // 縣政府部門主管仍經行政首長提名、人大常委會決定任命。公開反對時可能退回一次。
-  const sentBack=passed&&civil(s,w)&&group.mayor&&voices.get(group.mayor.id)!==passed.id&&
-    !review&&age<5&&disagreement&&!pact&&(votes.get(passed.id)??0)*3<board.length*2
+  const mayorVote=group.mayor&&voices.get(group.mayor.id)
+  const sentBack=passed&&civil(s,w)&&mayorVote!==undefined&&mayorVote>=0&&mayorVote!==passed.id&&
+    age<5&&disagreement&&!pact&&(votes.get(passed.id)??0)*3<board.length*2
   if(sentBack)passed=undefined
-  const deliberate=!!q&&q.method!=='授權'
-  const clash=group.secretary&&group.mayor&&voices.has(group.secretary.id)&&voices.has(group.mayor.id)&&
-    voices.get(group.secretary.id)!==voices.get(group.mayor.id)
-  if(s.grade>=(local(place)?2:3)||demanded){
-    conflictLevel(w,h,s,group,demanded||clash&&!passed?2:clash?1:pact?-2:-1)
+  const {secretary,mayor}=group
+  if(secretary&&mayor&&s.grade>=(local(place)?2:3)){
+    const a=voices.get(secretary.id),b=voices.get(mayor.id)
+    // 只看實際表態的兩名主官。無爭議的例行案不沖銷舊怨，協調成功才緩和。
+    if(a!==undefined&&b!==undefined&&a>=0&&b>=0){
+      const compromise=initial(secretary)!==initial(mayor)||pact||q?.adopted
+      conflictLevel(w,h,s,group,a!==b?(!passed?2:1):compromise?-1:0)
+    }
   }
-  const message=label(w,s)
-  if(s.grade>=2&&(!publicTo.includes(w.player??-1)||deliberate||sponsor.id!==w.player)){
-    h.political?.(sponsor.id,proposed.id,'提名','在'+message+'考察中提出人選。')
-    if(dissenter&&disagreement)h.political?.(sponsor.id,dissenter.id,pact?'支持':'分歧',message+(pact?'經協調同意互相支持。':'出現人選分歧。'))
-    if(deliberate&&q.vote!==undefined&&q.vote!==proposed.id)h.political?.(q.member,proposed.id,'分歧','在'+message+'議事中撤回原提議。')
+  // 未親議、原人選資格失效、改議或撤票，都不能把預設主席當成本人的提名紀錄。
+  const proposer=personal&&q.adopted?dissenter:sponsor
+  const named=proposer&&voices.get(proposer.id)===proposed.id&&
+    (proposer.id!==w.player||personal&&q.vote===proposed.id)
+  if(s.grade>=2){
+    if(named){
+      h.political?.(proposer.id,proposed.id,'提名','在'+message+'考察中提出人選。')
+      if(passed===proposed)state.follow.push({id:passed.id,by:proposer.id,seat:s.id,from:c.start,due:c.start+24})
+    }
+    if(disagreement&&dissenter&&!deal&&voices.has(dissenter.id)&&voices.get(dissenter.id)!==proposed.id&&
+      (sponsor.id!==w.player||personal)){
+      h.political?.(sponsor.id,dissenter.id,'分歧',message+'出現人選分歧。')
+    }
+    if(personal&&q.vote!==undefined&&q.vote!==proposed.id)h.political?.(q.member,proposed.id,'分歧','在'+message+'議事中撤回原提議。')
   }
   if(!passed)state.counts.delayed++
   else if(passed!==ordered)state.counts.changed++
   if(passed&&civil(s,w))c.procedure='黨委建議、政府首長提名及人大常委會決定任命（試點簡化）'
-  if(passed&&s.grade>=2&&passed===proposed&&(!q||q.method!=='授權'||sponsor.id!==w.player)){
-    state.follow.push({id:passed.id,by:sponsor.id,seat:s.id,from:c.start,due:c.start+24})
-  }
-  if(w.player!==null&&publicTo.includes(w.player)&&(deliberate||s.grade>=(local(place)?2:4)||!passed)){
-    const reason=demanded?'主持人暫緩上會':!quorum?'出席不足':sentBack?'政府首長要求復議，提名暫緩':'未過應到人數半數'
-    const tally=demanded?'':('出席 '+attendance.length+'／'+board.length+'，迴避 '+recused+'。'+pool.map(r=>w.people[r.id].name+' '+(votes.get(r.id)??0)+' 票').join('、')+'。')
-    minute(w,h,s,'議決',message+' · '+(review?'上級協調後再議。':'')+tally+
+  if(w.player!==null&&publicTo.includes(w.player)&&(controlled||s.grade>=(local(place)?2:4)||!passed)){
+    const reason=sentBack?'政府首長要求復議，提名暫緩':'未過應到人數半數'
+    const tally='出席 '+attendance.length+'／'+board.length+'，迴避 '+recused+'。'+pool.map(r=>w.people[r.id].name+' '+(votes.get(r.id)??0)+' 票').join('、')+'。'
+    minute(w,h,s,'議決',message+' · '+tally+
       (passed?'通過'+w.people[passed.id].name+'，'+(civil(s,w)?'經政府首長提名及人大常委會決定任命，':'')+'預計 '+ym(c.start)+' 交接。':reason+'，退回補查。'),publicTo)
   }
   if(!passed&&pool.some(r=>r.id===w.player))h.event({kind:'落選',seat:s.id,people:[w.player!],text:message+'未形成任用決定，重新考察。原職保留。'})
@@ -416,17 +495,21 @@ export function councilStep(w:OfficeWorld,h:Hooks,reserved:Set<number>){
       const p=w.people[id],seat=p.seat===null?null:w.seats[p.seat]
       return !seat?.chief||seat.place!==place||!holder(w,seat,false)
     })){delete state.conflict[place];continue}
-    if(t-r.last>=12){r.level--;r.last=t}
+    if(t-r.last>=24){r.level--;r.last=t}
     if(r.level<=0){delete state.conflict[place];continue}
     if(r.level<3){delete r.warning;delete r.change}
     if(r.change!==undefined&&t>=r.change)adjust(w,place,r,h,reserved)
   }
   for(const item of state.promises){
     const origin=w.people[item.by],seat=w.seats[origin.seat??origin.terms.at(-1)!.seat]
-    if(![item.by,item.peer].every(id=>committee(w,item.place).some(p=>p.id===id))||
-      item.seat!==undefined&&(!w.seats[item.seat].opening?.contest||w.seats[item.seat].opening!.contest!.decision<=t)){
+    const group=committee(w,item.place)
+    const source=item.pendingFrom===undefined?undefined:w.seats[item.pendingFrom].opening?.contest
+    const post=item.seat===undefined?undefined:w.seats[item.seat].opening
+    if(![item.by,item.peer].every(id=>group.some(p=>p.id===id))||
+      item.pendingFrom!==undefined&&(!source||source.decision<=t)||
+      item.seat!==undefined&&(!post||post.contest?.winner!==undefined||item.name!==undefined&&w.people[item.name].seat===null)){
       settlePromise(w,h,seat,item,'解除')
-    }else if(t>=item.until)settlePromise(w,h,seat,item,'失約')
+    }else if(t>=item.until)settlePromise(w,h,seat,item,'解除','期限內沒有合適表決機會')
   }
   state.follow=state.follow.filter(item=>{
     if(t<item.due)return true
@@ -443,6 +526,15 @@ export function councilStep(w:OfficeWorld,h:Hooks,reserved:Set<number>){
   })
 }
 export type CouncilView={mode:Mode;position:string;agenda:Fact[];minutes:Fact[];promises:Fact[];members:{name:string;id:number}[];warning:string}
+export function councilPromises(w:OfficeWorld):(Fact&{person:number})[]{
+  return (w.council?.promises??[]).filter(x=>x.by===w.player||x.peer===w.player).map(x=>{
+    const by=x.by===w.player,person=by?x.peer:x.by
+    const target=x.seat===undefined?'下次共同參與時支持對方提議':
+      '支持'+supportName(w,x.name)+'接任'+title(w.seats[x.seat],w.t)
+    return {person,label:w.people[person].name,value:(x.pendingFrom===undefined?'待兌現':'待首案雙方表態')+
+      ' · '+(by?'你答應':'對方答應')+target+' · 至 '+ym(x.until)}
+  })
+}
 export function councilView(w:OfficeWorld):CouncilView|null{
   const p=w.people[w.player??-1]
   if(!p||p.seat===null)return null
@@ -456,6 +548,5 @@ export function councilView(w:OfficeWorld):CouncilView|null{
   return {mode:state?.mode??'重點親議',position,warning,
     members:group.filter(a=>a!==p).map(a=>({id:a.id,name:title(seatOf(w,a),w.t)+' '+a.name})),
     agenda:docket(w).map(({s,c})=>({label:title(s,w.t),value:placeName(s.place,w.t)+' · '+(c.consult?.stage??'例行辦理')})),
-    minutes:state?.minutes.toReversed()??[],promises:(state?.promises??[]).filter(x=>x.by===p.id).map(x=>({
-      label:w.people[x.peer].name,value:(x.seat!==undefined?'本批支持'+supportName(w,x.name)+'接任'+title(w.seats[x.seat],w.t):ym(x.until)+' 前支持下次提議')}))}
+    minutes:state?.minutes.toReversed()??[],promises:councilPromises(w)}
 }

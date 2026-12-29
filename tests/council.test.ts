@@ -2,10 +2,11 @@ import {expect,test} from 'vitest'
 import {defaults,type Scenario} from '../packages/career/api.ts'
 import {start,step,pending} from '../packages/career/game.ts'
 import {type Game} from '../packages/career/life.ts'
-import {ballot,councilStep,councilView,hasMeeting,meetingPlace} from '../packages/career/council.ts'
+import {ballot,councilPromises,councilStep,councilView,hasMeeting,meetingPlace,openMeeting} from '../packages/career/council.ts'
 import {boss,committee,holder,local,provincial} from '../packages/career/officials.ts'
 import {political,coalition} from '../packages/career/network.ts'
-import {sponsor} from '../packages/career/officials/appointments.ts'
+import {pick,sponsor} from '../packages/career/officials/appointments.ts'
+import {shortlist} from '../packages/career/officials/review.ts'
 import {me,hooks,town} from '../packages/career/society.ts'
 
 const play=(scenario:Scenario)=>start({...defaults,year:1991,scenario,seed:311})
@@ -32,11 +33,16 @@ test('同一缺額、同一名單，分歧擱置、查證通過和協調換人�
   expect(()=>choose(g,'meeting-verify')).toThrow()
   first(g)
   expect(pending(g)?.facts.some(f=>f.label.includes('縣長')&&f.value.includes('有異議'))).toBe(true)
+  expect(pending(g)?.facts.find(f=>f.label==='會前徵詢彙整')?.value).toContain('會前意見不等於表決結果')
   const used=copy(g);used.visits=[1,2,3]
   expect(()=>choose(used,'meeting-verify')).toThrow()
   const stall=branch(g,'press'),file=branch(g,'verify'),other=branch(g,'yield')
+  expect(file.w.council!.follow.some(r=>r.by===v.id&&r.id===ally.id&&r.from===c.start)).toBe(true)
+  expect(other.w.council!.follow.some(r=>r.by===c.consult!.peer&&r.id===alternative.id&&r.from===c.start)).toBe(true)
   expect(stall.w.seats[s.id].opening?.contest).toBeUndefined()
   expect(stall.w.council!.minutes.at(-1)?.value).toContain('退回')
+  expect(stall.w.council!.minutes.at(-1)?.value).toContain(g.w.people[ally.id].name+' 4 票')
+  expect(file.w.council!.minutes.at(-1)?.value).toContain(g.w.people[ally.id].name+' 7 票')
   for(const [path,id] of [[file,ally.id],[other,alternative.id]] as const){
     const post=path.w.seats[s.id]
     expect(post.opening?.contest?.winner).toBe(id)
@@ -78,6 +84,107 @@ test('整批調整逐案表態，承諾他案支持可兌現也能反悔，同�
     expect(b.w.council!.minutes.filter(e=>e.label.endsWith('議決')).length).toBe(3)
   }
 },60000)
+test('委託日常與依組織意見都不冒名提案，接任前的個人責任仍保留',()=>{
+  const g=play('arrival'),w=g.w,p=me(g)
+  const records=()=>w.council!.follow.filter(x=>x.by===p.id)
+  const previous=[...records()]
+  expect(previous.length).toBeGreaterThan(0)
+  choose(g,'meeting-auto')
+  step(g,{type:'meeting',mode:'委託日常'})
+  expect(records()).toEqual(previous)
+  for(let i=0;i<48;i++){
+    while(pending(g)){
+      if(pending(g)!.options.some(o=>o.id==='meeting-auto'))choose(g,'meeting-auto')
+      else first(g)
+    }
+    next(g)
+    expect(records().every(x=>previous.includes(x))).toBe(true)
+  }
+  expect(records()).toEqual([])
+},60000)
+test('整批暫緩沒有票數、主官分歧或約談，回報人選在再議前保留，到期中性解除',()=>{
+  const g=play('slate'),w=g.w,place=town(g),seats=cases(g)
+  const original=JSON.stringify(w.council!.conflict[place])
+  const all=copy(g)
+  for(const s of seats){
+    choose(all,'meeting-name-'+s.opening!.contest!.consult!.other)
+    choose(all,'meeting-delay')
+  }
+  next(all)
+  expect(JSON.stringify(all.w.council!.conflict[place])).toBe(original)
+  const latest=all.w.council!.minutes.filter(m=>m.label.endsWith('議決'))
+  expect(latest).toHaveLength(3)
+  for(const log of latest){
+    expect(log.value).toContain('未表決')
+    expect(log.value).not.toContain('票')
+  }
+  const [a,b]=seats,firstCase=a.opening!.contest!,secondCase=b.opening!.contest!
+  choose(g,'meeting-name-'+firstCase.candidates.find(row=>row.id!==firstCase.consult!.other)!.id)
+  choose(g,'meeting-deal')
+  first(g)
+  const pact=w.council!.promises.find(o=>o.by===w.player)!
+  expect(councilPromises(w)[0]).toMatchObject({person:pact.peer,value:expect.stringContaining('待首案')})
+  choose(g,'meeting-name-'+pact.name)
+  choose(g,'meeting-delay')
+  choose(g,'meeting-auto')
+  next(g)
+  expect(b.opening?.contest).toBeUndefined()
+  expect(w.council!.promises).toContain(pact)
+  expect(pact.pendingFrom).toBeUndefined()
+  expect(councilPromises(w)[0].value).toContain('待兌現')
+  expect(w.council!.minutes.some(m=>m.label.includes('失約'))).toBe(false)
+  const expired=copy(g)
+  expired.w.council!.promises.find(p=>p.by===expired.w.player)!.until=expired.w.t
+  const before=me(expired).trust
+  councilStep(expired.w,hooks(expired,()=>{}),new Set())
+  expect(me(expired).trust).toBe(before)
+  expect(councilPromises(expired.w)).toEqual([])
+  expect(expired.w.council!.minutes.at(-1)?.value).toContain('期限')
+  // 同一缺額重新提名，委託日常仍會送案，履約條件指向原人選。
+  const h=hooks(g,()=>{})
+  w.council!.mode='委託日常'
+  const later=b.opening!.contest=shortlist(w,b,secondCase.candidates,h)
+  openMeeting(w,b,later,h)
+  expect(pending(g)?.facts.find(f=>f.label==='先前承諾')?.value).toContain(w.people[pact.name!].name)
+  choose(g,'meeting-auto')
+  w.t=later.decision
+  ballot(w,b,later,later.candidates,h)
+  expect(councilPromises(w)).toEqual([])
+  expect(w.council!.minutes.some(m=>m.label.includes('履約'))).toBe(true)
+},60000)
+test('交換要核對兩人的實際立場，自己撤票與對方改投分別問責，未獲任仍可履約',()=>{
+  const base=play('finance')
+  for(const path of ['自己棄權','對方改投','雙方支持仍落選','人選失格','本人迴避']){
+    const g=copy(base),w=g.w,s=cases(g)[0],c=s.opening!.contest!,p=me(g)
+    const target=c.candidates.find(row=>row.id!==c.consult!.other)!.id
+    const peer=w.people[c.consult!.peer!],other=c.consult!.other!
+    choose(g,'meeting-name-'+target)
+    choose(g,'meeting-deal')
+    choose(g,path==='自己棄權'?'meeting-abstain':'meeting-vote-'+target)
+    const meBefore=p.trust,peerBefore=peer.trust
+    const events:[number,number,string][]=[]
+    const h=hooks(g,()=>{})
+    // 控制複核差距，使其餘五人投給另一位，並能獨立切換對方是否支持。
+    h.speaker=(v,id)=>id===(v===peer.id&&path!=='對方改投'?target:other)?20:0
+    h.political=(a,b,kind)=>events.push([a,b,kind])
+    if(path==='本人迴避')w.spouse=other
+    w.t=c.decision
+    const pool=c.candidates.filter(row=>row.id!==target||path!=='人選失格').map(row=>({...row,verified:0}))
+    const result=ballot(w,s,c,pool,h)
+    expect(p.trust).toBe(meBefore-(path==='自己棄權'?4:0))
+    expect(peer.trust,path).toBe(peerBefore-(path==='對方改投'?4:0))
+    if(path==='雙方支持仍落選'){
+      expect(result?.id).toBe(other)
+      expect(events).toContainEqual([peer.id,p.id,'支持'])
+      expect(councilPromises(w)[0]?.value).toContain('待兌現')
+      expect(w.council!.minutes.at(-1)?.value).toContain(w.people[target].name+' 2 票')
+    }else{
+      expect(events.some(e=>e[2]==='支持')).toBe(false)
+      expect(councilPromises(w)).toEqual([])
+      expect(w.council!.minutes.some(m=>m.label.includes(path==='自己棄權'||path==='對方改投'?'失約':'解除'))).toBe(true)
+    }
+  }
+},60000)
 test('受理權依職務而變，配偶迴避、掛職、主官調離後不能繼續簽原案',()=>{
   const g=play('arrival'),p=me(g),s=cases(g)[0],w=g.w
   expect(hasMeeting(w)).toBe(true)
@@ -102,11 +209,16 @@ test('持續僵持先約談，再由上級安排雙向合格的平調，留任�
   const place=town(g),old=w.seats[p.seat!],h=hooks(g,()=>{})
   const mayor=committee(w,place).find(v=>v!==p&&w.seats[v.seat!].chief)!
   p.trust=10;mayor.trust=80
-  c.consult!.stage='已議';c.consult!.method='擱置'
-  const pool=c.candidates.map(row=>({...row,verified:row.score}))
-  const start=w.t
+  const [nominee,other]=c.candidates
+  Object.assign(c.consult!,{stage:'已議',method:'照案',nominee:nominee.id,vote:nominee.id})
+  const pool=c.candidates.map(row=>({...row,verified:0}))
+  // 模擬兩名主官各持己見，四比三的提名遭行政首長退回。暫緩不再製造僵局。
+  const supporters=[p,...committee(w,place).filter(v=>v!==p&&v!==mayor).slice(0,3)]
+  h.speaker=(v,id)=>id===(supporters.includes(w.people[v])?nominee:other).id?20:0
   for(let i=0;i<4;i++){
-    w.t=start+i
+    w.t++
+    while(committee(w,place).some(v=>pick(w.seed,v.id,w.t,390+s.id,100)<4))w.t++
+    s.opening!.since=w.t
     expect(ballot(w,s,c,pool,h)).toBeUndefined()
     if(i===1)expect(w.council!.conflict[place].warning).toBe(w.t)
   }
@@ -182,5 +294,5 @@ test('固定同一名冊、材料與提議，只有確實多次互援的班底�
   const alone=branch(normal,'press'),supported=branch(g,'press')
   expect(alone.w.seats[s.id].opening!.contest).toBeUndefined()
   expect(supported.w.seats[s.id].opening!.contest?.winner).toBe(id)
-  expect(supported.w.council?.minutes.at(-1)?.value).toContain('6 票')
+  expect(supported.w.council?.minutes.at(-1)?.value).toMatch(new RegExp(w.people[id].name+' [5-7] 票'))
 },60000)

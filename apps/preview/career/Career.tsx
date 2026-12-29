@@ -39,9 +39,21 @@ export function Career(){
   const [data,update]=useState<Result>(blank)
   const [busy,working]=useState(false)
   const [offline,ready]=useState<'連線版'|'離線就緒'|'版本不同'>('連線版')
+  const [changed,websiteChanged]=useState(false)
   useEffect(()=>{
     if(!import.meta.env.PROD||!('serviceWorker' in navigator))return
     let port:MessagePort|undefined
+    let attempt=0
+    // 同一舊版頁面與控制器可能彼此吻合。連線時另核對不在離線清單中的版本檔。
+    async function remote(){
+      if(!navigator.onLine||document.hidden)return
+      const current=++attempt
+      try{
+        const res=await fetch(base+'version.json',{cache:'no-store'})
+        const record=res.ok&&await res.json()
+        if(current===attempt&&record?.commit)websiteChanged(record.commit!==__COMMIT__)
+      }catch{/* 離線時以本機控制器為準 */}
+    }
     function check(){
       port?.close()
       ready('連線版')
@@ -53,8 +65,17 @@ export function Career(){
       controller.postMessage('career',[channel.port2])
     }
     check()
+    void remote()
+    window.addEventListener('online',remote)
+    document.addEventListener('visibilitychange',remote)
     navigator.serviceWorker.addEventListener('controllerchange',check)
-    return ()=>{port?.close();navigator.serviceWorker.removeEventListener('controllerchange',check)}
+    return ()=>{
+      attempt++
+      window.removeEventListener('online',remote)
+      document.removeEventListener('visibilitychange',remote)
+      port?.close()
+      navigator.serviceWorker.removeEventListener('controllerchange',check)
+    }
   },[])
   const [alert,warn]=useState('')
   const [notice,tell]=useState('')
@@ -97,7 +118,8 @@ export function Career(){
         }else if(request.action.type==='visit'&&next.person){
           const current=next.person
           show(open=>open?.id===current.id?current:open)
-        }else if(request.action.type==='spend')tell(next.view?.briefing??'已記入本局。')
+        }else if(request.action.type==='works')tell(next.view?.briefing??'分工已記入卷宗。')
+        else if(request.action.type==='spend')tell(next.view?.briefing??'已記入本局。')
       }
       if(success)tell(success)
       if(panel){
@@ -168,8 +190,8 @@ export function Career(){
     <div className="st-content" aria-busy={busy}>
       {busy&&<div className="st-progress" aria-hidden="true"/>}
       {(alert||notice||dirty)&&warning}
-      {offline==='版本不同'&&<div className="st-shell st-update" role="status">
-        <span>離線資料與本頁版本不同。{dirty?'請先另存或匯出本局。':'請連線後重新整理，讓兩者同步。'}</span>
+      {(changed||offline==='版本不同')&&<div className="st-shell st-update" role="status">
+        <span>{changed?'網站與本頁版本不同。':'離線資料與本頁版本不同。'}{dirty?'請先另存或匯出本局。':'請連線後重新整理，讓兩者同步。'}</span>
         <button className="st-quiet" type="button" disabled={busy||dirty} onClick={()=>location.reload()}>重新整理</button>
       </div>}
       {page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
@@ -186,7 +208,7 @@ export function Career(){
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}
         </div></main>}
     </div>
-    <div className="st-colophon"><div className="st-shell"><span>《仕途》　{edition}　{__COMMIT__.slice(0,8)}　{offline}</span>
+    <div className="st-colophon"><div className="st-shell"><span>《仕途》　{edition}　{__COMMIT__.slice(0,8)}　{changed?'版本不同':offline}</span>
       {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
         <span>劇情人物均為虛構　·　進度儲存在本機</span>}
     </div></div>

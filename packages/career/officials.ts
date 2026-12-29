@@ -71,7 +71,7 @@ function retire(w:OfficeWorld,t:number,h:Hooks){
     const old=leave(w,p)
     delete p.assignment
     w.totals.retired++
-    h.event({kind:'退休',seat:old.id,people:[id],text:label(old,t)+' '+p.name+'到齡退休，原職交接。'})
+    h.event({kind:'退休',seat:old.id,people:[id],text:label(old,t)+' '+p.name+(t<retireTick(p.birth,p.sex,p.grade)?'提前':'到齡')+'退休，原職交接。'})
   }
   delete w.departures[t]
 }
@@ -90,7 +90,8 @@ function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>){
   if(player){
     const p=w.people[player.id]
     const kind=p.grade<s.grade?'提拔':'平調'
-    const reason='前任'+w.people[o.previous].name+(w.people[o.previous].seat===null?'退休':'調離')+'後出缺。你'+player.reason+
+    const previous=w.people[o.previous]
+    const reason='前任'+previous.name+(previous.resigned!==undefined?'辭職':previous.seat===null?'退休':'調離')+'後出缺。你'+player.reason+
       '，進入'+c.procedure+'程序。本次重視「'+c.priority+'」，接受徵詢仍須比較實績。'
     w.offer={seat:s.id,kind,reason,decision:c.decision,start:c.start,candidates:candidates.map(x=>x.id)}
     h.event({kind:'考察',seat:s.id,people:[p.id],text:'組織徵詢你是否願意'+kind+'至'+label(s,t)+'。'})
@@ -125,7 +126,12 @@ function decide(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
 }
 function fill(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>,agents:Set<number>){
   const t=w.t,o=s.opening!
-  if(s.grade===0){
+  if(s.grade===0&&!o.contest){
+    // 季度增補前先審已登記的同級平調。只有當選人交接後，原職才會另行出缺。
+    if(w.reunion?.place===s.place&&o.next<=t){
+      propose(w,s,h,reserved)
+      if(o.contest)return
+    }
     // 普通員額每季集中報到。缺多少人補多少人，內部調動不能增員。
     if(t%6===0&&t>=(w.suspendHiringUntil??-Infinity)){
       const p=enroll(w,t,s)
@@ -212,6 +218,7 @@ function tours(w:OfficeWorld,t:number,h:Hooks){
 function suggestTour(w:OfficeWorld,t:number,h:Hooks){
   const me=self(w)
   if(!me||me.seat===null||w.offer||w.pendingTour||me.assignment||w.nextOffer>t||me.retire<=t+26)return
+  if(w.reunion&&w.reunion.until>t&&w.reunion.who!=='配偶')return
   if(t<(w.nextTour??0)&&w.preference!=='爭取交流')return
   const first=!me.tours.length&&me.terms.length===1
   if(!first&&w.preference!=='爭取交流'&&t<w.nextOffer+24)return
@@ -274,13 +281,14 @@ function rotate(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
   // 必要的歷練與到期輪崗仍執行。提拔須另走考察、比較與交接。
   const needs=w.seats.filter(s=>s.grade>=5&&(s.person===null||w.people[s.person].retire<=t+48))
   for(const s of w.seats){
-    if(s.person===null||s.grade===0||s.person===w.player||reserved.has(s.person))continue
+    if(s.person===null||s.grade===0||s.person===w.player||reserved.has(s.person)||w.resignation?.person===s.person)continue
     const p=w.people[s.person]
     const years=(t-p.terms.at(-1)!.from)/24
     if(years<2||p.retire<=t+24||p.assignment)continue
     // 提前培養接班人。只安排實際輪崗，任命前仍須逐項查驗年資及職位。
     const apprenticeship=yearAt(t)>=2015&&s.grade>=2&&s.grade<6&&!p.terms.some(term=>term.seat!==s.id&&w.seats[term.seat].grade===p.grade)
     const forced=apprenticeship||yearAt(t)>=2019&&years>=9&&s.grade>=3
+    if(!forced&&p.id===w.spouse&&w.reunion&&t<w.reunion.until)continue
     if(!forced&&p.grade>=4&&needs.some(next=>next.grade===p.grade+1&&province[next.place]===province[s.place]&&
       !eligibility(w,p.id,next.id,t+12)))continue
     if(!forced&&pick(w.seed,p.id,t,111,100)>=(p.goal==='跨省歷練'?45:p.grade>=2?27:10))continue
@@ -336,6 +344,18 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
   if(w.offer)throw Error('須先答覆徵詢')
   w.t=t
   retire(w,t,h)
+  const exit=w.resignation
+  if(exit&&exit.at===t){
+    const q=w.people[exit.person]
+    if(q.seat!==null){
+      const old=leave(w,q)
+      q.resigned=t
+      w.totals.resigned=(w.totals.resigned??0)+1
+      w.departures[q.retire]=(w.departures[q.retire]??[]).filter(id=>id!==q.id)
+      h.event({kind:'辭職',seat:old.id,people:[q.id],text:label(old,t)+' '+q.name+'辭職，完成交接，原職待補。'})
+    }
+    // 預定遷居與薪資交接由同一期月結前的家庭同步完成。
+  }
   tours(w,t,h)
   for(const reform of regionalReforms(t))h.event({kind:'改組',people:[],text:reform.old+'改設'+reform.city+'，所屬縣與舊任職紀錄保留。'})
   const occupied=new Set<number>(),agents=new Set<number>()
@@ -378,6 +398,7 @@ export function officeStats(w:OfficeWorld,t:number){
     {label:'在職人數',value:count.toLocaleString('zh-TW')+' 人'},
     {label:'領導空缺',value:open.length+' 席，'+open.filter(s=>holder(w,s)).length+' 席限期代理'},
     {label:'一年接班估計',value:w.supply.matched+' / '+w.supply.demand+' 席可接續'},
+    ...(stats.resigned?[{label:'已辦理辭職交接',value:stats.resigned+' 人'}]:[]),
     ...open.filter(s=>t-s.opening!.since>=24).map(s=>({
       label:'久懸未補',value:label(s,t)+'，已空缺 '+Math.floor((t-s.opening!.since)/2)+' 個月，'+
         (s.opening!.contest?'考察交接中':'尚無可到任人選，等待再議')

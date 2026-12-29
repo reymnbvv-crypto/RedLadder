@@ -187,7 +187,10 @@
   .st-clockhead a em{margin-right:10px}
   .st-clockhead a b{font-size:16px}
   .st-clockhead a em{font-size:12px;padding:2px 5px}
-  .st-memo h1{font-size:22px;margin:12px auto 7px}
+  .st-memo h1{font-size:22px;margin:12px auto 7px;text-wrap:balance}
+  .st-memo .st-facts>div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;max-width:100%}
+  .st-memo .st-facts dt{white-space:normal}
+  .st-memo .st-facts dd{text-align:left;overflow-wrap:anywhere}
   .st .st-memo>p{line-height:1.8}
   .st-context{font-size:13px;gap:9px;margin-bottom:8px}
   .st-context a:first-child{padding-right:10px}

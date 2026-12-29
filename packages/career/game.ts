@@ -1,4 +1,7 @@
-import {scenarioTime,stageScenario,takeRole,sceneWorld} from './scenes.ts'
+import {workDecision,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
+import {story,responsibility} from './works.ts'
+import {access} from './directory.ts'
+import {stageScenario,takeRole,sceneWorld} from './scenes.ts'
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {z} from 'zod'
@@ -7,8 +10,8 @@ import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview
 import {type Game,appraisalCase,note,enqueue,resolve,scheduleEvents} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
-import {initHousehold,familyTick,familyResolve,familySpend,transferOptions,offerFacts,reservedCare,syncHousehold} from './household.ts'
-import {offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
+import {initHousehold,familyTick,familyResolve,familySpend,offerFacts,reservedCare,syncHousehold} from './household.ts'
+import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
 import {proposePolicy,policyEvidence,workOnPolicy} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
@@ -30,6 +33,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('visit'),id:z.int().nonnegative(),intent:z.enum(intents)}),
   z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
   z.strictObject({type:z.literal('meeting'),mode:z.enum(meetingModes)}),
+  z.strictObject({type:z.literal('works'),id:z.int().nonnegative(),mode:z.enum(['inspect','direct','assign','release','appeal','refer']),person:z.int().nonnegative().optional()}),
   z.strictObject({type:z.literal('policy'),topic:z.string().min(1).max(32),lead:z.int().nonnegative(),fund:z.int().min(0).max(2)}),
   z.strictObject({type:z.literal('preference'),value:z.enum(preferences)})
 ])
@@ -47,12 +51,23 @@ export function parseAction(raw:unknown):Action{
   if(!parsed.success)throw Error('無效的生涯操作。')
   return parsed.data
 }
+// 1991 直開要重走 300 個半月。匯入或對照同一起局時只共用最後一份無玩家前史，
+// 本人、職權、家庭與之後的每個指令仍逐局建立。不同種子及史料保留席不得混用。
+let lastOpening:{key:string;json:string}|undefined
+function opening1991(seed:number,protectedCities?:readonly string[]):ReturnType<typeof newSociety>{
+  const key=JSON.stringify([seed,protectedCities])
+  if(lastOpening?.key!==key){
+    const world=newSociety(seed,protectedCities)
+    for(let t=1;t<=300;t++)societyStep(world,t)
+    lastOpening={key,json:JSON.stringify(world)}
+  }
+  return JSON.parse(lastOpening.json)
+}
 export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   let setup=parseSetup(raw)
   let {seed}=setup
-  const s=setup.scenario?sceneWorld(protectedCities):newSociety(seed,protectedCities)
-  const joined=setup.scenario?scenarioTime:setup.year===1979?0:300
-  for(let t=s.w.t+1;t<=joined;t++)societyStep(s,t)
+  const s=setup.scenario?sceneWorld(protectedCities):setup.year===1991?opening1991(seed,protectedCities):newSociety(seed,protectedCities)
+  const joined=s.w.t
   const role=setup.scenario?takeRole(s,setup.scenario):null
   if(role){setup=role.setup;seed=setup.seed}
   const place=setup.place===-1?roll(seed,0,joined,41,places.length):setup.place
@@ -65,9 +80,14 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
   s.w.difficulty=setup.difficulty
   s.w.preference='服從安排'
   if(!role)p.early=''
-  const f=household(p,place,joined,seed,setup)
-  s.families[p.id]=f
-  const g:Game={...s,start:{...setup,place},joined,agenda:[],projects:[],visits:[],energy:85,
+  if(role){
+    // 只補玩家專有的分帳約定。原任的子女、居所、收支和配偶都已有前史。
+    const f=s.families[p.id]
+    f.arrangement=household(p,place,joined,seed,{...setup,married:false}).arrangement!
+    if(f.spouse&&f.home!==place){f.arrangement.visits=true;f.arrangement.review=joined+12}
+    setup.married=!!f.spouse
+  }else s.families[p.id]=household(p,place,joined,seed,setup)
+  const g:Game={...s,start:{...setup,place},joined,agenda:[],projects:[],visits:[],energy:85,insight:0,exhaustion:0,health:100,
     focus:'實地調研',schedule:[],nextWork:joined+1,promise:-1,care:0,partyReview:joined+14,exam:-1,documents:0,
     appraisal:'尚待首次考核',reputation:0,log:[],briefing:'',ended:false}
   initHousehold(g)
@@ -105,7 +125,7 @@ function notify(g:Game,last=town(g)):Hooks['event']{
       const t=g.w.t,place=town(g)
       const options:Decision['options']=[{id:'ack',title:'辦理交接',detail:'確認分工、生效日期及原職去向。'}]
       const facts=[{label:'現職',value:personPost(g.w,player)},{label:'職務層次',value:gradeName(player.grade,t)}]
-      transferOptions(g,last,options,facts)
+      facts.push(...assignmentReport(g,place))
       enqueue(g,e.kind,'任職通知 · '+placeName(place,t),e.text,options,facts)
     }
   }
@@ -124,7 +144,8 @@ export function pending(g:Game):Decision|null{
           {label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
         options:options.map(v=>v.id!=='review-pass'&&g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:v)}
     }
-    return g.agenda[0]??(hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null)
+    if(g.agenda.length)return workDecision(g,g.agenda[0])
+    return hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null
   }
   const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g)
   const tour=o.kind==='掛職'||o.kind==='借調'
@@ -134,6 +155,7 @@ export function pending(g:Game):Decision|null{
     {label:'現職月餘',value:money(stay.delta)},
     {label:'赴任月餘',value:money(go.delta)},
     {label:'預定交接',value:date(o.start)}]
+  facts.push(...briefingAt(g,s.place))
   offerFacts(g,s.place,grade,facts)
   return {
     kind:'組織徵詢',title:o.kind+' · '+placeName(s.place,t),body:(tour?s.field+'工作組':title(s,t)+'（'+gradeName(s.grade,t)+'）')+'。'+o.reason,
@@ -149,12 +171,12 @@ export function pending(g:Game):Decision|null{
 
 export function visiting(g:Game,id:number){
   const p=g.w.people[id],t=g.w.t
-  if(!p||p.seat===null||id===g.w.player||g.ended)return '目前無法公務往來'
+  if(!p||id===g.w.player||g.ended||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
   if(g.visits.includes(id)||g.visits.length>=3)return '本半月已接洽或時段已滿'
   if(g.energy<5)return '先安排休養'
   const past=g.circle.find(c=>c.id===id)
-  const introduced=me(g).links.some(link=>link[2]===id)||g.contacts.some(i=>g.w.people[i].links.some(link=>link[2]===id))
-  if(!introduced&&!past&&atWork(g.w,p)!==town(g))return '須先有工作交集或經人引薦'
+  const missing=access(g,id)
+  if(missing)return missing
   if(past?.times&&t-past.last<4)return '上次已談過，兩個月後再約'
   return ''
 }
@@ -218,28 +240,33 @@ function courseOffer(g:Game){
 function routine(g:Game,t:number){
   const p=me(g),f=home(g),q=g.locals[town(g)]
   const plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
-  let lessons=0
+  let lessons=0,rest=0,research=0
+  const oldEnergy=g.energy
+  supervise(g,t)
   for(const [i,rawTask] of plan.entries()){
     if(i<g.visits.length)continue
     const due=g.course&&p.training<g.course.target&&lessons<2
     const task=i===g.visits.length&&reservedCare(g,t)?'照顧家庭':due?'進修培訓':rawTask
     const lucky=(c:number,n:number)=>roll(g.w.seed,p.id,t,80+i*10+c,n)===0
-    if(task==='照顧家庭'){
-      g.care++;g.energy=limit(g.energy+3)
+    if(task==='休養調整'){
+      g.energy=limit(g.energy+7);rest++
+    }else if(task==='照顧家庭'){
+      g.care++;g.energy=limit(g.energy+(f.apart>0?-2:1))
       if(lucky(1,3))f.harmony=limit(f.harmony+1)
-    }else if(g.energy<10){
-      g.energy+=3
+    }else if(g.energy<9){
+      g.energy+=2
       if(lucky(2,6))p.merit=limit(p.merit-1)
     }else if(task==='主持工作'){
       workFor(g)
       workOnPolicy(g)
-      if(lucky(3,3))g.energy--
+      g.energy-=5
+      if(g.energy<30&&!lucky(3,2))continue
       if(lucky(1,p.merit<75?10:36)){q.work=limit(q.work+1);p.merit=limit(p.merit+1)}
     }else if(task==='經營人脈'){
       if(lucky(7,p.trust<75?10:42))p.trust=limit(p.trust+1)
-      if(lucky(6,4))g.energy--
+      g.energy-=4
     }else if(task==='進修培訓'){
-      lessons++
+      lessons++;g.energy-=3
       // 三個時段折合半個月。未占用的格子都能累積，零頭隨同版進度保存。
       if(p.training<36){
         g.study=(g.study??0)+1
@@ -247,11 +274,22 @@ function routine(g:Game,t:number){
       }
       if(lucky(4,p.skill<80?18:350))p.skill=limit(p.skill+1)
     }else{
+      g.energy-=3
+      if(g.energy>=30)research++
       if(lucky(1,p.merit<75?16:70)){q.service=limit(q.service+1);p.merit=limit(p.merit+1)}
       if(lucky(2,p.skill<80?46:620))p.skill=limit(p.skill+1)
     }
   }
-  if(t%2===1)g.energy=limit(g.energy+(f.harmony>=55?2:1)-(f.pressure>1?2:0))
+  // 疲憊時會自然放慢節奏。連續硬撐才累積長期負擔，一次休息無法消掉舊疾。
+  if(research)g.insight=Math.min(6,g.insight+1)
+  else if(t%6===0)g.insight=Math.max(0,g.insight-1)
+  const recovery=7+(g.energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)
+  g.energy=Math.min(g.health,limit(g.energy+recovery))
+  g.exhaustion=g.energy<30?g.exhaustion+1:Math.max(0,g.exhaustion-(rest?3:1))
+  if(g.exhaustion>=4&&g.exhaustion%4===0)g.health=Math.max(65,g.health-2)
+  if(rest&&g.exhaustion===0)g.health=limit(g.health+1)
+  if(oldEnergy>=30&&g.energy<30||g.exhaustion===4)
+    note(g,'過勞','精力不足，現場查證與工作品質下降。調整方針可安排休養，連續四期過勞會影響健康。')
   g.visits=[]
 }
 function tick(g:Game){
@@ -282,9 +320,11 @@ function tick(g:Game){
   }
   if(t%24===23){
     const lastFile=g.projects.at(-1)
+    const verified=g.works.findLast(v=>v.player&&v.done!==undefined&&v.done>t-24)
     const lead=current?.name??'組織'
     const reason=p.merit>=75?'完成重點任務，可承擔更多分工':p.skill>=68?'業務紮實，仍需獨當一面的成果':'需累積現場經驗與跨部門合作'
     g.appraisal=lead+'評語 · '+(lastFile?appraisalCase(lastFile):'報到後安排'+g.focus+'。')+reason+'。'
+    if(verified)g.appraisal+='「'+story(verified).name+'」'+responsibility(verified)+'。'
     if(current&&current.goal==='培養後進')g.appraisal+='可多向我請益，爭取下一輪後備培訓。'
     p.trust=limit(p.trust*.85+(p.merit>=75?11:9)+(current&&g.circle.some(c=>c.id===current.id&&c.respect>=62)?2:0))
     p.merit=limit(p.merit*.83+9)
@@ -298,6 +338,7 @@ function tick(g:Game){
     note(g,'季報',g.focus+'，本季末實績 '+p.merit+'、組織評價 '+p.trust+'。家庭每月預估'+(m.delta>=0?'結餘 ':'短缺 ')+money(Math.abs(m.delta))+'。')
   }
   scheduleEvents(g)
+  workStep(g,last)
   approachStep(g)
 }
 export function step(g:Game,a:Action){
@@ -331,7 +372,7 @@ export function step(g:Game,a:Action){
           g.course={target,due:t+left}
           note(g,'培訓','參加在職進修，每半月優先安排兩個空閒時段，至 '+ym(t+left)+' 截止。')
         }else if(a.id==='course-decline')note(g,'培訓','放棄選派名額，維持原工作安排。')
-        else if(!resolveApproach(g,a.id)&&!familyResolve(g,a.id))resolve(g,a.id)
+        else if(!resolveApproach(g,a.id)&&!familyResolve(g,a.id)&&!answerWork(g,a.id))resolve(g,a.id)
         g.agenda.shift()
       }
       return
@@ -342,6 +383,7 @@ export function step(g:Game,a:Action){
       note(g,'去向','已向組織表達「'+a.value+'」的意願。已開始的考察和暫緩約定仍有效。')
       return
     case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));return
+    case 'works':workAction(g,a,!!pending(g));return
     case 'policy':proposePolicy(g,a);return
     case 'budget':
       home(g).budget=a.budget;g.briefing='日常開銷改為'+a.budget+'，下次月結生效。';return

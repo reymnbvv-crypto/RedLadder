@@ -6,16 +6,17 @@
 - [換對話交接](HANDOFF.md) · [已定案設計](DECISIONS.md) · [資料進度](DATA_PROGRESS.md) · [候選接續](COLLECTION.md)
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
-- `packages/career/{api,time,family,household}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
+- `packages/career/{api,time,family,household,couple}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
-- `packages/career/scenes.ts`、`data/scenarios/careerScenes.json` — 1995 年的六個虛構接任情境，保留現任者前史和真實任免流程。
-- `packages/career/officials/review.ts`、`network.ts`、`approach.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
+- `packages/career/{scenes,reviewScenario}.ts`、`data/scenarios/careerScenes.json` — 1995 年的接任、補件、施政及人事情境，保留原任家庭前史。
+- `packages/career/officials/review.ts`、`network.ts`、`directory.ts`、`approach.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
+- `packages/career/{works,leadership}.ts`、`data/scenarios/works.json`、`apps/preview/career/Regional.tsx` — 地方自治、重大卷宗、交接與責任。
 - `packages/career/policy.ts`、`data/scenarios/policy.json` — 自主施政、班子議事、任期目標及交接驗收。
 - `packages/career/{game,life,service,view}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
 - `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 皖閩篇頁面、本機推演與快照壓縮。
-- [1AB.3 驗收紀錄](CAREER_COUNCIL_VALIDATION.md) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
+- [1AB.4 驗收紀錄](CAREER_LOCAL_VALIDATION.md) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
 - `packages/career/storage.ts`、`packages/career/storage/` — 生涯存檔簿、分段壓縮、共用年度快照、版本與競寫保護。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
@@ -85,19 +86,24 @@
 - [1AB.3 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)新增六段接任情境，舊版三段試玩與兩年代借調仍可用。同版讀取、備份、匯出重播，1AB.1／1AB.2 舊檔只供匯出。
 - 1AB.3 本機型別、建置、交接、130 項 Vitest 及 27 項 Playwright 通過。完成兩年代共 8 局自治、10 局壓測與 48 局生涯。上輪 12 組標準調研重跑由 9 局正廳改為 4 局，均在 1979 開局。1991 年高階入圍時點和主官僵持的自然發生率仍待觀察。
 - 1979 標準局在本機 Chromium 實點至退休。113 次推進含 35 次跨年，最慢 937.9 毫秒。另有 214 次決定，沒有操作達 3 秒。詳見[回合量測](CAREER_COUNCIL_VALIDATION.md#回合與存檔)。
-- 1AB.3 已收到試玩回饋並完成[第三輪複核](REVIEW_1AB_3.md)。四項 P0 均可重現，另確認 1991 年開局的幹部配偶自然退休後仍無法隨遷。此輪只整理文件，以上問題尚未修正。
+- 1AB.4 依[第三輪複核](REVIEW_1AB_3.md)修正委託提名、暫緩分歧、接任家庭、雙向履約及跨頁承諾。加入人事分類、引薦、改投與消息來源。離線頁面重新連線時核對版本。
+- 45 份日常案、16 個重大主題接上 26 個地方的八項指標與自治。可依職權查核、親辦、委派、調整預算，交接後仍按分工追責。半月三格改用不同耗能，增加過勞與休養。
+- 雙職家庭可商議本人回調、配偶平調、第三地、辭職交接與再就業。退休居所另議。升學、分居與照護要分配時間。1AB.1～1AB.3 舊檔仍可匯出。
+
+- 本機 157 項 Vitest、兩開局六局生涯、兩局自然自治及十局壓力測試已通過。六局各有 25 件日常案及 12 件不同的重大案。1991 年三種策略都止於副廳，同一種子無法據此評估升遷難度。集中退休並停招時 1991 路線出現五次供應警報，期末沒有空缺滿一年。見[本版實測](CAREER_LOCAL_VALIDATION.md)。
+- 1979 年標準局在 Chromium 實點到退休，726 次操作最慢 1.39 秒，沒有操作達三秒。高階任職時人事議事偏多。1991 年調任試玩建局 7.44 秒，同分頁匯入退休紀錄重播 12.49 秒，詳見[回合與存讀](CAREER_LOCAL_VALIDATION.md#瀏覽器存讀與容量)。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.3。已確認 [1AB.4「為官一方」4A～4G 開發計畫與一次驗收](DECISIONS.md#皖閩篇為官一方)。開發中，尚未發布。暫緩 1C。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
+4. [皖閩篇 1AB.4 為官一方](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)等待一次人工驗收。觀察重大案分工差異、跨任責任、幹部配偶團聚和三檔難度。開局、讀檔與重播同正常回合分開量測。暫緩 1C、1D、持續模式與全量採集。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
-- [1AB.4 開發計畫與驗收標準](DECISIONS.md#皖閩篇為官一方) · [一次驗收順序](DECISIONS.md#一次驗收的試玩順序)
+- [1AB.4 實測與限制](CAREER_LOCAL_VALIDATION.md) · [1AB.4 開發計畫與驗收標準](DECISIONS.md#皖閩篇為官一方) · [一次驗收順序](DECISIONS.md#一次驗收的試玩順序)
 - [1AB.3 審查、複核與玩家體驗](REVIEW_1AB_3.md) · [隨遷對照](REVIEW_1AB_3.md#1991-年的隨遷複核) · [六局對照](REVIEW_1AB_3.md#三獨立六局對照) · [議事與接任錯誤](REVIEW_1AB_3.md#四外部-p0-逐項複核) · [討論範圍](DECISIONS.md#皖閩篇第三輪複核後)
 - [1AB.3 實測](CAREER_COUNCIL_VALIDATION.md) · [人事風雲共識](DECISIONS.md#皖閩篇人事風雲) · [一次驗收](README.md#皖閩篇驗收)
 - [1AB.2 第二輪審查與複核](REVIEW_1AB_2.md) · [升遷與難度對照](REVIEW_1AB_2.md#三升遷與難度p1-1) · [互援與施政](REVIEW_1AB_2.md#四人際與施政) · [1AB.3 討論範圍與回合等待時間](DECISIONS.md#皖閩篇第二輪複核後)

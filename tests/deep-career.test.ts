@@ -90,15 +90,15 @@ test('共事不自動入派，承接要務後履約與失約留下不同紀錄�
   expect(backing(g,me(g).id,me(g).seat!)).toBe(0)
 },30000)
 test('實際徵詢的同版分支能因原卷核實翻盤，接受到任前仍無新職權',()=>{
-  const g=begin({year:1991,seed:1991,married:true,party:true})
-  while(!g.ended&&!(pending(g)?.kind==='考察核實'&&g.w.pending.some(i=>g.w.seats[i].title==='財政部門正職'&&g.w.seats[i].opening?.contest?.answer==='accept'))){
-    const d=pending(g)
-    if(d)step(g,{type:'choose',id:d.options.find(o=>!o.disabled)!.id})
-    else step(g,{type:'advance',ticks:240})
-  }
+  const g=begin({year:1991,scenario:'review'})
+  expect(pending(g)?.kind).toBe('組織徵詢')
+  step(g,{type:'choose',id:'accept'})
   const old=me(g).seat
   const seat=g.w.pending.find(s=>g.w.seats[s].opening?.contest?.answer==='accept')!
-  expect(g.w.seats[seat].opening!.contest!.candidates[0].id).not.toBe(g.w.player)
+  expect(g.w.seats[seat].title).toBe('財政部門正職')
+  const rows=g.w.seats[seat].opening!.contest!.candidates
+  expect(rows[0].id).not.toBe(g.w.player)
+  expect(rows[0].score).toBeGreaterThan(rows.find(r=>r.id===g.w.player)!.score)
   const view=display(g,archive)
   expect(view.relations.people.some(row=>row.events.some(e=>e.label.includes('共事')))).toBe(true)
   expect(view.decision?.kind).toBe('考察核實')

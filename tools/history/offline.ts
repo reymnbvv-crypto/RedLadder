@@ -3,7 +3,7 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import type {Release} from '../../packages/runtime/world.ts'
 
 // 用輸出內容命名快取。固定索引、史料和靜態資源要同批通過完整性檢查。
-export function offline(manifest:Release,art:string[]){
+export function offline(manifest:Release,art:string[],buildId:string){
   const hash=(path:string)=>createHash('sha256').update(readFileSync('dist/'+path))
   const index='archive/manifest.json'
   const files=[
@@ -29,7 +29,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==name)await caches.delete(k)
 })()))
 self.addEventListener('message',e=>{
-  if(e.data==='career')e.ports[0]?.postMessage(${JSON.stringify(process.env.GITHUB_SHA||'local')})
+  if(e.data==='career')e.ports[0]?.postMessage(${JSON.stringify(buildId)})
   if(e.data==='version')e.ports[0]?.postMessage('${hash(index).digest('hex')}')
 })
 self.addEventListener('fetch',event=>{

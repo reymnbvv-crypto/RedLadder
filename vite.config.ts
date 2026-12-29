@@ -1,16 +1,20 @@
 import { defineConfig } from 'vite'
 import {readFileSync} from 'node:fs'
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { localReview } from './tools/history/server.ts'
+const buildId=process.env.GITHUB_SHA||randomUUID()
 export default defineConfig(({command,isPreview})=>({
   base:command==='build'||isPreview?'/RedLadder/':'/',
   define:{
     __DATA__:JSON.stringify(JSON.parse(readFileSync('public/archive/data.json','utf8')).version),
     __RELEASE__:JSON.stringify(createHash('sha256').update(readFileSync('public/archive/manifest.json')).digest('hex')),
-    __COMMIT__:JSON.stringify(process.env.GITHUB_SHA||'local'),
+    __COMMIT__:JSON.stringify(buildId),
   },
   plugins:[react(),localReview(),{
+    name:'career-build-id',
+    transformIndexHtml(){return [{tag:'meta',attrs:{name:'shitu-build',content:buildId},injectTo:'head'}]}
+  },{
     // 目標瀏覽器已支援 WOFF2。移除同一字型的重複 WOFF 檔，保留分段按需載入。
     name:'fontsource-woff2',enforce:'pre',apply:'build',
     transform(code,id){

@@ -1,13 +1,13 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1AB.3'
+export const edition='1AB.4'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
-export const scenarios=['study','race','arrival','finance','slate','retirement'] as const
+export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy'] as const
 export type Scenario=typeof scenarios[number]
 export const origins=[1979,1991] as const
 export const backgrounds=['工農家庭','知識分子','基層幹部','高幹子弟','經商家庭'] as const
 export const schools=['中專','大專','大學','研究生'] as const
 export const majors=['農業','工業','財經','中文','法律'] as const
-export const focuses=['實地調研','主持工作','進修培訓','經營人脈','照顧家庭'] as const
+export const focuses=['實地調研','主持工作','進修培訓','經營人脈','照顧家庭','休養調整'] as const
 export const difficulties=['寬鬆','標準','寫實'] as const
 export const preferences=['服從安排','留在本地','爭取交流','爭取黨務','主動爭取'] as const
 export const spouseTypes=['一般','幹部','隨機'] as const
@@ -32,6 +32,7 @@ export type Action=
   |{type:'spend';id:string;guest?:number}
   |{type:'preference';value:typeof preferences[number]}
   |{type:'meeting';mode:typeof meetingModes[number]}
+  |{type:'works';id:number;mode:'inspect'|'direct'|'assign'|'release'|'appeal'|'refer';person?:number}
   |{type:'policy';topic:string;lead:number;fund:number}
 export type Fact={label:string;value:string}
 export type Option={id:string;title:string;detail:string;disabled?:string}
@@ -42,7 +43,7 @@ export type RecordLine={date:string;kind:string;text:string;person?:number;sourc
 export type FamilyView={
   spouse:string;spouseId?:number;children:string;note:string;budget:typeof budgets[number];harmony:number
   cash:number;debt:number;assets:number;income:number;expenses:number
-  breakdown:Fact[];ledger:RecordLine[];options:Option[]
+  agreements:Fact[];breakdown:Fact[];ledger:RecordLine[];options:Option[]
 }
 export type View={
   start:Setup;t:number;year:number;date:string;elapsed:string;me:Dossier;retire:string;ended:boolean
@@ -53,6 +54,8 @@ export type View={
   briefing:string;objective:string;preference:typeof preferences[number]
   careWarning:string
   council:import('./council.ts').CouncilView|null
+  region:import('./leadership.ts').RegionView
+  stamina:string
   policy:import('./policy.ts').PolicyView
   relations:import('./network.ts').KnownNetwork
 }

@@ -1,12 +1,15 @@
 import {intents,type Intent,type Option,type Fact} from './api.ts'
-import {canRecommend,conflicts,holder,index,placeName,recommendReason,title,type Hooks,type OfficeWorld,type Person} from './officials.ts'
+import {canRecommend,committee,conflicts,holder,index,placeName,recommendReason,title,type Hooks,type OfficeWorld,type Person} from './officials.ts'
 import {sponsor} from './officials/appointments.ts'
+import {councilPromises,meetingPlace} from './council.ts'
+import {directory,retiredGuide,underReview,type Directory} from './directory.ts'
+export {retiredGuide}
 import type {Game} from './life.ts'
 import {atWork,me,meet,town,type Society} from './society.ts'
 import {date,limit,roll,ym} from './time.ts'
 
-type Kind='共事'|'競逐'|'提攜'|'合作'|'分歧'|'背書'|'請益'|'履約'|'失約'|'宴請'|'引薦'|'消息'|'跟隨'|'提名'|'支持'|'聯辦'|'帶教'|'約定'
-type Event={at:number;kind:Kind;detail:string;other?:number}
+type Kind='共事'|'競逐'|'提攜'|'合作'|'分歧'|'背書'|'請益'|'履約'|'失約'|'宴請'|'引薦'|'消息'|'轉述'|'跟隨'|'提名'|'支持'|'聯辦'|'帶教'|'約定'|'改投'|'疏遠'
+type Event={at:number;kind:Kind;detail:string;other?:number;vacancy?:number}
 type Tie={work:number;private:number;credit:number;public:number;events:Event[]}
 type Bond=[count:number,cost:number,last:number,reservedUntil?:number,proposedAt?:number]
 type Pledge={id:number;due:number;task:string;done:number;start:number;partner?:number}
@@ -23,7 +26,8 @@ export type Network={
   lastVisit?:number
 }
 export type KnownNetwork={
-  people:{id:number;name:string;post:string;standing:string;last:string;events:Fact[];direct:boolean}[]
+  directory:Directory
+  people:{id:number;name:string;post:string;standing:string;last:string;events:Fact[];direct:boolean;rank:number}[]
   connections:{from:number;to:number;reason:string}[]
   promises:(Fact&{person:number})[];signals:Fact[];minutes:Fact[];perception:string
 }
@@ -31,9 +35,35 @@ export const network=(s:Society):Network=>s.network??={ties:{},help:{},pledges:[
 function tie(s:Society,id:number){
   return network(s).ties[id]??={work:0,private:0,credit:0,public:0,events:[]}
 }
+// 多名提攜者可同時存在。倒排索引只記「誰曾幫過誰」，強度、時效與迴避仍按現況核對。
+// 使用原始記錄作鍵，換局、讀檔和每年清理後重新建立，不多存一份關係。
+const incoming=new WeakMap<Network['help'],Map<number,Set<number>>>()
+function sources(s:Society,id:number){
+  const rows=s.network?.help
+  if(!rows)return []
+  let ix=incoming.get(rows)
+  if(!ix){
+    ix=new Map()
+    for(const a in rows)for(const b in rows[a]){
+      if(!ix.has(+b))ix.set(+b,new Set())
+      ix.get(+b)!.add(+a)
+    }
+    incoming.set(rows,ix)
+  }
+  return ix.get(id)??[]
+}
+function bond(s:Society,from:number,to:number){
+  const rows=network(s).help,row=rows[from]??={}
+  if(row[to])return row[to]
+  const ix=incoming.get(rows)
+  if(ix){
+    if(!ix.has(to))ix.set(to,new Set())
+    ix.get(to)!.add(from)
+  }
+  return row[to]=[0,0,s.w.t-1] as Bond
+}
 function help(s:Society,from:number,to:number,cost:boolean){
-  const row=network(s).help[from]??={}
-  const b=row[to]??=[0,0,s.w.t-1]
+  const b=bond(s,from,to)
   if(s.w.t-b[2]>144){b[0]=0;b[1]=0}
   if(b[2]===s.w.t){if(cost)b[1]=Math.max(b[1],1);return}
   b[0]=Math.min(12,b[0]+1)
@@ -44,8 +74,7 @@ function reserved(s:Society,from:number,to:number){
   return (s.network?.help[from]?.[to]?.[3]??-1)>s.w.t
 }
 function split(s:Society,from:number,to:number,months=12){
-  const row=network(s).help[from]??={}
-  const b=row[to]??=[0,0,s.w.t-1]
+  const b=bond(s,from,to)
   b[3]=Math.max(b[3]??0,s.w.t+2*months)
   b[0]=0;b[1]=0
 }
@@ -61,6 +90,33 @@ function competing(s:Society,a:Person,b:number){
     if(k==='競逐'&&x===b&&s.w.t-at<48)return true
   }
   return false
+}
+// 改跟另一位主辦人要有兩次合作、實際讓功、回應，還要和原本的支持衝突。
+// 不公開第三人之間的往來。當事人只會收到原班底對自己的答覆。
+function realign(s:Society,lead:Person,ward:Person){
+  const {w}=s,rows=s.network!.help,a=lead.id,b=ward.id
+  if(lead.grade<=ward.grade||!ally(s,a,b)||!current(w,lead)||!current(w,ward))return
+  const reply=rows[b]?.[a]
+  if(!reply||reply[0]<2||reply[2]!==w.t||competing(s,ward,a))return
+  for(const old of sources(s,b)){
+    const former=w.people[old]
+    if(old===a||former.grade<=ward.grade||!current(w,former)||!ally(s,old,b))continue
+    const past=rows[old][b]
+    if(past[2]>=w.t)continue
+    const rivals=lead.links.some(([at,k,id])=>k==='競逐'&&id===old&&w.t-at<48)
+    const remote=w.t-past[2]>48&&atWork(w,former)!==atWork(w,ward)
+    if(!rivals&&!remote)continue
+    // 志在主政者更願意投入新團隊。仍有較深舊交時，兩邊都可以不選。
+    if(!remote&&past[1]>rows[a][b][1]+Number(ward.goal==='爭取主政'||ward.ambition>=65))continue
+    split(s,b,old)
+    split(s,old,b)
+    reply[1]=Math.max(1,reply[1])
+    if(old!==w.player)continue
+    const detail=ward.name+'來信，已改為替'+lead.name+'具名協辦，一年內不再為你的工作出面。'
+    recordTie(s,b,rivals?'改投':'疏遠',detail,a)
+    recordTie(s,a,'轉述',ward.name+'來信說明，現正替此人具名協辦。')
+    meet(s,b,detail,-4)
+  }
 }
 
 // 既有主持人優先找願意合作的同事，競爭同一職缺會削弱合作。遠方也結算。
@@ -87,10 +143,11 @@ export function jointWork(s:Society,a:Person,b:Person,success:boolean){
   if(share){
     help(s,a.id,b.id,true)
     if(a.merit>0&&b.merit<100){a.merit--;b.merit++}
+    realign(s,a,b)
   }
   if(w.t%24===0&&s.contacts.includes(a.id)&&s.contacts.includes(b.id)&&share){
     const observer=tie(s,a.id)
-    tie(s,b.id).events.push({at:w.t,kind:'消息',detail:'公開署名 · '+a.name+'讓'+b.name+'具名。'})
+    tie(s,b.id).events.push({at:w.t,kind:'轉述',detail:'公開署名 · '+a.name+'讓'+b.name+'具名。'})
     observer.events.push({at:w.t,kind:'消息',other:b.id,detail:'公開署名 · '+a.name+'把部分工作記在'+b.name+'名下。'})
   }
 }
@@ -138,6 +195,7 @@ export function localDelegation(s:Society,place:number){
     help(s,chair.id,host.id,true);help(s,chair.id,aide.id,true)
     help(s,host.id,aide.id,true);help(s,aide.id,host.id,false)
     help(s,host.id,chair.id,false);help(s,aide.id,chair.id,false)
+    realign(s,chair,host);realign(s,chair,aide);realign(s,host,aide)
   }else if(!pass){
     for(const p of [chair,host,aide])p.trust=limit(p.trust-1)
     if(prev?.host===host.id||prev?.aide===aide.id)split(s,host.id,aide.id)
@@ -151,14 +209,14 @@ export function localDelegation(s:Society,place:number){
     tie(s,p.id).events.push({at:t,kind:'聯辦',other:other.id,detail})
   }
 }
-export function recordTie(g:Society,id:number,kind:Kind,detail:string,other?:number){
+export function recordTie(g:Society,id:number,kind:Kind,detail:string,other?:number,vacancy?:number){
   const w=g.w
   if(id===w.player||!w.people[id])return
   const a=tie(g,id)
-  a.events.push({at:w.t,kind,detail,...(other===undefined?{}:{other})})
+  a.events.push({at:w.t,kind,detail,...(other===undefined?{}:{other}),...(vacancy===undefined?{}:{vacancy})})
   // 經手同一案或爭過職缺只留下見聞，不能由此推定雙方立場。
-  if(kind==='共事'||kind==='競逐'||kind==='跟隨'||kind==='約定')return
-  const change=kind==='分歧'?-1:kind==='失約'?-2:kind==='消息'?0:1
+  if(kind==='共事'||kind==='競逐'||kind==='跟隨'||kind==='約定'||kind==='轉述')return
+  const change=kind==='分歧'?-1:['失約','改投','疏遠'].includes(kind)?-2:kind==='消息'?0:1
   if(kind==='宴請'||kind==='請益'||kind==='引薦')a.private=Math.min(5,a.private+1)
   else if(kind==='履約'||kind==='失約')a.credit=Math.max(-4,Math.min(4,a.credit+change))
   else if(kind!=='消息')a.work=Math.max(-5,Math.min(5,a.work+change))
@@ -205,6 +263,7 @@ export function political(s:Society,from:number,to:number,kind:Parameters<NonNul
 // 遠方的互助只需短期索引。可見往來、任期與具名推薦保留在原本的紀錄裡。
 export function expireHelp(s:Society){
   const rows=s.network?.help,w=s.w
+  if(rows)incoming.delete(rows)
   for(const from in rows){
     const row=rows[+from]
     if(w.people[+from].seat===null){delete rows[+from];continue}
@@ -227,7 +286,9 @@ export function coalition(s:Society,id:number,backer:number){
     const third=+key
     if(third===id||!current(w,w.people[third]))continue
     if(ally(s,backer,third)&&(ally(s,id,third)||ally(s,third,id)))return true
-    if(ally(s,third,backer)&&ally(s,third,id))return true
+  }
+  for(const third of sources(s,backer)){
+    if(third!==id&&third!==backer&&current(w,w.people[third])&&ally(s,third,backer)&&ally(s,third,id))return true
   }
   return false
 }
@@ -285,6 +346,7 @@ function sharedTask(g:Game,id:number){
 export function recommendLock(s:Society,by:number){
   const w=s.w,p=me(s),other=w.people[by]
   if(!other||!current(w,p)||!current(w,other)||other.grade<=p.grade||conflicts(w,by,p.id))return '須由有職權、無須迴避的上級出面'
+  if(reserved(s,by,p.id))return '對方暫不願替你出面'
   const active=sponsor(w,p,w.t)
   if(active!==null)return w.people[active].name+'的推薦仍有效，'+ym(p.recommend!.at+48)+' 後再議'
   // 即使中途更換推薦人，也不能回頭請同一人重簽，刷新有效期。
@@ -303,6 +365,7 @@ export function offerRecommendation(g:Game,other:Person){
 function mentorBlock(g:Game,id:number){
   const w=g.w,p=me(g),o=w.people[id]
   if(!o||!current(w,p)||!current(w,o)||o.grade>=p.grade||town(g)!==atWork(w,o)||conflicts(w,p.id,id))return '須是本地在職、無須迴避的下級'
+  if(reserved(g,id,p.id))return '對方暫不願共同署名'
   if(g.network?.pledges.some(q=>q.task==='帶教'))return '須先完成目前的帶教'
   if(p.links.some(([at,k,target])=>k==='指導'&&target===id&&w.t-at<48))return '同一人兩年內僅帶教一次'
   if(o.training>=36)return '對方已修滿培訓'
@@ -310,8 +373,11 @@ function mentorBlock(g:Game,id:number){
 }
 export function contactActions(g:Game,id:number):Option[]{
   const w=g.w,p=me(g),o=w.people[id],a=w.player===id?undefined:g.network?.ties[id]
+  if(o?.seat===null)return retiredGuide(g,o)?[{
+    id:'探詢消息',title:'請老領導引薦',detail:'請對方介紹仍在任的舊同事。退休後不能再以原職具名推薦或表決，對方也可能婉拒。'
+  }]:[]
   const arrangement=g.network?.promiseTo??g.network?.backed
-  const known=(a?.work??0)>0||(a?.private??0)>0||a?.events.some(e=>e.kind==='共事')||
+  const known=(a?.work??0)>0||(a?.private??0)>0||(a?.credit??0)>0||a?.events.some(e=>e.kind==='共事')||
     arrangement?.id===id||arrangement?.rival===id
   const authority=o&&current(w,o)&&o.grade>p.grade&&w.spouse!==id
   const assignment=g.network?.pledges.find(q=>q.id===id)
@@ -321,7 +387,7 @@ export function contactActions(g:Game,id:number):Option[]{
     請益:['聽取業務指點，增進私交。'],
     合作:['商談共同辦事，分歧也會留在往來紀錄。'],
     推薦:['具名推薦後輩參加培訓，成敗會影響你的信用。',!canRecommend(w,id,w.t)?recommendReason(w,id,w.t)||'目前無推薦資格':undefined],
-    探詢消息:['詢問對方知悉的職缺或工作往來。消息有日期與來源，可能過時。'],
+    探詢消息:['詢問職缺、考察人選或往來。消息有日期與來源，可能過時。',g.energy<30?'精力低於 30，先休養再探詢':undefined],
     爭取推薦:['請上級根據實際合作具名推薦。有效兩年，對方可能拒絕。',recommendLock(g,id)||(!known?'先有實際接觸':undefined)],
     公開支持:['替對方的工作公開背書，其他同事可能據此判斷你的立場。',!known?'先有請益或合作紀錄':w.spouse===id?'涉及配偶，須迴避':undefined],
     承接要務:['答應三個月內投入六個「主持工作」時段。失約會影響信用。',deny||(assignment?'尚有未完成的承諾':undefined)],
@@ -333,10 +399,53 @@ export function contactActions(g:Game,id:number):Option[]{
   if(arrangement?.rival===id)why[arrangement.action][0]+='在 '+date(arrangement.due)+' 前替他出面，會違背對'+w.people[arrangement.id].name+'的約定。'
   return intents.map(intent=>({id:intent,title:intent,detail:why[intent][0],disabled:why[intent][1]}))
 }
-function inquiry(g:Game,o:Person){
+function introduction(g:Game,o:Person){
+  const w=g.w,known=new Set(g.circle.map(c=>c.id)),past=g.network?.ties[o.id]
+  if((past?.credit??0)<0||past?.events.some(e=>e.kind==='失約'&&w.t-e.at<=48))return {text:'先前的承諾沒有兌現，這次婉拒了引薦。'}
+  const potential=new Map<number,string>()
+  const consider=(id:number,source:string)=>{
+    const other=w.people[id]
+    if(id===w.player||id===w.spouse||id===o.id||known.has(id)||!other||!current(w,other)||potential.has(id))return
+    potential.set(id,source)
+  }
+  for(const [when,k,id] of o.links.toReversed()){
+    if(when<=w.t&&k!=='競逐')consider(id,ym(when)+' 與其有「'+k+'」紀錄')
+  }
+  const term=o.terms.at(-1)
+  if(term){
+    const seat=w.seats[term.seat]
+    for(const v of index(w).byPlace[seat.place]){
+      const colleague=holder(w,v,false)
+      if(!colleague||v.field!==seat.field||!!v.party!==!!seat.party)continue
+      const from=colleague.terms.at(-1)!.from
+      if(from<(term.to??o.retire))consider(colleague.id,ym(Math.max(term.from,from))+' 起曾在同一單位任職')
+    }
+  }
+  if(!potential.size)return {text:'暫時想不到其他仍在任的舊同事可供引薦。'}
+  const id=[...potential.keys()].find(i=>w.people[i].grade>me(g).grade)??potential.keys().next().value!
+  const text='老領導'+o.name+'引薦'+w.people[id].name+'，'+potential.get(id)+'。現可直接接洽，尚未表明立場。'
+  meet(g,id,'老領導'+o.name+'介紹的同事')
+  recordTie(g,id,'轉述',text)
+  return {text,other:id}
+}
+function inquiry(g:Game,o:Person):{text:string;other?:number;vacancy?:number}{
+  if(o.seat===null)return introduction(g,o)
   const w=g.w,place=atWork(w,o),a=g.network?.ties[o.id]
   const willing=w.difficulty==='寬鬆'||(a?.private??0)+(a?.work??0)>=(w.difficulty==='寫實'?2:1)||o.goal==='培養後進'
   if(!willing)return {text:'對方只談公開業務，未透露人事消息。'}
+  const review=underReview(w)
+  if(review){
+    // 本人可以談自己的徵詢。參與考察機關的轉述至多一位，不透露排序或內部評分。
+    const other=review.opening!.contest!.candidates.map(x=>x.id).filter(id=>id!==w.player)
+    const self=other.includes(o.id)
+    const reports=committee(w,meetingPlace(review)).includes(o)&&!conflicts(w,me(g).id,o.id)
+    if(self||reports&&other.length){
+      const id=self?o.id:other[roll(w.seed,o.id,review.opening!.since,221,other.length)]
+      const text=(self?o.name+'本人表示':'據'+o.name+'轉述，'+w.people[id].name)+'也曾就「'+title(review,w.t)+'」接受徵詢。尚未正式任用。'
+      if(!self)recordTie(g,id,'轉述',text)
+      return {other:id,text,vacancy:review.id}
+    }
+  }
   const s=index(w).byPlace[place].find(v=>v.opening&&v.grade>=me(g).grade&&v.grade<=me(g).grade+1&&
     (v.field===o.field||o.grade>=v.grade))
   if(s)return {text:'具名轉述 · '+placeName(place,w.t)+title(s,w.t)+'已出缺，尚無正式任用通知。'}
@@ -344,7 +453,7 @@ function inquiry(g:Game,o:Person){
   if(related){
     const b=w.people[related[2]]
     meet(g,b.id,o.name+'曾介紹的同事')
-    recordTie(g,b.id,'消息',o.name+'曾在談話中介紹這位同事。')
+    recordTie(g,b.id,'轉述',o.name+'曾在談話中介紹這位同事。')
     return {other:b.id,text:'本人轉述 · '+ym(related[0])+'曾與'+b.name+'有「'+related[1]+'」往來，現在可向他請益。'}
   }
   const senior=index(w).byPlace[place].find(v=>v.grade>me(g).grade&&v.person!==null&&w.people[v.person].retire<=w.t+24)
@@ -352,10 +461,11 @@ function inquiry(g:Game,o:Person){
 }
 export function outreach(g:Game,o:Person,intent:Intent){
   const w=g.w,id=o.id,p=me(g),name=o.name
-  let text='',kind:Kind='合作',other:number|undefined
+  let text='',kind:Kind='合作',other:number|undefined,vacancy:number|undefined
+  if(o.seat===null&&(intent!=='探詢消息'||!retiredGuide(g,o)))throw Error('目前無法公務往來')
   if(intent==='探詢消息'){
     const intel=inquiry(g,o)
-    text=intel.text;kind='消息';other=intel.other
+    text=intel.text;kind='消息';other=intel.other;vacancy=intel.vacancy
   }else if(intent==='爭取推薦'){
     const a=g.network?.ties[id]
     const deny=recommendLock(g,id)
@@ -368,12 +478,13 @@ export function outreach(g:Game,o:Person,intent:Intent){
   }else if(intent==='邀請協辦'){
     const q=sharedTask(g,id)!
     other=q.id
-    if(o.field===p.field||alignment(g,id)>0||o.goal==='培養後進'){
+    if(!reserved(g,id,p.id)&&(o.field===p.field||alignment(g,id)>0||o.goal==='培養後進')){
       q.partner=id
+      kind='約定'
       text='願為你協辦'+w.people[q.id].name+'的專項工作，約定具名分功。'
     }else{
       kind='消息'
-      text='認為涉及不同分工，暫時不願一同署名。'
+      text='有不同考量，暫時不願一同署名。'
     }
   }else if(intent==='培養後進'){
     const deny=mentorBlock(g,id)
@@ -388,6 +499,7 @@ export function outreach(g:Game,o:Person,intent:Intent){
     }
   }else if(intent==='承接要務'){
     network(g).pledges.push({id,start:w.t,due:w.t+6,done:0,task:'主持工作'})
+    kind='約定'
     text='委託你在 '+ym(w.t+6)+' 前主持專項工作，須投入六個時段。'
   }else{
     const follow=intent==='跟隨調任'
@@ -404,7 +516,7 @@ export function outreach(g:Game,o:Person,intent:Intent){
       recordTie(g,peer,'分歧','聽聞你支持競爭對手'+name+'，對合作有所保留。',id)
     }
   }
-  recordTie(g,id,kind,text,other)
+  recordTie(g,id,kind,text,other,vacancy)
   meet(g,id,intent,kind==='消息'?1:3)
   return name+' · '+text
 }
@@ -486,6 +598,11 @@ export function closePledges(g:Game,log:(text:string,id:number)=>void){
       recordTie(g,a.id,met?'合作':'分歧',text,o.id)
       meet(g,a.id,text,met?4:-5)
     }
+    // 完成委託同時有工作經歷和履約紀錄，單是答應不能預支合作資歷。
+    if(met){
+      const a=tie(g,o.id)
+      a.work=Math.min(5,a.work+1)
+    }
     recordTie(g,o.id,met?'履約':'失約',text)
     meet(g,o.id,text,met?5:-8)
     me(g).trust=limit(me(g).trust+(met?2:-3))
@@ -499,24 +616,40 @@ export function visibleNetwork(g:Game):KnownNetwork{
     .sort((a,b)=>b.t.events.at(-1)!.at-a.t.events.at(-1)!.at)
   const people=all.map(({id,t})=>{
     const person=w.people[id],s=person.seat===null?undefined:w.seats[person.seat]
-    const direct=t.events.some(e=>e.kind!=='聯辦')
-    const standing=!direct?'通報具名':t.credit<0?'承諾失信':t.credit>0?'履約可靠':t.work<0?'合作有分歧':t.work>=2?'多次合作':t.private>1?'常有私交':
+    const direct=t.events.some(e=>e.kind!=='聯辦'&&e.kind!=='消息'&&e.kind!=='轉述')||g.circle.some(c=>c.id===id&&c.times>0)
+    const parted=t.events.findLast(e=>['疏遠','改投'].includes(e.kind)&&w.t-e.at<24)
+    const standing=!direct?'通報或轉述':parted?parted.kind:t.credit<0?'承諾失信':t.credit>0?'履約可靠':t.work<0?'合作有分歧':t.work>=2?'多次合作':t.private>1?'常有私交':
       t.events.at(-1)?.kind==='競逐'?'競逐同職':t.events.at(-1)?.kind==='共事'?'曾經共事':'曾有往來'
-    return {id,direct,name:person.name,post:s?title(s,w.t):'已退休',standing,last:ym(t.events.at(-1)!.at),
+    return {id,direct,name:person.name,rank:person.grade,post:s?title(s,w.t):person.resigned===undefined?'已退休':'已辭職',standing,last:ym(t.events.at(-1)!.at),
       events:t.events.toReversed().map(e=>({label:date(e.at)+' · '+e.kind,value:e.detail}))}
   })
-  const connections=all.flatMap(({id,t})=>t.events.flatMap(e=>e.other===undefined?[]:[{from:id,to:e.other,reason:date(e.at)+' · '+e.detail}]))
+  const connections=all.flatMap(({id,t})=>t.events.flatMap(e=>e.other===undefined||e.other===id?[]:
+    [{from:id,to:e.other,e}])).sort((a,b)=>b.e.at-a.e.at).map(({from,to,e})=>({from,to,reason:date(e.at)+' · '+e.kind+' · '+e.detail}))
   const promises=(n?.pledges??[]).map(q=>({person:q.id,label:w.people[q.id].name,value:(q.task==='帶教'?'帶教 · 主持工作':q.task)+' '+q.done+'／6 時段 · '+date(q.due)+' 截止'+
     (q.partner===undefined?'':' · '+w.people[q.partner].name+'協辦')}))
   const promised=n?.promiseTo
   if(promised)promises.unshift({person:promised.id,label:w.people[promised.id].name,value:'在 '+date(promised.due)+' 前接洽「'+promised.action+'」'+
     (promised.rival===undefined?'':'，改為支持'+w.people[promised.rival].name+'算失約')})
-  const signals=all.flatMap(({id,t})=>t.events.filter(e=>e.kind==='消息').map(e=>({at:e.at,label:w.people[id].name+' · '+ym(e.at),value:e.detail})))
+  const exchanges=councilPromises(w)
+  promises.push(...exchanges)
+  for(const q of exchanges){
+    const id=q.person,p=w.people[id],post=p.seat===null?'已卸任':title(w.seats[p.seat],w.t)
+    const when=w.council?.promises.find(x=>x.by===w.player&&x.peer===id||x.peer===w.player&&x.by===id)?.from??w.t
+    let person=people.find(x=>x.id===id)
+    if(!person){
+      person={id,name:p.name,rank:p.grade,post,direct:true,standing:'交換支持',last:ym(when),events:[]}
+      people.push(person)
+    }
+    person.direct=true
+    person.events.unshift({label:date(when)+' · 交換支持約定',value:q.value})
+  }
+  const signals=all.flatMap(({id,t})=>t.events.filter(e=>e.kind==='消息').map(e=>({at:e.at,label:w.people[id].name+' · '+ym(e.at)+(w.t-e.at>24?' · 舊聞':''),value:e.detail})))
     .sort((a,b)=>b.at-a.at).slice(0,6)
   const minutes=all.flatMap(({t})=>t.events.filter(e=>e.kind==='聯辦').map(e=>({at:e.at,label:ym(e.at)+' · 聯辦通報',value:e.detail})))
     .sort((a,b)=>b.at-a.at).filter((r,i,a)=>!i||a[i-1].at!==r.at).slice(0,4).map(({label,value})=>({label,value}))
   const endorsed=all.filter(({t})=>t.public>0&&t.events.some(e=>w.t-e.at<=96&&['背書','提攜'].includes(e.kind)))
   const perception=endorsed.length>1?'你曾替不同人出面，旁人對你的立場看法不一。':endorsed.length?
     '近年公開支持過'+w.people[endorsed[0].id].name+'，外人可能把你視為對方的人馬。':'尚無明確的公開站隊紀錄。'
-  return {people,connections,promises,signals,minutes,perception}
+  const mutual=(o:Person)=>current(w,o)&&current(w,me(g))&&ally(g,w.player!,o.id)&&ally(g,o.id,w.player!)
+  return {people,connections,promises,signals,minutes,perception,directory:directory(g,promises,contactActions,mutual)}
 }

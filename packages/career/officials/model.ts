@@ -41,6 +41,8 @@ export interface Person {
   /** 開放年份之前、沒有特定席位及職權的工作經歷。 */
   early:string
   seat:number|null
+  /** 辭職交接完成後仍保留人物、任期和個人帳，不再撥退休收入。 */
+  resigned?:number
   grade:number
   merit:number
   skill:number
@@ -151,6 +153,9 @@ export interface OfficeWorld {
   follow?:{id:number;seat:number;until:number}
   difficulty?:'寬鬆'|'標準'|'寫實'
   spouse?:number
+  /** 只記夫婦同意的平調目的地，實際提名、迴避與交接仍走任免程序。 */
+  reunion?:{who:'本人'|'配偶'|'雙方';place:number;until:number}
+  resignation?:{person:number;at:number;move:boolean}
   deferred?:{scope:'local'|'province';place:number;until:number}
   joinedCounts?:{hired:number;retired:number;crossed:number}
   /** 按到期時間索引，不遍歷卸任者。 */
@@ -160,6 +165,7 @@ export interface OfficeWorld {
   totals:{
     hired:number
     retired:number
+    resigned?:number
     promoted:number
     moved:number
     crossed:number
