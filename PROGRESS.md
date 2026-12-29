@@ -35,6 +35,7 @@
 - [0.9 審查與複核](REVIEW_0_9.md) — 以 6b30fad 為準的外部 AI 審查摘要、重現條件、限縮結論及建議驗收。
 - [皖閩篇 1A、1B 審查與複核](REVIEW_1AB.md) — 以 fa1cf2b 為準，分列外部 64 局、獨立 96 局、分支實驗及待修項目。
 - [皖閩篇 1AB.2 第二輪審查與複核](REVIEW_1AB_2.md) — 以 05471b4 為準，保留外部 16 項問題、重現方式、分級提拔與同局對照。
+- [皖閩篇 1AB.3 第三輪審查與複核](REVIEW_1AB_3.md) — 以 8f9444f 為準，分列玩家試玩、外部 12 項問題、獨立六局與幹部配偶隨遷對照。
 - `PLAN_HISTORY_DATA.md` — 歷史資料、名冊試讀、第零階段安排、人物交集、地圖回放及 B 方案的遊戲讀寫規則。
 - `PLAN_PHASE_ZERO.md` — 第零階段技術提案，列出資料歸屬、匯入審核、共用查詢、任免分歧、離線存檔、網頁驗收與採集批次。
 - [第一階段技術設計討論稿](PLAN_PHASE_ONE.md) — 1A 官場運行與長期接班測試、1B 入仕升遷及家庭收支、1C 紀律銜接。
@@ -84,17 +85,19 @@
 - [1AB.3 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)新增六段接任情境，舊版三段試玩與兩年代借調仍可用。同版讀取、備份、匯出重播，1AB.1／1AB.2 舊檔只供匯出。
 - 1AB.3 本機型別、建置、交接、130 項 Vitest 及 27 項 Playwright 通過。完成兩年代共 8 局自治、10 局壓測與 48 局生涯。上輪 12 組標準調研重跑由 9 局正廳改為 4 局，均在 1979 開局。1991 年高階入圍時點和主官僵持的自然發生率仍待觀察。
 - 1979 標準局在本機 Chromium 實點至退休。113 次推進含 35 次跨年，最慢 937.9 毫秒。另有 214 次決定，沒有操作達 3 秒。詳見[回合量測](CAREER_COUNCIL_VALIDATION.md#回合與存檔)。
+- 1AB.3 已收到試玩回饋並完成[第三輪複核](REVIEW_1AB_3.md)。四項 P0 均可重現，另確認 1991 年開局的幹部配偶自然退休後仍無法隨遷。此輪只整理文件，以上問題尚未修正。
 
 ## 進行中與待辦事項
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.3，3A 至 3D 一次人工驗收。等玩家回饋後再討論升遷、任免與難度。1C 仍暫緩。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
+4. [皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)現行版 1AB.3。暫緩 1C，討論 1AB.4 的議事責任、接任資料、分職施政與跨任後果、精力、家庭和雙職團聚。尚未開始實作。[正常回合等待目標低於 3 秒](DECISIONS.md#皖閩篇第二輪複核後)，讀檔與重播另計。1D 留待後續整合。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
+- [1AB.3 審查、複核與玩家體驗](REVIEW_1AB_3.md) · [隨遷對照](REVIEW_1AB_3.md#1991-年的隨遷複核) · [六局對照](REVIEW_1AB_3.md#三獨立六局對照) · [議事與接任錯誤](REVIEW_1AB_3.md#四外部-p0-逐項複核) · [討論範圍](DECISIONS.md#皖閩篇第三輪複核後)
 - [1AB.3 實測](CAREER_COUNCIL_VALIDATION.md) · [人事風雲共識](DECISIONS.md#皖閩篇人事風雲) · [一次驗收](README.md#皖閩篇驗收)
 - [1AB.2 第二輪審查與複核](REVIEW_1AB_2.md) · [升遷與難度對照](REVIEW_1AB_2.md#三升遷與難度p1-1) · [互援與施政](REVIEW_1AB_2.md#四人際與施政) · [1AB.3 討論範圍與回合等待時間](DECISIONS.md#皖閩篇第二輪複核後)
 - [皖閩篇審查與複核](REVIEW_1AB.md) · [獨立生涯對照](REVIEW_1AB.md#二獨立生涯對照) · [深化版驗收及效能](CAREER_DEEP_VALIDATION.md) · [首輪基準](CAREER_VALIDATION.md) · [深化修正版討論稿](PLAN_PHASE_ONE.md#08-皖閩篇深化修正版討論稿)
