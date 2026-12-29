@@ -96,17 +96,21 @@
 - [第四輪複核](REVIEW_1AB_4.md)已整理 1AB.4 外部十項問題、兩項新增缺陷、受控反證及正常遊玩結果。修正前確認休養會重扣健康、請益後能透支提案精力，雙向資格已有辭職保護。
 - 1AB.4.1 來文顯示與送件重驗資源、時段及職權。重大卷宗保留收件原件，核實後同案續辦。修正休養、當期職稱、配偶離職到齡、搬家試算、日期換行和策略模擬。生涯請另開新局，舊局可匯出。
 - 1AB.4.1 本機 167 項 Vitest、31 項 Chromium、八局種子 914 生涯、兩局自治與兩局集中退休停招驗證通過。1991 年停招仍有五次供應警報，期末均無缺員滿一年。詳見[修正及實測](REVIEW_1AB_4.md#五修正版驗證)。
+- [1AB.4.1 發布驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)已核對。程式提交 `f524cba` 通過 167 項 Vitest、31 項 Playwright，Pages 部署及線上版本核對成功。
 
 ## 進行中與待辦事項
+
+**目前先討論 [1C 與 1D](DECISIONS.md#1c-與-1d-討論範圍)，從 1C 詳細設計開始。** 0.1～0.9 已完成，1A、1B 及深化修正先告一段落。兩批的細部順序、系統銜接與集中驗收情境待議，尚未開始實作。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. 等候使用者一次驗收 [1AB.4.1 程式修正版](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)。尚未進入 1C、1D，精力、議事、調研、難度、調離頻率與家計平衡留待整合。暫緩持續模式與全量採集。
+4. [1AB.4.1 試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)保留作接續基準。1C 討論利益往來、調查、申辯、處分及人生結局。1D 整合完整生涯、省部級、中央交流及高層路徑。兩批合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模收集及持續模式留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
 
+- [1C 與 1D 最新範圍](DECISIONS.md#1c-與-1d-討論範圍) · [六大系統](PLAN_GAME_DESIGN.md#07-第一版六個系統) · [家庭財務與紀律線索](PLAN_PHASE_ONE.md#06-家庭財務與紀律線索)
 - [1AB.4.1 修正版驗證](REVIEW_1AB_4.md#五修正版驗證) · [處理口徑](DECISIONS.md#皖閩篇第四輪複核後) · [1AB.4 審查與獨立複核](REVIEW_1AB_4.md) · [重現條件](REVIEW_1AB_4.md#三可重現的例子)
 
 - [1AB.4 實測與限制](CAREER_LOCAL_VALIDATION.md) · [1AB.4 開發計畫與驗收標準](DECISIONS.md#皖閩篇為官一方) · [一次驗收順序](DECISIONS.md#一次驗收的試玩順序)

@@ -12,13 +12,20 @@
 
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
-- **目前可玩版 1AB.4.1，合併一次驗收。** 讀[第四輪審查、複核與驗證](REVIEW_1AB_4.md)、[修正規則](DECISIONS.md#皖閩篇第四輪複核後)及[原版驗證](CAREER_LOCAL_VALIDATION.md)。生涯請另開新局，1AB.4 舊局可匯出。精力曲線、策略與難度、人事議事頻率、自治調離和家庭收支留到 1C、1D 一起調整。從[調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)選「接過前任的帳本」，先簽收後手動存檔。幹部配偶調動與辭職從「雙職家庭」的任職通知比較。暫緩 1C、1D，未啟動全量採集或持續模式。
+- **目前進入 [1C、1D 設計討論](DECISIONS.md#1c-與-1d-討論範圍)，先談 1C，尚未開始實作。** 1A、1B 及深化修正先告一段落。舊版暫緩安排已由本次決定取代。議定批次完成後集中驗收。全量採集和持續模式留待第一個完整可玩版本完成後再議。
+- **可玩基準為 1AB.4.1**，程式提交 `f524cba` 的 [Actions 驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)已通過。只更新交接與決策文件時，main 可比 Pages 的程式提交更新。讀[第四輪審查、複核與驗證](REVIEW_1AB_4.md)、[修正規則](DECISIONS.md#皖閩篇第四輪複核後)及[原版驗證](CAREER_LOCAL_VALIDATION.md)。生涯請另開新局，1AB.4 舊局可匯出。從[調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)選「接過前任的帳本」，先簽收後手動存檔。幹部配偶調動與辭職從「雙職家庭」的任職通知比較。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
 - 核定檔版、世界版與存檔規則各自記錄。前兩者見 `npm run build` 產出的 `dist/version.json` 和 `dist/archive/manifest.json`。修改決定結算前要核對 [現行規則](packages/runtime/canal.ts) 與 [相容性檢查](packages/runtime/saves.ts)，舊檔不可直接套用不同規則。
 - `.local/` 的原文、尚未整理為公開候選的草稿、退回備註及下載快取不會隨 Git 搬移。重建後若需要原文，依來源重新核對。缺頁沿用待查狀態。
 - 不在公開倉庫提交私人內容或敏感指控。技術限制和恢復路徑見 [候選說明](COLLECTION.md)。目前沒有網路採集或定時任務。
+
+## 1AB.4.1 架構核對
+
+- [地方專案](packages/career/works.ts)已有收文原件、換手、警報及處置紀錄。[家庭帳](packages/career/family.ts)記大額支出的來源與受益人，[往來](packages/career/network.ts)另記人物及承諾。[任用考察](packages/career/officials/review.ts)的近三年材料與十年主持摘要有時限。[日常卷宗](packages/career/life.ts)消耗的調研線索是工作資源。現版尚無獨立的紀律案件與證據紀錄。
+- [任用資格](packages/career/officials/appointments.ts)與[在任職權](packages/career/officials/regions.ts)都檢查同一個 `discipline` 截止時間。[多人受限](tools/career/verify.ts)由壓測注入。[半月結算](packages/career/game.ts)目前見玩家無席位即結束生涯、清空待辦並記為退休，[畫面](packages/career/view.ts)也沿用此判斷。1C 討論時須釐清不同處置對任用、履職和終局的影響。
+- [職位編制](packages/career/officials/regions.ts)涵蓋縣、地市與省直機關，最高正廳。[人事指引](packages/career/directory.ts)、年度培養及進修選派也使用此上限。1D 討論省部級及中央交流時一併核對。
 
 ## 結束工作前
 
