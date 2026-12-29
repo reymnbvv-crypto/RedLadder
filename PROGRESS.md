@@ -27,7 +27,7 @@
 - `data/scenarios/`、`packages/runtime/{calendar,appointment,replay}.ts` — 獨立虛構劇本、程序與日內順序、兩局快轉及因果回查。
 - `packages/runtime/{canal,saves,inspection}.ts`、`data/scenarios/canal.json` — 鳳陽雙開局、存檔與驗收測例。
 - `tests/browser/`、`playwright.config.ts` — 以獨立的本機審核資料及 /RedLadder/ 靜態版跑瀏覽器驗證。
-- `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證及 Pages 發布後核對提交、生涯模組版本與快取摘要。字型只發布按需載入的 WOFF2。
+- `.github/workflows/pages.yml` — 型別檢查、建庫回歸、靜態包檢查、隔離瀏覽器驗證。僅指定版本發布 Pages，線上核對提交、生涯模組版本與快取摘要。字型只發布按需載入的 WOFF2。
 - `apps/editor/`、`tools/history/review.ts` — 本機審核、匯入與修訂，OfficeForm 與 offices 在草稿副本查核名額、代理、交接。npm run dev 後開啟 `/apps/editor/`。
 - `data/approved/`、`tools/history/` — 版本化事實檔與可重建的 SQLite 工作庫，產物留在本機。
 - `data/trial.json`、`packages/domain/report.ts` — 固定試收分母與時段抽核。`node tools/history/audit.ts` 可從本機原文摘段複核。
@@ -98,10 +98,11 @@
 - 1AB.4.1 本機 167 項 Vitest、31 項 Chromium、八局種子 914 生涯、兩局自治與兩局集中退休停招驗證通過。1991 年停招仍有五次供應警報，期末均無缺員滿一年。詳見[修正及實測](REVIEW_1AB_4.md#五修正版驗證)。
 - [1AB.4.1 發布驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)已核對。程式提交 `f524cba` 通過 167 項 Vitest、31 項 Playwright，Pages 部署及線上版本核對成功。交接時以 Node.js 24.22.3 重跑資料交接、型別檢查、Vitest、靜態建置與 Chromium，兩套測試全數通過。未重測整局回合耗時。
 - 1AB.4.1 交接複核補充「接過前任的帳本」對照。種子 323，1995 年 8 月上半月簽收後直接委派水利科員韓志波，推進半月後從同一份狀態分支，只改警報處置，後續選首個可用選項。調用預備費、開備用泄洪口分別於 1996 年 7 月、10 月驗收通過。召集協調、維持原定期限均於 7 月未達標，前者免負失察責任，後者記警報未處置、負監督責任。這是[工程考察](packages/career/works.ts)的單一情境，尚無紀律裁決。
+- 1C.1 開工已從 `85996b7` 核對 main，重跑交接、型別、167 項 Vitest、建置與 31 項 Playwright，全部通過。Pages 改由 main 的指定提交或手動執行發布，日常程式推送繼續自動驗證。
 
 ## 進行中與待辦事項
 
-**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已定案，六輪共 30 項選擇。** 第六輪依序 C、C、B、B、B、C、C。另確認[案件發現強度 B](DECISIONS.md#難度與貪腐風險)，一般線索發現、主動監督及可裁量的跟進隨難度提升，明確材料與司法規則共用。0.1～0.9 已完成，1A、1B 及深化修正告一段落。1C、1D 均未實作。目前僅討論。收到「開始」後按[持續開發安排](DECISIONS.md#1c-持續開發與里程碑)完成 1C.1～1C.8。子代理並行，主對話整合，各里程碑推送 main 並核對 Actions。1C.8 發布後集中人工試玩及審查。
+**[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已啟動。** 1C.1 進行中，先分開日常驗證與指定版本發布。已授權依序完成八批並推送 main，不需重複詢問。各批查核與下一步見[里程碑](HANDOFF.md#1c-里程碑與並行分工)。1C.8 通過後再部署 Pages，保留一次集中試玩。1D 留待後續。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。

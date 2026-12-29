@@ -170,4 +170,4 @@
 
 - [固定試收與八人抽核](data/trial.json)包含各人的預期筆數、原名及 53 個比對區間。執行 `npm test` 不需要私人工作檔。
 - [本次比對紀錄](data/inspection.json)僅含本機程式解析與比對的實測時間。未單獨計量蒐集、人工審閱或 AI 用量。另有來源摘段時，可依 [audit.ts](tools/history/audit.ts) 的欄位準備 `.local/extract.json`，執行 `node tools/history/audit.ts` 核對兩屆原序與試收日期。該檔不隨儲存庫散布。
-- [部署流程](.github/workflows/pages.yml)在主分支通過檢查後上傳靜態成品。部署後重新下載 [version.json](https://reymnbvv-crypto.github.io/RedLadder/version.json)、入口、程式、插畫、離線快取清單及資料包交叉比對。無排程採集或自動裁決。
+- [部署流程](.github/workflows/pages.yml)會驗證主分支的程式變更。僅在 main 手動執行 workflow_dispatch，或 main 推送的最後一個提交訊息以 `[publish-pages] `（含空格）開頭時，才會通過驗證後上傳靜態成品。部署後重新下載 [version.json](https://reymnbvv-crypto.github.io/RedLadder/version.json)、入口、程式、插畫、離線快取清單及資料包交叉比對。無排程採集或自動裁決。
