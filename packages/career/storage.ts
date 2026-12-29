@@ -1,0 +1,196 @@
+import {decode,encode,maxActions,parsePortable,portable,type Block} from './storage/codec.ts'
+import {
+  commit,forget,list,makeRecord,read,rename,usage,
+  type CareerSlot,type Journal,type RecordPair,type Summary
+} from './storage/library.ts'
+
+export type {CareerSlot} from './storage/library.ts'
+export {maxFileBytes} from './storage/codec.ts'
+export type Session<S,Setup,Action>={
+  state:S;slot:CareerSlot;dirty:boolean;setup:Setup;actions:Action[]
+}
+
+export type Rules<S,Setup,Action>={
+  version:string;world?:unknown
+  parseSetup:(raw:unknown)=>Setup
+  parseAction:(raw:unknown)=>Action
+  start:(setup:Setup)=>S
+  step:(state:S,action:Action)=>void
+  summary:(state:S)=>Summary
+}
+
+// 每份存檔只持有最近的年度快照。過去每年的指令分段壓縮，日常僅追加本年度的決定。
+// 只有不可變的指令可以從檔案匯入。所有角色、任免與資產都須以本機規則重播取得。
+export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
+  type Game=Session<S,Setup,Action>
+  const saved=new WeakMap<Game,RecordPair>()
+  const busy=new WeakSet<Game>()
+  let bundle:Promise<Block>|undefined
+  const world=()=>bundle??=encode(rules.world??null)
+  const autoKey=()=>'auto-'+crypto.randomUUID()
+
+  function remember(game:Game,record:RecordPair){
+    saved.set(game,record)
+    game.dirty=false
+    game.slot=record.header.slot
+    return game
+  }
+
+  function current(game:Game){
+    const record=saved.get(game)
+    if(!record)throw Error('請先載入本局。')
+    return record
+  }
+
+  async function exclusive<T>(game:Game,fn:(record:RecordPair)=>Promise<T>){
+    if(busy.has(game))throw Error('正在保存本局，請稍後再試。')
+    const record=current(game)
+    busy.add(game)
+    try{return await fn(record)}finally{busy.delete(game)}
+  }
+
+  function replay(setup:Setup,actions:Action[]){
+    const state=rules.start(structuredClone(setup))
+    for(const action of actions)rules.step(state,structuredClone(action))
+    return state
+  }
+
+  async function compatible(version:string,digest:string){
+    if(version!==rules.version||digest!==(await world()).ref.id)
+      throw Error('本局需要相容的生涯規則與世界資料版 '+version+'。原檔仍保留，可先匯出。')
+  }
+
+  function mark(slot:CareerSlot,message:'手動'|'決定前',journal:Journal){
+    const key=message==='手動'?'manual-'+crypto.randomUUID():'before-'+slot.key
+    return makeRecord({...slot,parent:slot.key,key,mode:message,time:Date.now()},journal)
+  }
+
+  // 新局、外部匯入及衝突後「另存」不依賴其他存檔是否仍然存在。
+  async function fresh(
+    state:S,setup:Setup,actions:Action[],parent?:string,repair=false
+  ){
+    const archive=await world()
+    const checkpoint=await encode(state)
+    const pages=actions.length?[await encode(actions)]:[]
+    const journal:Journal={
+      version:rules.version,world:archive.ref,setup,checkpoint:checkpoint.ref,
+      chapters:pages.map(p=>p.ref),tail:[]
+    }
+    const record=await makeRecord({
+      key:autoKey(),mode:'自動',parent,version:rules.version,time:Date.now(),...rules.summary(state)
+    },journal)
+    const manual=parent?await mark(record.header.slot,'手動',journal):null
+    await commit(manual?[record,manual]:[record],[archive,checkpoint,...pages],undefined,false,repair)
+    return {record,manual}
+  }
+
+  async function open(setup:Setup,actions:Action[],repair=false){
+    const state=replay(setup,actions)
+    const {record}=await fresh(state,setup,actions,undefined,repair)
+    return remember({state,setup,actions,slot:record.header.slot,dirty:false},record)
+  }
+
+  async function create(setup:Setup){
+    return open(rules.parseSetup(structuredClone(setup)),[])
+  }
+
+  async function act(game:Game,command:Action,backup=false):Promise<void>{
+    await exclusive(game,async ({header,journal})=>{
+      if(game.dirty)throw Error('尚有未保存的決定。請先手動另存或匯出。')
+      if(game.actions.length>=maxActions)throw Error('生涯操作已達上限，請先匯出。')
+      const action=rules.parseAction(structuredClone(command))
+      try{rules.step(game.state,structuredClone(action))}
+      catch(e){
+        // 例如過期選項已經消耗了時段，從最後的決定鏈還原，再把原因交給介面。
+        game.state=replay(game.setup,game.actions)
+        throw e
+      }
+      game.actions.push(action)
+      game.dirty=true
+      const summary=rules.summary(game.state)
+      const tail=[...journal.tail,action]
+      const next={...journal,tail}
+      const blocks:Block[]=[]
+      if(summary.year!==header.slot.year||tail.length>=128){
+        const [page,checkpoint]=await Promise.all([encode(tail),encode(game.state)])
+        next.chapters=[...journal.chapters,page.ref]
+        next.checkpoint=checkpoint.ref
+        next.tail=[]
+        blocks.push(page,checkpoint)
+      }
+      const auto=await makeRecord({...header.slot,...summary,time:Date.now()},next)
+      const writes=[auto]
+      // 每局只輪替「決定前」一格。保留的手動檔與各分支不受影響。
+      if(backup)writes.push(await mark(header.slot,'決定前',journal))
+      await commit(writes,blocks,header,backup||blocks.length>0)
+      remember(game,auto)
+    })
+  }
+
+  async function manual(game:Game):Promise<CareerSlot>{
+    return exclusive(game,async ({header,journal})=>{
+      if(game.dirty){
+        const {record,manual}=await fresh(game.state,game.setup,game.actions,header.slot.key)
+        remember(game,record)
+        return manual!.header.slot
+      }
+      const copy=await mark(header.slot,'手動',journal)
+      await commit([copy],[],header)
+      return copy.header.slot
+    })
+  }
+
+  async function unpack(key:string,withSnapshot:boolean){
+    const raw=await read(key,withSnapshot)
+    const {journal,chapters}=raw
+    const actions:unknown[]=[]
+    for(const [i,ref] of journal.chapters.entries()){
+      const page=await decode<unknown[]>(ref,chapters[i])
+      if(!Array.isArray(page)||actions.length+page.length>maxActions)throw Error('生涯決定紀錄錯誤。')
+      for(const a of page)actions.push(a)
+    }
+    actions.push(...journal.tail)
+    if(actions.length>maxActions)throw Error('生涯紀錄過長。')
+    return {...raw,actions}
+  }
+
+  async function load(key:string){
+    const raw=await unpack(key,true)
+    const {header,journal}=raw
+    await compatible(journal.version,journal.world.id)
+    await decode(journal.world,raw.world)
+    const setup=rules.parseSetup(journal.setup)
+    const actions=raw.actions.map(a=>rules.parseAction(a))
+    const state=await decode<S>(journal.checkpoint,raw.checkpoint)
+    for(let i=actions.length-journal.tail.length;i<actions.length;i++)rules.step(state,structuredClone(actions[i]))
+    const summary=rules.summary(state)
+    if(summary.date!==header.slot.date||summary.name!==header.slot.name||summary.year!==header.slot.year||
+      summary.post!==header.slot.post)throw Error('生涯摘要與讀檔結果不符，請保留原檔。')
+    let record={header,journal}
+    if(header.slot.mode!=='自動'){
+      record=await makeRecord({...header.slot,parent:key,key:autoKey(),mode:'自動',time:Date.now()},journal)
+      await commit([record],[],header)
+    }
+    return remember({state,setup,actions,slot:record.header.slot,dirty:false},record)
+  }
+
+  async function exportFile(source:Game|string){
+    // 即使快照損毀或規則已更新，仍能救回已核對的決定紀錄。
+    if(typeof source==='string'){
+      const {journal,actions}=await unpack(source,false)
+      return portable({version:journal.version,world:journal.world.id,setup:journal.setup,actions})
+    }
+    const {journal}=current(source)
+    return portable({version:journal.version,world:journal.world.id,setup:source.setup,actions:source.actions})
+  }
+
+  async function importFile(json:string){
+    const p=await parsePortable(json)
+    await compatible(p.version,p.world)
+    const setup=rules.parseSetup(p.setup)
+    const actions=p.actions.map(a=>rules.parseAction(a))
+    return open(setup,actions,true)
+  }
+
+  return {create,load,act,manual,exportFile,importFile,list,rename,forget,usage}
+}

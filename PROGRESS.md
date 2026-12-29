@@ -7,6 +7,7 @@
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、三批驗收案例、執行指令與本機裁決說明。
 - `packages/career/{api,time,family}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
+- `packages/career/storage.ts`、`packages/career/storage/` — 生涯存檔簿、分段壓縮、共用年度快照、版本與競寫保護。
 - `packages/domain/` — 發布欄位、月份精度、名冊與履歷查詢。
 - `tools/history/release.ts`、`data/approved/era/`、`packages/runtime/world.ts` — 兩劇本依賴、時代資料、版本清單、內容校驗及按日期還原。
 - `data/approved/events.json`、`packages/domain/events.ts` — 依事件查當時任職、隸屬與中央名冊。佐證只連結既有事件。
@@ -53,6 +54,8 @@
 - 已確認[試點、家庭財務及其他官員的生涯](DECISIONS.md#1a-與-1b-的試點和家庭)。安徽與福建跨省交流，配偶保有獨立財產與意願並共同負擔部分家計。虛構官員持續生活，按互動程度保留不同深度的細節。
 
 - 1A、1B 已開始實作。家庭按人員編號持續結算，五十年對照、異地分居及房貸測試見 [家庭測試](tests/household.test.ts)。
+
+- [生涯存檔測試](tests/browser/storage.spec.ts)涵蓋每局最新決定前備份、手動分支、容量不足、分頁競寫、異常資料及保留舊版。獨立於鳳陽 0.9 的資料庫。
 
 ## 進行中與待辦事項
 
