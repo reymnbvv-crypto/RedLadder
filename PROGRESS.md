@@ -117,7 +117,7 @@
 
 ## 活躍文件導航
 
-- [1C.8.1 修正範圍與三項共識](DECISIONS.md#1c81-修正範圍) · [1C.8 第一輪審查與獨立複核](REVIEW_1C.md) · [修改順序提議，尚未定案](REVIEW_1C.md#五待討論的修改順序)
+- [1C.8.1 修正範圍與三項共識](DECISIONS.md#1c81-修正範圍) · [金額與重案對照](HANDOFF.md#1c81-金額與重案對照) · [1C.8 第一輪審查與獨立複核](REVIEW_1C.md) · [修改順序提議，尚未定案](REVIEW_1C.md#五待討論的修改順序)
 - [1C 集中試玩及驗收](CAREER_1C_VALIDATION.md) · [200 局及 66 局對照](CAREER_1C_SAMPLES.md) · [等待時間與存讀](CAREER_1C_PERFORMANCE.md) · [1D 平衡基準](CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [退離、待遇及人生模型](LIFE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
 

@@ -13,13 +13,31 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8 已集中發布，待玩家審查。** 從[四組試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。網頁對應 [a9fd30c](#1c8-候選與發布)。與[前版 1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)分開紀錄，保留[第四輪審查與修正](REVIEW_1AB_4.md)。舊生涯可單獨匯出，新版請重開。
+- **1C.8 已集中發布，首輪審查已複核。** 現在討論 [1C.8.1 修正範圍](DECISIONS.md#1c81-修正範圍)與[金額及重案對照](#1c81-金額與重案對照)。 從[四組試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。網頁對應 [a9fd30c](#1c8-候選與發布)。與[前版 1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)分開紀錄，保留[第四輪審查與修正](REVIEW_1AB_4.md)。舊生涯可單獨匯出，新版請重開。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
 - 核定檔版、世界版與存檔規則各自記錄。前兩者見 `npm run build` 產出的 `dist/version.json` 和 `dist/archive/manifest.json`。修改決定結算前要核對 [現行規則](packages/runtime/canal.ts) 與 [相容性檢查](packages/runtime/saves.ts)，舊檔不可直接套用不同規則。
 - `.local/` 的原文、尚未整理為公開候選的草稿、退回備註及下載快取不會隨 Git 搬移。重建後若需要原文，依來源重新核對。缺頁沿用待查狀態。
 - 不在公開倉庫提交私人內容或敏感指控。技術限制和恢復路徑見 [候選說明](COLLECTION.md)。目前沒有網路採集或定時任務。
+
+## 1C.8.1 金額與重案對照
+
+[修正範圍](DECISIONS.md#1c81-修正範圍)已確認。以下是討論時對發布版 1C.8 的受控檢查，沒有改動遊戲。實際頻率仍看[生涯樣本](CAREER_1C_SAMPLES.md)及[審查複核](REVIEW_1C.md)。
+
+- [自治接洽](packages/career/autonomy.ts)的現金、實物初始提議，上界為當年入職月薪基數的 4.25 倍，按正廳級、工程驗收及最高抽值計算。[企業議價](packages/career/deals.ts)另看現金、職級及信任，[外部企業](packages/career/finance.ts)年末調整後的現金上限為基數的 350 倍。以[劇本估算](data/scenarios/livelihood.json)的 2020 年 5,280 元為例，初始提議最高 22,440 元，外部企業年末上限 184.8 萬元。主動索求、代付、承諾與實際付款分開看。
+- [互助關係](packages/career/blocs.ts)以企業及協議為主，六年未往來可中止互助。[工程](packages/career/works.ts)區分簽署通過和實質達標。[專項核查](packages/career/adjudication.ts)把跨區特別重大事故、主動索求、先收款與未退回用於推算立即執行必要性。深化前應檢查損害因果、個人責任和裁判理由各自需要的材料。
+- Node.js 24 直接呼叫 [recommendSentence](packages/career/sentencing.ts)。當事人出生於 1974 年 5 月 5 日，2018～2023 年每年 5 月 1 日各一筆已證實的在職受賄，依序 20、40、60、80、70、90 萬元。每筆有獨立編號，均已收受、利用職務、有故意及謀利，裁判日 2024 年 10 月 1 日。以下只變更列明的輸入，未模擬立案、審判、核准及執行。
+
+| 受控輸入 | 建議結果 |
+| --- | --- |
+| 六筆 360 萬元，無其他加重材料 | 有期 140 個月。再次加入同一編號同內容的第六筆，仍為 360 萬元及同一結果 |
+| 第六筆另有特別重大損失 | 無期 |
+| 第六筆具重大及特別重大損失、情節特別嚴重、社會影響特別惡劣，另認罪行極其嚴重，無立即執行必要 | 死緩二年，未附終身監禁 |
+| 同上，改為另認有立即執行必要 | 死刑建議，保留上訴權，覆核與執行程序另行核對 |
+| 上列立即執行分支只把出生年改為 1949 | 審判時已滿 75 歲，無期 |
+
+另將情節特別嚴重、社會影響特別惡劣、特別重大損失分別放在前三筆，仍給定全案罪行極其嚴重及立即執行必要，量刑函式也會建議死刑。這是人工指定全案結論的邊界對照。正常卷宗是否能如此組合尚待驗證。後續應核對每項事實和全案綜合判斷的來源，不能從多筆金額可累計推論各項嚴重後果必然可以歸責。
 
 ## 1C 里程碑與並行分工
 
