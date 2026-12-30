@@ -60,14 +60,22 @@ type Timing={
 }
 type Timer=Window & {sample?:{error:string}|{timing:Timing}}
 async function click(page:Page,plan:Plan){
-  const target=plan.index<0?page.locator(advance):page.locator(options).nth(plan.index)
-  await target.evaluate((el,{before,after,button,nextDecision,ended,advance,options,clock})=>{
+  const choice=plan.index<0?page.locator(advance):page.locator(options).nth(plan.index)
+  const review=await choice.getAttribute('aria-haspopup')==='dialog'
+  const original=review?await choice.getAttribute('aria-label'):null
+  if(review){
+    if(original!==plan.button)throw Error('確認前選項與預定操作不符')
+    await choice.click()
+  }
+  // 有確認頁時，從正式送出答覆的點擊開始計時，與一般生涯量測相同。
+  const target=review?page.getByRole('button',{name:'確認答覆',exact:true}):choice
+  await target.evaluate((el,{before,after,button,nextDecision,ended,advance,options,clock,original})=>{
     const top=window as Timer
     delete top.sample
     const content=document.querySelector('.st-content')!
     const memo=document.querySelector('.st-memo')!
     const day=()=>document.querySelector(clock)?.textContent?.trim()
-    if(day()!==before||el.getAttribute('aria-label')!==button||!el.matches(':enabled'))
+    if(day()!==before||(original??el.getAttribute('aria-label'))!==button||!el.matches(':enabled'))
       throw Error('待按操作與事先排定的時點或選項不符')
     function visible(node:Element|null){
       if(!node||!node.getClientRects().length)return false
@@ -132,7 +140,7 @@ async function click(page:Page,plan:Plan){
       }
       requestAnimationFrame(frame)
     },{capture:true,once:true})
-  },{...plan,advance,options,clock})
+  },{...plan,advance,options,clock,original})
   await target.click()
   const handle=await page.waitForFunction(()=>(window as Timer).sample,undefined,{timeout})
   const value=await handle.jsonValue()

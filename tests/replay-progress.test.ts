@@ -6,7 +6,7 @@ import * as library from '../packages/career/storage/library.ts'
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals()})
 
 // Node 只代替最外層 IndexedDB。序列化、背景快照、尾段、可攜檔與核驗使用正式程式。
-function store(packSnapshot?:typeof codec.compress,step=()=>{}){
+function store(packSnapshot?:typeof codec.compress,step=()=>{},afterReply?:(job:()=>void)=>void){
   const rows=new Map<string,library.RecordPair>(),blocks=new Map<string,codec.Block>()
   const commit=vi.spyOn(library,'commit').mockImplementation(async(writes,parts,previous)=>{
     if(previous&&rows.get(previous.slot.key)?.header.token!==previous.token)throw Error('另一個視窗已更新')
@@ -20,7 +20,7 @@ function store(packSnapshot?:typeof codec.compress,step=()=>{}){
       world:withSnapshot?blocks.get(pair.journal.world.id):undefined}
   })
   const db=makeStorage({
-    version:'test',world:{region:'只在檔內'},deferSnapshots:true,packSnapshot,parseSetup:String,
+    version:'test',world:{region:'只在檔內'},deferSnapshots:true,packSnapshot,afterReply,parseSetup:String,
     parseAction(a){
       if(typeof a!=='number')throw Error('指令格式不符')
       return a
@@ -35,6 +35,30 @@ function store(packSnapshot?:typeof codec.compress,step=()=>{}){
   })
   return {db,rows,commit}
 }
+
+test('晚年連續推進時每年可重開，延後的舊快照不得混入下年度進度',async()=>{
+  const later:(()=>void)[]=[],pack=vi.fn(codec.compress)
+  const {db,rows}=store(pack,()=>{},job=>later.push(job))
+  const game=await db.create('逐年核對'),key=game.slot.key
+  for(let year=1;year<=3;year++){
+    await db.act(game,24)
+    const restored=await db.load(key)
+    expect(restored.state.tick).toBe(24*year)
+    expect(restored.actions).toEqual(Array(year).fill(24))
+  }
+  expect(later).toHaveLength(3)
+  const encode=vi.spyOn(codec,'encode')
+  later[0]();later[1]()
+  expect(encode).not.toHaveBeenCalled()
+  later[2]()
+  await Promise.all(encode.mock.results.map(v=>v.value))
+  expect(pack).toHaveBeenCalledTimes(1)
+  await db.act(game,1,true)
+  expect(rows.get(key)!.journal.tail).toEqual([1])
+  expect((await db.load('before-'+key)).state.tick).toBe(72)
+  expect((await db.load(key)).state.tick).toBe(73)
+  expect(await db.exportFile(key)).toBe(await db.exportFile(game))
+})
 
 test('匯入只回報同版驗證後已完成的指令數，節流仍保留首末讀數，失敗不入帳',async()=>{
   let time=0

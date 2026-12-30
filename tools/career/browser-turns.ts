@@ -11,7 +11,7 @@ import {chromium,type Page} from '@playwright/test'
 import {preview} from 'vite'
 
 const word={type:'string'} as const,flag={type:'boolean'} as const
-const {values}=parseArgs({options:{run:word,commit:word,limit:word,details:flag,year:word,seed:word,width:word,step:word,files:flag,progress:flag}})
+const {values}=parseArgs({options:{run:word,commit:word,limit:word,details:flag,year:word,seed:word,width:word,step:word,files:flag,progress:flag,layouts:flag}})
 const year=Number(values.year??1979),seed=Number(values.seed??year),width=Number(values.width??1366)
 const step=values.step??'next',round=Number(values.run??1),height=width<600?720:890
 if(!Number.isSafeInteger(round)||round<1)throw Error('--run 應為正整數')
@@ -36,6 +36,24 @@ function tick(s:string){
 type Output={reading?:Reading;error?:string}
 type ObservedWindow=Window & {turnTiming?:Output}
 
+// --layouts 在計時結束後量同一局同一位置。尺寸檢查和命中測試不觸發答覆、焦點或捲動。
+async function layout(page:Page,w:number){
+  const h=w<600?720:890
+  await page.setViewportSize({width:w,height:h})
+  return page.evaluate(async({w,h,target})=>{
+    await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+    const visible=(button:Element|null)=>{
+      if(!button)return false
+      const r=button.getBoundingClientRect()
+      if(r.width<44||r.height<44||r.left<0||r.top<0||r.right>w||r.bottom>h)return false
+      return [r.top+6,(r.top+r.bottom)/2,r.bottom-6].every(y=>button.contains(document.elementFromPoint((r.left+r.right)/2,y)))
+    }
+    const next=document.querySelector(target)
+    return {width:w,height:h,available:!!next,direct:visible(next),shortcut:visible(document.querySelector('.st-locate:enabled')),
+      overflow:Math.max(0,document.documentElement.scrollWidth-w)}
+  },{w,h,target:tickButton+','+choose})
+}
+
 async function open(page:Page){
   await page.goto('http://'+host+':'+port+'/RedLadder/#career')
   await page.locator('.st-eras button').filter({hasText:String(year)}).click()
@@ -53,10 +71,15 @@ async function open(page:Page){
 async function run(page:Page){
   const {ms:createMs,overflowPx:createOverflowPx}=await open(page)
   const rows:Reading[]=[]
+  const layouts:Array<Awaited<ReturnType<typeof layout>>&{row:number}>=[]
   let turns=0
   while(turns<limit&&!await page.locator(endedAt).count()){
     if(rows.length>=6000)throw Error('生涯尚未結束，請檢查是否有反覆觸發的待辦')
-    const button=page.locator(tickButton+','+choose).first()
+    const first=page.locator(tickButton+','+choose).first()
+    const review=await first.getAttribute('aria-haspopup')==='dialog'
+    const original=review?await first.getAttribute('aria-label'):null
+    if(review)await first.click()
+    const button=review?page.getByRole('button',{name:'確認答覆',exact:true}):first
     await button.evaluate((target,selectors)=>{
       const w=window as ObservedWindow
       delete w.turnTiming
@@ -65,7 +88,7 @@ async function run(page:Page){
       const date=()=>text('.st-clockhead strong')
       const memo=document.querySelector('.st-memo')
       const content=document.querySelector('.st-content')!
-      const before=date(),old=title(),button=target.getAttribute('aria-label')??target.textContent!.trim()
+      const before=date(),old=title(),button=selectors.original??target.getAttribute('aria-label')??target.textContent!.trim()
       const action=target.matches(selectors.advance)?'推進':'決定'
       // 從點擊事件到新畫面第一個可操作幀。在瀏覽器內計時，不計 Playwright 的等待與往返。
       target.addEventListener('click',()=>{
@@ -106,7 +129,7 @@ async function run(page:Page){
         }
         requestAnimationFrame(frame)
       },{capture:true,once:true})
-    },{advance:tickButton,choose,endedAt})
+    },{advance:tickButton,choose,endedAt,original})
     await button.click()
     const result=await page.waitForFunction(()=>(window as ObservedWindow).turnTiming,undefined,{timeout:60000})
     const {reading,error}=await result.jsonValue()??{}
@@ -114,6 +137,10 @@ async function run(page:Page){
     if(!reading)throw Error(error??'未能讀取回合時間')
     if(reading.action==='推進')turns++
     rows.push(reading)
+    if(values.layouts){
+      for(const w of [...[320,360,390,430,768,1366].filter(w=>w!==width),width])
+        layouts.push({row:rows.length-1,...await layout(page,w)})
+    }
     if(values.progress&&(rows.length%20===0||reading.ms>3000))console.error(rows.length,reading.after,reading.button,reading.ms)
   }
   const ended=!!await page.locator(endedAt).count()
@@ -134,7 +161,8 @@ async function run(page:Page){
   return {start:year,seed,difficulty:'標準',step,width,height,run:round,limit:values.limit?limit:null,ended,date,grade,createMs,createOverflowPx,files,heap:files?.heap??await memory(page),
     ordinary:summary(ordinary),early:summary(ordinary.filter(r=>!late.includes(r))),after30Years:summary(late),long:summary(long),
     advance:summary(advances),crossYear:summary(crossings),decision:summary(rows.filter(v=>v.action==='決定')),
-    slow:rows.filter(v=>v.ms>=3000),rows:values.details?rows.map(r=>({...r,periods:duration(r)})):undefined}
+    slow:rows.filter(v=>v.ms>=3000),rows:values.details||values.layouts?rows.map(r=>({...r,periods:duration(r)})):undefined,
+    layouts:values.layouts?layouts:undefined}
 }
 const {build}=published()
 const declared=values.commit??process.env.GITHUB_SHA

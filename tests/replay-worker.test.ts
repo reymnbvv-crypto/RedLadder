@@ -3,15 +3,48 @@ import type {Request} from '../packages/career/api.ts'
 import type {ReplayProgress} from '../packages/career/storage.ts'
 
 // 只替換劇本載入與推演。訊息封套、訂閱及佇列都走正式 Worker 和呼叫端。
+const prepare=vi.hoisted(()=>vi.fn())
 vi.mock('../packages/runtime/archive.ts',()=>({readPartitionedWorld:async()=>({})}))
 vi.mock('../packages/career/service.ts',()=>({
-  service:()=>async(r:Request,progress?:ReplayProgress)=>{
+  service:(_:unknown,_pack:unknown,afterReply:(job:()=>void)=>void)=>async(r:Request,progress?:ReplayProgress)=>{
+    if(r.type==='act'&&r.action.type==='advance'){
+      const ticks=r.action.ticks
+      afterReply(()=>prepare(ticks))
+      return {version:r.type,view:{active:false}}
+    }
     progress?.(0,3)
     progress?.(3,3)
     return {version:r.type}
   }
 }))
-afterEach(()=>{vi.unstubAllGlobals();vi.resetModules()})
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.resetModules();prepare.mockClear()})
+
+test('晚年連走三年每年都先回覆，最多兩年讓接續操作優先，單期不延後',async()=>{
+  vi.useFakeTimers()
+  let receive:(data:unknown)=>void
+  const host={
+    onmessage:(_:{data:{id:number;request:Request;base:string}})=>{},
+    postMessage:(data:unknown)=>receive(data)
+  }
+  vi.stubGlobal('self',host)
+  vi.stubGlobal('__DATA__','test')
+  vi.stubGlobal('__RELEASE__','test')
+  await import('../apps/preview/careerWorker.ts')
+  async function play(id:number,ticks=24){
+    const result=new Promise(resolve=>{receive=resolve})
+    host.onmessage({data:{id,base:'/',request:{type:'act',action:{type:'advance',ticks}}}})
+    expect(await result).toEqual({id,result:{version:'act',view:{active:false}}})
+  }
+  await play(1)
+  await play(2)
+  expect(prepare).not.toHaveBeenCalled()
+  await play(3)
+  expect(prepare.mock.calls).toEqual([[24]])
+  await play(4,1)
+  expect(prepare.mock.calls).toEqual([[24],[1]])
+  vi.runAllTimers()
+  expect(prepare.mock.calls).toEqual([[24],[1],[24],[24]])
+})
 
 test('只有訂閱的匯入與載入可傳出指令數，進度不得提前結束請求或混入其他分頁操作',async()=>{
   type Envelope={id:number;request:Request;base:string;progress?:boolean}
