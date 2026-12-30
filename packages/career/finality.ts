@@ -74,7 +74,7 @@ export function separateJudged(s:Society,h:Hearing,rows:Finding[],review=false){
   const previous=ids.flatMap(id=>{
     const old=s.cases.hearings[id],q=old?.court
     if(!q||old===h||old.person!==h.person)return []
-    if(review&&(q.stage==='待核'||q.stage==='終結'&&q.finalDay===undefined))return []
+    if(review&&q.finalDay===undefined&&(q.stage==='待核'||q.stage==='終結'))return []
     return (q.matters??identified(s,old.rows)).map(m=>({id,m}))
   })
   if(!previous.length)return mine

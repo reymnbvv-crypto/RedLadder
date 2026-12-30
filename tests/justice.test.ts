@@ -5,7 +5,7 @@ import {assess,collectPayment,obligation,restorePayment} from '../packages/caree
 import {casesView,journal,lodge} from '../packages/career/cases.ts'
 import {officer,record,unit} from '../packages/career/events.ts'
 import {pending,start,step,parseAction,parseSetup} from '../packages/career/game.ts'
-import {hearings,justiceView} from '../packages/career/justice.ts'
+import {hearings,justiceStep,justiceView,openHearing} from '../packages/career/justice.ts'
 import {answerAppeal,releaseDue} from '../packages/career/judiciary.ts'
 import type {Game} from '../packages/career/life.ts'
 import {death} from '../packages/career/mortality.ts'
@@ -13,6 +13,7 @@ import {detained,mayHold,mayServe} from '../packages/career/officials/model.ts'
 import {home,me} from '../packages/career/society.ts'
 import {firstDay} from '../packages/career/time.ts'
 import {trialNext} from '../packages/career/trial.ts'
+import {auditStay} from '../tools/career/justice-audit.ts'
 
 const setup=(trial:Trial)=>({...defaults,year:1991 as const,scenario:'takeover' as const,seed:323,trial})
 const file=(g:Game)=>Object.values(g.cases.files).find(c=>c.trial)!
@@ -102,6 +103,80 @@ test('多線救濟有各自時限，單獨提出與明示放棄分開，新增�
   expect(court(g).judgments[0].kind).toBe('不起訴')
   expect(g.book.calendar.filter(t=>t.personal===officer(me(g).id))).toEqual([])
 })
+
+test.each([17500,1200000])('退補重開仍核對供述原件與主動繳回 %i 分，澄清後只退一次',amount=>{
+  const g=fresh(),c=file(g),p=me(g),h=hearing(g),account=home(g).arrangement!
+  account.own=amount
+  const rows=justiceView(g)[0].topics
+  const topic=rows.findIndex(d=>d.options.some(o=>o.confirm)),index=rows[topic].options.findIndex(o=>o.confirm)
+  step(g,{...command(g),mode:'陳述',topic,index})
+  step(g,{...command(g),mode:'主動繳回'})
+  const key=h.keys[0],ledger=g.cases.treasury.charges[key]
+  expect(ledger.taken).toBe(amount)
+  next(g)
+  const before=JSON.stringify(h)
+  g.w.t++
+  openHearing(g,c)
+  const review=hearing(g)
+  expect(review.round).toBe(2)
+  expect(review.keys).toEqual([key])
+  expect(review.restitution).toBe(h.restitution)
+  expect(review.confession).toBe(h.confession)
+  expect(JSON.stringify(h)).toBe(before)
+  expect(justiceView(g)[0].replies.some(r=>r.kind==='承認')).toBe(true)
+  next(g)
+  assess(g,c,p.id,c.trial!.paid,'排除本人責任。',{excluded:true},c.trial!.original)
+  for(let i=0;i<7&&!review.effect;i++){g.w.t++;justiceStep(g,c)}
+  expect(review.effect?.decision.conclusion).toBe('澄清')
+  expect(ledger).toMatchObject({taken:0,active:false})
+  expect(account.own).toBe(amount)
+  expect(ledger.items.map(k=>g.book.facts[k].kind)).toEqual(['主動繳回','退還追繳'])
+  restorePayment(g,ledger)
+  expect(account.own).toBe(amount)
+})
+
+test.each(['自首','全額退還','澄清'] as const)('處分後收到新證據 %s，重核責任、減輕、款項及後續救濟',why=>{
+  const g=fresh(),c=file(g),p=me(g),h=hearing(g),paid=c.trial!.paid
+  walk(g,()=>!!h.effect)
+  const key=h.keys[0],debit=g.cases.treasury.charges[key]
+  expect(h.effect!.decision.administration).toBe('降級')
+  next(g)
+  if(why==='全額退還'){
+    // 補入先前尚未入卷、同一筆收款當時即退還的證明，並非再付一次。
+    const f=g.book.facts[paid],a=f.payment!,d=g.deals.rows.find(x=>x.id===f.deal)!,id='原始退還收據'
+    record(g,{id,kind:'退還款項',at:f.at,deal:d.id,subject:p.id,actors:[a.to,a.from],links:[paid],
+      text:'原付款人確認已收回。',payment:{from:a.to,to:a.from,cents:a.cents}},[a.to,a.from])
+    d.links.push(id)
+    d.refunded=id
+  }else assess(g,c,p.id,paid,'補充核實。',why==='澄清'?{excluded:true}:{surrender:true},c.trial!.original)
+  g.w.t++;justiceStep(g,c)
+  expect(h.effect!.decision.administration).toBe(why==='澄清'?'無':'記大過')
+  expect(h.effect!.decision.recovery).toBe(why==='自首'?1200000:0)
+  expect(debit.taken).toBe(why==='自首'?1200000:0)
+  expect(h.history).toHaveLength(1)
+  expect(h.applications.some(a=>a.result?.includes('更正'))).toBe(true)
+  if(why==='澄清'){
+    expect(justiceView(g)[0].remedies.some(r=>r.canApply)).toBe(false)
+    expect(g.book.calendar.some(t=>t.subject===h.id)).toBe(false)
+  }
+})
+
+test('已核准死刑停止執行，無平行救濟仍依重新裁判更正處分與款項',()=>{
+  const g=fresh(),c=file(g),p=me(g),h=hearing(g),paid=c.trial!.paid
+  const original=assess(g,c,p.id,paid,'停止執行待查。',{majorLoss:true,extreme:true,immediateNecessary:true,remorse:true,stop:true},c.trial!.original)
+  walk(g,()=>h.court?.stage==='停止執行')
+  const q=court(g),first=q.finalDay,key=h.keys[0]
+  expect(detained(p,g.w.t)).toBe(true)
+  while(pending(g)?.title==='收到處理決定')step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-decline'))!.id})
+  assess(g,c,p.id,paid,'新證據排除原受查人。',{excluded:true},original.source)
+  walk(g,()=>c.stage==='結案')
+  expect(q.judgments.at(-1)?.kind).toBe('無罪')
+  expect(h.judicialDecision).toBe(q.finalDay)
+  expect(q.finalDay).toBeGreaterThan(first!)
+  expect(h.effect?.decision).toMatchObject({party:'無',administration:'無',conclusion:'澄清',recovery:0})
+  expect(g.cases.treasury.charges[key]).toMatchObject({taken:0,active:false})
+  expect(detained(p,g.w.t)).toBe(false)
+})
 test('上訴期可無職申辯。上訴後調取反證，改判無罪，原判與更正均可回顧',()=>{
   const g=fresh(),c=file(g),h=hearing(g),p=me(g)
   walk(g,()=>h.court?.stage==='上訴期')
@@ -119,6 +194,22 @@ test('上訴期可無職申辯。上訴後調取反證，改判無罪，原判�
   expect(g.cases.treasury.charges[receipt].taken).toBe(0)
   expect(p.death).toBeUndefined()
   expect(p.custody).toBeUndefined()
+})
+test('刑事證據不足改判無罪，僅憑刑罰加重的處分須撤改，原件獨立成立的違紀與款項另予說明',()=>{
+  const g=fresh(),c=file(g),p=me(g),h=hearing(g),paid=c.trial!.paid
+  const original=assess(g,c,p.id,paid,'執行前發現疑點。',{majorLoss:true,extreme:true,immediateNecessary:true,stop:true},c.trial!.original)
+  walk(g,()=>h.court?.stage==='停止執行')
+  expect(h.effect?.decision.administration).toBe('撤職')
+  while(pending(g)?.title==='收到處理決定')step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-decline'))!.id})
+  const charge=g.cases.treasury.charges[h.keys[0]],before=charge.items.slice()
+  assess(g,c,p.id,paid,'刑事認定仍有合理疑問，收據及簽辦經核無誤。',{doubt:true},original.source)
+  walk(g,()=>c.stage==='結案')
+  expect(court(g).judgments.at(-1)?.kind).toBe('無罪')
+  expect(h.effect?.decision.administration).toBe('降級')
+  expect(h.effect?.decision.recovery).toBe(1200000)
+  expect(charge.items).toEqual(before)
+  expect(casesView(g).files[0].log.some(e=>e.kind==='獨立處理依據'&&e.text.includes('利益交換'))).toBe(true)
+  expect(detained(p,g.w.t)).toBe(false)
 })
 test('補充偵查有次數限制，證據疑義沒有排除即不起訴',()=>{
   const g=fresh(),c=file(g),h=hearing(g)
@@ -217,7 +308,92 @@ test.each([true,false])('由非試玩專項核實連接簽辦與真實事故，�
   for(let i=0;i<40&&c.stage!=='申辯';i++)next(g)
   expect(c.stage).toBe('申辯')
   expect(c.reports?.length??0).toBe(earlier?1:0)
-  if(earlier)expect(c.reports![0]).toMatchObject({subject,about:d.paid,assessment:{extreme:true,immediateNecessary:false}})
+  if(!earlier)return
+  expect(c.reports![0]).toMatchObject({subject,about:d.paid,assessment:{extreme:true,immediateNecessary:false}})
+  // 除工程事故原件以外均沿一般程序。不指定悔改鑑定、不直接指定刑種或覆核結果。
+  const h=hearings(g,c)[0]
+  walk(g,()=>h.court?.stage==='死緩考驗')
+  const q=h.court!
+  const expired=q.next
+  walk(g,()=>q.stage==='待核',6)
+  expect(g.w.t).toBe(expired)
+  expect(auditStay(g,h,'事故')).toMatchObject({stage:'執行待核',ownHold:true,otherHold:false})
+  expect(q.progress).toContain('教育')
+  expect(pending(g)?.title).toContain('執行待核')
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-await'))!.id})
+  walk(g,()=>q.stage==='終結')
+  expect(q.executed).toBeUndefined()
+  expect(q.judgments.at(-1)?.kind).toBe('無期徒刑')
+  expect(q.education&&g.book.facts[q.education].kind).toBe('期滿教育複查')
+  expect(detained(me(g),g.w.t)).toBe(true)
+  expect(g.book.facts[q.education!].day).toBeGreaterThanOrEqual(q.probationEnd!)
+},25000)
+
+test('核准死緩後缺悔改證據，待核保留原判、另案、申請權和續核日期。新報後依法轉刑',()=>{
+  const g=fresh(),c=file(g),p=me(g),h=hearing(g),paid=c.trial!.paid
+  const report=assess(g,c,p.id,paid,'無悔改認定。',{extreme:true,majorLoss:true,remorse:false},c.trial!.original)
+  walk(g,()=>h.court?.stage==='死緩考驗')
+  const q=court(g),approved=q.finalDay
+  expect(q.judgments.at(-1)?.kind).toBe('死緩')
+  p.additionalCustody=[{source:'另案',kind:'服刑',from:g.w.t,until:q.next+4}]
+  g.w.t=q.next;justiceStep(g,c)
+  expect(q.stage).toBe('待核')
+  expect(c.stage).toBe('司法')
+  expect(q.finalDay).toBe(approved)
+  expect(p.custody).toMatchObject({kind:'死緩',source:h.id})
+  expect(p.custody?.until).toBeUndefined()
+  expect(q.next).toBe(g.w.t+1)
+  expect(h.closed).toBeUndefined()
+  expect(auditStay(g,h,'雙案')).toMatchObject({ownHold:true,otherHold:true})
+  p.custody!.until=g.w.t
+  expect(()=>auditStay(g,h,'雙案')).toThrow(/本輪拘束/)
+  delete p.custody!.until
+  const deceased:Game=JSON.parse(JSON.stringify(g))
+  death(deceased,p.id,'病故',q.approvalSource!)
+  expect(auditStay(deceased,hearing(deceased),'病故')).toMatchObject({ownHold:false,otherHold:false})
+  expect(pending(g)?.title).toContain('執行待核')
+  const ask=pending(g)!.options.find(o=>o.title.includes('申請'))!
+  step(g,{type:'choose',id:ask.id})
+  expect(()=>step(g,{type:'choose',id:ask.id})).toThrow()
+  expect(p.additionalCustody?.[0].source).toBe('另案')
+  assess(g,c,p.id,paid,'已核實執行期間確有悔改。',{extreme:true,majorLoss:true,remorse:true},report.source)
+  const saved:Game=JSON.parse(JSON.stringify(g))
+  for(const copy of [g,saved]){
+    copy.w.t++
+    justiceStep(copy,file(copy))
+    expect(court(copy).judgments.at(-1)?.kind).toBe('無期徒刑')
+    expect(court(copy).executed).toBeUndefined()
+    expect(detained(me(copy),copy.w.t)).toBe(true)
+    expect(me(copy).additionalCustody?.[0].source).toBe('另案')
+  }
+  expect(court(saved)).toEqual(q)
+})
+
+test('舊制抗拒改造與另案犯罪的日期各自核實，不能用另案日期或缺少核准的鑑定改判死刑',()=>{
+  const g=fresh(),h=hearing(g),c=file(g),p=me(g),paid=c.trial!.paid
+  const first=assess(g,c,p.id,paid,'核對判決。',{extreme:true,majorLoss:true},c.trial!.original)
+  walk(g,()=>h.court?.stage==='死緩考驗')
+  const q=court(g),breach=q.finalDay!+1
+  g.w.t=q.next
+  const missing=assess(g,c,p.id,paid,'另案行為日，抗拒日期未核。',{resisted:true,faultDay:breach,egregious:true},first.source)
+  justiceStep(g,c)
+  expect(q.stage).toBe('待核')
+  expect(q.progress).toContain('抗拒改造')
+  step(g,{type:'choose',id:pending(g)!.options[0].id})
+  const checked=assess(g,c,p.id,paid,'抗拒日期單獨核實。',{resisted:true,resistanceDay:breach,egregious:true},missing.source)
+  g.w.t=q.next
+  justiceStep(g,c)
+  expect(q.stage).toBe('待核')
+  expect(q.progress).toContain('最高人民法院')
+  expect(q.executionReview?.attempt).toBe(2)
+  expect(q.order).toBeUndefined()
+  expect(q.executed).toBeUndefined()
+  expect(p.death).toBeUndefined()
+  assess(g,c,p.id,paid,'撤銷不實抗拒記載，確認悔改。',{remorse:true},checked.source)
+  g.w.t=q.next
+  justiceStep(g,c)
+  expect(q.judgments.at(-1)?.kind).toBe('無期徒刑')
+  expect(q.executionReview).toBeUndefined()
 })
 
 test('前案無期不因後案有期而覆寫。分別到期及死亡均只變更適用的拘束',()=>{
@@ -244,6 +420,32 @@ test('前案無期不因後案有期而覆寫。分別到期及死亡均只變�
   expect(log.some(e=>e.kind==='刑滿釋放')).toBe(false)
   expect(detained(p,release)).toBe(true)
   expect(()=>step(g,{type:'plan',focus:'主持工作',schedule:[]})).toThrow()
+},30000)
+
+test('僅存另案拘束欄，後案收監不得漏掉原判，後案單獨期滿也不誤放',()=>{
+  const g=preview('服刑'),p=me(g),c=file(g),h=hearing(g)
+  const before={kind:'服刑' as const,from:g.w.t-2,source:'先案裁判'}
+  delete p.custody
+  p.additionalCustody=[before]
+  walk(g,()=>c.stage==='結案')
+  expect(p.custody).toEqual(before)
+  const current=p.additionalCustody!.find(v=>v.source===h.id)!
+  g.w.t=current.until!
+  releaseDue(g)
+  expect(detained(p,g.w.t)).toBe(true)
+  expect(c.entries.some(v=>v.kind==='刑滿釋放')).toBe(false)
+  expect(c.entries.some(v=>v.kind==='本案刑期屆滿')).toBe(true)
+},30000)
+test('僅存本案附列拘束，實際期滿當期通知刑滿釋放且只辦一次',()=>{
+  const g=preview('服刑'),p=me(g),c=file(g)
+  walk(g,()=>c.stage==='結案')
+  const item=p.custody!
+  delete p.custody
+  p.additionalCustody=[item]
+  g.w.t=item.until!
+  releaseDue(g);releaseDue(g)
+  expect(detained(p,g.w.t)).toBe(false)
+  expect(casesView(g).files[0].log.filter(e=>e.kind==='刑滿釋放')).toHaveLength(1)
 },30000)
 
 test('本案已核羈押可折抵完整刑期時，當期辦理釋放且不漏發或重發通知',()=>{

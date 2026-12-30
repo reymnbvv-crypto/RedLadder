@@ -56,7 +56,9 @@ function excluded(s:Society,c:FileCase){
       const h:Hearing|undefined=s.cases.hearings[next]
       if(!h||h.file!==c.id)break
       for(const r of h.submissions){
-        if(r.at<=s.w.t&&r.accepted&&r.exclude!==undefined)excluded.add(r.exclude)
+        if(r.at>s.w.t||!r.accepted)continue
+        if(r.exclude!==undefined)excluded.add(r.exclude)
+        for(const person of r.exclusions??[])excluded.add(person)
       }
       next=h.prior
     }
@@ -70,7 +72,7 @@ export function carryExclusions(s:Society,from:FileCase,to:FileCase):void{
   const target=team(to)
   target.excluded=[...new Set([...target.excluded,...omit])]
 }
-function conflict(s:Society,c:FileCase,q:Assignment,id:number){
+function conflict(s:Society,c:FileCase,q:{role:CaseRole;agency:Pick<Authority,'kind'>;j:Jurisdiction},id:number){
   if(excluded(s,c).has(id)||s.patrol&&visitConflict(s,id,c))return true
   const {own,kin,related}=connections(s,id),who=officer(id),folder=s.book.files[c.id]
   const history=folder.grants.filter(g=>g.from<=s.w.t&&g.office.holder===who)
@@ -96,6 +98,19 @@ function conflict(s:Society,c:FileCase,q:Assignment,id:number){
     keyWitness:pieces.some(p=>p.kind==='證言'&&p.evidence?.witness===who&&p.evidence.how==='親歷'),
     other:c.entries.some(e=>e.kind==='施壓'&&e.actor===id)||!!c.pressure&&s.book.facts[c.pressure]?.subject===id
   }).conflict
+}
+// 本人申請與例行派案共用同一份關係及分工紀錄。只收回仍有權且確實應迴避的職務。
+export function recuseHandler(s:Society,c:FileCase,id:number,j:Jurisdiction,kind:Authority['kind']){
+  const role=duty(s,c.id,id)
+  if(!role||s.cases.files[c.id]!==c||!conflict(s,c,{role:role==='巡視'?'調查':role,j,agency:{kind}},id))return false
+  if(!leaveCase(s,c,id,true)){
+    // 個別調卷授權可以早於正式案組。未列席者亦須撤權，保留歷次委派以供重查。
+    withdraw(s,c.id,id)
+    const roster=team(c)
+    if(!roster.excluded.includes(id))roster.excluded.push(id)
+    journal(s,c,'迴避改派','已核准迴避，收回原授權。',id,undefined,j.regime.day)
+  }
+  return true
 }
 function eligible(s:Society,c:FileCase,q:Assignment,p:InspectionPost){
   const id=p.person,officer=s.w.people[id],a=q.agency

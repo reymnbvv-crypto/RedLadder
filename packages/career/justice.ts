@@ -1,13 +1,13 @@
 import {z} from 'zod'
-import {collectPayment,recoverable,recovery,reports,weigh} from './adjudication.ts'
+import {collectPayment,procedureDay,recoverable,recovery,reports,weigh} from './adjudication.ts'
 import type {Decision,Option} from './api.ts'
 import {closeInquiry,denied,discloseTo,journal,notice,receiptOf,receivedFile,type FileCase} from './cases.ts'
-import {autonomousReply,defend,disputes,type Reply,type Submission} from './defense.ts'
-import {findings,investigate,type Finding} from './evidence.ts'
+import {autonomousReply,defend,disputes,supplement,type Reply,type Submission} from './defense.ts'
+import {findings,type Finding} from './evidence.ts'
 import {officer,record,schedule,unit,unschedule} from './events.ts'
 import {money} from './family.ts'
 import {rounds,separateJudged} from './finality.ts'
-import {advanceCourt,answerAppeal,answerComplaint,courtDefense,describeJudgment,judicialOpen,transferCourt,type Court} from './judiciary.ts'
+import {advanceCourt,answerAppeal,answerComplaint,answerExecution,courtDefense,describeJudgment,judicialOpen,transferCourt,type Court} from './judiciary.ts'
 import {note,type Game} from './life.ts'
 import {aggravates,sanctions,impose,correct,remedyDeadline,remedyResponse,type SanctionSet,type SanctionState,type Remedy,
   type Circumstances} from './sanctions.ts'
@@ -20,35 +20,38 @@ export type Hearing={
   submissions:Submission[];confession?:number;restitution?:number;prior?:string;effect?:SanctionState
   history:SanctionState[];remedies:Remedy[];applications:Application[];keys:string[];court?:Court
   linkedCourts?:string[];reviewOnly?:boolean
-  judicialDecision?:number;closed?:number;request?:number;decisionDay?:number
+  judicialDecision?:number;judicialSource?:string;judicialOutcome?:Circumstances['verdict']
+  closed?:number;request?:number;decisionDay?:number
 }
-const day=(s:Society)=>firstDay(s.w.t)
+const day=(s:Society,c:FileCase,h:Hearing)=>procedureDay(s,c,h.person)
 export const hearings=(s:Society,c:FileCase)=>(c.current??[]).map(id=>s.cases.hearings[id])
 const active=(s:Society,id:number)=>s.cases.byPerson[id]?.flatMap(k=>hearings(s,s.cases.files[k])
   .filter(h=>h.person===id&&h.closed===undefined))??[]
 const charged=(r:Finding)=>r.liability!=='未證實'&&r.liability!=='澄清'
 const summary=(d:SanctionSet)=>[d.organization!=='無'?'組織處理 '+d.organization:'',
   d.party!=='無'?'黨紀 '+d.party:'',d.administration!=='無'?(d.issuer==='國家監察'?'政務':'行政')+'處分 '+d.administration:'',
-  d.benefits!=='無'?d.benefits:'',d.recovery?'核定追繳 '+money(d.recovery):''].filter(Boolean).join('，')||
+  d.handover?'刑事執行期間交還實職':'',d.benefits!=='無'?d.benefits:'',d.recovery?'核定追繳 '+money(d.recovery):''].filter(Boolean).join('，')||
   (d.conclusion==='澄清'?'澄清，排除本人責任':d.conclusion==='未證實'?'證據不足，不予處分':'作書面結論，暫無在職處分')
 const own=(s:Society,id:number)=>s.w.player===id&&'agenda' in s&&!s.w.people[id].death
-const duplicate=(h:Hearing,r:Reply)=>h.submissions.some(x=>x.group===r.group&&x.ground===r.ground&&x.source===r.source&&x.person===r.person)
+const duplicate=(h:Hearing,r:Reply)=>h.submissions.some(x=>!x.carriedFrom&&x.group===r.group&&x.ground===r.ground&&x.source===r.source&&x.person===r.person)
 function submit(s:Society,c:FileCase,h:Hearing,reply:Reply){
   if(duplicate(h,reply))throw denied()
   const result=defend(s,c,h.person,reply)
   h.submissions.push(result)
   if(result.accepted&&reply.ground==='承認'&&(!h.linkedCourts?.length||reply.source&&
-    h.rows.some(r=>r.facts.includes(s.book.files[c.id].pieces[reply.source!]?.fact))))h.confession??=day(s)
+    h.rows.some(r=>r.facts.includes(s.book.files[c.id].pieces[reply.source!]?.fact))))h.confession??=result.day
   if(result.investigate){
     h.request=s.w.t
     discloseTo(s,c,h.person)
   }
-  notice(s,c,h.person,'申辯答覆',reply.ground+' · '+result.answer)
+  notice(s,c,h.person,'申辯答覆',reply.ground+' · '+result.answer,day(s,c,h))
 }
 // 舊司法程序的處分及執行均保留，另案不能經由行政更正撤回原決定。
 function priorOrder(s:Society,h:Hearing){
-  const prior=h.prior?s.cases.hearings[h.prior]:undefined
-  return prior?.reviewOnly||prior?.court?.finalDay!==undefined?undefined:prior?.effect
+  for(const prior of rounds(s,h).slice(1)){
+    if(prior.reviewOnly||prior.court?.finalDay!==undefined)return
+    if(prior.effect)return prior.effect
+  }
 }
 export function openHearing(s:Society,c:FileCase){
   const rows=findings(s,c)
@@ -60,25 +63,38 @@ export function openHearing(s:Society,c:FileCase){
     const mine=rows.filter(r=>r.subject===id),prior=previous.find(h=>h.person===id)
     const round=(prior?.round??0)+1
     const key=c.id+'-p'+id+'-r'+round
-    const h:Hearing={person:id,file:c.id,id:key,rows:mine,opened:day(s),submissions:[],round,prior:prior?.id,
+    const h:Hearing={person:id,file:c.id,id:key,rows:mine,opened:procedureDay(s,c,id),submissions:[],round,prior:prior?.id,
       history:[],applications:[],remedies:[],keys:[]}
     h.rows=separateJudged(s,h,mine,true)
-    if(prior&&priorOrder(s,h))h.keys=prior.keys.slice()
+    const remand=prior&&!prior.effect&&!prior.court&&prior.closed===undefined&&!prior.reviewOnly
+    if(prior&&(priorOrder(s,h)||remand)){
+      h.keys=prior.keys.filter(k=>{
+        const a=s.cases.treasury.charges[k]
+        return a?.person===id&&a.kind==='追繳'&&a.active&&(!a.orders||a.orders[c.id]!==undefined)
+      })
+      // 同次審理退補只重開答辯，不抹去已繳收據、供述或迴避。生效後的新案另核。
+      if(remand){
+        h.submissions=structuredClone(prior.submissions).map(r=>({...r,carriedFrom:r.carriedFrom??prior.round}))
+        if(h.submissions.some(r=>r.ground==='承認'&&r.accepted&&r.source&&
+          h.rows.some(row=>row.facts.includes(s.book.files[c.id].pieces[r.source!]?.fact))))h.confession=prior.confession
+        if(h.keys.some(k=>s.cases.treasury.charges[k].taken>0))h.restitution=prior.restitution
+      }
+    }
     s.cases.hearings[key]=h
     c.current.push(key)
     discloseTo(s,c,id)
-    reports(s,c,id,day(s))
+    reports(s,c,id,day(s,c,h))
     const matters=h.rows.filter(charged).map(r=>r.issue+'（擬認定'+r.liability+'）')
     if((!matters.length&&!h.linkedCourts?.length)||s.w.people[id].death){
-      h.answered=day(s)
-      if(!s.w.people[id].death)notice(s,c,id,'核查說明','現有材料未支持追究本人責任，已送審理複核。')
+      h.answered=day(s,c,h)
+      if(!s.w.people[id].death)notice(s,c,id,'核查說明','現有材料未支持追究本人責任，已送審理複核。',h.opened)
       continue
     }
     const repeat=h.linkedCourts?.length?'重合事項送原司法程序另核。':''
-    notice(s,c,id,'事實告知',repeat+(matters.length?'待核事項為'+matters.join('、')+'。':'')+'可逐件陳述、提出反證或請求迴避。')
+    notice(s,c,id,'事實告知',repeat+(matters.length?'待核事項為'+matters.join('、')+'。':'')+'可逐件陳述、提出反證或請求迴避。',h.opened)
     if(!own(s,id)){
       for(const reply of autonomousReply(s,c,id))submit(s,c,h,reply)
-      h.answered=day(s)
+      h.answered=day(s,c,h)
     }
   }
   journal(s,c,'分人告知','向各當事人分別送達其可知範圍的事實與依據。')
@@ -87,7 +103,7 @@ function review(s:Society,c:FileCase){
   const rows=findings(s,c)
   c.result=[]
   for(const h of hearings(s,c)){
-    h.rows=weigh(separateJudged(s,h,rows,true),reports(s,c,h.person,day(s)))
+    h.rows=weigh(separateJudged(s,h,rows,true),reports(s,c,h.person,day(s,c,h)))
     if(h.linkedCourts?.length&&!h.submissions.some(v=>v.ground==='承認'&&v.accepted&&v.source&&
       h.rows.some(r=>r.facts.includes(s.book.files[c.id].pieces[v.source!]?.fact))))delete h.confession
     c.result.push(...h.rows)
@@ -96,7 +112,7 @@ function review(s:Society,c:FileCase){
 // 重查必須有本輪新核實的行為或結果。金額不變仍可能新增驗收結果、實際損失或簽辦原件。
 // 同案申訴、重抄舊材料和單純經過時間均不是新的加重依據。
 function newMaterial(s:Society,h:Hearing){
-  const prior=h.prior&&!h.effect?s.cases.hearings[h.prior]:undefined
+  const prior=h.prior&&!h.effect?rounds(s,h).slice(1).find(v=>v.effect):undefined
   return !!prior&&h.rows.some(r=>{
     if(!charged(r))return false
     const old=prior.rows.find(o=>o.group===r.group)
@@ -107,12 +123,12 @@ function newMaterial(s:Society,h:Hearing){
   })
 }
 function selected(s:Society,c:FileCase,h:Hearing,prior?:SanctionState,verdict?:Circumstances['verdict'],report=true){
-  const stmt=reports(s,c,h.person,day(s),report).filter(v=>!h.linkedCourts?.length||
+  const stmt=reports(s,c,h.person,day(s,c,h),report).filter(v=>!h.linkedCourts?.length||
     h.rows.some(r=>r.facts.includes(v.about))).map(r=>r.assessment)
   const source=h.id+'/decision/'+(h.history.length+Number(!!h.effect))
   const repeated=(s.w.people[h.person].sanctionEffects??[]).some(e=>e.corrected===undefined&&e.source!==prior?.decision.source&&
     h.rows.some(r=>e.from<r.conductAt))
-  const next=sanctions(s,h.person,h.rows,source,{review:prior,verdict,day:day(s),closedDay:prior&&!verdict&&!h.rows.some(r=>charged(r)&&firstDay(r.conductAt)>prior.decision.day)?prior.decision.day:undefined,
+  const next=sanctions(s,h.person,h.rows,source,{review:prior,verdict,day:day(s,c,h),closedDay:prior&&!verdict&&!h.rows.some(r=>charged(r)&&firstDay(r.conductAt)>prior.decision.day)?prior.decision.day:undefined,
     confessed:h.confession!==undefined,remorse:h.restitution!==undefined||stmt.some(n=>n.remorse),
     surrender:stmt.some(n=>n.surrender),merit:stmt.some(n=>n.merit||n.majorMerit),repeated,adverse:h.rows.some(r=>r.grave)})
   if(prior&&aggravates(prior.decision,next)&&!newMaterial(s,h))return prior.decision
@@ -131,44 +147,51 @@ function executable(s:Society,c:FileCase,h:Hearing,set:SanctionSet,prior?:Sancti
   // 已結案的舊輪次是當時快照。正本與歷史紀錄不共用可變物件，存讀前後一律按決定來源追溯。
   const old=prior&&structuredClone(prior)
   const renewed=!!old&&newMaterial(s,h)
-  const effect=old?correct(s,old,set,renewed?'新材料重查':'救濟'):impose(s,set)
-  record(s,{id:set.source,at:s.w.t,kind:prior?'更正決定':'處理決定',text,subject:person,
-    actors:[issuer,officer(person)],links:[...new Set(h.rows.flatMap(r=>r.facts))]},[issuer])
+  const links=h.rows.flatMap(r=>r.facts)
+  if(old)links.push(old.decision.source)
+  if(set.judicial&&h.court?.judgments.length)links.push(h.court.judgments.at(-1)!.source)
+  links.push(...reports(s,c,person,set.day,false).filter(v=>h.rows.some(r=>r.facts.includes(v.about))).map(v=>v.source))
+  let effect!:SanctionState
+  if(!record(s,{id:set.source,at:s.w.t,day:set.day,kind:prior?'更正決定':'處理決定',text,subject:person,
+    actors:[issuer,officer(person)],links:[...new Set(links)]},[issuer],()=>{
+      effect=old?correct(s,old,set,renewed?'新材料重查':'救濟'):impose(s,set)
+    }))throw denied()
   if(old)h.history.push(old)
   h.effect=effect
-  h.decisionDay=day(s)
-  h.keys=recovery(s,h.person,h.rows,h.keys,set.recovery,false,h.file)
-  notice(s,c,person,prior?'更正決定':'處理決定',text+effect.changes.join(' '))
+  h.decisionDay=day(s,c,h)
+  h.keys=recovery(s,h.person,h.rows,h.keys,set.recovery,false,h.file,set)
+  notice(s,c,person,prior?'更正決定':'處理決定',text+effect.changes.join(' '),set.day)
   if(set.removal||set.dismissal)journal(s,c,'職務交接','依個人決定執行。其他職務及在任後任分開核對。',person,set.source)
   return effect
 }
 function offerRemedies(s:Society,c:FileCase,h:Hearing,after?:Application){
   if(s.w.people[h.person].death)return
   const list=h.remedies.flatMap((r,i)=>{
-    if(r.after!==after?.number||h.applications.some(a=>a.number===i))return []
-    const item:Application={number:i,opened:day(s),deadline:remedyDeadline(r,day(s))}
+    if(r.after!==after?.number||h.applications.some(a=>a.number===i)||
+      !h.effect?.decision.remedies.some(v=>v.line===r.line))return []
+    const item:Application={number:i,opened:day(s,c,h),deadline:remedyDeadline(r,day(s,c,h))}
     h.applications.push(item)
     if(item.deadline!==undefined&&own(s,h.person))schedule(s,{id:h.id+'/remedy/'+i,day:item.deadline,
       personal:officer(h.person),subject:h.id,kind:r.kind})
     const period=item.deadline===undefined?r.period:'至 '+dayLabel(item.deadline)
     return [r.line+' · '+r.agency+r.kind+'（'+period+'）']
   })
-  if(list.length)notice(s,c,h.person,'救濟告知',list.join('。')+'。')
+  if(list.length)notice(s,c,h.person,'救濟告知',list.join('。')+'。',day(s,c,h))
 }
 function apply(s:Society,c:FileCase,h:Hearing,a:Application,accept:boolean){
-  if(a.asked!==undefined||a.declined!==undefined||day(s)>(a.deadline??Infinity))throw denied()
+  if(a.answered!==undefined||a.asked!==undefined||a.declined!==undefined||day(s,c,h)>(a.deadline??Infinity))throw denied()
   const r=h.remedies[a.number]
   unschedule(s,h.id+'/remedy/'+a.number)
   if(accept){
-    a.asked=day(s)
-    a.due=remedyResponse(r,day(s))
-    notice(s,c,h.person,r.kind,'已向'+r.agency+'提出'+r.line+r.kind+'，先核對既有材料和新增反證。')
+    a.asked=day(s,c,h)
+    a.due=remedyResponse(r,day(s,c,h))
+    notice(s,c,h.person,r.kind,'已向'+r.agency+'提出'+r.line+r.kind+'，先核對既有材料和新增反證。',day(s,c,h))
   }else{
-    a.declined=day(s)
-    notice(s,c,h.person,'本人答覆','本人決定不提出本次'+r.line+r.kind+'。',day(s),false)
+    a.declined=day(s,c,h)
+    notice(s,c,h.person,'本人答覆','本人決定不提出本次'+r.line+r.kind+'。',day(s,c,h),false)
   }
 }
-const awaiting=(h:Hearing)=>h.applications.filter(r=>r.asked===undefined&&r.declined===undefined)
+const awaiting=(h:Hearing)=>h.applications.filter(r=>r.answered===undefined&&r.asked===undefined&&r.declined===undefined)
 function autonomousApplications(s:Society,c:FileCase,h:Hearing){
   const p=s.w.people[h.person]
   if(own(s,p.id)||p.death)return
@@ -187,72 +210,93 @@ function decide(s:Society,c:FileCase,h:Hearing){
       return source?[source]:[]
     })
     links.push(...c.origins.filter(o=>o.subject===h.person).map(o=>o.fact),
-      ...reports(s,c,h.person,day(s),false).map(r=>r.source))
+      ...reports(s,c,h.person,day(s,c,h),false).map(r=>r.source))
     const text='重合事項及相關新材料送有權司法機關核對。原決定及執行保留，另案款項分別審查。'
-    record(s,{id,at:s.w.t,subject:h.person,kind:'司法核對',text,actors:[issuer],links:[...new Set(links)]},[issuer])
+    record(s,{id,at:s.w.t,day:day(s,c,h),subject:h.person,kind:'司法核對',text,actors:[issuer],links:[...new Set(links)]},[issuer])
     journal(s,c,'司法核對',text,undefined,id)
-    notice(s,c,h.person,'司法核對',text)
+    notice(s,c,h.person,'司法核對',text,day(s,c,h))
     if(!h.rows.some(charged)&&!old){
       const prior=h.prior?s.cases.hearings[h.prior]:undefined
       h.effect=prior?.effect&&structuredClone(prior.effect)
       h.reviewOnly=true
-      h.closed=day(s)
+      h.closed=day(s,c,h)
       return
     }
   }
   const next=selected(s,c,h,old),same=old&&summary(next)===summary(old.decision)
   if(same){
     h.effect=structuredClone(old)
-    h.decisionDay=day(s)
+    h.decisionDay=day(s,c,h)
     notice(s,c,h.person,'重查答覆','新材料尚不足以改變已生效的處理。原執行期間不重新起算。')
   }else executable(s,c,h,next,old)
-  h.remedies=next.remedies
+  h.remedies=next.remedies.slice()
   offerRemedies(s,c,h)
   autonomousApplications(s,c,h)
   if(next.refer&&!s.w.people[h.person].death)transferCourt(s,c,h)
+}
+// 被更正撤銷的條線不再開下一級救濟，原先申請、答覆與做成日仍留在歷史。
+function retireRemedies(s:Society,c:FileCase,h:Hearing,replaced=false){
+  const live=h.effect!.decision.remedies
+  for(const a of h.applications){
+    if(a.answered!==undefined||a.declined!==undefined)continue
+    if(!replaced&&live.some(v=>v.line===h.remedies[a.number].line))continue
+    unschedule(s,h.id+'/remedy/'+a.number)
+    a.answered=day(s,c,h)
+    a.result=replaced?'原決定已更正，救濟按新決定另行告知。':'本項處理已撤銷，不再續行。'
+  }
 }
 function reconsider(s:Society,c:FileCase,h:Hearing){
   const p=s.w.people[h.person]
   if(p.death)return
   for(const a of h.applications.slice()){
-    if(a.asked===undefined||a.answered!==undefined||a.asked>=day(s))continue
+    if(a.asked===undefined||a.answered!==undefined||a.asked>=day(s,c,h))continue
     const item=h.remedies[a.number],old=h.effect!
-    investigate(s,c,'反證')
-    const rows=weigh(separateJudged(s,h,findings(s,c)),reports(s,c,h.person,day(s)))
-    let changed=rows.some(r=>h.rows.some(v=>v.group===r.group&&v.liability!==r.liability&&
-      (!charged(r)||r.proceeds<v.proceeds)))
-    if(changed){
-      h.rows=rows
-      const next=selected(s,c,h,old)
-      if(next===old.decision)changed=false
-      else executable(s,c,h,next,old)
-    }
-    a.answered=day(s)
+    supplement(s,c,['反證'])
+    const rows=weigh(separateJudged(s,h,findings(s,c)),reports(s,c,h.person,day(s,c,h)))
+    // 救濟重核同一人的原件、款項及減輕條件。已生效的刑事認定只能送有權司法機關另核。
+    const before=h.rows,verdict=h.judicialOutcome??old.decision.judicial
+    const bound=!!verdict&&!['無罪','證據不足'].includes(verdict)
+    if(!bound)h.rows=rows
+    const next=selected(s,c,h,old,verdict)
+    const changed=next!==old.decision&&summary(next)!==summary(old.decision)&&
+      !aggravates({...old.decision,judicial:verdict},next)
+    if(changed)executable(s,c,h,next,old)
+    else h.rows=before
+    a.answered=day(s,c,h)
     a.result=changed?'採納新材料，已更正。':'複核原始資料，維持本次處理。'
-    notice(s,c,p.id,item.kind+'結果',item.agency+' · '+a.result)
+    notice(s,c,p.id,item.kind+'結果',item.agency+' · '+a.result,a.answered)
+    if(changed)retireRemedies(s,c,h)
     offerRemedies(s,c,h,a)
   }
   autonomousApplications(s,c,h)
 }
 function concludeCourt(s:Society,c:FileCase,h:Hearing){
   const q=h.court!,p=s.w.people[h.person],prior=h.effect!
-  if(h.judicialDecision!==undefined||q.finalDay===undefined||!q.judgments.length||p.death)return
-  h.judicialDecision=day(s)
+  if(q.finalDay===undefined||!q.judgments.length||p.death)return
   const v=q.judgments.at(-1)!
+  if(h.judicialDecision===q.finalDay&&(!h.judicialSource||h.judicialSource===v.source))return
+  if(v.day>q.finalDay)return
   const criminal=v.kind==='無罪'||v.kind==='停止追訴'||v.kind==='不起訴'?'無罪':
     v.kind==='免予起訴'||v.kind==='酌定不起訴'?'輕罪不起訴':v.kind==='免予刑事處罰'?'免刑':'故意犯罪判刑'
-  const rows=weigh(separateJudged(s,h,findings(s,c)),reports(s,c,h.person,day(s)))
-  const exonerated=rows.some(r=>!charged(r)&&h.rows.some(z=>z.group===r.group&&charged(z)))
-  if(exonerated)h.rows=rows
-  if(criminal==='無罪'&&!exonerated)return
+  const rows=weigh(separateJudged(s,h,findings(s,c)),reports(s,c,h.person,day(s,c,h)))
+  if(criminal==='無罪')h.rows=rows
   const next=selected(s,c,h,prior,criminal)
+  if(criminal==='無罪'&&rows.some(charged)){
+    const conduct=[...new Set(rows.filter(charged).map(v=>v.liability))].join('、')
+    const text='刑事程序未認定有罪。另有在卷原件證實「'+conduct+'」，紀律與追繳按該項事實獨立核定。'
+    notice(s,c,h.person,'獨立處理依據',text,day(s,c,h))
+  }
   if(summary(next)!==summary(prior.decision)){
     executable(s,c,h,next,prior)
+    retireRemedies(s,c,h,true)
     const offset=h.remedies.length
     h.remedies.push(...next.remedies.map(r=>r.after===undefined?r:{...r,after:r.after+offset}))
     offerRemedies(s,c,h)
     autonomousApplications(s,c,h)
   }
+  h.judicialDecision=q.finalDay
+  h.judicialSource=v.source
+  h.judicialOutcome=criminal
 }
 export function justiceStep(s:Society,c:FileCase){
   const people=hearings(s,c)
@@ -282,7 +326,7 @@ export function justiceStep(s:Society,c:FileCase){
         concludeCourt(s,c,h)
       }
       if(!judicialOpen(h)&&(s.w.people[h.person].death||h.applications.every(a=>a.declined!==undefined||a.answered!==undefined)))
-        h.closed=day(s)
+        h.closed=day(s,c,h)
     }
     if(people.every(h=>h.closed!==undefined)){
       c.result=people.flatMap(h=>h.rows)
@@ -297,6 +341,7 @@ function ask(s:Society,h:Hearing){
   if(q?.stage==='不起訴申訴期'&&q.complaint&&!q.complaint.answer)return '檢察申訴'
   if(q?.stage==='上訴期'&&!q.appeal)return '上訴'
   if(q?.stage==='一審'&&!q.defense)return '辯護'
+  if(q?.stage==='待核'&&q.executionReview&&!q.executionReview.answer)return '執行覆核'
   if(awaiting(h).length)return '救濟'
 }
 function current(g:Game){
@@ -320,7 +365,8 @@ function question(g:Game,h:Hearing):Decision|null{
   const kind=ask(g,h)
   if(!kind)return null
   const c=g.cases.files[h.file],q=h.court
-  const served=kind==='檢察申訴'?q!.complaint!.served:kind==='上訴'?q!.judgments.at(-1)!.day:day(g)
+  const served=kind==='檢察申訴'?q!.complaint!.served:kind==='上訴'?q!.judgments.at(-1)!.day:
+    kind==='執行覆核'?q!.executionReview!.day:kind==='申辯'?h.opened:awaiting(h)[0]?.opened??day(g,c,h)
   const options:Option[]=[],facts=[{label:'本次送達',value:dayLabel(served)}]
   const option=(id:string,title:string,detail:string)=>options.push({id:choose(g,h,id),title,detail})
   let title='',body=''
@@ -355,6 +401,13 @@ function question(g:Game,h:Hearing):Decision|null{
       option('defend','自行辯護','以在卷證據提出本人意見。')
       option('admit','當庭如實供述','確認本人實際經手。法院另核口供與證據。')
       break
+    case '執行覆核':
+      title='執行待核通知'
+      body=q!.progress+' 可請求法院核對生效裁判和執行文書。原判拘束及其他案件分別審查，提出申請本身不改變原判。'
+      facts.push({label:'預定續核',value:dayLabel(firstDay(q!.next))},{label:'核對依據',value:q!.executionReview!.basis.join('、')})
+      option('recheck','申請核對執行依據','向人民法院提出本人意見，併同已核實的材料續核。')
+      option('await','等待法院續核','保留現有裁判，待審查結果另行通知。')
+      break
     case '救濟':
       title='收到處理決定'
       body=summary(h.effect!.decision)+'。各條線救濟程序分開，在「紀律」可分項提出申請或答覆。'
@@ -374,12 +427,13 @@ export function answerRight(g:Game,id:string){
     case '申辯':
       if(q==='agree'&&!h.submissions.length)submit(g,c,h,{ground:'無異議',group:'全案'})
       if(q==='review'){
-        for(const channel of ['職權','查帳','反證'] as const)investigate(g,c,channel)
+        supplement(g,c,['職權','查帳','反證'])
         discloseTo(g,c,h.person)
         notice(g,c,h.person,'申辯答覆','已請求全面核對原件與任職紀錄，分人送審。')
       }
-      h.answered=day(g)
+      h.answered=day(g,c,h)
       break
+    case '執行覆核':answerExecution(g,c,h,q==='recheck'?'申請核對':'按期續核');break
     case '檢察申訴':answerComplaint(g,c,h,q==='complain'?'提出申訴':'不提出申訴');break
     case '辯護':courtDefense(g,c,h,q==='admit'?'如實供述':q==='defend'?'自行辯護':'委託辯護人');break
     case '上訴':
@@ -441,11 +495,11 @@ export function rightAction(g:Game,a:RightAction){
   if(a.mode==='主動繳回'){
     const due=unrecovered(g,h)
     if(h.effect||h.answered!==undefined||h.closed!==undefined||due<=0||!g.families[id].arrangement?.own)throw denied()
-    h.keys=recovery(g,id,h.rows,h.keys,Number.MAX_SAFE_INTEGER,true,h.file)
+    h.keys=recovery(g,id,h.rows,h.keys,Number.MAX_SAFE_INTEGER,true,h.file,{day:day(g,c,h)})
     const amount=due-unrecovered(g,h)
     if(amount<=0)throw denied()
-    h.restitution=day(g)
-    notice(g,c,id,'主動繳回','本人繳回 '+money(amount)+'。原收付仍須查核。')
+    h.restitution=day(g,c,h)
+    notice(g,c,id,'主動繳回','本人繳回 '+money(amount)+'。原收付仍須查核。',h.restitution)
     return
   }
   if(a.index===undefined)throw denied()
@@ -453,9 +507,9 @@ export function rightAction(g:Game,a:RightAction){
     const item=outstanding(g,h)[a.index]
     if(!item||!g.families[id].arrangement?.own)throw denied()
     const {charge,limit}=item
-    const paid=collectPayment(g,charge,false,limit)
+    const paid=collectPayment(g,charge,false,limit,{day:day(g,c,h),source:charge.kind==='追繳'?h.effect?.decision.source:undefined})
     if(!paid)throw denied()
-    notice(g,c,id,'收據',charge.kind+'實收 '+money(paid)+'，限本人帳。')
+    notice(g,c,id,'收據',charge.kind+'實收 '+money(paid)+'，限本人帳。',day(g,c,h))
     return
   }
   const item=awaiting(h).find(r=>r.number===a.index)
@@ -483,7 +537,9 @@ export function justiceView(g:Game){
     const rulings=rounds(g,h).reverse().flatMap(v=>v.court?.judgments.map(j=>({
       date:dayLabel(j.day),kind:describeJudgment(j),text:j.reason}))??[])
     return [{file:receiptOf(g,id,file),round:h.round,revision:version(g,c,h),topics,remedies,receipts,offer:offer?money(offer):'',rulings,
-      decision:effect?summary(effect):'',reasons:effect?.reasons.slice()??[],basis:effect?.basis.slice()??[],
+      decision:effect?summary(effect):'',reasons:[...(effect?.reasons??[]),
+        ...(h.court?.executionReview?[h.court.progress+' 預定續核日 '+dayLabel(firstDay(h.court.next))+'。']:[])],
+      basis:[...new Set([...(effect?.basis??[]),...(h.court?.executionReview?.basis??[])])],
       replies:h.submissions.map(r=>({date:dayLabel(r.day),kind:r.ground,text:r.answer}))}]
   })
 }

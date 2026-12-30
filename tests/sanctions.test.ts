@@ -1,9 +1,10 @@
 import {expect,test} from 'vitest'
-import {criminalInput} from '../packages/career/adjudication.ts'
+import {collectPayment,criminalInput,obligation,restorePayment} from '../packages/career/adjudication.ts'
 import {lodge,newCases} from '../packages/career/cases.ts'
 import type {Finding} from '../packages/career/evidence.ts'
-import {newBook,officer,record,unit} from '../packages/career/events.ts'
+import {family,newBook,officer,record,unit} from '../packages/career/events.ts'
 import {salary} from '../packages/career/family.ts'
+import {newFinance,transfer} from '../packages/career/finance.ts'
 import {holder,leave,type Seat} from '../packages/career/officials.ts'
 import {enroll} from '../packages/career/officials/generation.ts'
 import {mayHold,mayJoin,mayLead,mayRecruit,mayServe,mayVote,payGrade,paySeniority} from '../packages/career/officials/model.ts'
@@ -43,6 +44,55 @@ test('逐人處理，未證實、查明無責和無可用證據均不奪職，�
     expect(set).toMatchObject({conclusion:own.liability==='澄清'?'澄清':'未證實',administration:'無',party:'無',
       organization:'無',effects:[],recovery:0,refer:false,removal:false,dismissal:false})
   }
+})
+test.each([true,false])('自治戶追繳先核本人份額，款已用盡後不得用家屬入帳代償。共同戶 %s',joint=>{
+  const {s,p,w}=sample('1991-03-01')
+  w.player=null
+  s.book=newBook();s.cases=newCases();s.finance=newFinance()
+  s.families=s.families.slice()
+  const f=s.families[p.id]=structuredClone(s.families[p.id]),actor=officer(p.id)
+  const spouse=s.families.find(v=>v?.spouse)!.spouse!
+  Object.assign(f,{cash:0,spouse:joint?spouse:null,children:[],changes:[],debt:0,unpaid:0})
+  transfer(s,{id:'原收',from:unit('出資戶'),to:actor,cents:1000,kind:'利益款項',text:'本人收現。'})
+  if(joint){
+    transfer(s,{id:'支用',from:actor,to:unit('市場'),cents:1000,kind:'支出',text:'原款已花完。'})
+    transfer(s,{id:'家屬',from:unit('配偶單位'),to:family(p.id),cents:500,kind:'工資',text:'配偶薪資匯入合計帳。'})
+  }
+  const charge=obligation(s,p.id,'原收',1000)
+  expect(collectPayment(s,charge)).toBe(joint?0:1000)
+  expect(f.cash).toBe(joint?500:0)
+  expect(charge.charged-charge.taken).toBe(joint?1000:0)
+  expect(collectPayment(s,charge)).toBe(0)
+  expect(charge.items).toHaveLength(joint?0:1)
+})
+test('罰金只按本人可辨識的個人戶實收，保留生活費和家屬共有款，更正按原收據發還',()=>{
+  const {s,p,w,t}=sample('1991-03-01')
+  w.player=null
+  s.book=newBook();s.cases=newCases()
+  s.families=s.families.slice()
+  const f=s.families[p.id]=structuredClone(s.families[p.id]),actor=officer(p.id)
+  Object.assign(f,{cash:1234567,spouse:null,children:[],changes:[],debt:0,unpaid:0})
+  const id='判決'
+  record(s,{id,kind:'二審改判',subject:p.id,actors:[actor],at:t,text:'併處罰金。'},[actor])
+  const charge=obligation(s,p.id,id,50000,'罰金')
+  f.children=[t-12]
+  expect(collectPayment(s,charge)).toBe(0)
+  expect(f.cash).toBe(1234567)
+  expect(charge).toMatchObject({active:true,charged:50000,taken:0})
+  f.children=[]
+  expect(collectPayment(s,charge)).toBe(50000)
+  expect(collectPayment(s,charge)).toBe(0)
+  expect(f.cash).toBe(1184567)
+  restorePayment(s,charge,30000)
+  restorePayment(s,charge,30000)
+  expect(f.cash).toBe(1204567)
+  expect(charge).toMatchObject({charged:30000,taken:30000})
+  expect(charge.items).toHaveLength(2)
+  restorePayment(s,charge)
+  expect(f.cash).toBe(1234567)
+  f.cash=200
+  expect(collectPayment(s,obligation(s,p.id,id,50000,'罰金'))).toBe(0)
+  expect(f.cash).toBe(200)
 })
 
 test('政務警告六個月與黨內警告一年分計，均不停止普通履職，與玩家身分及難度無關',()=>{
@@ -257,6 +307,49 @@ test('撤職降履歷職級，實際出缺後安排低一級職務。原席留�
   expect(alternate.person).toBeNull()
   expect(p.terms.map(r=>r.seat)).toEqual([office.id,alternate.id,office.id])
 })
+test('落位當期平反先留復級依據，再次期交接，不改零長度任期或覆寫原席後任',()=>{
+  for(const occupied of [false,true]){
+    const {s,p,w,t,office,fact}=sample()
+    const initial=impose(s,sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'撤職',{lines:['政務']}))
+    const alternate=w.seats.find(a=>a.place===office.place&&a.grade===p.grade&&!a.party&&a.person!==null)!
+    const actor=w.people[alternate.person!]=structuredClone(w.people[alternate.person!])
+    w.t++;leave(w,actor);sanctionTick(s)
+    expect(p.seat).toBe(alternate.id)
+    if(occupied)office.opening!.contest={since:t} as NonNullable<typeof office.opening>['contest']
+    const state=correct(s,initial,sanctions(s,p.id,[fact('澄清')],'復職',{review:initial}))
+    expect(state.changes.join('')).toContain('復級')
+    expect(checkPost(w,alternate)).toBeUndefined()
+    sanctionTick(s)
+    expect(p.seat).toBe(alternate.id)
+    w.t++;sanctionTick(s)
+    expect(alternate.person).toBeNull()
+    expect(p.grade).toBe(office.grade)
+    expect(p.terms[1]).toMatchObject({seat:alternate.id,from:t+1,to:t+2})
+    if(occupied){
+      expect(office.opening?.contest).toBeDefined()
+      expect(p.awaitingPost).toMatchObject({restored:true,grade:office.grade})
+    }else expect(p.seat).toBe(office.id)
+  }
+})
+test.each([['1987-03-01',false],['1991-03-01',true],['2002-03-01',true]] as const)(
+  '刑事交付執行後卸下實職，原制處分與單有羈押分開 %s %s',(date,party)=>{
+    const {s,p,w,t,office,fact}=sample(date,party)
+    const options={confessed:true,remorse:true},rows=[fact('利益交換',{proceeds:640000})]
+    p.custody={source:'判刑',kind:'服刑',from:t,until:t+48}
+    const before=sanctions(s,p.id,rows,'未判',options)
+    expect(before.removal).toBe(false)
+    const set=sanctions(s,p.id,rows,'已執行',{...options,verdict:'故意犯罪判刑'})
+    expect(set.administration).toBe(before.administration)
+    expect(set.dismissal).toBe(false)
+    impose(s,set)
+    expect(w.pending).toContain(office.id)
+    expect(p.seat).toBeNull()
+    expect(p.grade).toBe(office.grade)
+    expect(mayServe(p,t)).toBe(false)
+    w.t++;sanctionTick(s)
+    expect(p.seat).toBeNull()
+  })
+
 
 test('組織免職與黨紀政務並列，限制不相加。交接當期先停權，任期仍有起訖',()=>{
   const {s,p,w,t,office,fact}=sample()

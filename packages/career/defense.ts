@@ -1,11 +1,12 @@
 import {z} from 'zod'
-import type {FileCase} from './cases.ts'
-import {duty,family,known,officer,tenure,withdraw,type Actor,type Exhibit,type Fact} from './events.ts'
-import {findings,investigate,originConductAt,paymentKnownAt,personalProofs,statement,submitProof,type Channel} from './evidence.ts'
-import {conflicts} from './officials/regions.ts'
-import {jurisdiction,recusalDecision} from './regimes.ts'
+import {agency,journal,jointAuthority,seek,terminal,type FileCase} from './cases.ts'
+import {procedureDay} from './adjudication.ts'
+import {duty,known,officer,tenure,type Exhibit,type Fact} from './events.ts'
+import {findings,originConductAt,paymentKnownAt,personalProofs,statement,submitProof,type Channel} from './evidence.ts'
+import {jurisdiction} from './regimes.ts'
+import {recuseHandler} from './taskforce.ts'
 import type {Society} from './society.ts'
-import {date,firstDay,roll} from './time.ts'
+import {date,roll} from './time.ts'
 
 const grounds=['不知情','承認','非本人職權','無因果','指出矛盾','申請迴避','補充核實','無異議'] as const
 export type Ground=typeof grounds[number]
@@ -14,7 +15,7 @@ export const replySchema=z.strictObject({
   person:z.int().nonnegative().optional()
 })
 export type Reply=z.infer<typeof replySchema>
-export type Submission=Reply&{at:number;day:number;subject:number;answer:string;accepted:boolean;investigate:boolean;exclude?:number}
+export type Submission=Reply&{at:number;day:number;subject:number;answer:string;accepted:boolean;investigate:boolean;exclude?:number;exclusions?:number[];carriedFrom?:number}
 export type Dispute={group:string;title:string;detail:string[];options:{label:string;description:string;reply:Reply}[]}
 const denied=()=>Error('請依本人收到的通知與本次提供的材料陳述。')
 const officeActs=new Set(['關說','簽辦','婉拒關說','職權干預','干預案件','私下施壓'])
@@ -22,7 +23,6 @@ const incidents=new Set(['工程事故','工程未達標','任後回查','隱患
 const benefits=new Set(['第三方代付','利益款項','收受財物'])
 const favorable=new Set(['申報迴避','拒絕','婉拒','撤回','澄清','合法來源','銀行借款','親屬贈與','工程追蹤','反證','更正',
   '退還代付','退還款項','退還實物','婉拒關說'])
-const mine=(id:number,a?:Actor)=>a===officer(id)||a===family(id)||!!a?.startsWith('kin:'+id+':')
 function notices(s:Society,c:FileCase,id:number){
   return c.entries.flatMap(e=>!e.source||e.at>s.w.t?[]:known(s,officer(id),e.source)
     .filter(k=>k.how==='通知').map(k=>({day:e.day,text:k.text,kind:e.kind})))
@@ -112,38 +112,17 @@ export function disputes(s:Society,c:FileCase,subject:number):Dispute[]{
 
 // 申請人可以只要求核對分工。具體授權、證人身分及親屬關係由有權機關查核。
 function recuse(s:Society,c:FileCase,q:Submission){
-  const first=c.origins[0],folder=s.book.files[c.id],judicial=c.stage==='司法'
-  const deals=c.origins.flatMap(o=>o.deal?s.deals.rows.filter(d=>d.id===o.deal):[])
-  const conductAt=originConductAt(s,first)
-  const j=jurisdiction(s,first.subject,s.w.t,q.day,{conductAt,origin:first.place,major:c.escalated||c.subjects.length>1,
-    afterServiceLink:!!first.deal,criminal:judicial})
+  const first=c.origins[0],judicial=c.stage==='司法'
+  const j=jurisdiction(s,first.subject,s.w.t,q.day,{conductAt:originConductAt(s,first),origin:first.place,
+    major:c.escalated||c.subjects.length>1,afterServiceLink:!!first.deal,criminal:judicial,designation:c.designation})
   const kind=judicial?'司法':c.routes.at(-1)?.agency.kind??j.primary.kind
-  const facts=c.origins.flatMap(o=>[o.fact,...(o.extra??[])]).map(ref=>s.book.facts[ref])
-  const pieces=Object.values(folder.pieces).filter(e=>e.at<=s.w.t)
-  for(const id of handlers(s,c)){
-    if(q.person!==undefined&&q.person!==id)continue
-    const who=officer(id),position=duty(s,c.id,id)
-    const reporter=facts.some(f=>f.kind==='正式反映'&&f.actors.includes(who))
-    const interest=deals.some(d=>d.actor===id||d.broker===id||d.signedBy===id||mine(id,d.benefit))||
-      facts.some(f=>f.actors.some(a=>mine(id,a)))||pieces.some(e=>{
-        const f=s.book.facts[e.fact]
-        return f.office?.holder===who||mine(id,f.payment?.benefit??f.payment?.to)||mine(id,f.payment?.from)
-      })
-    const pressure=c.entries.some(e=>e.kind==='施壓'&&e.actor===id)||!!c.pressure&&s.book.facts[c.pressure]?.subject===id
-    const result=recusalDecision(j,kind,{
-      role:position==='審理'?'審理':'調查',requested:true,subject:c.subjects.includes(id),reporter,interest,
-      subjectKin:c.subjects.some(subject=>conflicts(s.w,id,subject)),other:pressure,
-      witness:pieces.some(e=>e.evidence?.witness===who),
-      investigated:folder.grants.some(g=>g.from<=s.w.t&&g.role==='調查'&&g.office.holder===who)
-    })
-    if(!result.conflict)continue
-    withdraw(s,c.id,id)
-    q.exclude=id
+  const exclusions=handlers(s,c).filter(id=>(q.person===undefined||q.person===id)&&recuseHandler(s,c,id,j,kind))
+  if(exclusions.length){
+    q.exclude=exclusions[0]
+    q.exclusions=exclusions
     q.accepted=true
-    q.answer='經有權機關核准迴避，已撤回原授權，另行指定人員。既有材料仍須逐項核對。'
-    return q
-  }
-  q.answer='已核對現行分工，尚未查得應改派的具體事由。'
+    q.answer='經有權機關核准迴避，已逐人撤回原授權，另行指定人員。既有材料仍須逐項核對。'
+  }else q.answer='已核對現行分工，尚未查得應改派的具體事由。'
   return q
 }
 const checks:Record<Exclude<Ground,'申請迴避'|'無異議'>,Channel[]>={
@@ -151,13 +130,22 @@ const checks:Record<Exclude<Ground,'申請迴避'|'無異議'>,Channel[]>={
   無因果:['職權','現場','反證'],指出矛盾:['查帳','談話','職權','現場','反證'],補充核實:['查帳','談話','職權','現場','反證']
 }
 // 案卷及陳述均由主程序留痕。補核只取得實際存在的原件，採認與否不覆寫原陳述。
+// 受理轉送或跨區權限未明時仍可記錄當事人陳述，但不能藉此新增機關調查權。
+export function supplement(s:Society,c:FileCase,channels:readonly Channel[],group?:string){
+  if(terminal(c))return
+  if(!c.routes.length||agency(c).power==='受理轉送'||!jointAuthority(s,c)){
+    journal(s,c,'退核','機關的補查權限尚未確定，僅核對已收件的在卷材料。')
+    return
+  }
+  for(const channel of channels)seek(s,c,channel,undefined,group)
+}
 export function defend(s:Society,c:FileCase,subject:number,q:Reply):Submission{
   const input=replySchema.safeParse(q)
   if(!input.success)throw denied()
   const {ground,group,source,person}=input.data
   if(!disputes(s,c,subject).some(d=>d.group===group&&d.options.some(({reply})=>
     reply.ground===ground&&reply.source===source&&reply.person===person)))throw denied()
-  const day=Math.max(firstDay(s.w.t),...notices(s,c,subject).map(n=>n.day))
+  const day=Math.max(procedureDay(s,c,subject),...notices(s,c,subject).map(n=>n.day))
   const r:Submission={...input.data,subject,at:s.w.t,day,accepted:false,investigate:false,answer:''}
   if(ground==='申請迴避')return recuse(s,c,r)
   if(ground==='無異議'){
@@ -170,7 +158,7 @@ export function defend(s:Society,c:FileCase,subject:number,q:Reply):Submission{
   if(ground==='補充核實'&&source)submitProof(s,c,subject,source)
   if(f&&(ground==='不知情'||ground==='承認')&&personalProofs(s,c,subject).get(f.id)?.group===group)
     statement(s,c,subject,f.id,ground==='承認'?'知情':'不知情')
-  for(const channel of checks[ground])investigate(s,c,channel,undefined,group)
+  supplement(s,c,checks[ground],group)
   r.investigate=true
   const row=findings(s,c).find(a=>a.subject===subject&&a.group===group)!
   const clear=row.liability==='未證實'||row.liability==='澄清'

@@ -20,7 +20,7 @@ export type SanctionSet={
   conclusion:'澄清'|'未證實'|'處理';reasons:string[];basis:string[]
   removal:boolean;dismissal:boolean;recovery:number;refer:boolean;remedies:Remedy[]
   effects:Restriction[];issuer:Issuer;benefits:string;gradeLoss:number;expelled:boolean
-  judicial?:Circumstances['verdict']
+  judicial?:Circumstances['verdict'];handover?:boolean
   decisions:{group:string;conductAt:number;conductDay:number;party:string;administration:string;law:string}[]
 }
 type Original={
@@ -203,6 +203,15 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
     basis.push('組織處理規定試行第 8～11 條。與其他處分並存時，任用影響期取長。')
   }
   result.removal=active&&(result.organization!=='無'||admin>=5||party>=3&&!!post?.party)
+  // 刑事裁判本身不推定在職處分。只有已交付執行或進入有效緩刑期，才交還不能繼續擔任的實職。
+  if(active&&imprisonment(q)&&!result.removal&&(
+    [p.custody,...(p.additionalCustody??[])].some(v=>v&&v.kind!=='在押'&&v.from<=at&&at<(v.until??Infinity))||
+    [p.probation,...(p.additionalProbation??[])].some(v=>v&&v.from<=at&&at<v.until))){
+    result.removal=true
+    result.handover=true
+    reasons.push('生效刑罰執行期間不能履職，辦理實職與代理交接。原職級保留，處分及待遇依當年規定另核。')
+    basis.push('劇本的履職與交接安排，當年撤免及待遇依據待核。')
+  }
   result.gradeLoss=admin===5?Math.min(1,before.grade):0
   if(result.removal&&post?.chief&&!post.party)basis.push('選任、人大任命或有專屬程序的職務，須先由有權機關完成罷免或免撤。')
   effects(result,party,partyLaw,admin,adminLaw,administrativeRanks,before.grade,serious)
@@ -289,7 +298,7 @@ function vacate(s:Society,p:Person,set:SanctionSet,state:SanctionState){
     delete w.pendingTour
   }
   if(w.resignation?.person===p.id)delete w.resignation
-  p.departure={at:t,reason:set.dismissal?'開除':set.administration==='撤職'?'撤職':'免職'}
+  p.departure={at:t,reason:set.handover?'卸任':set.dismissal?'開除':set.administration==='撤職'?'撤職':'免職'}
   if(set.dismissal){
     w.departures[p.retire]=(w.departures[p.retire]??[]).filter(id=>id!==p.id)
     delete p.awaitingPost
@@ -375,6 +384,19 @@ export function sanctionTick(s:Society){
   if(!w.reassignments?.length)return
   w.reassignments=w.reassignments.filter(id=>{
     const p=w.people[id]
+    const restore=s.cases.restorations?.[id]
+    if(restore){
+      if(restore.at>=t)return true
+      delete s.cases.restorations![id]
+      // 更正時才交接到較低職務，待原任期可合法結束再離席。死亡、後任與另案均不倒轉。
+      if(!p.death&&p.resigned===undefined&&p.retire>t&&p.seat===restore.seat&&
+        p.terms.at(-1)?.from===restore.at&&!p.pendingRelease&&p.grade<restore.grade){
+        leave(w,p)
+        p.grade=restore.grade
+        p.inGrade=restore.inGrade
+        p.awaitingPost={source:restore.source,from:t,former:restore.former,grade:p.grade,restored:true}
+      }
+    }
     if(p.pendingRelease){
       if(p.pendingRelease.at>=t)return true
       if(p.seat!==null)leave(w,p)
@@ -399,7 +421,8 @@ export function aggravates(previous:SanctionSet,next:SanctionSet){
   if(newJudgment(previous,next))return false
   return adminNames.indexOf(next.administration)>adminNames.indexOf(previous.administration)||
     partyRank(next)>partyRank(previous)||next.dismissal&&!previous.dismissal||next.removal&&!previous.removal||
-    next.gradeLoss>previous.gradeLoss||next.expelled&&!previous.expelled
+    next.gradeLoss>previous.gradeLoss||next.expelled&&!previous.expelled||next.recovery>previous.recovery||
+    next.benefits!=='無'&&previous.benefits==='無'||next.organization!=='無'&&previous.organization==='無'
 }
 export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新材料重查'|'救濟'='救濟'):SanctionState{
   const previous=old.decision,t=s.w.t
@@ -423,7 +446,16 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
   const available=!p.death&&p.resigned===undefined&&p.retire>t
   const arranged=p.terms.at(-1)
   if(stamp.gradeLoss&&!next.gradeLoss&&available&&p.seat!==null&&arranged?.reason==='卸任後另行安排'&&
-    arranged.from>=stamp.from&&arranged.from<t&&p.grade<before.grade)leave(s.w,p)
+    arranged.from>=stamp.from&&p.grade<before.grade){
+    if(arranged.from<t)leave(s.w,p)
+    else if(!next.removal&&!other.some(e=>e.removal)){
+      const former=before.seat??before.awaitingPost?.former??p.seat
+      ;(s.cases.restorations??={})[p.id]={at:t,seat:p.seat,former,grade:p.grade+stamp.gradeLoss,
+        inGrade:other.some(e=>e.gradeLoss)?p.inGrade:before.inGrade,source:next.source}
+      queue(s,p)
+      changes.push('已核復級，當期到任的職務在次期交接後按恢復職級另行安排。')
+    }
+  }
   if(stamp.gradeLoss&&(p.seat===null||p.seat===before.seat)){
     p.grade+=stamp.gradeLoss
     if(!other.some(e=>e.gradeLoss))p.inGrade=before.inGrade
@@ -451,6 +483,7 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
   const state=apply(s,p,updated)
   if(!judgment)state.executedAt=old.executedAt
   if(previous.removal&&next.removal)state.before=structuredClone(old.before)
+  else if(previous.removal&&!next.removal&&s.cases.restorations?.[p.id])state.before=structuredClone(old.before)
   if(!next.removal&&available&&p.awaitingPost?.restored){
     changes.push(resumeOffice(s,p.id)?'已按相應職級重新安排，另起新任期。':'原席已有接任者或未有合適職缺，列入相應職級的待安排名單。')
   }

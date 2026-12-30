@@ -87,6 +87,19 @@ test('半月人年扣掉報到前史，跨年代與紀檢分工不重複，離�
 const run=(s:Society,from=0,before=prior):Run=>({id:key(plan),plan,result:measure(plan,s,from,before,[]),
   edition:'試',schema:'試',engine:'試',checksum:'試'})
 
+test('程序待核與執行待核分列，續核不增加移送筆數或重複計算確定裁判',()=>{
+  const s=sample(),q=s.cases.hearings.h.court!
+  q.stage='待核'
+  delete q.finalDay
+  expect(run(s).result.stats.judicial).toMatchObject([{stage:'程序待核',final:false}])
+  q.finalDay=firstDay(12)
+  q.executionReview={stage:'死緩考驗',day:firstDay(23),source:'續核',basis:['原判'],attempt:2}
+  const item=run(s)
+  expect(item.result.stats.judicial).toMatchObject([{stage:'執行待核',final:true}])
+  expect(item.result.stats.raw.移送).toBe(1)
+  expect(report(aggregate([item]))).toContain('執行待核已有生效裁判')
+})
+
 test('首期免職和移送按執行前席位，不把前史計入分母，無該職人年保留件數',()=>{
   const s=sample()
   s.w.player=null

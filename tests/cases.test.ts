@@ -1,6 +1,6 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults,difficulties} from '../packages/career/api.ts'
-import {casesTick,casesView,caseAction,interfere,lodge,seek,mergeFiles,notice,separateFile,type FileCase,type Origin} from '../packages/career/cases.ts'
+import {casesTick,casesView,caseAction,closeInquiry,interfere,lodge,seek,mergeFiles,notice,separateFile,type FileCase,type Origin} from '../packages/career/cases.ts'
 import {propose,dealsView,type Deal} from '../packages/career/deals.ts'
 import {family,firm,known,officer,record,tenure,unit,readFile,delegate,duty} from '../packages/career/events.ts'
 import {findings,investigate} from '../packages/career/evidence.ts'
@@ -328,4 +328,7 @@ test('同一期晚三天的原件收件與自報通知依日序，拒收失效�
   expect(c.entries.every(e=>e.day>=day)).toBe(true)
   const receipt=c.entries.find(e=>e.kind==='自報收據')!
   expect(g.book.facts[receipt.source!].day).toBe(day)
+  notice(g,c,o.subject,'補充鑑定','收到本人的更正鑑定。',day+2)
+  closeInquiry(g,c,'核對後結案。')
+  expect(c.entries.slice(-2).map(e=>[e.kind,e.day])).toEqual([['結案',day+2],['核查結果',day+2]])
 })

@@ -7,7 +7,7 @@ import {kinCash,changeKin,partnerId} from './kin.ts'
 import {enqueue,type Game,note} from './life.ts'
 import {regionKey,placeName} from './officials/regions.ts'
 import {atWork,home,me,town,type Society} from './society.ts'
-import {limit,roll,ym} from './time.ts'
+import {firstDay,limit,roll,ym} from './time.ts'
 
 type Deposit={id:string;at:number;end:number;principal:number;rate:number;owner:Actor;closed?:number}
 export type Trader={id:Actor;name:string;cash:number;place:number;trust:number;leverage:number}
@@ -19,7 +19,7 @@ export type Finance={
 }
 export function newFinance():Finance{return {deposits:[],traders:[],bills:[],serial:0,support:{}}}
 export type Transfer={
-  deal?:string;subject?:number;work?:number
+  deal?:string;subject?:number;work?:number;day?:number
   id:string;from:Actor;to:Actor;cents:number;kind:string;text:string;benefit?:Actor;links?:string[];witnesses?:Actor[]
 }
 type Balance={cash:number;key:string;apply:(amount:number,kind:string)=>void}
@@ -50,7 +50,7 @@ function account(g:Society,who:Actor):Balance{
   throw Error('查無可結算的帳戶。')
 }
 export const cashOf=(g:Society,who:Actor)=>account(g,who).cash
-function describe(g:Society,tx:Transfer){
+function describe(g:Society,tx:Transfer,facts:Record<string,Fact>){
   const {from,to,benefit,cents,id,text,kind,links}=tx,t=g.w.t
   const common=[from,to].flatMap(a=>{
     if(!a.startsWith('house:'))return []
@@ -64,7 +64,10 @@ function describe(g:Society,tx:Transfer){
   const signer=actors.find(a=>a.startsWith('officer:'))
   const p=signer?g.w.people[Number(signer.slice(8))]:undefined
   const place=company?.place??(p?atWork(g.w,p):town(g))
+  // 同批收付款也要按原件日期排序。明載日期的憑證仍由 record 拒絕倒置，不改寫申報日。
+  const day=tx.day??Math.max(firstDay(t),...(links??[]).map(ref=>facts[ref]?.day??-Infinity))
   const fact:Fact={id,kind,text,at:t,place:regionKey(place),actors,
+    ...(tx.day!==undefined||day>firstDay(t)?{day}:{}),
     ...(tx.deal?{deal:tx.deal,subject:tx.subject,work:tx.work}:{}),
     payment:{from,to,cents,...(benefit?{benefit}:{})},...(links?.length?{links}:{}),
     ...(p?{office:tenure(g.w,p)}:{})}
@@ -77,7 +80,7 @@ export function transferBatch(g:Society,txs:Transfer[]){
   const balances=new Map<string,number>(),updates:(()=>void)[]=[]
   const batch=new Map<string,number>()
   for(const tx of txs){
-    const {fact,witnesses}=describe(g,tx)
+    const {fact,witnesses}=describe(g,tx,staged.book.facts)
     if(!record(staged,fact,witnesses))continue
     const original=refundSource(g,fact,staged.book.facts,batch)
     if(original)updates.push(()=>trackRefund(g,original,tx.id))

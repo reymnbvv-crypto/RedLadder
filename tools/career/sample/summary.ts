@@ -167,7 +167,7 @@ export function report(s:Summary){
   if(t.justice.n){
     const list=(a:typeof t.justice.stages)=>a.map(d=>d.label+' '+d.n).join('、')||'無'
     lines.push('逐人核對報到後 '+t.justice.n+' 次司法移送，截至各局觀察終點的階段為'+list(t.justice.stages)+'。其中 '+t.justice.final+' 筆有確定日。',
-      '末份裁判或檢察決定分布為'+list(t.justice.last)+'。一審判決答覆為'+list(t.justice.appeals)+'。特定不起訴申訴答覆為'+list(t.justice.complaints)+'。待核、在辦及已終結分列，末份裁判未必確定。')
+      '末份裁判或檢察決定分布為'+list(t.justice.last)+'。一審判決答覆為'+list(t.justice.appeals)+'。特定不起訴申訴答覆為'+list(t.justice.complaints)+'。程序待核尚無確定日，執行待核已有生效裁判並須續核。按觀察終點列一次，末份裁判未必確定。')
   }
   if(p){
     const sets=s.byRoute.filter(v=>v.player)

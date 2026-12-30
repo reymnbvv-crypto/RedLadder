@@ -52,7 +52,7 @@ export type DeathInput={
   higherApproved?:boolean;supremeApproved?:boolean;rejected?:boolean
   error?:boolean;pregnant?:boolean;majorMerit?:boolean;merit?:boolean;remorse?:boolean
   intentionalCrimeDay?:number;egregious?:boolean;verified?:boolean;resisted?:boolean
-  resistanceDay?:number;recommencedDay?:number;lifeWithoutParole?:boolean
+  resistanceDay?:number;recommencedDay?:number;educationDay?:number;lifeWithoutParole?:boolean
 }
 export type DeathStep='待核'|'待覆核'|'不核准'|'停止執行'|'待簽發'|'可執行'|'死緩考驗'|'重算死緩'|'減為有期徒刑'|'減為無期徒刑'|'終身監禁'
 export type DeathReview={next:DeathStep;canExecute:boolean;months:number;dueDay?:number;reasons:string[];basis:string[]}
@@ -553,7 +553,17 @@ export function deathReview(q:DeathInput):DeathReview{
     return execution(event)
   }
   if(day<end)return decision('死緩考驗','尚在二年考驗期，期滿另作裁定。',end)
-  if(old&&!q.remorse)return decision('待核','舊刑法須核對悔改及其他法定情形，不得因期滿直接執行。',end)
+  if(old&&!q.remorse){
+    // 1991 年文件沒有另載施行日。只採有證據的期滿後教育及法院減刑裁定，
+    // 不以「沒有悔改認定」推定抗拒，也不把判前供述當作服刑期內表現。
+    if(q.educationDay!==undefined&&within(q.educationDay,Math.max(end,civilDay('1991-10-08')),day)&&
+      event===undefined&&!q.resisted){
+      refs.push('法（刑二）發〔1991〕28 號第二（一）項，期滿後教育及減刑')
+      if(since(day,'proc97')&&day<civilDay('2013-01-01'))refs.push('1996 年修正刑事訴訟法第 210 條')
+      return decision('減為無期徒刑','查無考驗期內故意犯罪或情節惡劣的抗拒改造，期滿後經教育，另行裁定減為無期徒刑。',end)
+    }
+    return decision('待核','舊刑法須核對悔改、期滿後教育及其他法定情形，不得因期滿直接執行。',end)
+  }
   if(q.lifeWithoutParole){
     refs.push(...basis('pen15','time15'))
     if(q.majorMerit)return decision('待核','原判終身監禁與重大立功的銜接另核。',end)

@@ -15,7 +15,7 @@ import {closeTeam,carryExclusions,teamTick,type CaseTeam} from './taskforce.ts'
 import {reviewPermission,processDesk,supervisionTick,type FileWork} from './oversight.ts'
 import {releaseDue} from './judiciary.ts'
 import {trialReport,type TrialFile} from './trial.ts'
-import {treasury,reviewImpact,type Report} from './adjudication.ts'
+import {treasury,reviewImpact,procedureDay,type Report} from './adjudication.ts'
 
 export type Cause='舉報'|'審計'|'事故'|'巡視'|'關聯案件'|'例行監督'|'主動監督'|'自報'|'指定移送'
 export type Issue='利益交換'|'違規收受'|'失職'|'干預案件'|'來源核對'|'利益衝突'|'違規經商'
@@ -383,9 +383,10 @@ export function closeInquiry(s:Society,c:FileCase,reason:string){
   c.closed=s.w.t
   c.stage='結案'
   c.reopening=false
-  journal(s,c,'結案',reason)
+  const days=c.subjects.map(person=>procedureDay(s,c,person))
+  journal(s,c,'結案',reason,undefined,undefined,Math.max(receivedDay(s,c),...days))
   for(const g of s.book.files[c.id].grants)g.until=Math.min(g.until,s.w.t)
-  for(const id of c.subjects)if(s.cases.notified[id]?.includes(c.id))notice(s,c,id,'核查結果',reason)
+  for(const [i,id] of c.subjects.entries())if(s.cases.notified[id]?.includes(c.id))notice(s,c,id,'核查結果',reason,days[i])
 }
 function currentAgency(s:Society,c:FileCase){
   referral(s,c,'重核現職、原任期和本期機關權限。')

@@ -1,8 +1,8 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {discloseTo,lodge,notice,type FileCase,type Origin} from '../packages/career/cases.ts'
+import {discloseTo,journal,lodge,notice,type FileCase,type Origin} from '../packages/career/cases.ts'
 import {autonomousReply,defend,disputes,replySchema,type Ground,type Reply} from '../packages/career/defense.ts'
-import {delegate,duty,inform,officer,record,relative,tenure,unit} from '../packages/career/events.ts'
+import {delegate,duty,inform,officer,record,relative,tenure,unit,withdraw} from '../packages/career/events.ts'
 import {admitOrigin,findings,investigate} from '../packages/career/evidence.ts'
 import {contractor,transfer} from '../packages/career/finance.ts'
 import {start} from '../packages/career/game.ts'
@@ -222,6 +222,26 @@ test('收到具名承辦通知後方能指定迴避，未獲授權者、授權�
   expect(()=>defend(g,c,id,{...q,person:other.id})).toThrow()
   expect(defend(g,c,id,q)).toMatchObject({accepted:true,exclude:witness.id})
   expect(()=>defend(g,c,id,q)).toThrow()
+})
+
+test('全案迴避逐人同時查家庭、跨角色、多人施壓，無關承辦繼續，通知不洩漏未具名者',()=>{
+  const g=fresh(),[spouse,head,first,second,other]=colleagues(g),c=funds(g),p=me(g)
+  discloseTo(g,c,p.id)
+  for(const q of [spouse,head,first,second,other])delegate(g,c.id,q.id,'調查',g.w.t+3)
+  withdraw(g,c.id,head.id)
+  delegate(g,c.id,head.id,'批准',g.w.t+3)
+  const family=g.families[spouse.id]
+  family.spouse={id:'配偶',name:p.name,from:g.w.t,job:'幹部',rate:0,reserve:0,resume:g.w.t,mobile:false,officer:p.id}
+  for(const q of [first,second])journal(g,c,'施壓','干預本案',q.id)
+  const answer=challenge(g,c,'申請迴避')
+  expect(answer.accepted).toBe(true)
+  for(const q of [spouse,head,first,second]){
+    expect(answer.answer).not.toContain(q.name)
+    expect(duty(g,c.id,q.id)).toBeUndefined()
+    expect(c.team?.excluded).toContain(q.id)
+  }
+  expect(duty(g,c.id,other.id)).toBe('調查')
+  expect(challenge(g,c,'申請迴避').accepted).toBe(false)
 })
 
 test('同名承辦人不能從一則具名通知辨識個人編號，仍能交由機關逐人查核及迴避',()=>{

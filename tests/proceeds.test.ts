@@ -3,7 +3,7 @@ import {collectPayment,obligation,recovery,restorePayment} from '../packages/car
 import {defaults} from '../packages/career/api.ts'
 import {lodge} from '../packages/career/cases.ts'
 import {dealAction,dealsView,progressDeals,propose} from '../packages/career/deals.ts'
-import {officer,relative} from '../packages/career/events.ts'
+import {officer,record,relative,unit} from '../packages/career/events.ts'
 import {findings,investigate,type Finding} from '../packages/career/evidence.ts'
 import {contractor,financeView,settleBill,transfer,transferBatch} from '../packages/career/finance.ts'
 import {pending,start,step} from '../packages/career/game.ts'
@@ -12,6 +12,7 @@ import {hearings,justiceView,openHearing,rightAction} from '../packages/career/j
 import type {Game} from '../packages/career/life.ts'
 import {leave} from '../packages/career/officials.ts'
 import {home,me,town} from '../packages/career/society.ts'
+import {firstDay} from '../packages/career/time.ts'
 
 let base:string
 beforeAll(()=>{
@@ -99,6 +100,21 @@ test('同批、跨批部分退還合計不超額，原子失敗，不接受未�
   expect(()=>transfer(g,portion(g,'乙',501))).toThrow()
   expect(ledger(g)).toBe(after)
   expect(obligation(g,me(g).id,'給付',1800).charged).toBe(500)
+})
+test('付款沿用本期較晚的文書日。後續同批憑證須按日序，整批拒絕不改餘額',()=>{
+  const g=fresh(),day=firstDay(g.w.t)+3,from=unit('財政專戶'),to=self(g)
+  const tx={id:'轉入',from,to,cents:100,kind:'轉入',text:'依法轉入。',day}
+  const next={...tx,id:'續收',links:[tx.id],day:undefined}
+  const before=ledger(g)
+  expect(()=>transferBatch(g,[tx,{...next,day:day-1}])).toThrow()
+  expect(ledger(g)).toBe(before)
+  expect(transferBatch(g,[tx,next])).toBe(true)
+  expect(g.book.facts[next.id].day).toBe(day)
+  record(g,{id:'判決',kind:'二審改判',subject:me(g).id,actors:[from],at:g.w.t,day:day+2,text:'併處罰金。'},[from])
+  const fine=obligation(g,me(g).id,'判決',100,'罰金')
+  expect(collectPayment(g,fine)).toBe(100)
+  restorePayment(g,fine)
+  expect(fine.items.map(k=>g.book.facts[k].day)).toEqual([day+2,day+2])
 })
 test('未入卷的退款只限制實收，不冒充機關已核實。主動繳回、欠款及續繳共用一張原單',()=>{
   const g=fresh(),{c,h}=hearing(g),f=home(g)

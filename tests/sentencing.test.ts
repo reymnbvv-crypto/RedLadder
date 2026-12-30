@@ -199,6 +199,11 @@ test('死緩按核准文書宣告或送達日起二年。舊行為減刑、重�
   expect(deathReview({...stay,intentionalCrimeDay:stay.day,verified:true,egregious:true}).next).toBe('減為無期徒刑')
   const old:DeathInput={kind:'死緩',crimeDay:day('1991-06-01'),finalDay:day('1992-01-01'),day:day('1994-01-01'),higherApproved:true}
   expect(deathReview(old).next).toBe('待核')
+  expect(deathReview({...old,educationDay:old.day-1}).next).toBe('待核')
+  expect(deathReview({...old,educationDay:old.day+1}).next).toBe('待核')
+  expect(deathReview({...old,educationDay:old.day,merit:true}).next).toBe('減為無期徒刑')
+  expect(deathReview({...old,educationDay:old.day,resisted:true}).next).toBe('待核')
+  expect(deathReview({...old,crimeDay:day('1987-11-01'),finalDay:day('1988-02-01'),educationDay:day('1990-03-01')}).next).toBe('待核')
   expect(deathReview({...old,remorse:true}).next).toBe('減為無期徒刑')
   expect(deathReview({...old,remorse:true,merit:true}).months).toBe(216)
 })

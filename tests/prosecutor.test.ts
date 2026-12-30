@@ -8,11 +8,12 @@ import {beforeAdvance,newBook,officer,record,tenure,unit} from '../packages/care
 import {investigate} from '../packages/career/evidence.ts'
 import {contractor,newFinance,transfer} from '../packages/career/finance.ts'
 import {pending,start,step} from '../packages/career/game.ts'
-import {advanceCourt,answerComplaint} from '../packages/career/judiciary.ts'
+import {advanceCourt,answerAppeal,answerComplaint,courtDefense} from '../packages/career/judiciary.ts'
 import {hearings,justiceStep,justiceView,openHearing} from '../packages/career/justice.ts'
 import type {Game} from '../packages/career/life.ts'
 import {home,me,town} from '../packages/career/society.ts'
 import {civilDay,firstDay,periodOf} from '../packages/career/time.ts'
+import {auditStay} from '../tools/career/justice-audit.ts'
 
 // 僅取職務及分帳底本，不推演長年世界。每案分開收件、調取原件、申辯及審查起訴。
 let base:Game
@@ -124,6 +125,23 @@ test('僅部分繳回、只承認約定、請託已成、明確不酌免，均�
     expect(q.complaint).toBeUndefined()
   }
 })
+test('自行上訴跨刑種不能撤緩改收監，原已執行的本案羈押解除',()=>{
+  const {g,c,h,q,p}=file('2024-01-01',{partial:true,refuse:true})
+  expect(q.stage).toBe('一審')
+  const r=assess(g,c,p.id,'paid','審判委員會核准緩刑條件。',
+    {remorse:true,suspension:{noRepeatRisk:true,noCommunityHarm:true,lessSerious:true,committeeApproved:true}},c.reports![0].source)
+  courtDefense(g,c,h,'委託辯護人')
+  g.w.t++;advanceCourt(g,c,h)
+  expect(q.judgments[0]).toMatchObject({kind:'有期徒刑',months:11,probationMonths:18})
+  answerAppeal(g,c,h,'自行上訴')
+  g.w.t++
+  assess(g,c,p.id,'paid','覆核確認立功及減少損害，撤下原緩刑意見。',{merit:true,reducedHarm:true},r.source)
+  advanceCourt(g,c,h)
+  expect(q.stage).toBe('終結')
+  expect(q.judgments.at(-1)).toMatchObject({kind:'有期徒刑',months:11,probationMonths:18})
+  expect(p.probation?.source).toBe(h.id)
+  expect(p.custody?.until).toBe(g.w.t)
+})
 test('監委移送的普通不起訴另須上級檢察院批准，沒有輕罪申訴選項',()=>{
   for(const date of ['2019-05-01','2025-06-01']){
     const {g,q}=file(date,{exclude:true})
@@ -134,6 +152,48 @@ test('監委移送的普通不起訴另須上級檢察院批准，沒有輕罪�
     expect(approval.text).toContain(date<'2025-06-01'?'第四十七條':'第五十四條')
     expect(g.book.facts[q.judgments[0].source].links).toContain(approval.id)
   }
+})
+test('生效死緩遇期內另案未核准，2015 年後重算考驗期，不能簽發執行令',()=>{
+  // 本例只測生效後的程序銜接，原判與高院核准都是受控底本。
+  const {g,c,h,q,p,day}=file('2024-01-01',{refuse:true})
+  const court=unit('高級人民法院'),source=h.id+'/judicial/前判',approval=h.id+'/judicial/核准'
+  record(g,{id:source,kind:'一審判決',subject:p.id,at:g.w.t,day,text:'死緩。',actors:[court]})
+  record(g,{id:approval,kind:'核准裁判',subject:p.id,at:g.w.t,day,text:'核准。',actors:[court],links:[source]})
+  q.judgments=[{kind:'死緩',months:24,reason:'受控原判',basis:[],day,source,fine:0,confiscate:false,lifelong:false}]
+  q.stage='死緩考驗'
+  q.approvedBy='高級人民法院'
+  q.approvalSource=approval
+  q.finalDay=q.pronounced=day
+  p.custody={kind:'死緩',source:h.id,from:g.w.t}
+  g.w.t++
+  const at=firstDay(g.w.t)
+  assess(g,c,p.id,'paid','期間故意犯罪，未獲核准。',{egregious:true,faultDay:at,reject:true},c.reports![0].source)
+  advanceCourt(g,c,h)
+  expect(q).toMatchObject({stage:'死緩考驗',recommenced:at,probationEnd:civilDay('2026-01-16')})
+  expect(q.order).toBeUndefined()
+  expect(q.executed).toBeUndefined()
+  expect(c.entries.some(e=>e.kind==='重算死緩')).toBe(true)
+  g.w.t=q.next
+  advanceCourt(g,c,h)
+  expect(q.judgments.at(-1)?.kind).toBe('無期徒刑')
+})
+test('核實材料晚於期首三日，同期宣判、送達及本人上訴均不得早於該材料',()=>{
+  const {g,c,h,p,q}=file('2024-01-01',{partial:true,refuse:true})
+  courtDefense(g,c,h,'自行辯護')
+  g.w.t++
+  const at=firstDay(g.w.t)+3,first=c.reports![0].source
+  const count=c.reports!.length
+  expect(()=>assess(g,c,p.id,'paid','日期不符。',{faultDay:at+1},first,at)).toThrow()
+  expect(c.reports).toHaveLength(count)
+  assess(g,c,p.id,'paid','補送核實材料。',{remorse:true},first,at)
+  advanceCourt(g,c,h)
+  expect(q.judgments[0].day).toBe(at)
+  expect(q.deadline).toBe(at+10)
+  expect(()=>answerAppeal(g,c,{...h},'自行上訴')).toThrow()
+  expect(q.appeal).toBeUndefined()
+  answerAppeal(g,c,h,'自行上訴')
+  expect(q.appealedAt).toBe(at)
+  expect(c.entries.filter(e=>e.at===g.w.t&&e.source).every(e=>e.day>=at)).toBe(true)
 })
 test('交接時點不明時保留待核，不推定已取得監委移送案的不起訴批准',()=>{
   const {q}=file('2017-12-01',{exclude:true})
@@ -148,6 +208,7 @@ test('監察交接期未核實管轄，已有實證也不能受案、起訴或�
     expect(q.charged).toBeUndefined()
     expect(q.investigation).toBeUndefined()
     expect(q.finalDay).toBeUndefined()
+    expect(auditStay(g,h,'交接')).toMatchObject({stage:'程序待核',ownHold:false})
     expect(c.entries.filter(e=>['受案','起訴','羈押','不起訴'].includes(e.kind))).toEqual([])
     if(p.custody)expect(p.custody.until).toBeLessThanOrEqual(g.w.t)
     if(options.whole){

@@ -211,7 +211,8 @@ function cases(s:Society,from:number,prior:Stats){
     const q=h.court
     if(!q)continue
     const time=periodOf(q.transfer)
-    if(time>from&&time<=t)judicial.push({stage:q.stage,last:q.judgments.at(-1)?.kind??'尚無裁判或決定',
+    const stage=q.stage==='待核'?(q.executionReview?'執行待核':'程序待核'):q.stage
+    if(time>from&&time<=t)judicial.push({stage,last:q.judgments.at(-1)?.kind??'尚無裁判或決定',
       appeal:q.appeal,complaint:q.complaint?.answer,final:q.finalDay!==undefined})
     values.at(h.person,time,'移送',outcomes.findLast(d=>d.decision.at===time)?.before.seat)
     for(const v of q.judgments){
