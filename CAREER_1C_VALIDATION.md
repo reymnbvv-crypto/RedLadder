@@ -2,7 +2,7 @@
 
 範圍採[正式計畫與 30 項決議](DECISIONS.md#1c-正式開發計畫)、難度補充 B 和[跨批驗收標準](DECISIONS.md#跨批驗收標準)。[交接表](HANDOFF.md#1c-里程碑與並行分工)保留各批提交、驗證結果與工作流。版本辨識採生涯規則、世界版及內容摘要，另以網站建置提交追查交付內容。
 
-**目前狀態**　[快轉修正 353c462](https://github.com/reymnbvv-crypto/RedLadder/commit/353c4623fa3435ca47f9d9a1ad80e807655ef7dd)的[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52655558312)及[資料交接](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52655558275)已通過，未部署。以下家庭修正涉及排程與新存檔世界，須獨立重測。[舊樣本](CAREER_1C_SAMPLES.md)保留原規則和提交識別，公開版與人工試玩進度以交接表為準。
+**目前狀態**　[1C.8 程式 c435507](https://github.com/reymnbvv-crypto/RedLadder/commit/c43550776f57dc516a3b5d6bceef0bcb61f97dd9)通過本機交接、型別檢查、629 項 Vitest、靜態建置、49 項 Playwright 及發布核對程式。GitHub 的[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52660151820)及[資料交接](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52660151827)全部通過。線上部署及人工試玩狀態以[交接紀錄](HANDOFF.md#可以恢復的狀態)為準。
 
 [正式抽樣報告](CAREER_1C_SAMPLES.md)包含每千官員人年的案件率、司法移送及待核原因、十年委託比較、自治職缺與接班，另列[身後三十年](CAREER_1C_SAMPLES.md#身後三十年)及[交給 1D 的平衡基準](CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)。
 
@@ -81,7 +81,7 @@
 | 標準 | 36864 | 12394 | 33.62% | 57.92% | 7178 | 19.47% | 28.72% |
 | 寫實 | 36864 | 16774 | 45.50% | 79.22% | 13289 | 36.05% | 54.54% |
 
-初核率反映取得同一次監督機會後的結果。下表合併例行監督及主動監督，巡視發現後正式移交須辦，另列在實驗原始輸出。這裡沒有計入各地能否派隊、玩家任職期間的監督次數或案件立案機率。末欄另取每檔 18432 筆例行監督線索，在當期、一年後與三年後核查，按初始線索計算累計跟進意向。
+初核率反映取得同一次監督機會後的結果。上表合併例行監督及主動監督，巡視發現後正式移交須辦，另列在實驗原始輸出。這裡沒有計入各地能否派隊、玩家任職期間的監督次數或案件立案機率。末欄另取每檔 18432 筆例行監督線索，在當期、一年後與三年後核查，按初始線索計算累計跟進意向。
 
 三檔呈現預期方向，但單一種子可能有例外。相鄰兩檔各有 75、127 筆在高一檔較早發現卻先暫存，低一檔反而在往後跟進。另有 3558、4887 筆只在高一檔獲跟進。例如 1991 年種子 344 的銀行借款線索，標準在第 24 期暫存，寬鬆在第 72 期跟進。
 
@@ -149,6 +149,8 @@
 
 跨版比較的是可重現的相同策略及統計欄位。版本不同會改變規則指紋及每局校驗碼。逐版另外核對本版重播，也不將跨版統計一致當成舊存檔相容的依據。另對照 60 局十年策略配對、4 局無玩家及 2 局完整餘生，只有 16 局配對樣本的原件數改變。
 
+在生活紀事及家庭照護修正後，以 `c435507` 的規則從相同設定重新產生 [200 局主樣本和 66 局對照](CAREER_1C_SAMPLES.md)。逐局比較 `9c8b8aa` 與本版的起局、操作序列、統計欄位，266 份均相同。兩版各採用自己的規則摘要和校驗碼。另以[司法複核](tools/career/justice-audit.ts)在本版從頭再跑這 266 局，逐局核對操作及結果摘要、移送和待核文書、本人送達與後續拘束。兩份清單分開計算，案件頻率只按 200 局主樣本的事件和官員人年計算。
+
 ## 司法移送及待核
 
 複核發現，舊處理只在擬不起訴時攔下移送管轄不明的案件。現於移送時先核對，證據充分也不能越過權限。[監察改革交接期](JUSTICE_SOURCES.md#本局裁量及待核項目)補做了起訴與不起訴兩種方向的測例，另查司法待核後當事人原有救濟能否續行。
@@ -212,6 +214,7 @@ node ../../tools/career/sample.ts run --seed 761 --route 無玩家 --difficulty 
 node ../../tools/career/sample.ts run --seed 761 --route 無玩家 --difficulty 標準 --years 80 --trail --out auto80.jsonl
 node ../../tools/career/sample.ts run --seed 1979 --route 清廉 --orders 重點親議 --difficulty 標準 --years life --trail --out life.jsonl
 node ../../tools/career/sample.ts merge orders.jsonl --out pairs.json --report pairs.md
+node ../../tools/career/justice-audit.ts auto50.jsonl auto80.jsonl life.jsonl orders.jsonl > stays-extra.jsonl
 node ../../tools/career/discovery.ts --samples 1024 --first-seed 1 > discovery.json
 node ../../tools/career/order-audit.ts --year=1979 --seed=1979 --ticks=24 > orders.json
 node ../../tools/career/order-audit.ts --year=1979 --seed=1979 --ticks=24 --area=施政 > public.json

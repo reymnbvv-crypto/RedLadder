@@ -1,8 +1,8 @@
 # 1C.8 生涯抽樣
 
-採用 [1C.8 程式 9c8b8aa3](https://github.com/reymnbvv-crypto/RedLadder/commit/9c8b8aa3bf13367d90095ad1121a7a438c3ba2f2)。兩個起點各 100 局，清廉、涉險、長期謀利、紀檢、退休各 40 局。退休觀察 32 年，其餘 15 年。主樣本共觀察 3,680 個生涯年。另列[自治長局與完整餘生](#自治長局與完整餘生)及[十年委託配對](#十年委託配對)，與主表分開計數。難度影響見[同一次監督機會的配對實驗](CAREER_1C_VALIDATION.md#難度與被查風險)。
+採用 [1C.8 程式 c435507](https://github.com/reymnbvv-crypto/RedLadder/commit/c43550776f57dc516a3b5d6bceef0bcb61f97dd9)。兩個起點各 100 局，清廉、涉險、長期謀利、紀檢、退休各 40 局。退休觀察 32 年，其餘 15 年。主樣本共觀察 3,680 個生涯年。另列[自治長局與完整餘生](#自治長局與完整餘生)及[十年委託配對](#十年委託配對)，與主表分開計數。難度影響見[同一次監督機會的配對實驗](CAREER_1C_VALIDATION.md#難度與被查風險)。
 
-共 6,186,629.96 官員人年，規則摘要 `94184221bc94`。標準清單的 200 局均已完成，同版從頭重跑的操作與結果摘要逐局相符。清單無遺漏、重複或額外場次。下列觀察只適用於遊戲模型。
+共 6,186,629.96 官員人年，規則摘要 `0fe9d4c62949`。標準清單的 200 局與另列 66 局均已完成。由相同起點和策略逐局重跑，操作與結果摘要全部相符。清單無遺漏、重複或額外場次。下列觀察只適用於遊戲模型。
 
 - [五種路線](#路線與操作)中，40 局清廉都沒有接受請託，40 局退休均走完交接。兩個未達策略目標的例子分別涉及失去職位和未取得辦案資格，見[個案重播](CAREER_1C_VALIDATION.md#路線未走完的兩個例子)。
 - [操作負擔](#十年委託配對)方面，30 對十年樣本在委託日常後都減少必停。平穩年超過兩次涉案必停的 12 例均源自較早往來，見[停點核對](CAREER_1C_VALIDATION.md#涉案停點的個別查核)。
@@ -211,6 +211,8 @@
 
 遺產以死亡時點劇本名目金額分戶計。核對遺產淨額、已支付債務和費用之和等於應清理總額，各人現金、房屋、投資、公司及經營權益份額合計等於淨額。兩例死亡日均無待付債務和清理費。另有[負債、追繳、爭議和調解測例](tests/estate.test.ts)。家族紀錄包含已故成員。傳記八章、任職地圖與組織、百姓及家庭三份評語的引用均可對回當次編纂的來源。
 
+另比較 `9c8b8aa` 與 `c435507` 各自產生的傳記。把照護時段移入[家庭規則](data/scenarios/livelihood.json)後，兩局各有八筆約定由「六個時段」改記為「6 個時段」。每局在死亡日、身後三十年各對照該八條正文及八份來源原文。兩個時點都只有這項寫法改變。任職、評語、責任認定及家族分配未變。
+
 ## 十年委託配對
 
 每個起點用 1～15 號種子輪過五條路線及三檔難度。同一組只更改委託設定，委託日常與逐案親議共 30 對、60 局。30 對長度一致。比較共同的 300 個完整年，設定操作不列入答覆。
@@ -306,17 +308,18 @@
 
 ## 如何核對
 
-依[重驗方法](CAREER_1C_VALIDATION.md#生涯與案件)使用同一版程式、資料和抽樣策略。分片合併時會核對每局的起點、種子、操作序列及結果摘要。原始操作只保留於本機，完整起局可以依命令重建。固定規則與測量工具的輸入摘要為 `94184221bc9469a11ccfea9220f207cf5f4dcbb9e24b3f31e7b6e20e000b0c62`。
+依[重驗方法](CAREER_1C_VALIDATION.md#生涯與案件)使用同一版程式、資料和抽樣策略。分片合併時會核對每局的起點、種子、操作序列及結果摘要。原始操作只保留於本機，完整起局可以依命令重建。固定規則與測量工具的輸入摘要為 `0fe9d4c62949b5554c8e9355eb45e9316dcaa82dc6d0b4a6a9fbd5983a14c51c`。
 
-在重驗目錄對原始輸出執行 `sha256sum summary.json pairs.json auto50.jsonl auto80.jsonl life.jsonl discovery.json quiet.json stays.jsonl`，保留原有換行。以下為 Linux 環境的檔案摘要。
+在重驗目錄對原始輸出執行 `sha256sum summary.json pairs.json auto50.jsonl auto80.jsonl life.jsonl discovery.json quiet.json stays.jsonl stays-extra.jsonl`，保留原有換行。以下為 Linux 環境的檔案摘要。
 
 ```text
-53ee6c42621dcb4f3a7f86e0ab65e62eb0a79f9db8232cf59f0472d5417b741e  summary.json
-b8c9e57579e294eca7a180bf30a0bd31455d04faafd9fb921abf952d36ca45f4  pairs.json
-95c5df2cb7d431085cf823bf0e494a4d21e5739b7c14bcc329db3d35f1388290  auto50.jsonl
-f27b1a971e6b180fe57d1648bb3c5a3b9cb2350ad2246a9923f2666a7c300416  auto80.jsonl
-a08e84344a29dcc05ac7d6163cf005b39c4a9e5a079e4b60cab4587a2b07468c  life.jsonl
+0c46648e5856b07d4c4769fd8cbdbdd7419986379b20594053c25c3cbe3691c3  summary.json
+2ea4b5032cf8f2be2e2627aaf41f68b5b417b36849971b8259af27595a96110b  pairs.json
+3fb77add87e69b70defa0667cdb89001d403ad2d89b404ef9a0e723d2c437806  auto50.jsonl
+8f4d23bb21f3e9bbecc58265b92037d2b7cc5c023b8904df4dfbb5de9d277e4e  auto80.jsonl
+aa1bc45f749af3f090f0e06a9b28b13da222c2b7a511c87c5a39d5b8acdd2b94  life.jsonl
 e0257849d0c6e6a01964581426933c969b3d3e24002773ab356d703ed226f0b2  discovery.json
 2e5684c3ec77c323f05417cacde1a02d895e87cf34b9df88f08f64e5d75e3d97  quiet.json
-b4cc0e7f82fbef2c29defb3c9598562712f435632090f3d344c0bda6946b005f  stays.jsonl
+918f1b332e27a6606fbfd9b18d6e5dc8771db21180654d024201075897529336  stays.jsonl
+7d669cc6ee4c2647ee83cf3a95e3b924765f3078e254ab6fe108cd27fafa00bc  stays-extra.jsonl
 ```

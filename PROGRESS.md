@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8 集中驗收**　[八批程式](DECISIONS.md#八個開發批次)及[各批驗證](HANDOFF.md#1c-里程碑與並行分工)已完成。[快轉](CAREER_1C_VALIDATION.md#晚年快轉追查)和[家庭照護](CAREER_1C_VALIDATION.md#交職停職及受拘束後的家事)已修正。既有 200 局抽樣和 66 局長期對照採用上批候選規則。本次須重跑抽樣、同版重播及瀏覽器量測，集中發布後核對 Pages。
+**1C.8 集中驗收**　[八批程式](DECISIONS.md#八個開發批次)及[各批驗證](HANDOFF.md#1c-里程碑與並行分工)已完成。[快轉](CAREER_1C_VALIDATION.md#晚年快轉追查)和[家庭照護](CAREER_1C_VALIDATION.md#交職停職及受拘束後的家事)已修正。以 `c435507` 產生[200 局主樣本和 66 局對照](CAREER_1C_SAMPLES.md)，266 局均通過同版重跑。固定發布提交複測完整生涯、跨年、換屆及大案，通過後由 Actions 集中發布及核對 Pages。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
