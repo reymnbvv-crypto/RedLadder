@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.8'
+export const edition='1C.8.1-A1'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
@@ -128,5 +128,6 @@ export type Request=
 export type Result={
   biography?:import('./biography.ts').Biography
   slots:Slot[];usage:{bytes:number;quota?:number;usage?:number};places:Place[];version:string
+  viewUnavailable?:boolean
   view?:View;key?:string;json?:string;person?:Dossier;matches?:Officer[];error?:string;dirty?:boolean
 }

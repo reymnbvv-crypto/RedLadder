@@ -24,8 +24,7 @@ export function EnterprisePanel({view,busy,act}:Play){
   }
   async function submit(){
     if(!pending||paused)return
-    if(await act(pending.action))show(true)
-    confirm(undefined)
+    if(await act(pending.action)){show(true);confirm(undefined)}
   }
   return <div className="st-grid st-enterprise">
     <section className="st-sheet">

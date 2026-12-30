@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Archive,BookOpen,Check,ChevronLeft,Download,FolderOpen,LoaderCircle,Save,X} from 'lucide-react'
 import {edition,type Action,type Dossier,type Request,type Result} from '../../../packages/career/api.ts'
 import {send} from '../careerClient.ts'
-import {base,tabs,url,type Page,type Play} from './ui.tsx'
+import {base,ModalError,tabs,url,type Page,type Play} from './ui.tsx'
 import {Deals} from './Deals.tsx'
 import {Discipline} from './Discipline.tsx'
 import {Register,Samples,Start} from './Start.tsx'
@@ -72,10 +72,13 @@ export function Career(){
       navigator.serviceWorker.removeEventListener('controllerchange',check)
     }
   },[])
-  const [alert,warn]=useState('')
+  const [failure,setFailure]=useState<{message:string}>()
+  const alert=failure?.message??''
+  function warn(message:string){setFailure(message?{message}:undefined)}
   const [notice,tell]=useState('')
   const [person,show]=useState<Dossier>()
   const state=useRef<Result>(blank)
+  const resumePanel=useRef<Page|undefined>(undefined)
   const lock=useRef(false)
   const [travel,report]=useState('')
   const [reading,progress]=useState<{done:number;total:number}>()
@@ -89,6 +92,11 @@ export function Career(){
   function inspect(id:number){
     if(view?.me.id===id){location.hash=url('life');return}
     void run({type:'person',id}).then(res=>{if(res?.person)show(res.person)})
+  }
+  function publish(next:Result){
+    if(next.key&&!next.dirty&&(next.view||next.viewUnavailable))remember(next.key)
+    state.current=next
+    update(next)
   }
   // 整段期間維持同一把操作鎖。每年各自保存，在通知、交職、拘束改變及存檔失敗時交回玩家。
   async function forward(span:number|'餘生'){
@@ -105,9 +113,7 @@ export function Career(){
         else if(span==='餘生'||!view.active&&span>24)report('正在逐年推演…')
         const next=await send({type:'act',action:{type:'advance',ticks}})
         const current=next.view
-        if(current&&next.key&&!next.dirty)remember(next.key)
-        state.current=next
-        update(next)
+        publish(next)
         if(next.error)throw Error(next.error)
         if(!current||next.dirty||current.ended||current.decision||current.stopForNotice||screen()!=='desk'||
           current.t-previous.t!==ticks||current.active!==previous.active||current.confined!==previous.confined||
@@ -137,9 +143,17 @@ export function Career(){
         download(next.json)
         delete next.json
       }
-      if(next.view&&next.key&&!next.dirty)remember(next.key)
-      state.current=next
-      update(next)
+      // 手動存檔和匯出不會改變當局。讀回、切換或執行任何指令後必須重新編纂。
+      const before=state.current
+      if(before.biography&&next.key&&before.key===next.key&&next.view&&
+        ['manual','export','list','current','person','search','rename'].includes(request.type))
+        next={...next,biography:before.biography}
+      if(next.viewUnavailable)resumePanel.current??=panel
+      else if(before.viewUnavailable&&next.view){
+        panel??=resumePanel.current??(inGame(screen())?undefined:'desk')
+        resumePanel.current=undefined
+      }
+      publish(next)
       if(next.error)throw Error(next.error)
       if(request.type==='act'){
         if(request.action.type==='advance'||request.action.type==='choose'||request.action.type==='policy'){
@@ -192,10 +206,10 @@ export function Career(){
     {dirty||alert?<><span>{alert} {dirty&&'尚未保存，請先手動另存或匯出。'}</span>
       {dirty&&<><button onClick={save} disabled={busy}>另存</button>
         <button onClick={()=>void run({type:'export'})} disabled={busy}><Download/>匯出</button></>}
-      {!dirty&&<button onClick={()=>warn('')} aria-label="關閉提示"><X/></button>}</>:<>
+      {!dirty&&!!data.version&&<button onClick={()=>warn('')} aria-label="關閉提示"><X/></button>}</>:<>
       <Check/><span>{notice}</span><button onClick={()=>tell('')} aria-label="關閉提示"><X/></button></>}
   </div>
-  return <div className={'st'+(page==='start'?' st-front':'')+(active?' st-active':'')} onClickCapture={e=>{
+  return <ModalError.Provider value={failure}><div className={'st'+(page==='start'?' st-front':'')+(active?' st-active':'')} onClickCapture={e=>{
     const link=(e.target as Element).closest?.('a')
     if(!link)return
     if((busy&&data.version)||dirty&&!link.hash.startsWith('#career')&&!confirm(lost))e.preventDefault()
@@ -232,7 +246,20 @@ export function Career(){
         <span>{changed?'網站與本頁版本不同。':'離線資料與本頁版本不同。'}{dirty?'請先另存或匯出本局。':'請連線後重新整理，讓兩者同步。'}</span>
         <button className="st-quiet" type="button" disabled={busy||dirty} onClick={()=>location.reload()}>重新整理</button>
       </div>}
-      {alert&&!data.version&&!view&&!busy?<Recovery/>:page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
+      {data.viewUnavailable?<main className="st-wrap st-narrow">
+        <section className="st-sheet">
+          <h1>暫時無法顯示本局</h1>
+          <p>{dirty?'最新進度尚未保存，請先另存或匯出。':'本局仍在。重新顯示只會讀取目前進度，不會再次執行操作。'}</p>
+          <div className="st-actions">
+            <button className="st-primary" type="button" disabled={busy} onClick={()=>void run({type:'current'})}>重新顯示本局</button>
+            {!dirty&&<button className="st-quiet" type="button" disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button>}
+          </div>
+        </section>
+      </main>:alert&&!data.version&&!view&&!busy?<main className="st-wrap st-narrow">
+        <div className="st-empty"><h1>生涯資料未載入</h1>
+          <button type="button" className="st-primary" onClick={()=>void run({type:'list'})}>重試載入</button></div>
+        <Recovery/>
+      </main>:page==='start'?<Start {...session}/>:page==='new'?<Register key={year} year={year} {...session}/>:
         page==='files'?<Files {...session}/>:page==='samples'?<Samples {...session}/>:active?<main className="st-wrap">
           {page!=='desk'&&<div className="st-context">
             <a href="#career/desk"><ChevronLeft/>回辦公桌</a>
@@ -241,7 +268,7 @@ export function Career(){
           </div>}
           {page==='team'?<Team {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
             page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
-          {person&&<Person {...play} person={person} close={()=>show(undefined)} error={alert}/>}
+          {person&&<Person {...play} person={person} close={()=>show(undefined)}/>}
         </main>:<main className="st-wrap"><div className="st-empty">
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}
         </div></main>}
@@ -250,5 +277,5 @@ export function Career(){
       {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
         <span>劇情人物均為虛構　·　進度儲存在本機</span>}
     </div></div>
-  </div>
+  </div></ModalError.Provider>
 }

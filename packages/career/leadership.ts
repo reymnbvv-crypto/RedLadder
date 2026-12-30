@@ -363,10 +363,10 @@ function card(g:Game,v:Work,blocked:boolean){
     history,commands,people:candidates.map(b=>({id:b.id,name:b.name,detail:title(w.seats[b.seat!],w.t)+' · '+
       (b.field===topicOf(v).field?'專業對口':b.skill>=65?'有跨線經驗':'需加強覆核')+(alignment(g,b.id)>0?' · 曾有合作':'')}))}
 }
-export function regionView(g:Game){
+export function regionView(g:Game,hasDecision=false){
   const place=town(g),rows=g.works.filter(v=>v.place===place||v.player),open=rows.filter(v=>!v.done)
   const closed=rows.filter(v=>v.done&&(v.player||v.place===place)).reverse()
-  const blocked=!!me(g).supervision||!!g.agenda.length||!!g.w.offer||!!reviewOptions(g.w).length||hasMeeting(g.w)
+  const blocked=hasDecision||!!me(g).supervision||!!g.agenda.length||!!g.w.offer||!!reviewOptions(g.w).length||hasMeeting(g.w)
   return {role:g.ended||me(g).seat===null?'已離任':role(g),total:open.length,major:g.works.filter(v=>v.player?.consulted).length,daily:g.projects.length,
     cards:[...open.reverse(),...closed].map(v=>card(g,v,blocked))}
 }

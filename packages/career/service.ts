@@ -4,7 +4,7 @@ import {biography} from './biography.ts'
 import {mirrorNext} from './mirror.ts'
 import {trialNext} from './trial.ts'
 import {lifeRoutes,type LifeRoute,mirrors,type Mirror,trials,type Trial,defaults,edition,scenarios,type Scenario,type Action,type Request,type Result,type Setup} from './api.ts'
-import {parseAction,parseSetup,start,step,summary,pending} from './game.ts'
+import {parseAction,parseSetup,start,step,summary,pending,preflight} from './game.ts'
 import {type Game} from './life.ts'
 import {districtName,places} from './officials.ts'
 import type {compress} from './storage/codec.ts'
@@ -27,7 +27,7 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 export {edition}
 export function rules(bundle:Bundle){
   return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,offices,costs,issues,policy,history,scenes,works,market,regimes,sentencing,investigation,vitality,ventures},
-    start:(s:Setup)=>start(s,protection(bundle,s.year)),step,parseSetup,parseAction,summary}
+    start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
   const config={...rules(bundle),packSnapshot,afterReply}
@@ -102,8 +102,13 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
     }
     if(game){
       result.key=game.slot.key
-      result.view=display(game.state,bundle)
       result.dirty=game.dirty
+      try{result.view=display(game.state,bundle)}
+      catch{
+        result.viewUnavailable=true
+        const status=game.dirty?'本局有尚未保存的決定。':r.type==='act'&&!result.error?'決定已保存，請勿重送。':''
+        result.error=(result.error??'')+status+'未能顯示本局，請重新讀取畫面或先匯出。'
+      }
     }
     try{
       ;[result.slots,result.usage]=await Promise.all([library.list(),library.usage()])

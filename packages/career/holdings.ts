@@ -217,18 +217,27 @@ export function assetAction(g:Game,action:AssetAction){
   note(g,'財產',text)
 }
 
-function review(g:Game,item:Asset,text:string){
+function reviewChoices(g:Game,item:Asset){
   const options=choices(g,item).filter(c=>!c.label.includes('保養')).map(c=>({
     id:'asset-'+c.action.mode+'-'+item.id,title:c.label,detail:c.detail,disabled:c.disabled
   }))
   options.push({id:'asset-保留-'+item.id,title:item.dispute?'暫時維持共有':'繼續持有',
     detail:'日後可由家庭帳重新處理。',disabled:undefined})
+  return options
+}
+export function assetReply(g:Game,id:string){
+  const key=id.split('-').slice(2).join('-')
+  const item=g.holdings.items.find(x=>x.id===key)
+  return item&&current(g,item)?reviewChoices(g,item):undefined
+}
+function review(g:Game,item:Asset,text:string){
+  const options=reviewChoices(g,item)
   enqueue(g,'財產',item.dispute?'前配偶來信商議財產分割':'年度估值有變',text,options,
     [{label:'原價',value:money(item.price)},{label:'現值',value:money(item.value)}])
 }
 
 export function assetResolve(g:Game,id:string){
-  if(!id.startsWith('asset-')||g.agenda[0]?.kind!=='財產'||!g.agenda[0].options.some(o=>o.id===id&&!o.disabled))throw unavailable()
+  if(!id.startsWith('asset-')||g.agenda[0]?.kind!=='財產'||!assetReply(g,g.agenda[0].options[0].id)?.some(o=>o.id===id&&!o.disabled))throw unavailable()
   const [,mode,...rest]=id.split('-'),key=rest.join('-')
   const item=g.holdings.items.find(x=>x.id===key)
   if(!item||!current(g,item))throw unavailable()

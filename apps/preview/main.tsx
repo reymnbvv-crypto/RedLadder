@@ -64,6 +64,19 @@ function App(){
   const [compact,collapse]=useState(false)
   const [page,arg='',extra='']=(url.slice(1)||'home').split('/').map(decoded)
   const current=page==='person'?'people':page
+  const needsHistory=page!=='career'
+  const [history,loaded]=useState<'loading'|'ready'|Error>('loading')
+  // 生涯由自己的 Worker 核對世界與分包。切換至史料或舊劇本才需要查閱版整包。
+  useEffect(()=>{
+    if(!needsHistory||history!=='loading')return
+    let current=true
+    void readPack(import.meta.env.BASE_URL,__DATA__).then(data=>{
+      if(current){connect(data);loaded('ready')}
+    }).catch(error=>{
+      if(current)loaded(error instanceof Error?error:Error('請核對資料來源。'))
+    })
+    return ()=>{current=false}
+  },[needsHistory,history])
   useEffect(()=>{
     const navigate=()=>{set(location.hash);toggle(false);if(!location.hash.startsWith('#career'))window.scrollTo(0,0)}
     const key=(e:KeyboardEvent)=>{
@@ -81,6 +94,10 @@ function App(){
   },[])
   useEffect(()=>{document.title=page==='career'?'仕途 · 皖閩篇':page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
   if(page==='career')return <Suspense fallback={<p className="empty">正在調閱幹部名冊…</p>}><Career/></Suspense>
+  if(history==='loading')return <p className="empty" role="status">正在載入史料…</p>
+  if(history!=='ready')return <div className="empty"><h1>暫時無法開啟資料庫</h1><p>{history.message}</p>
+    <button className="text-button" onClick={()=>loaded('loading')}>重新載入</button>
+    <a href="#career">前往生涯劇本</a><Recovery/></div>
   if(page==='play')return <Trial key={arg} section={arg}/>
   return <div className={'layout'+(open?' opened':'')+(compact?' compact':'')}>
     {open&&<button className="backdrop" aria-label="關閉導覽" onClick={()=>toggle(false)}/>}
@@ -132,8 +149,4 @@ function App(){
 if(import.meta.env.PROD&&'serviceWorker' in navigator){
   void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(()=>{})
 }
-const root=createRoot(document.getElementById('root')!)
-readPack(import.meta.env.BASE_URL,__DATA__).then(data=>{connect(data);root.render(<App/>)}).catch(error=>{
-  root.render(<div className="empty"><h1>暫時無法開啟資料庫</h1><p>{String(error)}</p>
-    <button className="text-button" onClick={()=>location.reload()}>重新載入</button><Recovery/></div>)
-})
+createRoot(document.getElementById('root')!).render(<App/>)

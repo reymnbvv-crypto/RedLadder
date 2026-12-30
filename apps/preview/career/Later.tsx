@@ -104,7 +104,7 @@ function File({play,tab}:{play:Play;tab:Folder}){
       <p>{choice.description}</p>
       <p className="st-muted">本期使用 1 個時段及 2 精力，會保留決定前存檔。</p>
       <div className="st-actions"><button type="button" className="st-primary" disabled={blocked}
-        onClick={()=>{set(undefined);void act(choice.action,'已登記，請核對最新紀錄。')}}>確認辦理</button>
+        onClick={async()=>{if(await act(choice.action,'已登記，請核對最新紀錄。'))set(undefined)}}>確認辦理</button>
         <button type="button" className="st-quiet" onClick={()=>set(undefined)}>暫不辦理</button></div>
     </Modal>}
   </div>

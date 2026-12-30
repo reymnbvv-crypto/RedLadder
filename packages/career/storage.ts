@@ -40,6 +40,8 @@ export type Rules<S,Setup,Action>={
   parseSetup:(raw:unknown)=>Setup
   parseAction:(raw:unknown)=>Action
   start:(setup:Setup)=>S
+  // 純檢查用於互動操作，在寫入狀態前拒絕過期指令。重播仍由 step 完整核對。
+  preflight?:(state:S,action:Action)=>void
   step:(state:S,action:Action)=>void
   summary:(state:S)=>Summary
 }
@@ -167,10 +169,22 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
       if(game.dirty)throw Error('尚有未保存的決定。請先手動另存或匯出。')
       if(game.actions.length>=maxActions)throw Error('生涯操作已達上限，請先匯出。')
       const action=rules.parseAction(structuredClone(command))
+      rules.preflight?.(game.state,action)
       try{rules.step(game.state,structuredClone(action))}
       catch(e){
-        // 例如過期選項已經消耗了時段，從最後的決定鏈還原，再把原因交給介面。
-        game.state=replay(game.setup,game.actions)
+        // 規則可能部分寫入。只用本分頁最後成功提交的同一筆快照，絕不接上其他分頁的進度。
+        try{
+          const raw=await read(header.slot.key,true)
+          if(raw.header.token!==header.token||raw.header.digest!==header.digest)throw Error('本局已變更。')
+          await compatible(journal.version,journal.world.id)
+          await decode(journal.world,raw.world)
+          const state=await decode<S>(journal.checkpoint,raw.checkpoint)
+          apply(state,game.actions,game.actions.length-journal.tail.length)
+          verifySummary(state,header.slot)
+          game.state=state
+        }catch{
+          game.state=replay(game.setup,game.actions)
+        }
         throw e
       }
       game.actions.push(action)
@@ -235,6 +249,12 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     })
   }
 
+  function verifySummary(state:S,slot:CareerSlot){
+    const s=rules.summary(state)
+    if(s.date!==slot.date||s.name!==slot.name||s.year!==slot.year||s.post!==slot.post)
+      throw Error('生涯摘要與讀檔結果不符，請保留原檔。')
+  }
+
   async function load(key:string,progress?:ReplayProgress){
     const raw=await unpack(key,true)
     const {header,journal}=raw
@@ -244,9 +264,7 @@ export function makeStorage<S,Setup,Action>(rules:Rules<S,Setup,Action>){
     const actions=raw.actions.map(a=>rules.parseAction(a))
     const state=await decode<S>(journal.checkpoint,raw.checkpoint)
     apply(state,actions,actions.length-journal.tail.length,progress)
-    const summary=rules.summary(state)
-    if(summary.date!==header.slot.date||summary.name!==header.slot.name||summary.year!==header.slot.year||
-      summary.post!==header.slot.post)throw Error('生涯摘要與讀檔結果不符，請保留原檔。')
+    verifySummary(state,header.slot)
     let record={header,journal}
     if(header.slot.mode!=='自動'){
       record=await makeRecord({...header.slot,parent:key,key:autoKey(),mode:'自動',time:Date.now()},journal)

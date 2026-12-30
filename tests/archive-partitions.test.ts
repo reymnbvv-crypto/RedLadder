@@ -289,6 +289,44 @@ function memory(){
   return {rows,parts,writes}
 }
 
+test('預檢拒絕不重播，部分寫入失敗從可信快照回退，損毀及他頁進度以本局指令復原',async()=>{
+  const {rows,parts,writes}=memory(),starts=vi.fn(()=>({value:0}))
+  const run=vi.fn((s:{value:number},n:number)=>{
+    s.value+=n
+    if(n<0)throw Error('模擬部分寫入')
+  })
+  const db=makeStorage({version:'A1',start:starts,parseSetup:String,parseAction:Number,
+    preflight:(_,n)=>{if(!n)throw Error('失效')},step:run,
+    summary:s=>({name:'測試',post:'公職',date:String(s.value),year:Math.floor(s.value/24)})})
+  const g=await db.create('測試')
+  await db.act(g,24)
+  await db.act(g,1)
+  const key=g.slot.key,local=await db.exportFile(g)
+  await expect(db.act(g,0)).rejects.toThrow('失效')
+  expect(run).toHaveBeenCalledTimes(2)
+  await expect(db.act(g,-3)).rejects.toThrow('部分寫入')
+  expect(g.state.value).toBe(25)
+  expect(starts).toHaveBeenCalledTimes(1)
+  expect(run).toHaveBeenCalledTimes(4)
+  const saved=rows.get(key)!
+  const token=saved.header.token
+  saved.header.token='他頁已存'
+  await expect(db.act(g,-2)).rejects.toThrow('部分寫入')
+  expect(starts).toHaveBeenCalledTimes(2)
+  saved.header.token=token
+  const snap=parts.get(saved.journal.checkpoint.id)!
+  const backup=structuredClone(snap)
+  new Uint8Array(snap.body).fill(0)
+  await expect(db.act(g,-4)).rejects.toThrow('部分寫入')
+  expect(starts).toHaveBeenCalledTimes(3)
+  expect(await db.exportFile(g)).toBe(local)
+  expect(g.dirty).toBe(false)
+  expect(writes).toHaveBeenCalledTimes(3)
+  parts.set(backup.ref.id,backup)
+  await db.act(g,1)
+  expect((await db.load(key)).state.value).toBe(26)
+})
+
 test('離線跨區分包進入真實生涯，跨年快照、尾段、逐期、讀檔和匯入同局，越權送件不入帳，後補真人不移接同名虛構舊案',async()=>{
   const {offline,files,byId}=publish(),{play,hash}=offline()
   const bundle=await play(),full=await readWorld(base,await readPack(base,pack.version),hash)

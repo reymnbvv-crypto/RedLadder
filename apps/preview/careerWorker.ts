@@ -28,7 +28,8 @@ let career:ReturnType<typeof open>|undefined
 let queue=Promise.resolve()
 self.onmessage=({data}:{data:{id:number;request:Request;base:string;progress?:boolean}})=>{
   queue=queue.then(async()=>{
-    const dispatch=await (career??=open(data.base))
+    // 只有世界開啟失敗才需重新取分包。已開啟的工作階段可能含尚未另存的決定。
+    const dispatch=await (career??=open(data.base).catch(error=>{career=undefined;throw error}))
     try{
       // 舊版呼叫端只接收一次最終回覆。進度只含該檔指令數，不傳畫面、命令或中間狀態。
       const report=data.progress===true&&(data.request.type==='load'||data.request.type==='import')
@@ -39,7 +40,6 @@ self.onmessage=({data}:{data:{id:number;request:Request;base:string;progress?:bo
       for(const job of snapshots.splice(0))job()
     }
   }).catch((e:unknown)=>{
-    career=undefined
     self.postMessage({id:data.id,error:e instanceof Error?e.message:'無法載入生涯資料。'})
   })
 }

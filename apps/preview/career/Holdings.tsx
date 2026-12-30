@@ -28,8 +28,10 @@ export function HoldingsPanel({view,busy,act}:Play){
   async function submit(){
     if(!pending||paused)return
     const {action}=pending.option
-    confirm(undefined)
-    if(await act(action,'產權與收付紀錄已更新。')&&action.mode==='買入')select('')
+    if(await act(action,'產權與收付紀錄已更新。')){
+      confirm(undefined)
+      if(action.mode==='買入')select('')
+    }
   }
   return <>
     <div className="st-grid st-assets">

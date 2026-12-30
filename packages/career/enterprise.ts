@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {Option} from './api.ts'
 import {delegated} from './orders.ts'
 import {visitBusinessBarred} from './visit.ts'
 import {family,firm,inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
@@ -259,10 +260,18 @@ function settle(g:Game,c:Company,mode:BusinessAction['mode']){
   note(g,'企業',text)
 }
 
-function review(g:Game,c:Company,title:string,body:string){
+function reviewChoices(g:Game,c:Company):Option[]{
   const suffix='-'+c.id
-  const options=[{id:'business-保留'+suffix,title:'暫時保留權益',detail:'維持原出資安排，日後可再協商。'},
+  return [{id:'business-保留'+suffix,title:'暫時保留權益',detail:'維持原出資安排，日後可再協商。'},
     ...voluntary(g,c).map(v=>({id:'business-'+v.label+suffix,title:v.label,detail:v.detail,disabled:v.disabled}))]
+}
+// 在收件和答覆之間，停業、退資和最新出資報告都可能使原提議失效。
+export function businessReply(g:Game,id:string){
+  const c=g.enterprise.firms.find(x=>id==='business-保留-'+x.id)
+  return c&&stake(g,c)?reviewChoices(g,c):undefined
+}
+function review(g:Game,c:Company,title:string,body:string){
+  const options=reviewChoices(g,c)
   const old=g.agenda.find(q=>q.options[0]?.id===options[0].id)
   const facts=[{label:'出資約定',value:last(c).rights},{label:'企業存款',value:money(c.cash)}]
   if(old){
@@ -272,7 +281,8 @@ function review(g:Game,c:Company,title:string,body:string){
   }else enqueue(g,'企業',c.name+' · '+title,body,options,facts)
 }
 export function businessResolve(g:Game,id:string){
-  if(!g.agenda[0]?.options.some(o=>o.id===id&&!o.disabled))throw refused()
+  const first=g.agenda[0]?.options[0]?.id
+  if(!first||!businessReply(g,first)?.some(o=>o.id===id&&!o.disabled))throw refused()
   const [,mode,...rest]=id.split('-'),c=g.enterprise.firms.find(x=>x.id===rest.join('-'))
   if(!c||!stake(g,c))throw refused()
   if(mode==='保留'){

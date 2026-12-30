@@ -31,8 +31,7 @@ function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;clos
     <p className="st-muted">每次接洽會從第一個時段起依序占用時間。本半月已用 {view.visits} 個時段。每六格培訓累計一個月，上限 36 個月。</p>
     <button className="st-primary" type="button" disabled={busy} onClick={async()=>{
       if(destination!==view.preference&&!await act({type:'preference',value:destination}))return
-      close()
-      await act({type:'plan',focus,schedule},'已更新工作安排。')
+      if(await act({type:'plan',focus,schedule},'已更新工作安排。'))close()
     }}>確認安排 <ArrowRight/></button>
   </Modal>
 }

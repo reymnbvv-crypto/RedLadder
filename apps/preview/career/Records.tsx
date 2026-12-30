@@ -13,7 +13,7 @@ import {EnterprisePanel} from './Enterprise.tsx'
 import {meetingModes,type Domain} from '../../../packages/career/api.ts'
 import {Select} from './ui.tsx'
 
-export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossier;close:()=>void;error:string}){
+export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;close:()=>void}){
   const [visited,mark]=useState(false)
   const roles=new Set(view.relations.directory.groups.flatMap(group=>group.rows.filter(row=>row.id===p.id).map(row=>row.role)))
   return <Modal title="人物檔案" close={close}>
@@ -36,7 +36,6 @@ export function Person({person:p,act,busy,close,view,error}:Play & {person:Dossi
         <Facts facts={p.actions.map(o=>({label:o.title,value:o.disabled??o.detail}))}/>
       </details>
     </>}
-    {error&&<p role="alert" className="st-alert">{error}</p>}
     <Facts facts={p.bio}/>
     <h3>任職履歷</h3>
     <div className="st-dates"><Facts facts={p.terms}/></div>

@@ -14,6 +14,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
   const [message,warn]=useState('')
   const file=useRef<HTMLInputElement>(null)
   const visible=slots.filter(s=>filter==='全部'||filter===s.mode)
+  const stale=!!edit&&!slots.some(s=>s.key===edit.key&&s.stamp===edit.stamp)
   async function upload(source?:File){
     if(!source)return
     warn('')
@@ -68,9 +69,14 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
       <p className="st-muted">僅儲存在本機瀏覽器。各檔案共用相同資料段，換裝置前請先匯出備份。支援 8 MiB 以內的生涯 JSON。{usage.quota!=null&&'瀏覽器估計此網站可用額度約 '+bytes(usage.quota)+'。'}</p>
     </div>
     {edit&&<Modal title="重新命名" close={()=>rename(undefined)}>
-      <form onSubmit={e=>{e.preventDefault();void run({type:'rename',key:edit.key,label,stamp:edit.stamp},undefined,'已更新存檔名稱。');rename(undefined)}}>
+      <form onSubmit={async e=>{
+        e.preventDefault()
+        if(stale||busy)return
+        if(await run({type:'rename',key:edit.key,label,stamp:edit.stamp},undefined,'已更新存檔名稱。'))rename(undefined)
+      }}>
         <label className="st-input"><span>存檔名稱</span><input placeholder={edit.name} maxLength={24} value={label} onChange={e=>type(e.target.value)}/></label>
-        <button type="submit" className="st-primary">儲存名稱</button>
+        {stale&&<p className="st-note">請關閉此視窗，核對最新存檔後再選擇改名。</p>}
+        <button type="submit" className="st-primary" disabled={stale||busy}>儲存名稱</button>
       </form>
     </Modal>}
   </main>

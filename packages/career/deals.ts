@@ -234,13 +234,24 @@ function invitation(g:Game,d:Deal){
   ],[{label:'利益條件',value:offer(d)},{label:'受益人',value:beneficiary(g,d)},
     {label:'原案',value:a.label}])
 }
-export function dealResolve(g:Game,id:string){
+// 收款與來文可能分屬不同半月。再次核對目前知情、時效、已退款與受益人資格。
+function contact(g:Game,id:string){
   const d=g.deals.rows.find(row=>id.startsWith('contact-'+row.id+'-')&&witnessed(g,row))
-  if(!d||d.stage!=='接洽'||d.finished!==undefined)throw denied()
-  if(!negotiating(g)){
-    if(!id.endsWith('-no'))throw denied()
-    return decline(g,d,'婉拒')
-  }
+  if(!d||d.stage!=='接洽'||d.finished!==undefined)return
+  const modes=allowed(g,d)
+  if(!modes.includes('婉拒'))return
+  const prefix='contact-'+d.id+'-'
+  return {d,can:(key:string)=>key===prefix+'no'||key===prefix+'wait'||
+    key===prefix+'report'&&modes.includes('報告迴避')||key===prefix+'yes'&&modes.includes('接受')}
+}
+export function contactReply(g:Game,choices:Game['agenda'][number]['options']){
+  const q=contact(g,choices[0].id)
+  return q&&choices.filter(o=>q.can(o.id))
+}
+export function dealResolve(g:Game,id:string){
+  const q=contact(g,id)
+  if(!q?.can(id))throw denied()
+  const {d}=q
   if(id.endsWith('-wait'))announce(g,d,'已保留談話。從「往來」查看原案及可回覆條件。')
   else if(id.endsWith('-yes'))agree(g,d)
   else decline(g,d,id.endsWith('-report')?'報告迴避':'婉拒')

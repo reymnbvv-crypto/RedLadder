@@ -38,6 +38,8 @@
 .st-shell,.st-between,.st-dochead{justify-content:space-between}
 .st-actions,.st-between,.st-filters{flex-wrap:wrap;gap:9px}
 .st-top{background:var(--jade);color:#ffefd2;border-bottom:3px solid #b99a67;position:relative;z-index:4}
+.st-active:has(.st-story)>.st-top{position:sticky;top:0}
+.st-active .st-story :is(button,a){scroll-margin-top:76px}
 .st-top .st-shell{height:65px}
 .st-brand{font:700 28px var(--serif);letter-spacing:.13em;white-space:nowrap}
 .st-top .st-brand{gap:12px}
@@ -191,6 +193,10 @@
 .st-modal-head{position:sticky;z-index:1;top:0;background:var(--jade);color:#fff6dd;display:flex;
   justify-content:space-between;align-items:center;padding:9px 18px 9px 26px}
 .st-modal-head h2{font-size:19px}
+.st-modal-head:has(.st-modal-error){flex-wrap:wrap}
+.st-modal-error{flex-basis:100%;padding:9px 12px;border-radius:5px;background:#ffe6d6;color:#802a1a;
+  max-height:24vh;overflow:auto;line-height:1.55;font-size:15px;overflow-wrap:anywhere}
+.st-content:has(dialog[open])>.st-toast[role=alert]{display:none}
 .st-modal-head button{display:grid;place-items:center;width:40px;height:40px}
 .st-modal-head button:enabled:hover{color:#efca87}
 .st-modal-content{padding:clamp(17px,3vw,26px)}

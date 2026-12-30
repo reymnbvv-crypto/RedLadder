@@ -18,11 +18,11 @@ import {newVentures,venturesSchema,venturesTick,venturesAction,ventureDecision,a
 import {newExit,exitSchema,exitDecision,exitAction,answerExit,exitTick,checkRetirements} from './separation.ts'
 import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,rememberDeparture,legacyTick} from './legacy.ts'
 import {lifeRoutes,mortalities,mirrors,trials,domains,type Domain,type Orders} from './api.ts'
-import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,assetResolve} from './holdings.ts'
+import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,assetResolve,assetReply} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
-import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve} from './enterprise.ts'
+import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
 import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
-import {dealSchema,dealAction,dealResolve,incoming} from './deals.ts'
+import {dealSchema,dealAction,dealResolve,contactReply,incoming} from './deals.ts'
 import {blocSchema,blocAction} from './blocs.ts'
 import {rightSchema,rightsDecision,answerRight,rightAction} from './justice.ts'
 import {caseSchema,caseAction,caseResolve} from './cases.ts'
@@ -222,6 +222,17 @@ function notify(g:Game,last=town(g)):Hooks['event']{
 function personalDecision(g:Game){
   return vitalityDecision(g)??exitDecision(g)??ventureDecision(g)??legacyDecision(g)
 }
+// 已發出的來文保留原文，操作資格從目前的資產、權益及往來重新核對。
+function currentNotice(g:Game,entry:Decision):Decision{
+  const first=entry.options[0]?.id
+  if(!first||!/^(asset|business|contact)-/.test(first))return entry
+  const held=detained(me(g),g.w.t)
+  const options=held?undefined:first.startsWith('asset-')?assetReply(g,first):
+    first.startsWith('business-')?businessReply(g,first):contactReply(g,entry.options)
+  if(options?.some(o=>!o.disabled))return {...entry,options}
+  const reason=held?'人身受限，暫不能辦理。':'標的或處理權限已變更。'
+  return {...entry,options:[{id:'notice-expired-'+first,title:'查閱並結束本件待辦',detail:reason+'原件仍保留，未作承諾或處置。'}]}
+}
 export function pending(g:Game):Decision|null{
   if(g.ended)return null
   const rights=rightsDecision(g)
@@ -253,7 +264,7 @@ export function pending(g:Game):Decision|null{
           choices.push({id:'file-receipt',title:'簽收來函，依原卷核對',detail:'本次無法補件或聯繫原單位，照實登記。原考核結果及責任保留。'})
         return {...entry,options:choices}
       }
-      return familyDecision(g,entry)
+      return currentNotice(g,familyDecision(g,entry))
     }
     return hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null
   }
@@ -517,8 +528,19 @@ export function step(g:Game,a:Action){
     syncFamily(g)
     if(a.type==='patrol')patrolReminders(g)
   }
+  // 同期結算後只撤回已無權處置的估值／分割，保留同批其他標的。
+  g.agenda=g.agenda.filter(entry=>{
+    const key=entry.options[0]?.id
+    if(!key?.startsWith('asset-')||assetReply(g,key))return true
+    note(g,'財產',entry.title+' · 資產已結清或轉手，原估值待辦撤回。')
+    return false
+  })
 }
-function execute(g:Game,a:Exclude<Action,{type:'after'}>){
+export function preflight(g:Game,a:Action){
+  if(a.type==='after'){
+    if(!g.ended||!me(g).death)throw Error('本人尚在世，不能推演身後家族。')
+    return
+  }
   if(g.ended)throw Error('本人已故，不能再作決定。')
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
@@ -527,10 +549,26 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
     a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
   if((a.type==='works'||a.type==='policy')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
+  if(a.type==='advance'&&(pending(g)||beforeAdvance(g,p.id)))throw Error('請先處理當前的決定。')
+  if(a.type==='choose'){
+    const choice=pending(g)?.options.find(o=>o.id===a.id)
+    if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
+    return choice
+  }
+  if(a.type==='visit'){
+    const reason=visiting(g,a.id)
+    if(reason)throw Error(reason)
+  }
+  if(['exit','vitality','estate','ventures','legacy','finance','relative','business','asset','deal','bloc','patrol','inspectionCareer'].includes(a.type)){
+    if(pending(g))throw Error('請先答覆當前來文。')
+    if(g.visits.length>=3||g.energy<2)throw Error('本期時段或精力不足。')
+  }
+}
+function execute(g:Game,a:Exclude<Action,{type:'after'}>){
+  const choice=preflight(g,a)
+  const w=g.w,t=w.t,p=me(g)
   switch(a.type){
     case 'exit':case 'vitality':case 'estate':case 'ventures':case 'legacy':{
-      if(pending(g))throw Error('請先處理當前的決定。')
-      if(g.visits.length>=3||g.energy<2)throw Error('本期時段或精力不足。')
       if(a.type==='exit')exitAction(g,a)
       else if(a.type==='vitality')vitalityAction(g,a)
       else if(a.type==='estate')estateAction(g,a)
@@ -545,8 +583,6 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       changeOrder(g,a.area,a.mode)
       return
     case 'finance':case 'relative':case 'business':case 'asset':case 'deal':case 'bloc':
-      if(pending(g))throw Error('請先答覆當前來文。')
-      if(g.visits.length>=3||g.energy<2)throw Error('本期時段或精力不足。')
       if(a.type==='finance')financeAction(g,a)
       else if(a.type==='deal')dealAction(g,a)
       else if(a.type==='bloc')blocAction(g,a)
@@ -563,7 +599,6 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       return
     }
     case 'patrol':case 'inspectionCareer':{
-      if(pending(g)||g.visits.length>=3||g.energy<2)throw Error('請先處理來文，另留一個時段與兩點精力。')
       if(a.type==='patrol')visitAction(g,a)
       else inspectionCareerAction(g,p.id,a)
       g.visits.push(-1);g.energy-=2
@@ -579,7 +614,6 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       }else caseAction(g,a)
       return
     case 'advance':{
-      if(pending(g)||beforeAdvance(g,me(g).id))throw Error('請先處理當前的決定。')
       for(let i=0;i<a.ticks&&!g.ended;i++){
         const n=home(g).major.length
         const seated=p.seat!==null,active=seated&&mayServe(p,w.t),confined=detained(p,w.t),lastPaper=g.exit.entries.length
@@ -601,8 +635,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       return
     }
     case 'choose':{
-      const choice=pending(g)?.options.find(option=>option.id===a.id)
-      if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
+      if(!choice)throw Error('決定已失效或不具備條件。')
       if(a.id.startsWith('health-'))return answerVitality(g,a.id)
       if(a.id.startsWith('exit-'))return answerExit(g,a.id)
       if(a.id.startsWith('venture-'))return answerVenture(g,a.id)
@@ -619,7 +652,8 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
         if(a.id!=='review-pass')g.visits.push(-1)
         note(g,'考察',choice.title+'。材料已送組織核實，下一期比較。')
       }else{
-        if(a.id.startsWith('ledger-')){
+        if(a.id.startsWith('notice-expired-'))note(g,'來文',g.agenda[0].title+' · '+choice.detail)
+        else if(a.id.startsWith('ledger-')){
           const budget=budgets.find(b=>a.id==='ledger-'+b)
           if(!budget)throw Error('家計已變動，請重新核對。')
           home(g).budget=budget

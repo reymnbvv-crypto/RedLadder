@@ -19,6 +19,7 @@ export function FinancePanel({view,busy,act}:Play){
   const cents=/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0
   const invalid=cents<1||cents>1_000_000_000||(cap!==null&&cents>Math.round(cap*100))
   const paused=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
+  const blocked=paused||invalid||relative&&(!k||mode==='請求資助'&&!k.adult)
   async function send(a:Omit<FinanceAction,'type'>){
     if(await act({type:'finance',...a},'家庭帳已更新'))input('')
   }
@@ -41,7 +42,7 @@ export function FinancePanel({view,busy,act}:Play){
         </dl>
         {!view.ended&&!view.confined&&<form onSubmit={e=>{
           e.preventDefault()
-          if(!invalid&&!paused)void send({mode,cents,...(relative?{id:k?.id}:{}),...(mode==='贈與'?{personal}:{})})
+          if(!blocked)void send({mode,cents,...(relative?{id:k?.id}:{}),...(mode==='贈與'?{personal}:{})})
         }}>
           <div className="st-finance-inputs">
             <Select label="收付事由" options={modes} value={mode} onChange={m=>{choose(m);input('')}}/>
@@ -57,7 +58,7 @@ export function FinancePanel({view,busy,act}:Play){
             <p className="st-alert">對方尚未成年，不能要求資助。</p>:<>
             {cap!==null&&<p className="st-muted">本次上限 {amount(cap)}</p>}
             {!!raw&&invalid&&<p className="st-alert">請輸入額度內的正數，最多兩位小數。</p>}
-            <button type="submit" className="st-primary" disabled={paused||invalid}>確認{mode}{!invalid?' '+amount(cents/100):''}</button>
+            <button type="submit" className="st-primary" disabled={blocked}>確認{mode}{!invalid?' '+amount(cents/100):''}</button>
           </>}
         </form>}
         <h3><Landmark/>一年期存單</h3>

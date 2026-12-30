@@ -16,7 +16,7 @@ function File({card,play}:{card:Card;play:Play}){
     if(await act({type:'works',id:card.id,mode:command.mode,...selected}))setReply(command.label+'已記入卷宗。')
   }
   const button=(c:Card['commands'][number])=><button key={c.mode} className="st-quiet" type="button"
-    disabled={busy||!!c.disabled||c.mode==='assign'&&!candidate} onClick={()=>void handle(c)}>
+    disabled={busy||!!view.decision||!!c.disabled||c.mode==='assign'&&!candidate} onClick={()=>void handle(c)}>
     {c.label} <small>{c.cost} 精力</small></button>
   const assign=card.commands.find(c=>c.mode==='assign')
   return <article className="st-local-file">

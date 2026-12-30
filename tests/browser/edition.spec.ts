@@ -87,7 +87,7 @@ test('舊頁面與控制器仍一致，離線可續玩，重連時網站換版�
 
 test.describe('啟動時失去核定資料包',()=>{
   test.use({serviceWorkers:'block'})
-  test('主庫與生涯分包各自缺失，能從本機獨立匯出原決定，不開放改寫',async({page:p,context})=>{
+  test('歷史整包不阻擋生涯，當前入口缺必要資料仍可備份、重試，不開放改寫',async({page:p,context})=>{
     test.setTimeout(120000)
     await p.setViewportSize({width:320,height:740})
     const button=(name:string)=>p.getByRole('button',{name,exact:true})
@@ -104,9 +104,17 @@ test.describe('啟動時失去核定資料包',()=>{
     await expect(p.locator('.st-files article')).toHaveCount(1)
     const original=await backup()
     expect(JSON.parse(original).setup.year).toBe(1979)
-    for(const path of ['**/archive/data.json*','**/archive/parts/**']){
-      await context.route(path,request=>request.abort('failed'))
-      await p.reload()
+    const history='**/archive/data.json*',parts='**/archive/parts/**'
+    const requests:string[]=[]
+    await context.route(history,route=>{requests.push(route.request().url());return route.abort('failed')})
+    await p.reload()
+    await expect(p.locator('.st-files article')).toHaveCount(1,{timeout:30000})
+    expect(await backup()).toBe(original)
+    expect(requests).toEqual([])
+    await button('讀取').click()
+    await expect(p.locator('.st-clockhead strong')).toBeVisible({timeout:30000})
+    await p.locator('.st-colophon a[href="#home"]').click()
+    const verifyRecovery=async()=>{
       await expect(button('查看本機生涯存檔')).toBeVisible({timeout:30000})
       await button('查看本機生涯存檔').click()
       const shelf=p.locator('.career-recovery')
@@ -115,9 +123,18 @@ test.describe('啟動時失去核定資料包',()=>{
       await expect(shelf.getByRole('button',{name:/讀取|改名|刪除/})).toHaveCount(0)
       expect(await backup()).toBe(original)
       expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
-      await context.unroute(path)
     }
+    await verifyRecovery()
+    expect(requests).toHaveLength(1)
+    await context.unroute(history)
+    await button('重新載入').click()
+    await expect(p.getByLabel('搜尋資料庫')).toBeVisible()
+    await context.route(parts,route=>route.abort('failed'))
+    await p.goto('./#career/files')
     await p.reload()
+    await verifyRecovery()
+    await context.unroute(parts)
+    await button('重試載入').click()
     await expect(p.locator('.st-files article')).toHaveCount(1,{timeout:30000})
     expect(await backup()).toBe(original)
   })

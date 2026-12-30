@@ -122,7 +122,7 @@ export function display(g:Game,b:Bundle):View{
       {label:'最近評語',value:g.appraisal}],
     governance:[{label:'經濟',value:String(q.economy)},{label:'地方財力',value:String(q.budget)},{label:'債務',value:String(q.debt)},{label:'就業',value:String(q.work)},
       {label:'公共服務',value:String(q.service)},{label:'穩定',value:String(q.stability)},{label:'生態安全',value:String(q.safety)},{label:'民意',value:String(q.support)}],
-    region:regionView(g),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
+    region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     careWarning:g.ended?'':careWarning(g),council:councilView(w),

@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
+import {createContext,useContext,useEffect,useId,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,Handshake,House,Newspaper,Scale,Users,X} from 'lucide-react'
 import type {Action,Fact,Officer,Option,RecordLine,Request,Result,View} from '../../../packages/career/api.ts'
 
@@ -47,8 +47,11 @@ export function Options({items,choose,busy}:{items:Option[];choose:(id:string)=>
     <span><strong>{o.title}</strong><span id={prefix+i}><small>{o.detail}</small>{o.disabled&&<small className="st-alert">{o.disabled}</small>}</span></span>
     <ChevronRight/></button>)}</div>
 }
+// showModal 會使視窗外的提示不可操作。只顯示此次開啟之後收到的錯誤。
+export const ModalError=createContext<{message:string}|undefined>(undefined)
 export function Modal({children,close,title}:{children:ReactNode;close:()=>void;title:string}){
   const ref=useRef<HTMLDialogElement>(null)
+  const error=useContext(ModalError),previous=useRef(error)
   useEffect(()=>{
     const dialog=ref.current!
     dialog.showModal()
@@ -59,7 +62,8 @@ export function Modal({children,close,title}:{children:ReactNode;close:()=>void;
   return <dialog className="st-modal" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{if(e.target===ref.current)close()}}>
     <div><div className="st-modal-head"><h2>{title}</h2>
-      <button type="button" aria-label="關閉" onClick={close}><X/></button></div>
+      <button type="button" aria-label="關閉" onClick={close}><X/></button>
+      {error&&error!==previous.current&&<div className="st-modal-error" role="alert">{error.message}</div>}</div>
       <div className="st-modal-content">{children}</div>
     </div></dialog>
 }
