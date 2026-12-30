@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8 已發布。1C.8.1 第一階段已整合，另修正傳記頁聚焦存檔鍵時跳回頁首，見[整合驗證](HANDOFF.md#第一階段整合驗證)。A1 修正待辦與復原。A2 修正知情、補查、巡視與派駐，傳記改按完整版本驗證。A3 核對申辯、改判、款項、拘束及交接，兩個起點重算十五年基準。A4 完成任職、家庭分帳、退離、知情複核與手機操作，補核一審送達與配偶在押時點，見[逐項修正](REVIEW_1C.md#六1c81-第一階段修正對照)。下一批 B1 待啟動。A1～A4 只推 main 驗證，B4 才集中發布。以下為 1C.8 基準。** [四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [發布提交 a9fd30c](HANDOFF.md#1c8-候選與發布)。[266 局同版重跑](CAREER_1C_SAMPLES.md)與[正式效能驗收](CAREER_1C_PERFORMANCE.md)通過。一般推進 P95 為 0.790 秒，長推進與集中事件為 3.000 秒。額外測試手動十年最慢 10.923 秒，沿用逐年存檔與暫停。依[人工回饋格式](CAREER_1C_VALIDATION.md#人工試玩紀錄)審查。
+**1C.8 已發布。1C.8.1 第一階段已完成。[ef66b0b](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52708857644)，715 項 Vitest、60 項 Playwright 通過。見[整合驗證](HANDOFF.md#第一階段整合驗證)。A1 修正待辦與復原。A2 修正知情、補查、巡視與派駐，傳記改按完整版本驗證。A3 核對申辯、改判、款項、拘束及交接，兩個起點重算十五年基準。A4 完成任職、家庭分帳、退離、知情複核與手機操作，補核一審送達與配偶在押時點，見[逐項修正](REVIEW_1C.md#六1c81-第一階段修正對照)。下一批 B1 待啟動。A1～A4 只推 main 驗證，B4 才集中發布。以下為 1C.8 基準。** [四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [發布提交 a9fd30c](HANDOFF.md#1c8-候選與發布)。[266 局同版重跑](CAREER_1C_SAMPLES.md)與[正式效能驗收](CAREER_1C_PERFORMANCE.md)通過。一般推進 P95 為 0.790 秒，長推進與集中事件為 3.000 秒。額外測試手動十年最慢 10.923 秒，沿用逐年存檔與暫停。依[人工回饋格式](CAREER_1C_VALIDATION.md#人工試玩紀錄)審查。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
