@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8 已發布，待集中試玩。** [四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [發布提交 a9fd30c](HANDOFF.md#1c8-候選與發布)。[266 局同版重跑](CAREER_1C_SAMPLES.md)與[正式效能驗收](CAREER_1C_PERFORMANCE.md)通過。一般推進 P95 為 0.790 秒，長推進與集中事件為 3.000 秒。額外測試手動十年最慢 10.923 秒，沿用逐年存檔與暫停。依[人工回饋格式](CAREER_1C_VALIDATION.md#人工試玩紀錄)審查。
+**1C.8 已發布，首輪外部審查已複核，修正範圍待議。** [四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [發布提交 a9fd30c](HANDOFF.md#1c8-候選與發布)。[266 局同版重跑](CAREER_1C_SAMPLES.md)與[正式效能驗收](CAREER_1C_PERFORMANCE.md)通過。一般推進 P95 為 0.790 秒，長推進與集中事件為 3.000 秒。額外測試手動十年最慢 10.923 秒，沿用逐年存檔與暫停。依[人工回饋格式](CAREER_1C_VALIDATION.md#人工試玩紀錄)審查。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
@@ -117,6 +117,7 @@
 
 ## 活躍文件導航
 
+- [1C.8 第一輪審查與獨立複核](REVIEW_1C.md) · [修改順序提議，尚未定案](REVIEW_1C.md#五待討論的修改順序)
 - [1C 集中試玩及驗收](CAREER_1C_VALIDATION.md) · [200 局及 66 局對照](CAREER_1C_SAMPLES.md) · [等待時間與存讀](CAREER_1C_PERFORMANCE.md) · [1D 平衡基準](CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [退離、待遇及人生模型](LIFE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
 
