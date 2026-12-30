@@ -13,7 +13,7 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8.1 兩階段已整合。** 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
+- **1C.8.1 兩階段已集中發布。** [公開站](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)對應 [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)。 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
@@ -82,7 +82,15 @@
 
 ### 第二階段整合驗證
 
-- **集中發布候選 [cc8a407](https://github.com/reymnbvv-crypto/RedLadder/commit/cc8a4071402d590b302716842911efeee4a15d56)。** [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230580)、[完整驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230604)通過，遠端 753 項 Vitest 和 64 項 Playwright 均通過。未上傳或部署。按玩家最新的[三年容許時間](DECISIONS.md#等待時間)驗收。六局補測縮為一局，保留原有八場換屆與審計專項數據。集中發布後再核對公開站。
+- **已集中發布一次，待玩家驗收。** 網站提交 [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/commit/8eb4cfb08e78fc40955d7e688eafe98c4529a659) 與程式提交 `cc8a407` 只差驗收及交接文件。[GitHub Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437) 完成 753 項 Vitest、64 項 Playwright、建置、上傳、部署和確認。[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913506)也通過。後續僅回填本檔與進度，不再部署。
+- **線上核對範圍。** [確認工作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437/job/163304727207)讀取公開站，核對提交、1C.8.1、兩個報到起點、四組既有情境、生涯 Worker、分包和離線快取，資料 `85b41e61c979`、世界 `d9c361537685a23d`、752 筆條目。工作區直接連到 Pages 時遇 DNS 錯誤和代理 403。以發布提交重建得到確認工作所列的 `Career-CJQSks4d.js` 和 `careerWorker-CZNGSO3x.js`，在前者核對兩封新來函和四組原入口、離線清單摘要，後者與複測建置逐位元組摘要相同。新來函的實際操作由[瀏覽器測例](tests/browser/career-stage-b.spec.ts)驗證。從[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)收集玩家回饋。
+
+- **修正後單局實測。** 依[初測方法](CAREER_1C_PERFORMANCE.md#1979-年首輪測量與首屏)重跑 `cc8a407`，320 × 720、標準、1979／1979 至 2052 年 7 月下半月。核對 196 次決定的日期、標題、本人行動與下一項，以及全部 379 筆指令的匯出原文摘要。與初測一致。手動讀回、匯入重播及再匯出一致。六種寬度共 2,100 次檢查結果同初測，沒有橫向溢位。320 寬一般推進有下一步的 135 次中 132 次直接可按，3 次須先用捷徑。僅測 Chromium 模擬。
+  - 一般推進 136 次，中位 313.3、P95 1072.7、P99 1516.4、最慢 1872.3 毫秒。滿 30 年後 27 次的 P95 為 900.2 毫秒。答覆 196 次，P95 為 336.3 毫秒。
+  - 長推進 18 次，中位 2685.1、P95、P99 和最慢均為 6789.7 毫秒。超過五秒的六次都實跨三年，最慢從 2029 年 1 月上半月至 2032 年同月。符合[三年放寬至十秒的決定](DECISIONS.md#等待時間)。與初測相比中位時間下降，最慢值上升，不能保證所有回合都加快。
+  - 建局 2.019 秒，手動保存 0.092 秒。手動讀回 11.504 秒，需重播的尾段由初測 3 筆增至 8 筆。匯入全部指令 72.356 秒。原快照 6.95 MiB，匯入後 7.41 MiB，網站估計用量 14.08 → 21.51 MiB，讀取前頁面與 Worker 的堆積記憶體約 13.52 和 185.17 MiB，均為單點記錄。未追加十年計時。
+
+- **集中發布候選 [cc8a407](https://github.com/reymnbvv-crypto/RedLadder/commit/cc8a4071402d590b302716842911efeee4a15d56)。** [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230580)、[完整驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230604)通過，遠端 753 項 Vitest 和 64 項 Playwright 均通過。未上傳或部署。按玩家最新的[三年容許時間](DECISIONS.md#等待時間)驗收。六局補測縮為一局，保留原有八場換屆與審計專項數據。
 
 - 本機第一輪交接查核、型別與建置通過。Vitest 729/750，21 項失敗。全部留在本機處理。兩份[檢察](tests/prosecutor.test.ts)與[重查](tests/repeat-final.test.ts)測例以關說為前提，原件缺少可依法認定的職務工作聯繫，無法進入預期的申訴、緩刑及改判分支。補入已核實關係後 26/26，另保留[私人交情反例](tests/engineering.test.ts)。
 - [1979／54](tests/careerSample.test.ts)按寫實紀檢路線正常推進五年。第 55 期關說的職務關聯未證明，本人收款 183.75 元。檢方不起訴後，補到的驗收原件送有權司法機關核對，保留降級及單筆追繳。另從同一起點加入第 48 期共事經歷，其餘採相同策略。當年斡旋規定待核，紀律重查得以採入新結果，從降級改為撤職，仍只追回一筆。分開核對原局與受控條件後，該檔 11/11。
