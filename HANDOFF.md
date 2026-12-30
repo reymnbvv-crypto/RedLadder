@@ -34,7 +34,7 @@
 | 1C.5 司法 | 申辯與救濟、刑事制度查證、期限及改判測試 | 固定證據和裁量條件核對三檔一致。快轉保留上訴機會，死緩與執行分開。 | 本機交接、型別、352 項 Vitest、建置、35 項 Playwright 及發布核對程式通過。 `f2f4c6a` [主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52601651447)及[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52601651476)成功，未發布。 |
 | 1C.6 紀檢 | 地方職位與授權、團隊與巡視、迴避及內部追責測試 | 同案換角色仍遵守調查、審理、批准的分工。干預可另案追責。 | 本機交接、型別、406 項 Vitest、建置、36 項 Playwright 及發布核對程式通過。 `f423692` [主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52606609224)及[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52606609431)成功，未發布。 |
 | 1C.7 人生 | 離職與健康、家族接班、傳記及身後紀錄 | 只卸一職不結束人生，死亡與繼承只結算一次，評語有出處。 | 本機交接、型別、489 項 Vitest、建置、38 項 Playwright 及發布核對程式通過。 `d9fb770` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52613056128)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52613056338)成功，未發布。 |
-| 1C.8 整合 | 兩起點長局、手機與離線測試、獨立複核 | 對照三十項選擇、補充決議及跨批條件。核對已驗證提交、線上版本與四組試玩。 | 候選版通過本機交接、型別、599 項 Vitest、建置、48 項 Playwright 及發布核對程式。 `415cc48` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756710)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756765)成功，未發布。 補核代理、交接與司法移送，交接、型別、604 項 Vitest、建置、48 項 Playwright 及本機發布核對通過。 `9c8b8aa` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52641229027)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52641229065)成功，未發布。 |
+| 1C.8 整合 | 兩起點長局、手機與離線測試、獨立複核 | 對照三十項選擇、補充決議及跨批條件。核對已驗證提交、線上版本與四組試玩。 | 候選版通過本機交接、型別、599 項 Vitest、建置、48 項 Playwright 及發布核對程式。 `415cc48` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756710)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756765)成功，未發布。 補核代理、交接與司法移送，交接、型別、604 項 Vitest、建置、48 項 Playwright 及本機發布核對通過。 `9c8b8aa` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52641229027)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52641229065)成功，未發布。 生活紀事增加三年上限與十年按鍵。交接、型別、604 項 Vitest、建置、49 項 Playwright 及本機發布核對通過。 |
 
 **1C.1 開批檢核**
 
@@ -130,6 +130,7 @@
 - [集中驗收](CAREER_1C_VALIDATION.md)逐組對照 30 項決議、四組入口、自動測例和人工待驗。本人用收件與憑證序號，承辦使用當時獲委派的卷號。寬鬆協助限於已准閱材料。改委託不抹除已送達的案件、本人決定或救濟期限。主動提案、自費宴請納入三時段。
 - 重查先按當事人與原始給付比對已移送輪次。重合部分交原司法程序核對，另筆款項單獨審理。既有裁判不因行政重查重複執行。檢察不起訴七日申訴、刑事行為日、退繳和拘束邊界見[司法制度複核](JUSTICE_SOURCES.md)與[重查測例](tests/repeat-final.test.ts)。
 - 快轉採每滿 24 期分段保存，仍以一次點擊至整次可操作計時。手動檔可引用已準備完的快照，讀檔和匯入只按本次實際重播的指令數回報。世系追記、身後調解、回查及追繳追加新原件。
+- 發布前試跑 `adc4078`，1979 年起局退休日常快轉曾達 10.499 秒。已暫緩該版發布，在[生活紀事](apps/preview/career/Desk.tsx)把「下一件事」限為三年，十年可另選，保留指定年月、餘生、逐年存檔及中途暫停。舊版與修正版的時間分開統計，見[快轉追查](CAREER_1C_VALIDATION.md#晚年快轉追查)。
 - 用合成區域、跨期原件和缺漏驗證接口。舊生涯、鳳陽水渠各自核對版本。主資料包或史料分包讀取失敗時，玩家可從已載入的網站外殼匯出保存的生涯決定。
 
 - 增加同一筆代付的主管初核支線。第二封函只提工程失職，核簽前不預閱兩人原件。核對兩案委派、主管當期職權及兩個登記版本才接受併案。下一期另派調查後可按後來件分卷。留在同卷共同初核者，報批前由機關按人分卷，重核權限與立案條件。舊授權不轉移。自動與手動分工均使用相同權限及原件。見[主管試玩](tests/browser/oversight.spec.ts)與[案件分工](tests/oversight.test.ts)。

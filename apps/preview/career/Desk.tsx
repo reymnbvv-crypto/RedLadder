@@ -75,7 +75,7 @@ function Clock({view,forward,busy}:Play){
   const ticks=(y-1979)*24+(m-1)*2+h-view.t
   const advance=(n:number)=>forward(n)
   return <div className="st-clock">
-    <button className="st-primary" disabled={busy} onClick={()=>advance(240)}>推進至下一件事 <ChevronsRight/></button>
+    <button className="st-primary" disabled={busy} aria-describedby="clock-hint" onClick={()=>advance(view.active?240:72)}>推進至下一件事 <ChevronsRight/></button>
     <div className="st-fast">
       {[[1,'半個月'],[2,'一個月'],[24,'一年']].map(([n,name])=><button className="st-quiet" key={n}
         aria-label={'推進'+name} disabled={busy} onClick={()=>advance(Number(n))}>{name}</button>)}
@@ -90,14 +90,17 @@ function Clock({view,forward,busy}:Play){
         {(ticks<1||ticks>1200)&&<span className="st-alert">請選擇未來五十年內的日期。</span>}
       </>}
     </div>
-    <small>日常事務自動辦理，遇任免和重要決定會停下。跨年推演每年存檔，可中途暫停。</small>
+    <small id="clock-hint">{view.active?'日常事務自動辦理，遇任免和重要決定會停下。':'「下一件事」每次最多推進三年，遇待辦或身分變化會先停下。'}跨年推演每年存檔，可中途暫停。</small>
   </div>
 }
 
 function Lifetime({busy,forward}:Play){
   return <div className="st-life-advance">
-    <button type="button" disabled={busy} className="st-quiet" onClick={()=>forward('餘生')}>推演餘生</button>
-    <small>每年存檔，遇到本人決定或身分變化就停下來。</small>
+    <div className="st-actions">
+      <button type="button" disabled={busy} className="st-quiet" onClick={()=>forward(240)}>推進十年</button>
+      <button type="button" disabled={busy} className="st-quiet" onClick={()=>forward('餘生')}>推演餘生</button>
+    </div>
+    <small>長程推演需要較多時間，遇到本人決定或身分變化就停下來。</small>
   </div>
 }
 
