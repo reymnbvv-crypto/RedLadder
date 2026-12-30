@@ -46,12 +46,14 @@ export function EnterprisePanel({view,busy,act}:Play){
         <p className="st-muted">{company.asOf} 的帳目 · {company.heard} 得知</p>
         <dl className="st-money">
           <div><dt>報表結存</dt><dd>{amount(company.cash)}</dd></div>
-          <div><dt>本戶收益權估值</dt><dd>{company.amount===undefined?'未出資':amount(company.amount)}</dd></div>
+          <div><dt>本戶收益權估值</dt><dd>{company.exited?'已退資':company.amount===undefined?'未出資':amount(company.amount)}</dd></div>
         </dl>
         <p>經營人為{company.managerName}。{company.rights}</p>
+        {company.relocation&&<p className="st-note">外地接單　{company.relocation}</p>}
         {company.assigned&&<p className="st-note">最近分工紀錄　{company.assigned}</p>}
+        {company.reported&&<p className="st-muted">已申報親屬關係。涉及這家企業的公務仍須迴避。</p>}
         {company.conflict&&!company.reported&&<p className="st-alert">{company.amount===undefined?
-          '親屬企業的業務與目前職務仍有關聯。即使本人未持份，涉及該企業的公務仍須按分工迴避。':company.conflict}</p>}
+          '親屬企業與目前職務有關聯。本人未持份，仍可提出迴避。':company.conflict}</p>}
         {r&&<><h3>{r.date} 年度結算</h3>
           <Facts facts={[{label:'營業收入',value:amount(r.sales)},{label:'成本及稅費',value:amount(r.cost)},
             {label:'本年盈虧',value:amount(r.profit)},{label:'已分紅',value:amount(r.distributed)},

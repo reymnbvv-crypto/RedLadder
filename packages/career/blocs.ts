@@ -4,7 +4,7 @@ import type {Deal} from './deals.ts'
 import {inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
 import {note,type Game} from './life.ts'
 import {sponsor} from './officials/appointments.ts'
-import {mayHold} from './officials/model.ts'
+import {detained,mayHold,mayServe} from './officials/model.ts'
 import {holder,regionKey} from './officials/regions.ts'
 import {businessExcluded,relatedOfficer} from './interests.ts'
 import {me,type Society} from './society.ts'
@@ -24,6 +24,8 @@ export const newBlocs=():BlocWorld=>({groups:{},byOfficer:{}})
 const modes=['探詢近況','爭取聲援','讓出聲援','停止互助','具名反映'] as const
 export const blocSchema=z.strictObject({type:z.literal('bloc'),id:z.string().min(1).max(128),mode:z.enum(modes)})
 export type BlocAction=z.infer<typeof blocSchema>
+// 退出、反映只涉及本人的往來。離任或停職後不得再以原職商議聲援。
+export const personalBloc=(mode:BlocAction['mode'])=>mode==='停止互助'||mode==='具名反映'
 const join=(d:Deal)=>'bloc:join:'+d.id
 const exit=(d:Deal)=>'bloc:exit:'+d.id
 const reportId=(d:Deal,who:Actor)=>'bloc:report:'+d.id+':'+who
@@ -306,13 +308,14 @@ function attended(g:Game,d:Deal){
   return (d.actor===id||d.broker===id)&&known(g,officer(id),join(d)).some(k=>k.how==='親歷')
 }
 function choices(g:Game,d:Deal):Option[]{
-  if(g.ended||!attended(g,d))return []
-  const t=g.w.t,who=officer(me(g).id)
+  const t=g.w.t,p=me(g),who=officer(p.id)
+  if(g.ended||p.death||detained(p,t)||!attended(g,d))return []
+  const serving=p.seat!==null&&mayServe(p,t)
   const active=!known(g,who,exit(d)).some(r=>r.how==='親歷')
   const recent=known(g,who,quarter(d,who,t)).some(r=>r.how==='親歷')
-  return modes.filter(mode=>mode==='具名反映'?!reported(g,d,who):active).map(mode=>({
+  return modes.filter(mode=>(serving||personalBloc(mode))&&(mode==='具名反映'?!reported(g,d,who):active)).map(mode=>({
     id:mode,title:mode,detail:notes[mode],
-    disabled:recent&&mode!=='停止互助'&&mode!=='具名反映'?'本季已與這家企業商議過。':undefined
+    disabled:recent&&!personalBloc(mode)?'本季已與這家企業商議過。':undefined
   }))
 }
 const unavailable=()=>Error('目前無法就此事接洽。')

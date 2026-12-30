@@ -89,6 +89,35 @@ test('親屬自行開業，傳聞與信任改變均不公開報表。實際告�
   expect(snapshot(g)).toBe(before)
 })
 
+test('未持份也能按曾收到的報表申報，不能從迴避申請看見未告知的年報或代為提款',()=>{
+  const g=fresh(),p=me(g),seat=g.w.seats[p.seat!],k=kin(g,'父親')
+  ask(g)
+  const c=g.enterprise.firms[0],report=c.statements[0]
+  k.trust=20
+  tick(g,24)
+  const hidden=c.statements.at(-1)!
+  expect(hidden.id).not.toBe(report.id)
+  expect(known(g,officer(p.id),hidden.id)).toEqual([])
+  seat.chief=true
+  syncEnterprise(g)
+  expect(g.agenda).toHaveLength(0)
+  const v=enterpriseView(g).firms[0]
+  expect(v.choices.map(o=>o.label)).toEqual(['提出迴避'])
+  expect(v.cash).toBe(report.cash/100)
+  expect(g.book.facts[c.overlap!.id].links).toEqual([report.id])
+  const filing=parseAction(v.choices[0].action)
+  const stale=structuredClone(g)
+  stale.w.seats[p.seat!].chief=false
+  expect(()=>step(stale,filing)).toThrow()
+  const before=c.cash
+  step(g,filing)
+  expect(c.cash).toBe(before)
+  expect(enterpriseView(g).firms[0].reported).toBe(true)
+  expect(enterpriseView(g).firms[0].cash).toBe(report.cash/100)
+  expect(known(g,officer(p.id),hidden.id)).toEqual([])
+  expect(()=>step(g,{type:'business',mode:'協議退資',id:hidden.id})).toThrow()
+})
+
 test('親屬自有資金合夥可以拒絕，拒絕後舊邀請失效。本人不能代替出資人提款',()=>{
   const g=fresh(),k=kin(g,'母親'),f=home(g)
   ask(g)

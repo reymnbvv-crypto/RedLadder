@@ -3,9 +3,11 @@ import {approved,rebuild} from '../tools/history/library.ts'
 import {release} from '../tools/history/release.ts'
 import {display} from '../packages/career/view.ts'
 import {defaults} from '../packages/career/api.ts'
+import {blocsView,blocSupport} from '../packages/career/blocs.ts'
+import {dealsView} from '../packages/career/deals.ts'
 import {lodge} from '../packages/career/cases.ts'
 import {officer,record,tenure,unit} from '../packages/career/events.ts'
-import {cashOf} from '../packages/career/finance.ts'
+import {cashOf,contractor} from '../packages/career/finance.ts'
 import {rates,salary} from '../packages/career/family.ts'
 import {parseAction,parseSetup,pending,start,step} from '../packages/career/game.ts'
 import {careWarning} from '../packages/career/household.ts'
@@ -85,6 +87,44 @@ test('同一份前史，兩種申請。准予和交接分期，原件留存，�
   expect(cashOf(b,b.ventures.firms[0].id)).toBe(2*base)
   expect(()=>step(b,action)).toThrow()
   expect(b.ventures.firms).toHaveLength(1)
+},30000)
+
+test('退休或辭職後仍能終止本人原約、具名反映。不能再商議聲援或重複反映',()=>{
+  for(const mode of ['提前退休','辭去公職'] as const){
+    const g=fresh(),p=me(g),seat=p.seat!,request=dealsView(g).requests.find(r=>r.kind==='資源分配')!
+    step(g,parseAction({type:'deal',mode:'提議',id:request.id,version:g.w.t,partner:contractor(g).id,
+      benefit:officer(p.id),form:'承諾',demand:'事成酬謝',cents:0}))
+    const id=blocsView(g).items[0].id,original=structuredClone(g.book.facts['bloc:join:'+id])
+    const options=()=>blocsView(g).items.find(i=>i.id===id)!.options.map(o=>o.id)
+    expect(options()).toContain('爭取聲援')
+    file(g,mode)
+    advance(g,1)
+    advance(g,1)
+    expect(p.seat).toBeNull()
+    expect(blocSupport(g,p.id,seat)).toBe(0)
+    expect(options()).toEqual(['停止互助','具名反映'])
+    const visits=g.visits.length,energy=g.energy
+    for(const mode of ['讓出聲援','爭取聲援','探詢近況'] as const)
+      expect(()=>step(g,{type:'bloc',mode,id})).toThrow('履職')
+    p.additionalCustody=[{kind:'在押',from:g.w.t,source:'另案羈押'}]
+    expect(options()).toEqual([])
+    expect(()=>step(g,{type:'bloc',mode:'停止互助',id})).toThrow('人身受限')
+    delete p.additionalCustody
+    if(mode==='提前退休'){
+      step(g,{type:'bloc',mode:'停止互助',id})
+      expect(options()).toEqual(['具名反映'])
+      expect(()=>step(g,{type:'bloc',mode:'停止互助',id})).toThrow()
+    }
+    step(g,{type:'bloc',mode:'具名反映',id})
+    expect(options()).toEqual([])
+    const row=dealsView(g).rows.find(r=>r.id===id)!
+    expect(row.actions).not.toContain('反映線索')
+    expect(()=>step(g,{type:'deal',mode:'反映線索',id,version:row.version})).toThrow()
+    const cost=mode==='提前退休'?2:1
+    expect([g.visits.length,g.energy]).toEqual([visits+cost,energy-2*cost])
+    expect(g.book.facts['bloc:join:'+id]).toEqual(original)
+    expect(g.book.facts['bloc:exit:'+id].links).toContain(original.id)
+  }
 },30000)
 
 test('撤回即失效，舊文書不能重送，未獲授權的交接不能偽造',()=>{

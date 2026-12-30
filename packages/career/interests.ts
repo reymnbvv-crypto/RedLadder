@@ -23,8 +23,8 @@ export function businessExcluded(s:Pick<Society,'w'>,who:number,place:number,fie
   if(w.player!==who||!w.businessPlans)return false
   const p=w.people[who],seat=p.assignment?.seat??p.seat,from=p.assignment?.from??p.terms.at(-1)?.from
   return w.businessPlans.some(a=>a.start===from&&a.start<=w.t&&
-    a.seat===seat&&a.tour===!!p.assignment&&a.mode!=='隱瞞'&&a.places.includes(place)&&
-    (a.mode==='調整分工'||a.fields.includes(field)))
+    a.seat===seat&&a.tour===!!p.assignment&&a.mode!=='隱瞞'&&a.mode!=='協商退出'&&
+    a.duties.some(d=>(d.through===undefined||w.t<=d.through)&&d.places.includes(place)&&d.fields.includes(field)))
 }
 export function inLawConflict(w:OfficeWorld,id:number,other:number){
   return !!w.inLaws&&(id===w.player&&w.inLaws.includes(other)||other===w.player&&w.inLaws.includes(id))

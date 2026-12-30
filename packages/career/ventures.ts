@@ -3,6 +3,7 @@ import {delegated} from './orders.ts'
 import data from '../../data/scenarios/ventures.json' with {type:'json'}
 import type {Decision} from './api.ts'
 import {propose} from './deals.ts'
+import {orderMarket,representationBarred} from './enterprise.ts'
 import {beforeDeath,estateBusinessRecord,estateCredit,estateKin,estateLiving,estateSuccessors} from './estate.ts'
 import {family,firm,knownOriginal,officer,record,tenure,unit,type Actor} from './events.ts'
 import {money,rates} from './family.ts'
@@ -165,7 +166,7 @@ function offers(g:Game){
   const partners=adults(g).sort((a,b)=>b.trust-a.trust||a.birth-b.birth)
   if(!exit(g)){
     if(p.seat!==null&&!occupied){
-      for(const c of knownFamilies(g))rows.push({mode:'變相經營',label:'以親屬名義掌管「'+c.name+'」',
+      for(const c of knownFamilies(g))if(!representationBarred(g,c))rows.push({mode:'變相經營',label:'以親屬名義掌管「'+c.name+'」',
         place:c.place,field:c.field,company:c.id,manager:c.manager})
       if(partners[0]&&day>=data.opening.sole)rows.push({mode:'變相經營',label:'借'+partners[0].role+
         '名義實際開店',place,field,manager:partners[0].id})
@@ -294,9 +295,9 @@ function plans(g:Game){
   if(position){
     add('辭任',position.id,'辭去「'+position.name+'」職務','結束受聘或家族委任，保留既有收付和從業原件。')
     const c=position.family&&g.enterprise.firms.find(f=>f.id===position.id)
-    if(c&&c.paused===undefined&&worker(g,c.manager)?.dead===undefined&&bidReady(t,c.lastBid??position.lastBid,c.cash)){
-      const risk=ventureRestriction(g,{mode:'競標',place:c.place,field:c.field})
-      add('競標',c.id,'代「'+c.name+'」爭取訂單','經營人同意才投標。'+bidTerms(base)+'委任訂單本期依約交貨，盈虧歸原出資人。'+risk.reason)
+    if(c&&!representationBarred(g,c)&&c.paused===undefined&&worker(g,c.manager)?.dead===undefined&&bidReady(t,c.lastBid??position.lastBid,c.cash)){
+      const place=orderMarket(c,t),risk=ventureRestriction(g,{mode:'競標',place,field:c.field})
+      add('競標',c.id,'代「'+c.name+'」爭取訂單',placeName(place,t)+' · 經營人同意才投標。'+bidTerms(base)+'委任訂單本期依約交貨，盈虧歸原出資人。'+risk.reason)
     }
   }
   for(const c of active(g)){
@@ -433,7 +434,8 @@ function familyOrder(g:Game,j:Employment){
     entry(g,'委任商議',k.name+'不同意動用企業資金參加競標。',c.place,[k.id,c.id],[j.source])
     return
   }
-  const {won,text}=bid(g,c.place,k.trust,c.since),price=won?base:0,cost=fulfilment(price),profit=price-cost
+  const place=orderMarket(c,t)
+  const {won,text}=bid(g,place,k.trust,c.since),price=won?base:0,cost=fulfilment(price),profit=price-cost
   const witnesses=[mine(g),k.id],rows:Transfer[]=[
     {id:source+'/fee',from:c.id,to:market,cents:fee,kind:'投標費',text:'「'+c.name+'」投標。',links:[st.id],witnesses}]
   if(won)rows.push({id:source+'/cost',from:c.id,to:market,cents:cost,kind:'履約成本',
@@ -445,9 +447,9 @@ function familyOrder(g:Game,j:Employment){
   c.retained+=profit-fee
   const report='「'+c.name+'」'+text+'標費 '+money(fee)+'，交貨收入 '+money(price)+'，履約成本 '+money(cost)+'，帳餘 '+money(c.cash)+'。'
   const people=c.shares.flatMap(s=>s.via?[s.owner,s.via]:[s.owner]).filter(a=>worker(g,a)?.dead===undefined)
-  const id=entry(g,'受託經營',report,c.place,[c.id,k.id,...people],[j.source,...rows.map(r=>r.id)])
+  const id=entry(g,'受託經營',report,place,[c.id,k.id,...people],[j.source,...rows.map(r=>r.id)])
   c.statements.push({id,at:t,cash:c.cash,rights:st.rights,shares:c.shares.map(a=>({...a}))})
-  checkBid(g,c,id)
+  checkBid(g,{id:c.id,name:c.name,field:c.field,place},id)
 }
 function checkBid(g:Game,c:Industry&{id:Actor;name:string},source:string){
   const result=ventureRestriction(g,{mode:'競標',place:c.place,field:c.field})

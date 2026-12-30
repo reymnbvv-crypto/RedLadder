@@ -154,7 +154,7 @@ export function Deals(play:Play){
     </nav>
     {!view.active&&<p className="st-muted">{view.confined||view.ended?'目前僅供查閱。':
       view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?'本期時段或精力不足，仍可查閱。':
-      '現已離開原職或暫停履職。仍可退還符合條件的財物或具名反映線索，每次占一個時段及兩點精力。'}</p>}
+      '現已離開原職或暫停履職。仍可退還符合條件的財物、停止互助或具名反映線索，每次占一個時段及兩點精力。'}</p>}
     {view.active&&<div className="st-between st-house-order">
       <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
         '本期時段或精力不足，仍可查閱。':'每次主動交涉占一個時段及兩點精力。'}</p>
@@ -163,7 +163,7 @@ export function Deals(play:Play){
       <small>{view.orders.人際==='逐案親議'?'每次接到企業請託都先停下。':view.orders.人際==='重點親議'?
         '一般接洽記入往來簿，重要請託停下來親議。':orderScope.人際}</small>
     </div>}
-    <Receipt play={play} match={a=>a.type==='deal'}/>
+    <Receipt play={play} match={a=>a.type==='deal'||a.type==='bloc'}/>
     {tab==='利益集團'?<BlocsPanel {...play}/>:tab==='往來簿'?<Log play={play}/>:<div className="st-grid">
       <section className="st-sheet"><h2><Mail/>主動接洽</h2><Terms play={play} done={()=>go('往來簿')}/></section>
       <section className="st-sheet"><h2><Scale/>公務與家計</h2>
