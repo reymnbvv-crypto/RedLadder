@@ -1,13 +1,16 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {delegate,duty,openFile} from '../packages/career/events.ts'
+import {agency,lodge} from '../packages/career/cases.ts'
+import {delegate,duty,openFile,readFile,record,unit} from '../packages/career/events.ts'
 import {salary} from '../packages/career/family.ts'
-import {start} from '../packages/career/game.ts'
+import {pending,start,step,stopForNotice} from '../packages/career/game.ts'
 import {assignInspectionMission,assignInspectionSample,canJoin,eligibleInspectors,initInspectionCareer,
   inspectionCareerAction,inspectionCareerTick,inspectionCareerView,inspectionCredit,inspectionMission,inspectionPost,
   inspectionSampleCandidates,inspectors,releaseInspectionMission,type InspectionAction} from '../packages/career/inspectionCareer.ts'
 import type {Game} from '../packages/career/life.ts'
-import {answerOffer,eligibility,leave,province,regions,staffStep} from '../packages/career/officials.ts'
+import {answerOffer,boss,eligibility,leave,parentOf,province,regions,staffStep} from '../packages/career/officials.ts'
+import {deskView,supervisionTick} from '../packages/career/oversight.ts'
+import {assignCase,opening,teamDuty,teamTick} from '../packages/career/taskforce.ts'
 import {hooks,me,town} from '../packages/career/society.ts'
 
 let original:string
@@ -48,6 +51,56 @@ test('開局不重排原有席位、家庭與歷任，官職、職責及卷宗�
   initInspectionCareer(b,'監察')
   expect(inspectionPost(b,me(b).id)?.kind).toBe('行政監察')
 })
+
+test('本縣受訓承辦可自薦市級協查。當期僅一次匿名提示，核准後限卷核閱，跳過、改派或撤證失效',()=>{
+  const g=fresh(),p=me(g),place=town(g)
+  // 滁縣地區尚未改市時，行政監察交由省級承接。改市後直屬上級才可徵調本縣承辦。
+  initInspectionCareer(g,'監察')
+  tick(g,48)
+  const at=g.w.t
+  const subject=g.w.seats.find(o=>(o.chief||o.title.startsWith('副縣長'))&&!o.party&&o.place===place&&
+    o.person!==null&&g.w.people[o.person].retire>at)!.person!
+  const fact='本縣反映'
+  record(g,{id:fact,kind:'正式反映',at,subject,actors:[unit('收件處')],text:'具體內容不得在申請前顯示。'})
+  const c=lodge(g,{fact,cause:'舉報',issue:'利益交換',place,subject,at,mandatory:false})
+  expect(agency(c)).toMatchObject({kind:'行政監察',place:parentOf(place)})
+  expect(()=>assignCase(g,c,p.id,'調查')).toThrow()
+  teamTick(g)
+  supervisionTick(g);supervisionTick(g)
+  const offers=deskView(g).offers
+  expect(offers).toHaveLength(1)
+  expect(g.log.filter(a=>a.kind==='辦案補缺')).toHaveLength(1)
+  expect(stopForNotice(g)).toBe(true)
+  g.orders.辦案='委託日常'
+  expect(stopForNotice(g)).toBe(false)
+  expect(offers[0].action.mode).toBe('申請協查')
+  expect(JSON.stringify(offers)).not.toMatch(/file-|具體內容|利益交換/)
+  expect(JSON.stringify(offers)).not.toContain(g.w.people[subject].name)
+  expect(()=>readFile(g,c.id,p.id)).toThrow()
+  const elsewhere=inspectors(g,province[place],'調查').find(x=>x.track==='監察')!
+  expect(opening(g,c,elsewhere)).toBeUndefined()
+  const stale=JSON.parse(JSON.stringify(g)) as Game
+  tick(stale)
+  expect(deskView(stale).offers).toHaveLength(0)
+  expect(()=>step(stale,offers[0].action)).toThrow()
+  step(g,offers[0].action)
+  expect(teamDuty(g,c,p.id)).toBe('調查')
+  expect(inspectionMission(g,p.id)?.kind).toBe('專案')
+  expect(agency(c).place).toBe(parentOf(place))
+  c.stage='初核'
+  const actions=deskView(g).files[0].options.map(a=>a.action.mode)
+  expect(actions).toContain('調閱')
+  expect(actions).not.toContain('調取')
+  expect(actions).not.toContain('談話')
+  expect(actions).not.toContain('循款協查')
+  const seat=c.team!.members.find(m=>m.person===p.id)!
+  g.book.facts[seat.source].links=[]
+  expect(teamDuty(g,c,p.id)).toBeUndefined()
+  expect(deskView(g).files).toHaveLength(0)
+  teamTick(g)
+  expect(inspectionMission(g,p.id)).toBeUndefined()
+  expect(()=>readFile(g,c.id,p.id)).toThrow()
+},15000)
 
 test('1979 年地方恢復期僅收轉，機關適用前不能提早調查或派駐',()=>{
   const g=start({...defaults,party:true,seed:229})
@@ -148,6 +201,30 @@ test('轉入、調出及回歸都要真實交接，停權、退役或任期改�
   expect(g.inspectionCareer!.profiles[second.id].terms.at(-1)?.until).toBe(g.w.t)
 })
 
+test('同級選拔和專案派任按近一年辦案品質辦理，一卷重複核閱不加分，失誤期限屆滿再核',()=>{
+  const g=fresh(),p=competent(g)
+  initInspectionCareer(g,'紀檢')
+  tick(g,2)
+  act(g,'培訓')
+  tick(g,22)
+  const score=()=>{
+    act(g,'競聘',{role:'調查'})
+    const result=g.inspectionCareer!.choices[0].pool[0].score
+    act(g,'撤回')
+    return result
+  }
+  const normal=score()
+  expect(inspectionCredit(g,p.id,'查證甲','立功','補正錯誤','甲')).toBe(true)
+  expect(inspectionCredit(g,p.id,'查證乙','立功','補正錯誤','甲')).toBe(false)
+  expect(score()).toBeGreaterThan(normal)
+  expect(canJoin(g,p.id,'專案',town(g))).toBe(true)
+  expect(inspectionCredit(g,p.id,'包庇','失誤','不當介入','乙')).toBe(true)
+  expect(score()).toBeLessThan(normal)
+  expect(canJoin(g,p.id,'專案',town(g))).toBe(false)
+  tick(g,24)
+  expect(canJoin(g,p.id,'專案',town(g))).toBe(true)
+})
+
 test('查實的辦案成果只記一次，年度考評與專業薪檔採實際履職年資，行政晉升仍查原資格',()=>{
   const g=fresh(),p=competent(g)
   initInspectionCareer(g,'紀檢')
@@ -163,6 +240,49 @@ test('查實的辦案成果只記一次，年度考評與專業薪檔採實際�
   const seat=g.w.seats.find(s=>s.place===town(g)&&s.grade===1&&!s.party)!
   expect(eligibility(g.w,p.id,seat.id,t)).toContain('年資')
 })
+
+test('人事徵詢先告知影響，交流到任才交卷。一般借調回任可申請延續原分工，不恢復舊案權限',()=>{
+  const g=fresh(),p=competent(g),w=g.w,h=hooks(g,()=>{})
+  initInspectionCareer(g,'紀檢')
+  w.nextTour=w.t+96
+  tick(g,2)
+  act(g,'培訓')
+  tick(g,22)
+  act(g,'競聘',{role:'調查'})
+  tick(g,8)
+  const prior=inspectionPost(g,p.id)!,local=town(g)
+  expect(prior.role).toBe('調查')
+  const leader=inspectors(g,local,'主管').find(x=>x.track==='紀檢')!
+  expect(leader.person).not.toBe(boss(w,p.id)?.id)
+  expect(view(g).lead).toContain(w.people[leader.person].name)
+  const target=view(g).options.find(v=>v.action.mode==='交流')!.action.place
+  const seat=inspectors(g,target).find(q=>q.track==='紀檢'&&q.qualified&&w.people[q.person].grade>p.grade)!.seat
+  const offer={reason:'人事徵詢',seat,decision:w.t+1,start:w.t+2,candidates:[p.id]}
+  w.offer={...offer,kind:'提拔'}
+  expect(pending(g)?.facts.find(f=>f.label==='紀檢監察分工')?.value).toContain('獲選到任')
+  w.offer={...offer,kind:'借調',until:w.t+14}
+  expect(pending(g)?.facts.find(f=>f.label==='紀檢監察分工')?.value).toContain('期滿')
+  openFile(g,'原卷');g.cases.active.push('原卷')
+  delegate(g,'原卷',p.id,'調查',w.t+100)
+  answerOffer(w,w.t,'accept',h)
+  function next(){staffStep(w,w.t+1,h);inspectionCareerTick(g)}
+  next()
+  expect(inspectionPost(g,p.id)).toEqual(prior)
+  next()
+  expect(view(g).post).toBeUndefined()
+  expect(view(g).returnHint).toContain('一般交流')
+  expect(view(g).options.some(o=>o.action.mode==='回歸')).toBe(false)
+  expect(g.book.files['原卷'].grants[0].until).toBe(w.t)
+  for(let i=0;i<12;i++)next()
+  expect(p.assignment).toBeUndefined()
+  expect(view(g).returnHint).toContain('重新選拔')
+  act(g,'回歸',{track:'紀檢',role:'調查'})
+  expect(view(g).post).toBeUndefined()
+  tick(g,2)
+  expect(view(g).post?.role).toBe('調查')
+  expect(view(g).post?.id).not.toBe(prior.id)
+  expect(duty(g,'原卷',p.id)).toBeUndefined()
+},15000)
 
 test('正式借調與跨省掛職沿用人事答覆，兩地原卷授權均依任期截止，回任不復活舊權限',()=>{
   for(const cross of [false,true]){

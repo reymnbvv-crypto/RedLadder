@@ -13,7 +13,7 @@ import {originConflict,relatedOfficer} from './interests.ts'
 import {index,parentOf,placeName,regionKey,regions} from './officials.ts'
 import {jurisdiction,measureDecision} from './regimes.ts'
 import {me,type Society} from './society.ts'
-import {assignCase,leaveCase,management,opening,syncTeam,teamDuty,teamRole,teamSize,type CaseRole} from './taskforce.ts'
+import {acceptOpening,applicationWindow,leaveCase,management,opening,syncTeam,teamDuty,teamRole,teamSize,type CaseRole} from './taskforce.ts'
 import {date,firstDay,roll} from './time.ts'
 import {visitView} from './visit.ts'
 
@@ -233,9 +233,9 @@ export function processDesk(s:Society,c:FileCase){
   if(role==='調查'&&c.stage==='初核'&&autoArrange(s,c))return true
   const g='start' in s?s as Game:undefined
   const members=c.team!.members.filter(m=>m.role===role&&m.from<=s.w.t&&s.w.t<m.until&&teamDuty(s,c,m.person)===role)
-  // 玩家在組時留給本人決定。自治成員也要先取得分工及兩份不同來源的原件，不能以集團關係代替。
+  // 玩家有權函調時留給本人決定。限卷協查人員不取代原承辦，自治成員也須具備兩份不同來源的原件。
   if(role==='調查'&&(c.stage==='立案'||c.stage==='調查')&&c.origins.some(o=>o.deal)&&
-    !members.some(m=>m.person===s.w.player)&&!pendingPressure(c)){
+    !members.some(m=>m.person===s.w.player&&!m.assistance)&&!pendingPressure(c)){
     for(const {person} of members){
       if(!canAudit(s,c,person))continue
       conductAudit(s,c,person)
@@ -261,8 +261,11 @@ export function processDesk(s:Society,c:FileCase){
   return false
 }
 export function supervisionTick(s:Society){
+  const id=s.w.player,post='start' in s&&id!==null?inspectionPost(s,id):undefined
+  let hiring=false
   for(const key of s.cases.active){
     const c=s.cases.files[key]
+    if(!hiring&&post&&applicationWindow(s,c)&&opening(s,c,post))hiring=true
     if(!c.team||!teamRole(c))continue
     if(c.pressure&&!reported(s,c)&&!c.handling?.pressure){
       const f=s.book.facts[c.pressure]
@@ -272,6 +275,10 @@ export function supervisionTick(s:Society){
       const role=teamDuty(s,c,s.w.player)
       if(role)note(s as Game,'辦案分工',c.primary+'委派你擔任'+title(s,c)+'的'+role+'。點選紀律查閱承辦卷宗。')
     }
+  }
+  if(hiring&&s.inspectionCareer&&s.inspectionCareer.invited!==s.w.t){
+    s.inspectionCareer.invited=s.w.t
+    note(s as Game,'辦案補缺','本期有承辦或協查名額。可到「紀律」申請，略過後按程序派員。')
   }
 }
 const inspectionMark=(g:Game,id:number,place:number)=>'inspect-'+id+'-'+place+'-'+g.w.t
@@ -320,7 +327,7 @@ export function reviewPermission(g:Society,c:FileCase,id:number){
 }
 function permission(g:Society,c:FileCase,id:number,mode:'調取'|'談話'|'核閱',request=false){
   const team=assigned(g,c),seat=team.find(m=>m.person===id),a=agency(c),post=inspectionPost(g,id)
-  const role=post?.tour!==undefined?'借調':post?.role==='派駐'?'派駐':'承辦'
+  const role=post?.tour!==undefined||seat?.assistance?'借調':post?.role==='派駐'?'派駐':'承辦'
   const j=scope(g,c)
   const issuer=role==='派駐'&&!!seat&&mode==='核閱'&&(request||!!c.handling?.actions.some(a=>
     a.person===id&&a.mode==='報請核閱'&&a.key===group(c,'調查')&&g.book.facts[a.source]?.links?.includes(seat.source)))
@@ -367,8 +374,10 @@ function apply(g:Game,id:number,a:DeskAction){
   const matches=invitations(g,inspectionPost(g,id)).filter(({action})=>
     action.file===a.file&&action.version===a.version&&action.mode===a.mode)
   if(matches.length!==1||a.person!==undefined||a.place!==undefined||a.channel)throw denied()
-  const c=matches[0].c,seat=assignCase(g,c,id,'調查')
-  const body=c.primary+'核准'+labels[a.mode]+'，本次委派至 '+date(seat.until)+' 交回。'
+  const {c,action}=matches[0]
+  if(action.mode!=='申請協查'&&action.mode!=='申請承辦')throw denied()
+  const seat=acceptOpening(g,c,id,action.mode)
+  const body=c.primary+'核准'+labels[a.mode]+(seat.assistance?'，限本卷核閱，取證措施交上級承辦':'')+'，本次委派至 '+date(seat.until)+' 交回。'
   log(g,c,'調查',id,a.mode,body)
   note(g,'辦案分工',body)
 }
@@ -676,10 +685,13 @@ export function deskView(g:Game){
       .map(a=>({date:date(a.at),kind:a.kind,text:a.text}))
     return {id:docket(g,c),version:c.revision,title:title(g,c),role,stage:c.stage,until:date(personal.until),
       agency:agency(c).name,route:c.routes.map(r=>date(r.at)+' · '+r.agency.name+' · '+r.reason),
-      members:members.map(m=>g.w.people[m.person].name+' · '+m.role+(m.project?'（專案）':'')),lines,replies,disposition,history,
+      members:members.map(m=>g.w.people[m.person].name+' · '+m.role+(m.assistance?'（協查核閱）':m.project?'（專案）':'')),lines,replies,disposition,history,
       approval:[...agency(c).approval,...(role==='調查'?reviewPermission(g,c,id).reasons:[])],mandatory:urgent(g,c,role),options:options(g,c,role),
       materials:pieces.map(p=>({date:date(p.at),kind:p.kind,text:p.text}))}
   })
-  const offers=invitations(g,post).map(({action},i)=>({action,label:labels[action.mode]+' · 第 '+(i+1)+' 份通知',description:text[action.mode]}))
+  const offers=invitations(g,post).map(({c,action},i)=>({
+    action,label:labels[action.mode]+' · 第 '+(i+1)+' 份通知',
+    description:(applicationWindow(g,c)?'本期受理，略過後由機關派員。':'')+
+      (action.mode==='申請協查'&&!agency(c).designation?'直屬上級徵調同線人員。核准後限本卷核閱，取證措施交上級承辦，期間不可另接專案。':text[action.mode])}))
   return {career,files,offers,dispatch:dispatch(g,id),visits:visitView(g,id),places:post?directory(g,post):[],cost:reviewCost(g.w.difficulty)}
 }

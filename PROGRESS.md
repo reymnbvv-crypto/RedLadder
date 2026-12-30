@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8.1 已在 GitHub Pages 集中發布，待玩家驗收。** [8eb4cfb 的驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)均通過，753 項 Vitest、64 項 Playwright。從[兩封來函及四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。舊檔可單獨匯出，新版另開新局。見[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)、[B1～B4](HANDOFF.md#第二階段實作紀錄)、[修正對照](REVIEW_1C.md#七1c81-第二階段修正對照)和[晚年複測與發布](HANDOFF.md#第二階段整合驗證)。[跨三年容許 10 秒](DECISIONS.md#等待時間)。[外部審查複核](HANDOFF.md#1c81-外部審查複核)及[組織免職統計勘誤](HANDOFF.md#組織免職的統計勘誤)已記錄。[1C.8.2 四批安排](DECISIONS.md#1c82-四批安排)與[開發紀錄](HANDOFF.md#1c82-開發與驗證)。第一批家族迴避及退離互助已整合，下一批為紀檢監察職涯。四批完成後集中發布。
+**1C.8.1 已在 GitHub Pages 集中發布，待玩家驗收。** [8eb4cfb 的驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)均通過，753 項 Vitest、64 項 Playwright。從[兩封來函及四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。舊檔可單獨匯出，新版另開新局。見[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)、[B1～B4](HANDOFF.md#第二階段實作紀錄)、[修正對照](REVIEW_1C.md#七1c81-第二階段修正對照)和[晚年複測與發布](HANDOFF.md#第二階段整合驗證)。[跨三年容許 10 秒](DECISIONS.md#等待時間)。[外部審查複核](HANDOFF.md#1c81-外部審查複核)及[組織免職統計勘誤](HANDOFF.md#組織免職的統計勘誤)已記錄。[1C.8.2 四批安排](DECISIONS.md#1c82-四批安排)與[開發紀錄](HANDOFF.md#1c82-開發與驗證)。第一批已推送，第二批補上承辦及上級協查、主管與調動提示，接續整合手機介面。前三批僅驗證。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。

@@ -6,7 +6,7 @@ import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {planMeetings} from './council.ts'
-import {inspectionCareerSchema,inspectionCareerAction,initInspectionCareer,inspectionPost} from './inspectionCareer.ts'
+import {inspectionCareerSchema,inspectionCareerAction,initInspectionCareer,inspectionLead,inspectionPost} from './inspectionCareer.ts'
 import {visitSchema,visitAction,patrolReminders} from './visit.ts'
 import {deskSchema,deskAction,deskDecision,answerDesk,preserveDesk} from './oversight.ts'
 import {orderText,delegated} from './orders.ts'
@@ -156,9 +156,10 @@ export function start(raw:Setup,protectedCities?:readonly string[]):Game{
     return g
   }
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
-  const lead=boss(s.w,p.id)
+  const lead=boss(s.w,p.id),post=inspectionPost(g,p.id)
   note(g,'報到',path+'。在'+placeName(place,joined)+'擔任'+personPost(g.w,p)+'，'+
-    (lead?'向'+lead.name+'報到。':'等候分工。')+'先接手一份材料，滿年考核留用。',lead?.id)
+    (post?(lead?'編制主管 · '+lead.name+'。':'編制主管待補。')+inspectionLead(g,post)+'。':lead?'向'+lead.name+'報到。':'等候分工。')+
+    '先接手一份材料，滿年考核留用。',lead?.id)
   syncFamily(g)
   return g
 }
@@ -278,8 +279,14 @@ export function pending(g:Game):Decision|null{
     {label:'赴任月餘',value:money(go.delta)},
     {label:'預定交接',value:date(o.start)}]
   const contest=tour&&g.inspectionCareer?.choices.find(c=>c.person===p.id)
-  if(contest)facts.push({label:'紀檢監察分工',value:'接受交流將撤回本輪申請，暫緩或婉拒則繼續複核。'})
-  else if(tour&&inspectionPost(g,p.id))facts.push({label:'紀檢監察分工',value:'已核定的分工仍有效。接受後至交流到任日才交回現有授權。'})
+  const post=inspectionPost(g,p.id)
+  if(contest||post){
+    const warning=contest?'接受交流將撤回本輪申請，暫緩或婉拒則繼續複核。':''
+    const handover=!post?'':!tour?'獲選到任時交回現有分工與授權，保留專業履歷。可依新職資格申請延續或回歸。':
+      g.inspectionCareer?.travel?'專業交流到任時交回原卷授權，期滿複核原分工。兩地個案另核。':
+      '一般交流到任時交回紀檢監察分工與個案授權。期滿可依資格申請回歸，保留專業履歷。'
+    facts.push({label:'紀檢監察分工',value:warning+handover})
+  }
   facts.push(...briefingAt(g,s.place))
   offerFacts(g,s.place,grade,facts)
   const origin=town(g),away=origin!==s.place,cross=province[origin]!==province[s.place]
@@ -451,6 +458,7 @@ function tick(g:Game){
   const fixed=g.start.audition==='雙職家庭'&&t<=scenes.reunion.t
   if(g.start.audition&&!fixed&&!g.inspectionCareer)initInspectionCareer(g)
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
+  const prior=inspectionPost(g,p.id),tour=p.assignment
   g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
   const personal=p.seat===null||!mayServe(p,w.t)
   if(!personal)routine(g,t)
@@ -467,6 +475,15 @@ function tick(g:Game){
     evidence:(id,seat)=>id===p.id?policyEvidence(g,seat):0,sync:()=>syncHousehold(g)
   },fixed?'1AB 試玩前史':undefined)
   if(p.death)return
+  const post=inspectionPost(g,p.id)
+  if(prior?.id!==post?.id){
+    const end=prior?prior.title+'已交接，原卷授權收回。':''
+    const enter=post?'現任'+post.title+'。'+inspectionLead(g,post)+'。':p.assignment?'一般交流期滿後可依資格申請回歸。':'專業履歷保留。'
+    note(g,'紀檢監察',end+enter)
+  }else if(tour&&!p.assignment&&!post&&p.seat!==null&&mayServe(p,t)&&
+    g.inspectionCareer?.profiles[p.id]?.terms.at(-1)?.until===tour.from){
+    note(g,'紀檢監察','交流結束，專業履歷保留。可到「紀檢仕途」依現職資格申請回歸，原卷另核。')
+  }
   if(p.seat===null||!mayServe(p,t)){
     g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
       !a.options[0]?.id.startsWith('mandate-'))
@@ -492,7 +509,7 @@ function tick(g:Game){
   const current=boss(w,p.id)
   if(t%6===0||prev!==p.seat||old!==current?.id||last!==town(g))updateCircle(g)
   if(current&&old!==current.id){
-    note(g,'班子','新的直屬上司是'+current.name+'（'+personPost(w,current)+'）。此前的評語和承諾仍在。',current.id)
+    note(g,'班子','新的'+(post?'編制主管':'直屬上司')+'是'+current.name+'（'+personPost(w,current)+'）。此前的評語和承諾仍在。',current.id)
   }
   if(t%24===23){
     const lastFile=g.projects.at(-1)
@@ -532,10 +549,12 @@ function receipts(g:Game,from:number){
       parent?()=>changeKin(g,parent,x.amount):undefined)
   }
 }
+// 同期多筆補缺只提醒一次。委託日常仍可自行看通知，不攔截連續推進。
+const invitation=(g:Game)=>g.inspectionCareer?.invited===g.w.t&&g.orders.辦案!=='委託日常'
 // 一段恰好走滿 24 期時，介面也要停在當期本人期限及巡視提醒，不可接著再走一年。
 export function stopForNotice(g:Game){
   const latest=g.log.at(-1)
-  if(me(g).vital?.disability?.from===g.w.t)return true
+  if(invitation(g)||me(g).vital?.disability?.from===g.w.t)return true
   return latest?.kind==='任務提醒'&&latest.date===date(g.w.t)||!!beforeAdvance(g,me(g).id)
 }
 export function step(g:Game,a:Action){
@@ -655,7 +674,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
             fileRoutine(g)
         }
         const duty=patrolReminders(g)
-        if(g.ended||duty||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
+        if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
           reviewOptions(w).length||beforeAdvance(g,p.id))break

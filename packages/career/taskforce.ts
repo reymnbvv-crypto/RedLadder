@@ -1,7 +1,7 @@
 import {denied,journal,jointAuthority,scope,type FileCase} from './cases.ts'
 import {delegate,duty,officer,record,tenure,unit,withdraw,type Fact} from './events.ts'
 import {
-  assignInspectionMission,canJoin,inspectionMission,inspectionPost,inspectors,releaseInspectionMission,
+  assignInspectionMission,canJoin,inspectionMerit,inspectionMission,inspectionPost,inspectors,releaseInspectionMission,
   type InspectionPost
 } from './inspectionCareer.ts'
 import {connections} from './interests.ts'
@@ -15,7 +15,7 @@ import {visitConflict} from './visit.ts'
 
 export type CaseRole='調查'|'審理'|'批准'
 export type CaseSeat={
-  person:number;role:CaseRole;post:string;source:string;grant:number;from:number;until:number;place:number;project?:boolean
+  person:number;role:CaseRole;post:string;source:string;grant:number;from:number;until:number;place:number;project?:boolean;assistance?:boolean
 }
 export type CaseTeam={members:CaseSeat[];excluded:number[];route:number}
 type Assignment={agency:Authority;j:Jurisdiction;role:CaseRole}
@@ -113,7 +113,10 @@ export function recuseHandler(s:Society,c:FileCase,id:number,j:Jurisdiction,kind
   }
   return true
 }
-function eligible(s:Society,c:FileCase,q:Assignment,p:InspectionPost){
+// 上級可以借用直轄下級同線人員協查，不移轉案件管轄。跨區與派駐仍須核對指定書。
+const subordinate=(q:Assignment,p:InspectionPost)=>q.role==='調查'&&!q.agency.designation&&p.tour===undefined&&
+  (p.role==='承辦'||p.role==='調查')&&p.place!==q.agency.place&&parentOf(p.place)===q.agency.place
+function eligible(s:Society,c:FileCase,q:Assignment,p:InspectionPost,assist=false){
   const id=p.person,officer=s.w.people[id],a=q.agency
   // 原職空缺的代理人、借調的帶教人都不繼受原承辦人的個案委派。
   const office=tenure(s.w,officer)
@@ -121,7 +124,9 @@ function eligible(s:Society,c:FileCase,q:Assignment,p:InspectionPost){
     p.seat!==officer.seat||s.w.seats[p.seat]?.person!==id)return false
   if(q.role==='調查'?!['調查','承辦','派駐'].includes(p.role):q.role==='審理'?p.role!=='審理':p.role!=='主管')
     return false
-  if(project(q,p)){
+  if(assist){
+    if(!subordinate(q,p))return false
+  }else if(project(q,p)){
     const d=c.designation
     if(q.role!=='調查'||!d||!a.designation||p.place!==d.by&&p.place!==a.place&&
       !c.origins.some(o=>o.place===p.place||parentOf(o.place)===p.place))return false
@@ -140,19 +145,23 @@ function workload(s:Society,id:number){
   }
   return n
 }
-function free(s:Society,c:FileCase,q:Assignment,p:InspectionPost){
+function free(s:Society,c:FileCase,q:Assignment,p:InspectionPost,assist=false){
   const id=p.person,t=s.w.t
   if(inspectionMission(s,id)||s.book.files[c.id].grants.some(g=>g.office.holder===officer(id)&&g.until>t)||
-    c.team?.members.some(m=>m.person===id&&m.until===t)||!eligible(s,c,q,p))return false
+    c.team?.members.some(m=>m.person===id&&m.until===t)||!eligible(s,c,q,p,assist))return false
   return project(q,p)?canJoin(s,id,'專案',p.place):workload(s,id)<capacity(p)
 }
-// 借調、迴避和當期工作量均照原程序複核。申請只可補缺，正式指定才可增派一名協查成員。
+// 普通新收卷只留當期。急案不等待自薦，不影響原有指定及後續的實際缺員。
+export const applicationWindow=(s:Society,c:FileCase)=>c.at===s.w.t&&c.stage==='受理'&&!c.pressure&&!c.escalated&&
+  !c.origins.some(o=>o.mandatory||o.cause==='事故'||o.issue==='干預案件')
 export function opening(s:Society,c:FileCase,p:InspectionPost){
   const a=c.routes.at(-1)?.agency
   if(!a||!p.qualified||!['調查','承辦','派駐'].includes(p.role)||p.kind!==a.kind||
-    !['受理','初核','立案','調查'].includes(c.stage)||!a.designation&&a.place!==p.place)return
+    !['受理','初核','立案','調查'].includes(c.stage)||p.place!==a.place&&!a.designation&&parentOf(p.place)!==a.place)return
+  const assist=!a.designation&&p.place!==a.place
+  if(assist&&!applicationWindow(s,c))return
   const q=assignment(s,c)
-  if(!q||q.role!=='調查'||!free(s,c,q,p))return
+  if(!q||q.role!=='調查'||!free(s,c,q,p,assist))return
   const extra=project(q,p),seats=held(c,s.w.t)
   if(seats.length>=Math.max(teamSize(s,c),extra&&!c.pressure?3:0))return
   if(c.team&&c.team.route!==c.routes.length&&seats.length)return
@@ -174,18 +183,19 @@ export function caseCandidates(s:Society,c:FileCase,role:CaseRole):number[]{
   if(!q||role!==q.role)return []
   const options=inspectors(s,q.agency.designation?undefined:q.agency.place)
     .filter(p=>free(s,c,q,p))
-    .map(p=>({id:p.person,rank:(project(q,p)?10:0)+workload(s,p.person)*2+Number(p.role==='承辦'),
+    .map(p=>({id:p.person,rank:(project(q,p)?10-inspectionMerit(s,p.person):0)+workload(s,p.person)*2+Number(p.role==='承辦'),
       tie:roll(s.w.seed,p.person,c.at,1501+c.origins[0].subject,100000)}))
   return options.sort((a,b)=>a.rank-b.rank||a.tie-b.tie||a.id-b.id).map(p=>p.id)
 }
 function valid(s:Society,c:FileCase,q:Assignment,m:CaseSeat){
   const t=s.w.t,p=inspectionPost(s,m.person)
   if(!live(m,t)||m.role!==q.role||c.team?.route!==c.routes.length||p?.id!==m.post||p.place!==m.place||
-    duty(s,c.id,m.person)!==m.role||!eligible(s,c,q,p))return false
+    duty(s,c.id,m.person)!==m.role||!eligible(s,c,q,p,m.assistance))return false
   const grant=s.book.files[c.id].grants[m.grant],f=s.book.facts[m.source]
   if(!grant||grant.file!==c.id||grant.office.holder!==officer(m.person)||grant.role!==m.role||
     grant.from!==m.from||grant.until!==m.until||f?.kind!=='個案委派'||f.at!==m.from||
     !f.actors.includes(officer(m.person))||!f.actors.includes(unit(q.agency.name)))return false
+  if(m.assistance&&(m.from!==c.at||!f.links?.includes(c.origins[0].fact)))return false
   const mission=inspectionMission(s,m.person)
   return project(q,p)?!!m.project&&mission?.kind==='專案'&&mission.source===m.source&&
     mission.post===m.post&&mission.place===p.place&&mission.until===m.until:!m.project&&!mission
@@ -197,10 +207,18 @@ export function teamDuty(s:Society,c:FileCase,person:number):CaseRole|undefined{
   if(q&&valid(s,c,q,seat))return seat.role
 }
 const team=(c:FileCase):CaseTeam=>c.team??={members:[],excluded:[],route:c.routes.length}
-export function assignCase(s:Society,c:FileCase,person:number,role:CaseRole,until=s.w.t+4):CaseSeat{
+export function assignCase(s:Society,c:FileCase,person:number,role:CaseRole,until=s.w.t+4){
+  return commission(s,c,person,role,until,false)
+}
+export function acceptOpening(s:Society,c:FileCase,person:number,mode:'申請協查'|'申請承辦'){
+  const p=inspectionPost(s,person)
+  if(!p||opening(s,c,p)!==mode)throw denied()
+  return commission(s,c,person,'調查',s.w.t+4,mode==='申請協查'&&!c.routes.at(-1)?.agency.designation)
+}
+function commission(s:Society,c:FileCase,person:number,role:CaseRole,until:number,assist:boolean):CaseSeat{
   const t=s.w.t,q=assignment(s,c),post=inspectionPost(s,person)
   if(!q||role!==q.role||!post||!Number.isSafeInteger(until)||until<=t||
-    c.team&&c.team.route!==c.routes.length&&held(c,t).length||!free(s,c,q,post))throw denied()
+    c.team&&c.team.route!==c.routes.length&&held(c,t).length||!free(s,c,q,post,assist))throw denied()
   const p=s.w.people[person],limit=c.designation?.untilDay
   until=Math.min(until,p.retire,p.assignment?.until??Infinity,p.terms.at(-1)?.to??Infinity,
     post.until??Infinity,limit===undefined?Infinity:periodOf(limit-1)+1)
@@ -211,6 +229,7 @@ export function assignCase(s:Society,c:FileCase,person:number,role:CaseRole,unti
   if(project(q,post)){
     assignInspectionMission(s,person,'專案',post.place,source,until)
     item.project=true
+    if(assist)item.assistance=true
   }
   try{delegate(s,c.id,person,role,until)}
   catch(e){
@@ -222,7 +241,8 @@ export function assignCase(s:Society,c:FileCase,person:number,role:CaseRole,unti
   roster.members.push(item)
   const a=q.agency,actors=[unit(a.name),officer(person)]
   const links=[c.origins[0].fact,...(a.designation?[a.designation]:[])]
-  const text=a.name+'委派'+p.name+'擔任本案'+role+'。'+(role==='批准'?'依本機關權限核簽，另循應有報批程序。':'')
+  const text=a.name+'委派'+p.name+(assist?'參與本案協查，限期核閱，取證措施另由本機關承辦。':
+    '擔任本案'+role+'。'+(role==='批准'?'依本機關權限核簽，另循應有報批程序。':''))
   const day=Math.max(firstDay(t),...links.map(id=>s.book.facts[id].day??firstDay(t)))
   record(s,{id:source,kind:'個案委派',at:t,day,text,actors,links,office:tenure(s.w,p)},actors)
   journal(s,c,'個案委派',text,person,source,day)
@@ -253,11 +273,13 @@ function reconcile(s:Society,c:FileCase,q:Assignment|undefined){
   }
   c.team.route=c.routes.length
 }
-function fill(s:Society,c:FileCase,role:CaseRole){
+function fill(s:Society,c:FileCase,role:CaseRole,reserve?:number){
   // 委派具名成員只代表個人可經手的範圍。缺員時其餘審批、見證仍由有權機關承接。
   let vacancies=(role==='批准'?1:role==='調查'?teamSize(s,c):2)-held(c,s.w.t).length
+  if(reserve!==undefined)vacancies--
   if(vacancies<=0)return
   for(const id of caseCandidates(s,c,role)){
+    if(id===reserve)continue
     assignCase(s,c,id,role)
     if(--vacancies===0)break
   }
@@ -277,7 +299,11 @@ export function teamTick(s:Society):void{
     reconcile(s,c,q)
     if(q)open.push([c,q.role])
   }
-  for(const [c,role] of open)fill(s,c,role)
+  const id=s.w.player,p=id===null?undefined:inspectionPost(s,id)
+  for(const [c,role] of open){
+    const reserve=p&&applicationWindow(s,c)&&opening(s,c,p)==='申請承辦'?p.person:undefined
+    fill(s,c,role,reserve)
+  }
 }
 
 // 主管分工只給本機關分管人員。可派既有委派的成員覆核某個方向，不能據此預閱案情。

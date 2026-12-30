@@ -62,7 +62,7 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
 function Papers({view}:Pick<Play,'view'>){
   const {level}=useDisplay(),d=view.decision!
   const facts=d.facts.filter(f=>f.label!=='親答原因')
-  const urgent=(f:typeof facts[number])=>/期限|截止|到期|風險|警告|警報|搶修|救濟|時限|授權|尚餘|答覆日|送達|續核|最遲|權限/.test(f.label)||
+  const urgent=(f:typeof facts[number])=>/紀檢監察分工|期限|截止|到期|風險|警告|警報|搶修|救濟|時限|授權|尚餘|答覆日|送達|續核|最遲|權限/.test(f.label)||
     /最遲|屆滿|截止|期限|到期/.test(f.value)
   const visible=facts.filter(urgent),more=facts.filter(f=>!urgent(f))
   const quote=d.voice&&<blockquote className="st-voice">
@@ -179,6 +179,9 @@ export function Desk(props:Play){
           </>:<>
             <h1>{ended?me.name+'的一生':!view.active?me.post:view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
             <p>{ended?view.exit.detail[0]:view.briefing}</p>
+            {view.active&&!!view.duty.offers.length&&<div className="st-review-link">
+              <a className="st-text" href="#career/discipline/work"><NotebookPen/>本期承辦及協查申請 · {view.duty.offers.length} 份<ChevronRight/></a>
+            </div>}
             {view.active&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
             {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
               <Clock key={view.t} {...props}/>}
@@ -224,7 +227,12 @@ export function Desk(props:Play){
         <Policy {...props}/></>}
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
-          {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有直屬上司資料。</p>}
+          {view.duty.career.post&&<strong>編制主管</strong>}
+          {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有主管資料。</p>}
+          {view.active&&(view.duty.career.lead||view.duty.career.returnHint)&&<>
+            <p className="st-note">{view.duty.career.lead??view.duty.career.returnHint}</p>
+            <a className="st-text" href="#career/discipline/career">核對紀檢監察分工<ChevronRight/></a>
+          </>}
         </section>
         <section>
           <div className="st-between"><h2><House/>家計</h2><a className="st-text" href="#career/family">家庭帳<ChevronRight/></a></div>

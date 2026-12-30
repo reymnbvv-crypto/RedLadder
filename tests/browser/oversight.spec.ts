@@ -8,6 +8,20 @@ async function take(p:Page,name:string){
   await expect(p.locator('.st-discipline')).toBeVisible({timeout:90_000})
   await ready(p)
 }
+test('一般紀檢報到並列編制和業務主管，能從辦公桌核對本人分工',async({page:p})=>{
+  test.setTimeout(90_000)
+  await p.setViewportSize({width:320,height:720})
+  await p.goto('./#career/new/1991')
+  await p.getByLabel('世界種子').fill('1011')
+  await p.getByLabel('報到分工').selectOption({label:'紀檢線（黨員）'})
+  await button(p,'確認報到').click()
+  await expect(p.locator('.st-memo')).toContainText(/編制主管.*業務主管/,{timeout:60_000})
+  await p.getByRole('link',{name:'核對紀檢監察分工'}).click()
+  await expect(p.locator('.st-posting')).toContainText(/編制主管.*業務主管/)
+  await expect(p.locator('.st-posting')).toContainText('信訪與線索承辦')
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+})
+
 test('紀檢報到、巡視代付案分工、主管退審與即時收權',async({page:p})=>{
   test.setTimeout(180_000)
   await p.setViewportSize({width:320,height:750})

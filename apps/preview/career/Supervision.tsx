@@ -49,8 +49,12 @@ export function Posting(play:Play){
   return <div className="st-grid st-posting">
     <section className="st-sheet">
       <h2><BriefcaseBusiness/>{career.title}</h2>
+      {career.lead&&<p>編制主管 · {view.boss?.name??'待補'}<br/>{career.lead}</p>}
+      {career.returnHint&&<p className="st-note">{career.returnHint}</p>}
+      {!!view.duty.offers.length&&<a className="st-text" href="#career/discipline/work">查看本期承辦及協查申請</a>}
       {career.detail.map((d,i)=><p key={i} className="st-note">{d}</p>)}
-      <p>任期與證書決定能否接受委派。承辦卷宗按案授權，競聘分工與行政晉升分開考察。</p>
+      <p>任期與證書決定能否接受委派。競聘分工另核辦案履歷，行政晉升另行考察。</p>
+      {career.post?.qualified&&<p>一般新卷有缺時可在當期申請，急案直接派員。上級可徵調下級同線人員協查，逐卷授權。</p>}
       <Allocation {...play}/>
       <Actions play={play} items={career.options}/>
       <Receipt play={play} match={a=>a.type==='inspectionCareer'}/>

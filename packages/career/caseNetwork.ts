@@ -147,6 +147,8 @@ export function evidenceNetwork(g:Game,current:Access,others:Access[]){
 // 能否發函只看申請者已獲授權的材料，不暗示別處是否已有卷宗。
 export function auditPivots(s:Society,c:FileCase,id:number){
   if(teamDuty(s,c,id)!=='調查'||!['初核','立案','調查'].includes(c.stage))throw denied()
+  // 直屬上級的限卷協查只授核閱。縱已有兩份原件，對外函調仍由原承辦人員處理。
+  if(c.team?.members.some(m=>m.person===id&&m.assistance&&m.from<=s.w.t&&m.until>s.w.t))return []
   if(!Object.values(s.book.files[c.id].pieces).some(p=>p.kind==='原件'&&p.evidence?.channel==='查帳'))return []
   const proof=roots(s,c,id),docs=proof.pieces.filter(proof.original)
   return docs.flatMap(p=>{

@@ -7,7 +7,7 @@ import {
 import {openHearing} from '../packages/career/justice.ts'
 import {province} from '../packages/career/officials/regions.ts'
 import {newSociety,type Society} from '../packages/career/society.ts'
-import {assignCase,caseCandidates,closeTeam,leaveCase,syncTeam,teamDuty,teamRole,teamTick} from '../packages/career/taskforce.ts'
+import {acceptOpening,assignCase,caseCandidates,closeTeam,leaveCase,opening,syncTeam,teamDuty,teamRole,teamTick} from '../packages/career/taskforce.ts'
 import {firstDay} from '../packages/career/time.ts'
 
 let initial:string
@@ -90,6 +90,27 @@ test('工作量、資格及任期皆以實際人員為準。任職試玩不提�
   teamTick(s)
   expect(duty(s,next.id,id)).toBeUndefined()
   expect(s.book.files[next.id].grants.some(g=>g.office.holder===officer(id))).toBe(true)
+})
+
+test('新收普通卷保留當期一席，略過就自動補實。急案直接派發，無在任分工不改動其他人的派案',()=>{
+  for(const mode of ['接受','略過','急件','事故','一般幹部']){
+    const s=fresh(),p=office(s,'承辦'),c=incoming(s)
+    s.w.player=mode==='一般幹部'?subject(s,1):p.person
+    c.origins[0].mandatory=mode==='急件'
+    if(mode==='事故')c.origins[0].cause='事故'
+    teamTick(s)
+    const wait=mode==='接受'||mode==='略過'
+    expect(c.team?.members).toHaveLength(wait?1:2)
+    if(wait){
+      expect(opening(s,c,p)).toBe('申請承辦')
+      expect(()=>readFile(s,c.id,p.person)).toThrow()
+      if(mode==='接受')acceptOpening(s,c,p.person,'申請承辦')
+      else{s.w.t++;teamTick(s)}
+    }
+    expect(c.team?.members).toHaveLength(2)
+    expect(teamDuty(s,c,p.person)).toBe('調查')
+    expect(opening(s,c,p)).toBeUndefined()
+  }
 })
 
 test('確實在任的原職、個案委派及借調期間各自失效，代理身分不繼承調查權',()=>{

@@ -35,12 +35,13 @@ const inclinations:Record<string,string>={
 }
 const simplified=Converter({from:'tw',to:'cn'})
 const normalize=(s:string)=>simplified(s).toLowerCase().replace(/\s/g,'')
+const supervisor=(g:Game)=>inspectionPost(g,me(g).id)?'編制主管':'直屬上司'
 function card(g:Game,p:Person,lead?:number):Officer{
   const w=g.w,t=w.t,c=g.circle.find(a=>a.id===p.id)
   const here=atWork(w,p)
   const last=p.terms.at(-1)
   const place=p.seat===null&&last?w.seats[last.seat].place:here
-  const relation=p.id===w.player?'本人':p.id===w.spouse?'配偶':p.seat===null?'已卸任':lead===p.id?'直屬上司':c?.times?
+  const relation=p.id===w.player?'本人':p.id===w.spouse?'配偶':p.seat===null?'已卸任':lead===p.id?supervisor(g):c?.times?
     (c.respect>=67?'互相信任':c.respect<40?'意見分歧':'曾經往來'):c?.reason==='直屬上司'?'前上司':
     c?.reason??(here===town(g)?'同地任職':'未曾接洽')
   return {id:p.id,name:p.name,age:age(p.birth,t),place:placeName(place,t),post:personPost(w,p),
@@ -79,7 +80,7 @@ export function dossier(g:Game,id:number):Dossier{
   ]
   const goal=self?p.goal:shared?.goal
   if(self?p.seat!==null&&mayServe(p,t):goal||lead===p.id)bio.push({label:'目前意向',value:self?g.focus:p.seat===null?personPost(w,p):
-    !goal?'直屬上司 · 尚待本人說明':(shared?ym(shared.at)+' 往來所知 · ':'')+goal+' · '+(inclinations[goal]??'共事觀察')})
+    !goal?supervisor(g)+' · 尚待本人說明':(shared?ym(shared.at)+' 往來所知 · ':'')+goal+' · '+(inclinations[goal]??'共事觀察')})
   if(household&&f){
     const status=self?f.spouse?'配偶從事'+f.spouse.job+'工作':'未婚':'本人配偶'
     bio.push({label:'家庭近況',value:status+(f.children.length?'，有子女':'')+(f.apart?'，兩地生活':'')})

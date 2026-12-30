@@ -1,6 +1,6 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults,mirrors,type Mirror} from '../packages/career/api.ts'
-import {auditPivots} from '../packages/career/caseNetwork.ts'
+import {auditPivots,auditTransfers} from '../packages/career/caseNetwork.ts'
 import {scope,casesTick,casesView,closeInquiry,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
 import {known,officer,readFile,record,relative,tenure,unit,withdraw,type Actor} from '../packages/career/events.ts'
 import {findings,relay} from '../packages/career/evidence.ts'
@@ -14,7 +14,7 @@ import {deskAction,deskView,inquiryView,type DeskAction} from '../packages/caree
 import {province,regionKey} from '../packages/career/officials.ts'
 import {firstDay} from '../packages/career/time.ts'
 import {me} from '../packages/career/society.ts'
-import {assignCase,syncTeam,teamDuty,teamSize} from '../packages/career/taskforce.ts'
+import {acceptOpening,assignCase,opening,syncTeam,teamDuty,teamSize} from '../packages/career/taskforce.ts'
 
 const saved:Partial<Record<Mirror,string>>={}
 let allocation:string
@@ -660,6 +660,21 @@ test('循款查得異地新給付才重啟舊卷。空有同企業或同名角�
   seek(g,old,'查帳')
   seek(g,old,'談話')
   expect(findings(g,old)[0]).toMatchObject({subject:other.id,proceeds:20000})
+},15000)
+
+test('同卷同一組原件，上級承辦可函調，限卷協查成員不能另查其他給付',()=>{
+  const g=start({...defaults,year:1991,seed:323,mirror:'代付調查'}),c=subject(g)
+  // 同筆代付在受理時先按一般卷申請，補充必辦通知後按原卷程序核對。
+  c.origins[0].mandatory=false
+  const helper=inspectors(g).find(p=>opening(g,c,p)==='申請協查')!
+  expect(acceptOpening(g,c,helper.person,'申請協查').assistance).toBe(true)
+  c.origins[0].mandatory=true
+  for(let i=0;i<8&&c.stage!=='立案';i++)next(g)
+  expect(c.stage).toBe('立案')
+  expect(teamDuty(g,c,helper.person)).toBe('調查')
+  expect(auditPivots(g,c,me(g).id).length).toBeGreaterThan(0)
+  expect(auditPivots(g,c,helper.person)).toEqual([])
+  expect(()=>auditTransfers(g,c,helper.person)).toThrow()
 },15000)
 
 test('自治承辦循款也須先查得兩份不同來源的原件。本人有調查委派時保留決定',()=>{

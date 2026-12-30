@@ -41,7 +41,7 @@ type Contest={
 }
 type Visit={origin:InspectionPost;host:string;seat:number;place:number;start:number;until:number}
 export type InspectionCareer={
-  serial:number;last:number;active:Record<number,InspectionPost>;profiles:Record<number,Profile>
+  serial:number;last:number;invited?:number;active:Record<number,InspectionPost>;profiles:Record<number,Profile>
   missions:Record<number,InspectionMission>;courses:number[];choices:Contest[];travel?:Visit
   era?:string
 }
@@ -130,7 +130,7 @@ export function canJoin(s:Society,id:number,kind:InspectionTask,place:number){
   const state=career(s)
   if(state.travel?.origin.person===id&&s.w.t<state.travel.start||state.choices.some(c=>c.person===id))return false
   if(s.cases.active.some(file=>!!duty(s,file,id)))return false
-  if(kind==='專案')return true
+  if(kind==='專案')return inspectionMerit(s,id)>=0
   if(!['巡視','巡察','派駐'].includes(kind)||kind==='派駐'&&post.role==='審理')return false
   return supervisionPlan(calendar(s).r,place,kind,post.kind).available
 }
@@ -189,10 +189,22 @@ function practice(s:Society,p:Person,role:InspectionRole){
   return (file?.training??p.training)>=requirement.training&&
     (file?.service??s.w.t-p.entered)>=requirement.service
 }
+// 近一年有據可查的辦案經歷，獨立於年度考評。一般巡查次數、立案與刑度都不加分。
+export function inspectionMerit(s:Society,id:number){
+  const t=s.w.t,work=s.inspectionCareer?.profiles[id]?.credits??[]
+  let points=0
+  for(let i=work.length-1;i>=0&&work[i].at>t-24;i--){
+    const entry=work[i]
+    if(!entry.file||!entry.quality||entry.at>t)continue
+    if(entry.kind==='失誤')return -1
+    points+=entry.kind==='立功'?2:1
+  }
+  return Math.min(2,points)
+}
 function score(s:Society,p:Person){
   const file=personFile(s,p.id),rating=file?.ratings.at(-1)?.score??60
   return Math.round(p.skill*.25+p.integrity*.2+p.merit*.2+p.trust*.15+rating*.08+
-    Math.min(10,(file?.training??p.training)*2)+Math.min(8,(file?.service??0)/12))
+    Math.min(10,(file?.training??p.training)*2)+Math.min(8,(file?.service??0)/12)+inspectionMerit(s,p.id)*3)
 }
 function payroll(s:Society,p:Person){
   const post=career(s).active[p.id]
@@ -402,6 +414,11 @@ function nomination(s:Society,p:Person){
 function incumbent(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
   return inspectors(s,place,role).find(a=>a.track===track&&a.tour===undefined)
 }
+export function inspectionLead(s:Society,post:InspectionPost){
+  const lead=incumbent(s,post.place,post.track,'主管')
+  if(!lead)return '業務主管待補'
+  return '業務主管 · '+(lead.person===post.person?'本人':s.w.people[lead.person].name)+' · '+lead.title
+}
 function nominate(s:Society,p:Person,mode:Contest['mode'],track:InspectionTrack,role:InspectionRole){
   const {t}=s.w,place=area(s,p)
   const poolList=[nomination(s,p)]
@@ -507,7 +524,7 @@ function travelStep(s:Society,trip:Visit,changes:Set<number>){
 }
 
 type Option={label:string;description:string;action:InspectionAction}
-export type InspectionCareerView={post?:InspectionPost;title:string;detail:string[];history:Line[];options:Option[]}
+export type InspectionCareerView={post?:InspectionPost;lead?:string;returnHint?:string;title:string;detail:string[];history:Line[];options:Option[]}
 export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
   const {w}=s,t=w.t,p=w.people[id],post=inspectionPost(s,id)
   const detail:string[]=[],options:Option[]=[]
@@ -520,16 +537,18 @@ export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
   }
   if(file){
     result.history=file.history.slice().reverse().map(item=>({...item}))
-    const latest=file.ratings.at(-1)
+    const latest=file.ratings.at(-1),merit=inspectionMerit(s,id)
     detail.push('專業訓練 '+training+' 個月 · 有效資歷 '+file.service+' 個半月 · 專業薪檔 '+(file.band+1)+
       (latest?' · 上次考評'+latest.grade:''))
+    if(merit)detail.push(merit>0?'近一年辦案表現良好，同級選拔與專案選派優先考量。':'近一年有不當介入紀錄，同級選拔扣分，暫不選派專案。')
     const work=file.credits.filter(c=>c.at>(latest?.at??-1)&&c.at<=t)
     if(work.length)detail.push('本輪考評依程序與查證品質記錄。'+
       ['覆核程序','交叉查證','補正錯誤','排除干預','不當介入'].map(label=>label+' '+work.filter(c=>c.quality===label).length).join(' · '))
   }
   if(!employed(s,p))return result
-  const place=area(s,p)
+  const place=area(s,p),last=file?.terms.at(-1)
   if(post){
+    result.lead=inspectionLead(s,post)
     detail.push(placeName(place,t)+' · '+ym(post.from)+' 起'+(post.tour!==undefined?' · 交流期間':'')+
       (post.qualified?' · 分工有效，承辦另看逐案授權':post.kind==='籌備'?' · 地方機關待核，限籌備及收轉':' · 職前資格待核'))
     if(post.qualified&&trainingDue(s,post.kind))detail.push('監察官等級試點 · '+settings.ranks[file.band])
@@ -542,9 +561,18 @@ export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
     if(t<pending.decision)add('撤回','撤回申請','考察前撤回，保留原分工。')
     return result
   }
-  if(state.travel||p.assignment){detail.push('交流期間另核任務，期滿再辦理一般選拔。');return result}
+  if(state.travel||p.assignment){
+    if(!post&&last&&p.assignment&&p.assignment.from===last.until)
+      result.returnHint='一般交流期間交回原分工，'+ym(p.assignment.until)+' 回任後可依資格申請回歸。'
+    detail.push(state.travel?'專業交流期滿核對原職回任，個案授權另核。':'交流期間另核任務，期滿再辦理一般選拔。')
+    return result
+  }
   if(file?.course){detail.push('職前訓練至 '+ym(file.course.until)+'，期滿考核。');return result}
   if(!mayHold(p,t,p.grade)||w.resignation?.person===id)return result
+  const tour=p.tours.at(-1)
+  if(!post&&last&&last.until!==undefined&&((last.seat!==p.seat||last.term!==term(p).from)&&t-last.until<24||
+    tour?.from===last.until&&t-tour.until<24))
+    result.returnHint='原'+last.title+'分工已交回，專業履歷保留。回歸須按現職資格重新選拔，原卷另核。'
   if(training<8||year(t)>=2022&&file?.certified===undefined&&mayStudyAsOfficer(s,p))
     add('培訓','報名專業訓練','用一個月研習程序、證據與迴避。通過後登記培訓，調職或停權會中止。')
   const after=Math.max(p.holdUntil,file?.next??0)
@@ -558,9 +586,13 @@ export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
     if(!training)detail.push('參加選拔前，先完成一個月專業訓練。')
     for(const track of tracks){
       const kind=office(s,place,track).kind
-      if(training&&canStaff(s,p,track,'承辦',place)&&(!trainingDue(s,kind)||file?.certified!==undefined))
+      if(!training||trainingDue(s,kind)&&file?.certified===undefined)continue
+      if(last?.track===track&&last.role!=='承辦'&&canStaff(s,p,track,last.role,place)&&practice(s,p,last.role))
+        add('回歸','申請延續'+track+last.role+'分工','以原分工經歷在現職地同級比較，通過複核及交接後另核個案。',{track,role:last.role})
+      if(canStaff(s,p,track,'承辦',place))
         add(mode,mode+track+'線','原單位擇優派任，先參加同級比較，通過複核及交接後開始承辦。',{track})
     }
+    if(result.returnHint&&!options.some(o=>o.action.mode==='回歸'))detail.push('現職資格或機關設置尚不符合本地選派條件。')
     return result
   }
   add('調出','申請調出','正式移交後返回原單位一般業務，保留歷次分工、培訓與考評。')
