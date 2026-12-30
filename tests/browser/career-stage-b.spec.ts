@@ -92,7 +92,7 @@ test.describe('利益、工程與專案承辦',()=>{
     await ready(p)
     const pane=p.locator('.st-inquiry')
     await expect(pane.locator('.st-inquiry-tree summary').first()).toBeVisible()
-    await expect(button(p,'關聯圖')).toHaveAttribute('aria-pressed','true')
+    await expect(button(p,'關聯脈絡')).toHaveAttribute('aria-pressed','true')
     await layouts(p)
     await button(p,'逐件清單').click()
     await pane.locator('summary').first().click()

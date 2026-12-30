@@ -82,15 +82,24 @@ function ownership(g:Game,c:Company){
 // 登記地保留。協議期內只在外地接單，年報、投標與任職重疊按同一市場核對。
 const away=(c:Company,t:number)=>c.relocation&&t>=c.relocation.from&&t<=c.relocation.through?c.relocation:undefined
 export const orderMarket=(c:Company,t:number)=>away(c,t)?.market??c.place
+// 保留原職的任期不隨交流重新起算。登記、核定與提示都以命中的那一職為準。
+function posting(g:Game,retained=false){
+  const p=me(g),a=retained?undefined:p.assignment
+  return {seat:a?.seat??p.seat,start:a?.from??p.terms.at(-1)?.from,tour:!!a}
+}
 // 只對本人已知的企業提示。舊職和交流任地都核對，調職後重新判斷。
 export function businessConflict(g:Game,c:Company){
   const p=me(g),place=orderMarket(c,g.w.t)
   if(!stake(g,c)&&(c.paused!==undefined||relative(g,c.manager).dead!==undefined||relative(g,c.manager).role==='前配偶'))return
-  if(visitBusinessBarred(g,p.id,place,c.field))return {key:'派駐-'+place+'-'+c.field,text:'本人擔任派駐組負責人，家屬企業涉及所監督業務，須另行報告和迴避。'}
-  const seats=[dutySeat(g.w,p),p.seat===null?undefined:g.w.seats[p.seat]]
-  const seat=seats.find(s=>s&&overlaps(c,s,place))
+  if(visitBusinessBarred(g,p.id,place,c.field))return {key:'派駐-'+place+'-'+c.field,retained:false,both:false,text:'本人擔任派駐組負責人，家屬企業涉及所監督業務，須另行報告和迴避。'}
+  const here=dutySeat(g.w,p),origin=p.assignment&&p.seat!==null?g.w.seats[p.seat]:undefined
+  const local=here&&overlaps(c,here,place),original=origin&&overlaps(c,origin,place)
+  const seat=local?here:original?origin:undefined
   if(!seat)return
-  return {key:seat.key+'@'+(p.assignment?.from??p.terms.at(-1)?.from)+'-'+place,text:'企業在本人現職或交流分管範圍。不得增資或替親屬接洽業務，相關公務須申報並請求迴避。'}
+  const retained=!local,both=!!local&&!!original
+  return {key:seat.key+'@'+posting(g,retained).start+'-'+place,retained,both,text:retained?
+    '企業與保留的原職重疊，交流地分工不變。不得增資或替親屬接洽業務，須向原機關申報，回任時迴避。':
+    '企業在本人現職或交流分管範圍。不得增資或替親屬接洽業務，相關公務須申報並請求迴避。'}
 }
 function overlaps(c:Company,s:Seat,place=c.place){
   return [place,prefecture[place],province[place]].includes(s.place)&&
@@ -102,10 +111,13 @@ function duty(c:Company,seat:Seat,t:number,mode:Arrangement['mode']){
   if(mode==='調整分工')fields.push('財政')
   return {firm:c.id,fields:[...new Set(fields)],places:[...new Set([seat.place,orderMarket(c,t)])],through:away(c,t)?.through}
 }
-function currentPlan(g:Game,c?:Company){
-  const p=me(g),t=g.w.t,from=p.assignment?.from??p.terms.at(-1)?.from,seat=p.assignment?.seat??p.seat
-  return g.w.businessPlans?.findLast(a=>a.seat===seat&&a.start===from&&a.tour===!!p.assignment&&a.start<=t&&
-    (!c||a.duties.some(d=>d.firm===c.id&&(d.through===undefined||t<=d.through))))
+function matches(a:Arrangement,post:ReturnType<typeof posting>,t:number,c?:Company){
+  return a.seat===post.seat&&a.start===post.start&&a.tour===post.tour&&a.start<=t&&
+    a.duties.some(d=>(!c||d.firm===c.id)&&(d.through===undefined||t<=d.through))
+}
+function currentPlan(g:Game,c:Company,retained=false){
+  const post=posting(g,retained)
+  return g.w.businessPlans?.findLast(a=>matches(a,post,g.w.t,c))
 }
 // 恢復一般分管權後，仍不能藉家人委任代自家企業出面競標。
 export function representationBarred(g:Game,c:Company){
@@ -201,11 +213,16 @@ export function businessAnswer(g:Game,id:string):'accept'|'refuse'|'pending'|und
   return 'accept'
 }
 function activate(g:Game){
-  const p=me(g),t=g.w.t,plan=currentPlan(g)
-  if(!plan||plan.confirmed)return plan
+  const post=posting(g)
+  for(const plan of g.w.businessPlans??[]){
+    if(!plan.confirmed&&matches(plan,post,g.w.t))confirmPlan(g,plan)
+  }
+}
+function confirmPlan(g:Game,plan:Arrangement){
+  const p=me(g),t=g.w.t
   const fields=[...new Set(plan.duties.flatMap(d=>d.fields))].join('、')
   const hidden=plan.mode==='隱瞞',actors=hidden?[person(g)]:[person(g),unit('任職機關')]
-  const id=plan.source+':entered',text=hidden?'已交接，未向機關說明已知的家族業務重疊。':
+  const id=plan.source+(plan.tour?':tour:entered':':entered'),text=hidden?'已交接，未向機關說明已知的家族業務重疊。':
     plan.mode==='調整分工'?'分工已調整，'+fields+'交由他人經手，其他政務照常。':
     plan.mode==='協商退出'?'已退出本地業務。外地接單期間可辦一般政務，涉及自家企業仍須迴避。':
     '已核定迴避'+fields+'的相關公務。'
@@ -217,7 +234,6 @@ function activate(g:Game){
     if(v.manager===p.id||v.executor===p.id)handover(g,v)
   }
   note(g,'任用取捨',text)
-  return plan
 }
 
 // 每次披露沿用當時的報表，不能從一封舊信讀出後來的餘額或分戶安排。
@@ -392,10 +408,12 @@ const filingId=(c:Company)=>c.overlap?.id+'#'+c.id
 function voluntary(g:Game,c:Company):Choice[]{
   const s=stake(g,c)
   const choices:Choice[]=[]
-  if(c.overlap&&!c.overlap.filed&&businessConflict(g,c)?.key===c.overlap.key&&
+  const risk=businessConflict(g,c)
+  if(c.overlap&&!c.overlap.filed&&risk?.key===c.overlap.key&&
     full(g,c.overlap.id)&&reportedStatement(g,c)){
     choices.push({label:'提出迴避',action:{type:'business',mode:'提出迴避',id:filingId(c)},
-      detail:'向任職機關申報已知的親屬關係與權益，相關業務交由他人經手。既往紀錄保留。'})
+      detail:risk.retained?'向原機關申報，回任時相關業務交由他人經手，交流地分工不變。':
+        '向任職機關申報已知的親屬關係與權益，相關業務交由他人經手。既往紀錄保留。'})
   }
   if(!s||!full(g,last(c).id))return choices
   const account=s.via?'共同帳':'本人帳'
@@ -406,27 +424,29 @@ function voluntary(g:Game,c:Company):Choice[]{
   const sum=distributable(c,g.w.t)
   if(sum>0&&portion(c,s,sum)>0)choices.push(make('商議分紅',
     '先留週轉金 '+money(rates(g.w.t)[0])+'，建議將留存盈餘中的 '+money(sum)+' 按份分配。議定後'+account+'可收 '+money(portion(c,s,sum))+'。',
-    businessConflict(g,c)?.text??(g.book.facts['business:request:'+c.id+':'+g.w.t]?'本期已經商議過。':undefined)))
+    risk?.text??(g.book.facts['business:request:'+c.id+':'+g.w.t]?'本期已經商議過。':undefined)))
   const due=portion(c,s)
   if(due>0)choices.push(make('協議退資','按原約結算，'+account+'收回 '+money(due)+'，交回所持 '+s.units+' 份。'))
   return choices
 }
 
-function register(g:Game,c:Company,id:string){
-  const p=me(g),s=dutySeat(g.w,p)
-  if(!s)return
-  ;(g.w.businessPlans??=[]).push({source:id,seat:s.id,start:p.assignment?.from??p.terms.at(-1)!.from,
-    mode:'申報迴避',tour:!!p.assignment,duties:[duty(c,s,g.w.t,'申報迴避')]})
-  activate(g)
+function register(g:Game,c:Company,id:string,retained:boolean){
+  const {seat,start,tour}=posting(g,retained)
+  if(seat===null||start===undefined)return
+  const plan:Arrangement={source:id,seat,start,tour,mode:'申報迴避',duties:[duty(c,g.w.seats[seat],g.w.t,'申報迴避')]}
+  ;(g.w.businessPlans??=[]).push(plan)
+  if(!retained)confirmPlan(g,plan)
 }
 function settle(g:Game,c:Company,mode:BusinessAction['mode']){
   const t=g.w.t
   if(mode==='提出迴避'){
+    const {retained}=businessConflict(g,c)!
     const id=filingId(c)+':filed',actors=[person(g),unit('任職機關')]
-    const text='已向任職機關申報「'+c.name+'」的家族權益，相關行業的工程、資源及推薦改交其他人。'
+    const text=retained?'已向原機關申報「'+c.name+'」的家族權益，回任時迴避，交流地分工不變。':
+      '已向任職機關申報「'+c.name+'」的家族權益，相關行業的工程、資源及推薦改交其他人。'
     if(!record(g,{id,at:t,kind:'迴避申請',text,actors,links:[c.overlap!.id],office:tenure(g.w,me(g))},actors))throw refused()
     c.overlap!.filed=id
-    register(g,c,id)
+    register(g,c,id,retained)
     note(g,'迴避',text)
     return
   }
@@ -532,20 +552,25 @@ export function syncEnterprise(g:Game){
       const stopped=c.paused!==undefined||relative(g,c.manager).dead!==undefined
       if(!stopped)actors.push(c.manager)
       if(risk&&dutySeat(g.w,me(g)))actors.push(unit('任職機關'))
-      const text='「'+c.name+'」外地接單協議期滿。'+(stopped?'企業暫停營業。':
-        '恢復本地接單。'+(risk?'目前分工重疊，相關公務轉交他人。':'目前分工未重疊。'))
+      const outcome=risk?.retained?'僅原職重疊，已向原機關申報，回任時迴避，交流地分工不變。':
+        risk?.both?'交流地與原職都重疊，相關公務轉交他人，回任時仍須迴避。':
+        risk?'目前分工重疊，相關公務轉交他人。':'目前分工未重疊。'
+      const text='「'+c.name+'」外地接單協議期滿。'+(stopped?'企業暫停營業。':'恢復本地接單。')+outcome
       record(g,{id,at:t,kind:'業務重核',actors,text,links:[move.source],office:tenure(g.w,me(g))},actors)
       move.returned=id
       ;(c.adjustments??=[]).push(id)
-      if(risk)register(g,c,id)
+      if(risk)register(g,c,id,risk.retained)
+      if(risk?.both)register(g,c,id,true)
       note(g,'迴避',text)
     }
     if(!risk){delete c.overlap;continue}
     const report=reportedStatement(g,c)
     if(!report)continue
-    const plan=currentPlan(g,c)
-    if(plan?.confirmed&&plan.mode!=='協商退出'){
-      if(c.overlap?.key!==risk.key)c.overlap={key:risk.key,id:plan.confirmed,...(plan.mode==='隱瞞'?{}:{filed:plan.confirmed})}
+    const plan=currentPlan(g,c,risk.retained)
+    // 交流期間可先向原機關申報，但只有回到同一任期才核定並交辦原職公務。
+    const source=plan?.confirmed??(risk.retained&&plan?.mode==='申報迴避'?plan.source:undefined)
+    if(source&&plan&&plan.mode!=='協商退出'){
+      if(c.overlap?.key!==risk.key)c.overlap={key:risk.key,id:source,...(plan.mode==='隱瞞'?{}:{filed:source})}
       continue
     }
     if(c.overlap?.key===risk.key)continue
@@ -598,13 +623,16 @@ export function enterpriseView(g:Game){
     const history=[...records,...lines.toReversed().map(({s,k})=>({
       at:s.at,date:date(s.at),kind:k.at===s.at?'經營':date(k.at)+' 得知',text:k.text
     }))].sort((a,b)=>b.at-a.at)
+    const risk=businessConflict(g,c),plan=currentPlan(g,c,risk?.retained)
     const arrangement=arrangements.at(-1)
-    const action=arrangement&&full(g,arrangement.confirmed!)
+    const action=risk?.retained&&plan?full(g,plan.confirmed??plan.source):
+      arrangement&&full(g,arrangement.confirmed!)
+    const assigned=action?date(action.at)+' · '+(risk?.retained&&plan?.confirmed?'原職紀錄，交流地分工不變。':'')+action.text:undefined
     const move=away(c,t),exited=!owner&&lines.some(l=>l.s.shares.some(a=>a.owner===person(g)||a.owner===joint(g)))
-    const reportedNow=!!c.overlap?.filed||!!move&&currentPlan(g,c)?.mode==='協商退出'
+    const reportedNow=!!c.overlap?.filed||!!move&&plan?.mode==='協商退出'
     return [{id:c.id,name:c.name,manager:c.manager,rights:s.rights,cash:s.cash/100,asOf:date(s.at),heard:date(k.at),
-      managerName:relative(g,c.manager).name,assigned:action?date(action.at)+' · '+action.text:undefined,
-      place:placeName(c.place,s.at),field:scope(c).join('、'),conflict:businessConflict(g,c)?.text,
+      managerName:relative(g,c.manager).name,assigned,
+      place:placeName(c.place,s.at),field:scope(c).join('、'),conflict:risk?.text,
       relocation:move&&full(g,move.source)?date(move.from)+' 至 '+date(move.through)+' 僅在'+placeName(move.market,t)+'接單，期滿重核。':undefined,
       amount:owner?portion(reported,owner)/100:undefined,reported:reportedNow,exited,
       annual:r?.result?{date:ym(r.at),sales:r.result.sales/100,cost:r.result.cost/100,

@@ -2,6 +2,7 @@
 // 加 --sample 沿用主樣本在報到日啟動紀檢生涯的規則，原版工程對照則保留原始自治。
 import {fileURLToPath} from 'node:url'
 import {world,play,type Plan} from './sample/policy.ts'
+import {decisionLedger} from './sample/metrics.ts'
 import {receiptLedger} from '../../packages/career/receiptLedger.ts'
 import {newSociety,societyStep,type Society} from '../../packages/career/society.ts'
 import {dayLabel,firstDay,periodOf} from '../../packages/career/time.ts'
@@ -21,7 +22,29 @@ export function engineeringAudit(s:Society,from:number){
   const deals=s.deals.rows.filter(d=>d.at>from&&d.at<=until)
   const paid=receiptLedger(s).filter(a=>a.at>from&&a.at<=until)
   const hearings=Object.values(s.cases.hearings)
-  const decisions=hearings.flatMap(h=>h.effect&&h.effect.decision.at>from&&!h.effect.corrected?[h.effect.decision]:[])
+  const ledger=decisionLedger(s,from)
+  const totals=(rows:typeof ledger)=>{
+    const items=rows.map(r=>r.outcome.decision)
+    return {total:items.length,organization:count(items,a=>a.organization),party:count(items,a=>a.party),
+      government:count(items,a=>a.administration)}
+  }
+  const effective=totals(ledger.filter(r=>r.current))
+  // 依更正文書所引原件跨輪追溯。同人同案的另行處理仍保留各自的效力。
+  const bySource=new Map(ledger.map(row=>[row.outcome.decision.source,row]))
+  const origin=(row:typeof ledger[number])=>{
+    const seen=new Set<string>()
+    while(row.previous&&bySource.has(row.previous)){
+      if(seen.has(row.previous))throw Error('更正文書循環引用 · '+row.previous)
+      seen.add(row.previous)
+      row=bySource.get(row.previous)!
+    }
+    return row.outcome.decision.source
+  }
+  const affected=new Set(ledger.filter(r=>r.outcome.decision.organization!=='無').map(origin))
+  const organization=ledger.filter(r=>affected.has(origin(r))).map(({hearing,person,kind,at,current,outcome,previous})=>{
+    const d=outcome.decision
+    return {hearing,person,kind,at,current,source:d.source,previous,organization:d.organization,party:d.party,government:d.administration}
+  })
   const referrals=hearings.flatMap(h=>{
     const q=h.court
     if(!q||q.transfer<firstDay(from+1))return []
@@ -49,11 +72,12 @@ export function engineeringAudit(s:Society,from:number){
       responses:count(projects.filter(v=>v.response),v=>v.response!),opened:projects.filter(v=>v.contract?.opening).length,
       damaged:count(incidents,v=>v.contract!.damage!.severity),lossCents:incidents.reduce((a,v)=>a+v.contract!.damage!.loss,0)},
     contacts:deals.length,maximumCents:Math.max(0,...paid.map(v=>v.paid)),amounts,
-    decisions:{total:decisions.length,organization:count(decisions,a=>a.organization),party:count(decisions,a=>a.party),
-      government:count(decisions,a=>a.administration)},
+    // decisions 維持期末有效口徑。原決定和更正分列，期末為其中的子集。
+    decisions:effective,decisionHistory:{original:totals(ledger.filter(r=>r.kind==='處理決定')),
+      corrections:totals(ledger.filter(r=>r.kind==='更正決定')),effective},
     referrals:{total:referrals.length,supplemented:referrals.filter(q=>q.supplements).length,
       results:count(referrals,r=>r.result),era:grouped('era'),status:grouped('status')},
-    rows:{paid,referrals}}
+    rows:{paid,referrals,organization}}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const year=Number(process.argv[2]??1991),seed=Number(process.argv[3]??761)

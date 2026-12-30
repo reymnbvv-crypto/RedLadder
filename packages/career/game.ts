@@ -6,7 +6,7 @@ import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
 import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {planMeetings} from './council.ts'
-import {inspectionCareerSchema,inspectionCareerAction,initInspectionCareer,inspectionLead,inspectionPost} from './inspectionCareer.ts'
+import {inspectionCareerSchema,inspectionCareerAction,initInspectionCareer,inspectionLead,inspectionPost,supervisorLabel} from './inspectionCareer.ts'
 import {visitSchema,visitAction,patrolReminders} from './visit.ts'
 import {deskSchema,deskAction,deskDecision,answerDesk,preserveDesk} from './oversight.ts'
 import {orderText,delegated} from './orders.ts'
@@ -509,7 +509,7 @@ function tick(g:Game){
   const current=boss(w,p.id)
   if(t%6===0||prev!==p.seat||old!==current?.id||last!==town(g))updateCircle(g)
   if(current&&old!==current.id){
-    note(g,'班子','新的'+(post?'編制主管':'直屬上司')+'是'+current.name+'（'+personPost(w,current)+'）。此前的評語和承諾仍在。',current.id)
+    note(g,'班子','新的'+supervisorLabel(g,p.id,current.id)+'是'+current.name+'（'+personPost(w,current)+'）。此前的評語和承諾仍在。',current.id)
   }
   if(t%24===23){
     const lastFile=g.projects.at(-1)

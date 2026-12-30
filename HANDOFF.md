@@ -13,7 +13,8 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8.1 兩階段已集中發布。** [公開站](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)對應 [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)。 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
+- **1C.8.2 已整合。** [四批驗證](#1c82-開發與驗證)與[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。發布後以頁尾版本及 GitHub Actions 的線上核對為準。
+- **1C.8.1 歷次發布。** [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)。 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
@@ -34,6 +35,7 @@
 
 ### 第二批 紀檢監察職涯
 
+- [237b09d 驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52790098196)通過 79 檔 762 項 Vitest、67 項 Playwright。[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52790098223)通過，部署及線上核對跳過。
 - [編制與業務](packages/career/inspectionCareer.ts)分列。一般交流與專業交流各自交代何時交回分工、原卷授權及回任條件。到任再交接，符合資格可依同級選拔延續或申請回歸。近一年查證、程序與不當介入紀錄影響選拔及專案選派，立案和量刑不加分。
 - [自然派案](packages/career/taskforce.ts)保留普通新收卷當期申請，急案、指定與原有必答照辦。辦公桌可直達[匿名前置通知](apps/preview/career/Supervision.tsx)，略過後按程序補員。委託日常不額外中斷推演。直屬上級同線協查只准限卷核閱。交叉審查用受控代付案重現協查者發函追查其他給付，已在[權限判定](packages/career/caseNetwork.ts)收回，保留同卷原承辦的權限。見[同卷測例](tests/oversight.test.ts)。
 - 以 1991 年 7 月鳳陽、標準難度、預設人物，逐半月推演 480 期。必答選首個可行項，有缺先申請，每卷有可用材料時主動調閱一次，其餘優先回歸、培訓及競聘調查，每四期嘗試監督後再查通知。這兩局用一般開局，未指定案源。自然紀檢職涯有無委派仍取決於地區、機關、任期及當時案情，不能用兩局估算普遍頻率。
@@ -47,9 +49,20 @@
 
 ### 第三批 手機與救濟
 
+- [e8c51c9 驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52791078506)通過 79 檔 763 項 Vitest、68 項 Playwright。[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52791078100)通過，部署及線上核對跳過。
+- 隔離環境的 8 項 Chromium 首輪 7 過，代付批准在多項測試並行時超過初始化時限。原設定單跑通過。整合後在主工作區重跑卷宗導航及離線徵詢 2 項均通過。未放寬時間限制。
 - [辦公桌](apps/preview/career/Desk.tsx)預設在選項前顯示徵詢引言、重疊行業及持份、機關交接、查核筆錄與已送達的處理結果。日常簡報仍可收合引言，關鍵資料不隨之隱藏。只使用該次送達的材料。測試涵蓋[離線、鍵盤與簡報詳略](tests/browser/career-stage-b.spec.ts)。
 - [分頁](apps/preview/career/Worklist.tsx)隨承辦與本人卷宗切換，保留人事或個人區入口。手機履歷單列橫滑，自動露出選定頁。[手機測試](tests/browser/career-mobile.spec.ts)檢查 320、390 寬與桌面。Chromium 模擬 320 × 720 的代付批准頁，人事入口約在距頂 126 像素。任前申報鍵下緣約 642 像素，底欄上緣約 663 像素。字體和裝置設定可能影響結果。
 - [救濟](packages/career/justice.ts)按每條線實際的前級答覆列維持、更正和續提，重查沿用原決定另列，未送達的前件不顯示。同批先更正、再維持時指明維持更正後的處理。[含送達限制的測例](tests/justice.test.ts)不改處分門檻。1991／323「下游的停水通知」選維持工期、照常運轉，其他選首個可行項。1998 年 5 月 16 日「收到處理決定」，提出所有可用救濟。6 月 1 日「救濟結果已送達」，黨紀申訴、行政複審維持，改列再申訴與行政複核。此局行政期限依次為 6 月 15 日、7 月 1 日。
+
+### 第四批 整合及驗證
+
+- 實作和只讀交叉審查分開。針對分派與迴避，補查「只有原職重疊」及「兩地同時重疊」。[迴避按席位及任期核對](tests/kinship.test.ts)，在外地交流時登記的原職限制等本人回任才執行，同一席位換任不延用。主管稱謂依當期編制、接收席帶教和接收地代理情況分列。調查網絡改稱「關聯脈絡」，保留逐件清單，補入局內虛構聲明。城門圖由使用它的樣式載入。
+- [專項驗證](CAREER_1C_SAMPLES.md#1c82-專項核對)分列玩家職涯和自治世界。合併四批後，再跑[兩局各 480 期](tools/career/inspection-audit.ts)及任前四分支，與本頁前兩批數字相符。另以 1979、1991 各 50 年自治，逐份比對官員處分執行紀錄，154、201 份期末有效決定均吻合。跨輪快照以更正原件銜接，處分與刑事門檻未調整。
+- 本機整合後查型別、資料交接、建庫比對及靜態建置。四項瀏覽器回歸涵蓋調查網絡、舊分頁版本偵測、在職補報及紀檢報到。按[正式抽樣策略](tools/career/sample/policy.ts)另跑 1991／1011、標準、紀檢、重點親議、15 年，184 步重驗一致。此路線和逐期查看缺額的專項測試策略不同。
+
+- 跨版本實測用同源的兩次本機建置，Chromium 獨立儲存區、寬 320，關閉 Service Worker 以隔離版本切換。從 82e08e1 重建 1C.8.1，生涯 Worker 為 `careerWorker-CZNGSO3x.js`，以 1979 年預設人物報到。換為 1C.8.2 後，存檔簿標示舊版，禁止直接讀取，舊檔仍可匯出。升版前後取得的 JSON 全文相同。未加入跨版轉檔。
+- [舊版高風險索引](REVIEW_1C.md#定版高風險重播索引)屬 1C.8.1。新版 1991／18 沿用 `--rate 9 --staff --early` 及第 1014 期分支、第 1059 期起 8% 的策略，兩條路均無該筆工程請託，走到退休。510 步操作相同，原局同版逐步重播及世界摘要吻合。不能據此把舊版的一般局死刑路線作為新版保證，也不能推論新版所有生涯不可達。
 
 ## 1C.8.1 兩階段更新計畫
 
@@ -240,7 +253,7 @@
 
 ## 1C.8.1 外部審查複核
 
-收到《仕途 · 皖閩篇》1C.8.1 獨立審查、模擬運行與實機試玩報告（`REVIEW_1C_8_1_EXTERNAL.md`）。以下沿用報告編號，記錄獨立查核及待議事項。修正方案尚待討論。本次僅記錄查核結果。
+收到《仕途 · 皖閩篇》1C.8.1 獨立審查、模擬運行與實機試玩報告（`REVIEW_1C_8_1_EXTERNAL.md`）。以下沿用報告編號，保留修改前的獨立查核及當時建議。後續處置見[1C.8.2 開發與驗證](#1c82-開發與驗證)。
 
 - **版本與範圍**　審查起點 `d9fe334` 與[已發布程式 8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)只差交接及進度文件。資料 `85b41e61c979`、世界 `d9c361537685a23d`、Worker `careerWorker-CZNGSO3x.js` 相符。外審用 Node 22。本次用 Node 24.22.3、同版規則與建置檔，Chromium 156 模擬 320 × 720、390 × 844 觸控與 1366 × 890 桌面，未用實體手機。
 - **證據限制**　發布紀錄有 753 項 Vitest、64 項 Playwright 通過。[重案索引](REVIEW_1C.md#定版高風險重播索引)的 1991／18 死刑執行路線是 494 步，死緩轉無期是 537 步。本次針對爭議逐項實測或查閱程式，另核對既有抽樣，未重跑全部測試。附件未附外審腳本與逐期操作，32 個入口、16 局長測及未見越權等結果限於其自報範圍。

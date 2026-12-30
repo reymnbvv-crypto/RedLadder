@@ -1,6 +1,6 @@
 import type {Option} from './api.ts'
 import {meetingPlace} from './council.ts'
-import {inspectionPost} from './inspectionCareer.ts'
+import {supervisorLabel} from './inspectionCareer.ts'
 import type {Game} from './life.ts'
 import type {KnownNetwork,Network} from './network.ts'
 import {boss,committee,conflicts,dutySeat,gradeName,holder,index,local,parentOf,placeName,province,provincial,title,
@@ -130,7 +130,7 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
     if(o===p||o.seat===null)continue
     const roles:string[]=[]
     const v=w.seats[o.seat],canSpeak=goal&&v.place===goal.place&&v.grade>=goal.grade&&(v.chief||v.committee||v.field===goal.field)
-    if(o===lead)roles.push(inspectionPost(g,p.id)?'編制主管':'直屬上司')
+    if(o===lead)roles.push(supervisorLabel(g,p.id,o.id))
     if(o.id===sponsorId)roles.push('現任推薦人')
     if(board.includes(o))roles.push(v.field==='組織'?'組織線議事':'可參與議事')
     if(canSpeak&&!board.includes(o))roles.push('對口考察')

@@ -414,10 +414,16 @@ function nomination(s:Society,p:Person){
 function incumbent(s:Society,place:number,track:InspectionTrack,role:InspectionRole){
   return inspectors(s,place,role).find(a=>a.track===track&&a.tour===undefined)
 }
+// boss 在交流期間優先回傳接收席帶教人，該席空缺時才依接收地層級另找主管。
+export function supervisorLabel(s:Society,id:number,lead:number){
+  const a=s.w.people[id].assignment
+  if(a)return holder(s.w,s.w.seats[a.seat])?.id===lead?'交流帶教':'接收地主管'
+  return inspectionPost(s,id)?'編制主管':'直屬上司'
+}
 export function inspectionLead(s:Society,post:InspectionPost){
-  const lead=incumbent(s,post.place,post.track,'主管')
-  if(!lead)return '業務主管待補'
-  return '業務主管 · '+(lead.person===post.person?'本人':s.w.people[lead.person].name)+' · '+lead.title
+  const lead=incumbent(s,post.place,post.track,'主管'),label=post.tour===undefined?'業務主管':'接收地業務主管'
+  if(!lead)return label+'待補'
+  return label+' · '+(lead.person===post.person?'本人':s.w.people[lead.person].name)+' · '+lead.title
 }
 function nominate(s:Society,p:Person,mode:Contest['mode'],track:InspectionTrack,role:InspectionRole){
   const {t}=s.w,place=area(s,p)
@@ -564,7 +570,8 @@ export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
   if(state.travel||p.assignment){
     if(!post&&last&&p.assignment&&p.assignment.from===last.until)
       result.returnHint='一般交流期間交回原分工，'+ym(p.assignment.until)+' 回任後可依資格申請回歸。'
-    detail.push(state.travel?'專業交流期滿核對原職回任，個案授權另核。':'交流期間另核任務，期滿再辦理一般選拔。')
+    detail.push(state.travel?'專業交流保留原編制。到任後由接收地帶教，個案另核，期滿複核原分工。':
+      '一般交流保留原編制，帶教人不轉授辦案權限。期滿後按現職資格參加選拔。')
     return result
   }
   if(file?.course){detail.push('職前訓練至 '+ym(file.course.until)+'，期滿考核。');return result}

@@ -6,7 +6,7 @@ import {salary} from '../packages/career/family.ts'
 import {pending,start,step,stopForNotice} from '../packages/career/game.ts'
 import {assignInspectionMission,assignInspectionSample,canJoin,eligibleInspectors,initInspectionCareer,
   inspectionCareerAction,inspectionCareerTick,inspectionCareerView,inspectionCredit,inspectionMission,inspectionPost,
-  inspectionSampleCandidates,inspectors,releaseInspectionMission,type InspectionAction} from '../packages/career/inspectionCareer.ts'
+  inspectionSampleCandidates,inspectors,releaseInspectionMission,supervisorLabel,type InspectionAction} from '../packages/career/inspectionCareer.ts'
 import type {Game} from '../packages/career/life.ts'
 import {answerOffer,boss,eligibility,leave,parentOf,province,regions,staffStep} from '../packages/career/officials.ts'
 import {deskView,supervisionTick} from '../packages/career/oversight.ts'
@@ -295,6 +295,7 @@ test('正式借調與跨省掛職沿用人事答覆，兩地原卷授權均依�
     }
     for(let i=0;i<24;i++)next()
     const initial=inspectionPost(g,p.id)!,home=town(g)
+    expect(supervisorLabel(g,p.id,boss(w,p.id)!.id)).toBe('編制主管')
     const offer=view(g).options.map(v=>v.action).find(q=>q.mode==='交流'&&(province[q.place!]!==province[home])===cross)!
     expect(offer).toBeDefined()
     openFile(g,'原地方');g.cases.active.push('原地方')
@@ -307,12 +308,16 @@ test('正式借調與跨省掛職沿用人事答覆，兩地原卷授權均依�
     next()
     const guest=inspectionPost(g,p.id)!
     expect(guest).toMatchObject({place:offer.place,tour:w.t,role:'承辦'})
+    expect(supervisorLabel(g,p.id,boss(w,p.id)!.id)).toBe('交流帶教')
+    expect(view(g).lead).toContain('接收地業務主管')
+    expect(view(g).detail.join('')).toContain('保留原編制')
     expect(g.book.files['原地方'].grants[0].until).toBe(w.t)
     expect(duty(g,'原地方',p.id)).toBeUndefined()
     openFile(g,'接收地');g.cases.active.push('接收地')
     delegate(g,'接收地',p.id,'調查',w.t+100)
     while(w.t<guest.until!)next()
     expect(town(g)).toBe(home)
+    expect(supervisorLabel(g,p.id,boss(w,p.id)!.id)).toBe('編制主管')
     expect(inspectionPost(g,p.id)).toMatchObject({seat:initial.seat,term:initial.term,place:home})
     expect(inspectionPost(g,p.id)?.id).not.toBe(initial.id)
     expect(g.book.files['接收地'].grants[0].until).toBe(w.t)

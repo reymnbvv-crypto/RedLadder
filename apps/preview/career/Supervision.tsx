@@ -49,7 +49,7 @@ export function Posting(play:Play){
   return <div className="st-grid st-posting">
     <section className="st-sheet">
       <h2><BriefcaseBusiness/>{career.title}</h2>
-      {career.lead&&<p>編制主管 · {view.boss?.name??'待補'}<br/>{career.lead}</p>}
+      {career.lead&&<p>{view.boss?.relation??'主管'} · {view.boss?.name??'待補'}<br/>{career.lead}</p>}
       {career.returnHint&&<p className="st-note">{career.returnHint}</p>}
       {!!view.duty.offers.length&&<a className="st-text" href="#career/discipline/work">查看本期承辦及協查申請</a>}
       {career.detail.map((d,i)=><p key={i} className="st-note">{d}</p>)}
@@ -162,7 +162,7 @@ function Inquiry({play,file}:{play:Play;file:Assigned}){
       format={i=>'第 '+(i+1)+' 件 · '+sheet.matters[i].title} onChange={choose}/>}
     {!matter?<p>尚無准予調閱的具體事項。</p>:<>
       <div className="st-actions" role="group" aria-label="調查網絡檢視">
-        <button type="button" className="st-quiet" aria-pressed={!list} onClick={()=>switchList(false)}>關聯圖</button>
+        <button type="button" className="st-quiet" aria-pressed={!list} onClick={()=>switchList(false)}>關聯脈絡</button>
         <button type="button" className="st-quiet" aria-pressed={list} onClick={()=>switchList(true)}>逐件清單</button>
       </div>
       <div className="st-inquiry-subject">
@@ -201,7 +201,7 @@ export function Assignments(play:Play){
       {!file?<p className="st-note">本期沒有獲得授權的承辦卷宗。結案、迴避、任期或分工異動時收回原權限。</p>:<>
         <Select label="選擇承辦卷宗" value={file.id} options={files.map(o=>o.id)}
           format={id=>{const f=files.find(r=>r.id===id)!;return f.title+' · '+f.stage}} onChange={choose}/>
-        <Facts facts={[{label:'承辦機關',value:file.agency},{label:'本案分工',value:file.role+' · '+file.stage},
+        <Facts facts={[{label:'承辦機關',value:file.agency},{label:'本案分工',value:file.role===file.stage?file.role:file.role+' · '+file.stage+'階段'},
           {label:'交回期限',value:file.until},{label:'同組',value:file.members.join('、')}]}/>
         {view.start.difficulty==='寬鬆'&&<div className="st-note">
           <b>本期辦案整理</b>

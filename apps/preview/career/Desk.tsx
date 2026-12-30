@@ -230,7 +230,7 @@ export function Desk(props:Play){
         <Policy {...props}/></>}
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
-          {view.duty.career.post&&<strong>編制主管</strong>}
+          {view.duty.career.post&&<strong>{view.boss?.relation??'主管'}</strong>}
           {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有主管資料。</p>}
           {view.active&&(view.duty.career.lead||view.duty.career.returnHint)&&<>
             <p className="st-note">{view.duty.career.lead??view.duty.career.returnHint}</p>

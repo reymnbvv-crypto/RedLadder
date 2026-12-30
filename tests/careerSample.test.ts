@@ -3,7 +3,8 @@ import {firstDay} from '../packages/career/time.ts'
 import type {Society} from '../packages/career/society.ts'
 import {key,play,routes,world,type Move,type Plan} from '../tools/career/sample/policy.ts'
 import {plans} from '../tools/career/sample/plan.ts'
-import {measure} from '../tools/career/sample/metrics.ts'
+import {decisionLedger,measure} from '../tools/career/sample/metrics.ts'
+import {engineeringAudit} from '../tools/career/engineering.ts'
 import {aggregate,report} from '../tools/career/sample/summary.ts'
 import type {Run} from '../tools/career/sample/record.ts'
 
@@ -54,7 +55,7 @@ function sample(){
       people:[{id:0,grade:0,terms:[{from:0,seat:0}]},{id:1,grade:3,terms:[{from:0,seat:1,to:10}]}]},
     detail:[0],contacts:[],blocs:{groups:{},byOfficer:{}},families:[{cash:200,debt:10,annual:[[23,50,60]]}],
     energy:45,health:82,insight:0,appraisal:'稱職',deals:{rows:[]},log:[],inspectionCareer:{profiles:{0:{terms:[{seat:0,term:0,from:7,until:14,track:'紀檢',qualified:true}]}},active:{}},
-    book:{facts:{old:{kind:'處理決定',at:10},cor:{kind:'更正決定',at:11},j1:{kind:'二審改判',at:15},
+    book:{facts:{old:{kind:'處理決定',at:10},cor:{kind:'更正決定',at:11,links:['old']},j1:{kind:'二審改判',at:15},
       j2:{kind:'減刑裁定',at:16},[notice]:{kind:'立案通知',subject:0}}},
     cases:{
       stats:{received:4,preliminary:3,opened:3,transferred:4,reopened:1},active:[],byPerson:{0:[file]},
@@ -64,7 +65,7 @@ function sample(){
             {at:3,kind:'初核'},{at:5,kind:'立案'},{at:5,kind:'立案通知',source:notice}],
           team:{members:[{person:0,from:1,until:5},{person:0,from:5,until:7}]}},
         [other]:{id:other,origins:[{subject:0}],entries:[],team:{members:[{person:0,from:4,until:6}]}}},
-      hearings:{h:{person:1,history:[decision('old',10,1),decision('old',10,1)],effect:decision('cor',11,null),
+      hearings:{h:{id:'h',person:1,history:[decision('old',10,1),decision('old',10,1)],effect:decision('cor',11,null),
         court:{transfer:firstDay(10),stage:'終結',appeal:'自行上訴',finalDay:firstDay(12),judgments:[{source:'j1',kind:'有期徒刑'},{source:'j2',kind:'無罪'}]}}}}
   } as unknown as Society
 }
@@ -86,6 +87,40 @@ test('半月人年扣掉報到前史，跨年代與紀檢分工不重複，離�
 
 const run=(s:Society,from=0,before=prior):Run=>({id:key(plan),plan,result:measure(plan,s,from,before,[]),
   edition:'試',schema:'試',engine:'試',checksum:'試'})
+
+test('免職原件沿用不複計，更正開除後仍可從工程和生涯抽樣找回原決定',()=>{
+  const s=sample(),h=s.cases.hearings.h
+  for(const d of h.history)d.decision.organization='免職'
+  h.effect!.decision.administration='開除'
+  const summary=aggregate([run(s)])
+  expect(summary.total).toMatchObject({organizational:1,organizationCorrections:0,organizationCurrent:0,corrections:1})
+  expect(report(summary)).toContain('含組織處理的原決定 1 件')
+  expect(decisionLedger(s,10).map(d=>d.kind)).toEqual(['更正決定'])
+  expect(decisionLedger(s,11)).toEqual([])
+  s.works=[]
+  s.cases.files={}
+  h.rows=[]
+  // 舊卷保留未更正快照，新卷更正後不再有組織處理。兩輪均須可追溯。
+  const original=structuredClone(h.history[0])
+  h.prior='first'
+  h.history[0].corrected=11
+  s.cases.hearings={first:{...h,id:'first',prior:undefined,history:[],effect:original,court:undefined},h}
+  const audit=engineeringAudit(s,0)
+  expect(audit.decisionHistory).toMatchObject({original:{total:1,organization:{免職:1}},
+    corrections:{total:1,organization:{無:1}},effective:{total:1,government:{開除:1}}})
+  expect(audit.decisions).toEqual(audit.decisionHistory.effective)
+  expect(audit.rows.organization).toMatchObject([{hearing:'first',source:'old',current:false},
+    {hearing:'h',source:'cor',previous:'old',current:true}])
+})
+
+test('更正後增加免職，沿用同一份決定，期末有效數只計一次',()=>{
+  const s=sample(),h=s.cases.hearings.h
+  h.effect!.decision.organization='免職'
+  h.history.push(structuredClone(h.effect!))
+  expect(run(s).result.stats).toMatchObject({control:0,controlCorrections:1,controlCurrent:1})
+  h.effect!.corrected=12
+  expect(run(s).result.stats).toMatchObject({control:0,controlCorrections:1,controlCurrent:0})
+})
 
 test('程序待核與執行待核分列，續核不增加移送筆數或重複計算確定裁判',()=>{
   const s=sample(),q=s.cases.hearings.h.court!
@@ -226,6 +261,10 @@ test('種子 54 職務聯繫對照。斡旋依據待核，工程驗收補入後�
   expect(now.facts.filter(id=>!original.facts.includes(id)).map(id=>s.book.facts[id].kind)).toContain('工程驗收結果')
   expect(old.effect?.decision.administration).toBe('降級')
   expect(second.effect?.decision.administration).toBe('撤職')
+  const ledger=decisionLedger(s,0)
+  expect(ledger.find(v=>v.outcome.decision.source===old.effect!.decision.source)?.current).toBe(false)
+  expect(ledger.find(v=>v.outcome.decision.source===second.effect!.decision.source))
+    .toMatchObject({current:true,previous:old.effect!.decision.source})
   expect(second.keys).toHaveLength(1)
   expect(second.keys).toEqual(old.keys)
   expect(s.cases.treasury.charges[second.keys[0]].charged).toBe(original.proceeds)

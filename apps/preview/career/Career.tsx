@@ -290,8 +290,8 @@ export function Career(){
         </div></main>}
     </div>
     <div className="st-colophon"><div className="st-shell"><span>《仕途》　{edition}　{__COMMIT__.slice(0,8)}　{changed?'版本不同':offline}</span>
-      {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
-        <span>劇情人物均為虛構　·　進度儲存在本機</span>}
+      <span>人物與案件均為虛構{!active&&'　·　進度儲存在本機'}</span>
+      {active&&<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>}
     </div></div>
   </div></ModalError.Provider></Reading.Provider>
 }

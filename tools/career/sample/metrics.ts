@@ -4,6 +4,7 @@ import type {Person,Term} from '../../../packages/career/officials/model.ts'
 import type {InspectionPost} from '../../../packages/career/inspectionCareer.ts'
 import type {FileCase,CaseWorld} from '../../../packages/career/cases.ts'
 import type {Game} from '../../../packages/career/life.ts'
+import type {SanctionState} from '../../../packages/career/sanctions.ts'
 import {hash,type Move,type Plan} from './policy.ts'
 
 export const phases=['線索','初核','立案','處分','移送','改判'] as const
@@ -158,12 +159,40 @@ function workload(s:Society,from:number,trail:Move[],activity:Activity[]){
   }
   return {years,byFile}
 }
+// 統一按文書日期切窗。複核沿用原件時，同一文號可同時見於歷史及現行決定。
+export function decisionLedger(s:Society,from:number){
+  const rows=new Map<string,{
+    person:number;hearing:string;kind:'處理決定'|'更正決定';at:number;current:boolean
+    outcome:SanctionState;previous?:string
+  }>()
+  const superseded=new Set<string>()
+  for(const h of Object.values(s.cases.hearings)){
+    for(const outcome of [...h.history,...(h.effect?[h.effect]:[])]){
+      const id=outcome.decision.source,source=s.book.facts[id]
+      if(!source)throw Error('處分缺原件 · '+id)
+      if(source.at<=from||source.at>s.w.t)continue
+      if(source.kind!=='處理決定'&&source.kind!=='更正決定')throw Error('未知人事決定 · '+source.kind)
+      // 重查會複製而非改寫舊卷。新一輪留存的更正記號也適用於前輪同一原件。
+      if(outcome.corrected!==undefined&&outcome.corrected<=s.w.t)superseded.add(id)
+      const current=outcome===h.effect,existing=rows.get(id)
+      if(existing){existing.current||=current;continue}
+      const previous=source.kind==='更正決定'?source.links?.findLast(key=>{
+        const f=s.book.facts[key]
+        return f&&(f.kind==='處理決定'||f.kind==='更正決定')&&f.subject===source.subject
+      }):undefined
+      if(previous)superseded.add(previous)
+      rows.set(id,{person:h.person,hearing:h.id,kind:source.kind,at:source.at,current,outcome,previous})
+    }
+  }
+  for(const [id,row] of rows)if(superseded.has(id))row.current=false
+  return [...rows.values()]
+}
 function cases(s:Society,from:number,prior:Stats){
   const values=rates(s,from+1,s.w.t+1),t=s.w.t
   const named=new Set<number>(),filed=new Set<number>(),sanctioned=new Set<number>()
-  const decisions=new Set<string>()
+  const decisions=decisionLedger(s,from)
   const judicial:{stage:string;last:string;appeal?:string;complaint?:string;final:boolean}[]=[]
-  let added=0,control=0,corrected=0,newTrial=0,reopened=0,merged=0,split=0,splitEntries=0
+  let added=0,control=0,corrected=0,controlCorrections=0,controlCurrent=0,newTrial=0,reopened=0,merged=0,split=0,splitEntries=0
   const count={...s.cases.stats}
   for(const key of Object.keys(count) as (keyof typeof count)[])count[key]-=prior[key]
   for(const c of Object.values(s.cases.files)){
@@ -190,26 +219,23 @@ function cases(s:Society,from:number,prior:Stats){
       if(e.kind==='分案')splitEntries++
     }
   }
-  for(const h of Object.values(s.cases.hearings)){
-    // 複核、更正及舊認定沿用可重複出現在 history，只以決定原件去重。
-    const outcomes=[...h.history,...(h.effect?[h.effect]:[])]
-    for(const outcome of outcomes){
-      const d=outcome.decision
-      if(decisions.has(d.source))continue
-      decisions.add(d.source)
-      const source=s.book.facts[d.source]
-      if(!source)throw Error('處分缺原件 · '+d.source)
-      if(source.at<=from||source.at>t)continue
-      if(source.kind==='更正決定'){corrected++;continue}
-      if(source.kind!=='處理決定')throw Error('未知人事決定 · '+source.kind)
-      if(d.organization!=='無')control++
-      if(d.party!=='無'||d.administration!=='無'){
-        sanctioned.add(h.person)
-        values.at(h.person,source.at,'處分',outcome.before.seat)
-      }
+  for(const {person,kind,at,current,outcome} of decisions){
+    const d=outcome.decision
+    if(d.organization!=='無'){
+      if(current)controlCurrent++
+      if(kind==='處理決定')control++
+      else controlCorrections++
     }
+    if(kind==='更正決定'){corrected++;continue}
+    if(d.party!=='無'||d.administration!=='無'){
+      sanctioned.add(person)
+      values.at(person,at,'處分',outcome.before.seat)
+    }
+  }
+  for(const h of Object.values(s.cases.hearings)){
     const q=h.court
     if(!q)continue
+    const outcomes=[...h.history,...(h.effect?[h.effect]:[])]
     const time=periodOf(q.transfer)
     const stage=q.stage==='待核'?(q.executionReview?'執行待核':'程序待核'):q.stage
     if(time>from&&time<=t)judicial.push({stage,last:q.judgments.at(-1)?.kind??'尚無裁判或決定',
@@ -228,7 +254,7 @@ function cases(s:Society,from:number,prior:Stats){
     throw Error('案件原件與累計台帳不符 · '+JSON.stringify({raw:values.raw,reopened,count}))
   const cells=[...values.cells.values()].sort((a,b)=>a.decade-b.decade||compare(a.post,b.post))
   return {cells,raw:values.raw,offDuty:values.offDuty,named:named.size,filed:filed.size,sanctioned:sanctioned.size,
-    added,reopened,merged,split,control,corrected,newTrial,judicial,agencyTransfers:count.transferred,preliminarySteps:count.preliminary}
+    added,reopened,merged,split,control,controlCorrections,controlCurrent,corrected,newTrial,judicial,agencyTransfers:count.transferred,preliminarySteps:count.preliminary}
 }
 export function compare(a:string,b:string){return a===b?0:a<b?-1:1}
 function person(s:Society,from:number,plan:Plan,trail:Move[]){

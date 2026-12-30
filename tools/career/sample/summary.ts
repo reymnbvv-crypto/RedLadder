@@ -57,7 +57,8 @@ function summarize(rows:Run[]){
     preliminarySteps:sum(stats.map(a=>a.preliminarySteps)),agencyTransfers:sum(stats.map(a=>a.agencyTransfers)),
     additions:sum(stats.map(a=>a.added)),reopened:sum(stats.map(a=>a.reopened)),merged:sum(stats.map(a=>a.merged)),
     split:sum(stats.map(a=>a.split)),initialFiles:sum(stats.map(a=>a.raw.線索-a.split)),
-    organizational:sum(stats.map(a=>a.control)),corrections:sum(stats.map(a=>a.corrected)),retrials:sum(stats.map(a=>a.newTrial)),
+    organizational:sum(stats.map(a=>a.control)),organizationCorrections:sum(stats.map(a=>a.controlCorrections)),
+    organizationCurrent:sum(stats.map(a=>a.controlCurrent)),corrections:sum(stats.map(a=>a.corrected)),retrials:sum(stats.map(a=>a.newTrial)),
     justice:{n:courts.length,stages:count(courts.map(c=>c.stage)),last:count(courts.map(c=>c.last)),
       final:courts.filter(c=>c.final).length,appeals:count(courts.flatMap(c=>c.appeal??[])),
       complaints:count(courts.flatMap(c=>c.complaint??[]))},
@@ -162,7 +163,9 @@ export function report(s:Summary){
     table('難度（含無當期任職） | '+headers,s.byDifficulty.map(v=>v.label+' | '+vector(v.raw))),
     '線索按受理建卷數計，含首次收件建卷 '+t.initialFiles+' 件及分案子卷 '+t.split+' 件。母卷與子卷的兩則分案紀錄合計一次，分案沿用原有線索。補入線索 '+t.additions+' 筆，重查 '+t.reopened+' 次，併卷 '+t.merged+' 次。初核欄計開始次數，含補核的實際工作批次 '+t.preliminarySteps+' 次。',
     '收件涉及 '+t.named+' 人，立案涉及 '+t.filed+' 人，處分涉及 '+t.sanctioned+' 人。每局按人去重後加總。沿用前史案件可在本期只見後續階段，因此各欄不作同批轉換率。',
-    '處分欄計原處理決定中有黨紀或行政、政務處分的原件，同一份原件只計一次。組織處理 '+t.organizational+' 件，更正 '+t.corrections+' 件另列。司法移送按每位當事人每輪審理的實際移送日各計一次。同款送司法核對不重計。管轄移交 '+t.agencyTransfers+' 次另列。改判按二審改判的原件日期計，另有重新裁判 '+t.retrials+' 件。'
+    '處分欄計原處理決定中有黨紀或行政、政務處分的原件，同一份原件只計一次。更正決定共 '+t.corrections+' 件，另列。',
+    '觀察期內作出的決定中，含組織處理的原決定 '+t.organizational+' 件，含組織處理的更正決定 '+t.organizationCorrections+' 件。兩類中期末仍有效的共 '+t.organizationCurrent+' 件。期末數與前兩項重疊。',
+    '司法移送按每位當事人每輪審理的實際移送日各計一次。同款送司法核對不重計。管轄移交 '+t.agencyTransfers+' 次另列。改判按二審改判的原件日期計，另有重新裁判 '+t.retrials+' 件。'
   ]
   if(t.justice.n){
     const list=(a:typeof t.justice.stages)=>a.map(d=>d.label+' '+d.n).join('、')||'無'

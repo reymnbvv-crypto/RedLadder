@@ -129,7 +129,7 @@ export function Team(props:Play){
           <button className="st-text" onClick={()=>change('人情與承諾')}>查看人情與承諾</button>
         </section>}
         <section>
-          <h2><ContactRound/>{view.duty.career.post?'編制主管':'直屬上司'}</h2>
+          <h2><ContactRound/>{view.boss?.relation??'主管'}</h2>
           {view.boss?<Contact person={view.boss} inspect={inspect} disabled={busy}/>:<p className="st-muted">目前沒有主管資料。</p>}
           {view.duty.career.lead&&<p className="st-note">{view.duty.career.lead}</p>}
           <p className="st-muted">{view.goal}</p>

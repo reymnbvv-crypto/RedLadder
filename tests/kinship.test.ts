@@ -2,7 +2,7 @@ import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {blocsTick,blocsView} from '../packages/career/blocs.ts'
 import {dealsView,progressDeals,propose} from '../packages/career/deals.ts'
-import {businessOffer,enterpriseTick,enterpriseView,orderMarket,syncEnterprise} from '../packages/career/enterprise.ts'
+import {businessAction,businessOffer,enterpriseTick,enterpriseView,orderMarket,syncEnterprise} from '../packages/career/enterprise.ts'
 import {estateTick} from '../packages/career/estate.ts'
 import {family,known,knownOriginal,officer,relative,unit} from '../packages/career/events.ts'
 import {cashOf,contractor,contractCapacity,medicalCost,paymentCapacity,tradeTick} from '../packages/career/finance.ts'
@@ -16,6 +16,7 @@ import type {Game} from '../packages/career/life.ts'
 import {contactActions} from '../packages/career/network.ts'
 import {holder,leave} from '../packages/career/officials.ts'
 import {link} from '../packages/career/officials/appointments.ts'
+import {prefecture,province} from '../packages/career/officials/regions.ts'
 import {policyView} from '../packages/career/policy.ts'
 import {home,me,town} from '../packages/career/society.ts'
 import {roll} from '../packages/career/time.ts'
@@ -178,6 +179,86 @@ test('外地接單按實際市場檢查新徵詢。期滿重核僅約束當前�
   expect(businessExcluded(g,p.id,c.place,'綜合')).toBe(false)
   expect(g.book.facts[m.returned!].links).toContain(m.source)
 })
+function exchange(g:Game,local=false){
+  const p=me(g),c=g.enterprise.firms[0]
+  const s=g.w.seats.find(s=>s.grade===5&&s.field==='綜合'&&
+    (local?s.place===prefecture[c.place]:province[s.place]!==province[c.place]))!
+  g.w.t=(c.relocation?.through??g.w.t+48)+1
+  p.assignment={kind:local?'借調':'掛職',seat:s.id,place:s.place,from:g.w.t-3,until:g.w.t+(local?9:21)}
+  syncEnterprise(g)
+  return s
+}
+function returnToOffice(g:Game){
+  const p=me(g),a=p.assignment!
+  g.w.t=a.until
+  p.tours.push(a)
+  delete p.assignment
+  syncEnterprise(g)
+}
+test('退資後外地協議期滿，僅原職重疊則先登記，回到同一任期才核定並交辦',()=>{
+  const g=fresh()
+  enter(g,'interest-exit')
+  const p=me(g),c=g.enterprise.firms[0],host=exchange(g),plan=g.w.businessPlans!.at(-1)!
+  expect(plan).toMatchObject({seat:p.seat,start:p.terms.at(-1)!.from,tour:false,source:c.relocation!.returned})
+  expect(plan.confirmed).toBeUndefined()
+  expect(businessExcluded(g,p.id,host.place,'水利')).toBe(false)
+  expect(businessExcluded(g,p.id,c.place,'水利')).toBe(false)
+  const view=enterpriseView(g).firms[0]
+  expect(view).toMatchObject({reported:true,exited:true,choices:[]})
+  expect(view.assigned).toContain('僅原職重疊')
+  expect(view.assigned).toContain('交流地分工不變')
+  const other=fresh(JSON.stringify(g)),q=me(other)
+  q.terms.at(-1)!.to=q.assignment!.until
+  q.terms.push({seat:q.seat!,from:q.assignment!.until,reason:'另次任用'})
+  returnToOffice(other)
+  expect(other.w.businessPlans!.at(-1)!.confirmed).toBeUndefined()
+  expect(businessExcluded(other,q.id,c.place,'水利')).toBe(false)
+  expect(enterpriseView(other).firms[0].reported).toBe(false)
+  returnToOffice(g)
+  syncEnterprise(g)
+  expect(g.book.facts[plan.confirmed!].office?.tour).toBeUndefined()
+  expect(g.book.facts[plan.confirmed!].at).toBe(g.w.t)
+  expect(businessExcluded(g,p.id,c.place,'水利')).toBe(true)
+  expect(businessExcluded(g,p.id,c.place,'綜合')).toBe(false)
+  const back=enterpriseView(g).firms[0]
+  expect(back.reported).toBe(true)
+  expect(back.history.filter(h=>h.kind==='業務重核')).toHaveLength(1)
+  expect(back.assigned).toContain('已核定迴避')
+})
+test('借調上級也命中同一企業，外地協議期滿須分別依交流和原職任期核定',()=>{
+  const g=fresh()
+  enter(g,'interest-exit')
+  const p=me(g),c=g.enterprise.firms[0],host=exchange(g,true)
+  const [tour,original]=g.w.businessPlans!.filter(a=>a.source===c.relocation!.returned)
+  expect(tour).toMatchObject({seat:host.id,start:p.assignment!.from,tour:true})
+  expect(g.book.facts[tour.confirmed!].office?.tour).toBe(p.assignment!.from)
+  expect(businessExcluded(g,p.id,host.place,'水利')).toBe(true)
+  expect(original.confirmed).toBeUndefined()
+  returnToOffice(g)
+  expect(g.book.facts[original.confirmed!].at).toBe(g.w.t)
+  expect(businessExcluded(g,p.id,host.place,'水利')).toBe(false)
+  expect(businessExcluded(g,p.id,c.place,'水利')).toBe(true)
+})
+test('異地掛職不重複要求原職申報。任前隱瞞後在外補報，也只約束原職',()=>{
+  for(const id of ['interest-file','interest-hide']){
+    const g=fresh()
+    enter(g,id)
+    const p=me(g),c=g.enterprise.firms[0],host=exchange(g)
+    const v=enterpriseView(g).firms[0],file=v.choices.find(o=>o.label==='提出迴避')
+    if(id==='interest-file'){
+      expect(v.reported).toBe(true)
+      expect(file).toBeUndefined()
+    }else{
+      expect(file!.detail).toContain('回任')
+      businessAction(g,file!.action)
+      expect(enterpriseView(g).firms[0].reported).toBe(true)
+    }
+    expect(businessExcluded(g,p.id,host.place,'水利')).toBe(false)
+    returnToOffice(g)
+    expect(businessExcluded(g,p.id,c.place,'水利')).toBe(true)
+    expect(enterpriseView(g).firms[0].reported).toBe(true)
+  }
+},30000)
 test('企業依淨值承攬、保留還本與週轉來源，年報可由期初現金逐筆重算',()=>{
   const g=fresh(entered),c=contractor(g),a=c.account!
   expect(a.owners.reduce((n,x)=>n+x.percent,0)).toBe(100)
