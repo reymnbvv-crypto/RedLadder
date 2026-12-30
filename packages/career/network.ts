@@ -1,6 +1,7 @@
 import {intents,type Intent,type Option,type Fact} from './api.ts'
 import {canRecommend,committee,conflicts,holder,index,placeName,recommendReason,title,type Hooks,type OfficeWorld,type Person} from './officials.ts'
 import {sponsor} from './officials/appointments.ts'
+import {businessExcluded,inLawConflict} from './interests.ts'
 import {councilPromises,meetingPlace} from './council.ts'
 import {directory,retiredGuide,underReview,type Directory} from './directory.ts'
 export {retiredGuide}
@@ -24,6 +25,7 @@ export type Network={
   promiseTo?:PromiseTo
   backed?:PromiseTo
   lastVisit?:number
+  requests?:{kind:'work'|'refer'|'back';person:number;seat:number;host:number;from:number;at:number}[]
 }
 export type KnownNetwork={
   directory:Directory
@@ -386,13 +388,14 @@ export function contactActions(g:Game,id:number):Option[]{
   const assignment=g.network?.pledges.find(q=>q.id===id)
   const work=sharedTask(g,id)
   const deny=authority?undefined:'須由有職權、無須迴避的上級出面'
+  const recused=inLawConflict(w,p.id,id)||o?.seat!=null&&businessExcluded(g,p.id,w.seats[o.seat].place,w.seats[o.seat].field)
   const why:Record<Intent,[string,string?]>={
     請益:['聽取業務指點，增進私交。'],
     合作:['商談共同辦事，分歧也會留在往來紀錄。'],
     推薦:['具名推薦後輩參加培訓，成敗會影響你的信用。',!canRecommend(w,id,w.t)?recommendReason(w,id,w.t)||'目前無推薦資格':undefined],
     探詢消息:['詢問職缺、考察人選或往來。消息有日期與來源，可能過時。',g.energy<30?'精力低於 30，先休養再探詢':undefined],
     爭取推薦:['請上級根據實際合作具名推薦。有效兩年，對方可能拒絕。',recommendLock(g,id)||(!known?'先有實際接觸':undefined)],
-    公開支持:['替對方的工作公開背書，其他同事可能據此判斷你的立場。',!known?'先有請益或合作紀錄':w.spouse===id?'涉及配偶，須迴避':undefined],
+    公開支持:['替對方的工作公開背書，其他同事可能據此判斷你的立場。',!known?'先有請益或合作紀錄':w.spouse===id?'涉及配偶，須迴避':recused?'已申報迴避，不能公開背書':undefined],
     承接要務:['答應三個月內投入六個「主持工作」時段。失約會影響信用。',deny||(assignment?'尚有未完成的承諾':undefined)],
     培養後進:['帶教三個月，需投入六個「主持工作」時段。交卷後讓出一點實績，對方增加實務培訓，失約有損信用。',mentorBlock(g,id)||undefined],
     邀請協辦:[work?'請對方具名協辦'+w.people[work.id].name+'交付的工作。主持時段照計，按時交卷要分功，失約會連累對方。':'承接要務後可邀一位同地的同級或下級幹部具名協辦。',

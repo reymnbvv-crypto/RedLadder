@@ -5,12 +5,13 @@ import {inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
 import {note,type Game} from './life.ts'
 import {sponsor} from './officials/appointments.ts'
 import {mayHold} from './officials/model.ts'
-import {conflicts,holder,regionKey} from './officials/regions.ts'
+import {holder,regionKey} from './officials/regions.ts'
+import {businessExcluded,relatedOfficer} from './interests.ts'
 import {me,type Society} from './society.ts'
 import {date,roll} from './time.ts'
 
 // 同一交易的實際參與人各自保留知情史。名義受益人不因此取得政治立場。
-type Pact={id:string;officers:number[];kin?:Actor;last:number;stage:string}
+type Pact={id:string;officers:number[];kin?:Actor;last:number;stage:string;previous?:string}
 type Circle={
   partner:Actor;first:string;pacts:Record<string,Pact>
   members:Record<number,string>;favored?:number;until:number;serial:number
@@ -129,7 +130,24 @@ export function recruit(s:Society,d:Deal){
     record(s,{id:join(d),kind:'結盟',at:t,text,actors,links:[source],office:tenure(s.w,s.w.people[d.actor])},actors)
   }
   c??=groups[d.partner]={partner:d.partner,first:d.id,pacts:{},members:{},until:0,serial:0}
-  c.pacts[d.id]={id:d.id,officers,kin,last:t,stage}
+  const row:Pact={id:d.id,officers,kin,last:t,stage,previous:prior?.previous}
+  // 前後各有獨立約定，履約後本人與付款方才建立長期聯繫。介紹人只能看見自己參與的部分。
+  if(!row.previous&&d.stage==='結清'&&!d.refunded&&d.paid&&d.intervention){
+    const previous=Object.values(c.pacts).findLast(r=>{
+      if(r.id===d.id||!r.officers.includes(d.actor)||t-r.last>=144)return false
+      const first=deal(s,r.id)
+      return first&&first.stage==='結清'&&first.actor===d.actor&&first.at<d.at&&first.paid&&first.intervention&&
+        !first.reported&&!first.refunded&&!first.recused
+    })
+    if(previous){
+      row.previous=previous.id
+      const actors=[who,c.partner],id='bloc:link:'+d.id
+      const text='「'+d.target.label+'」再次履約，企業願意繼續牽線。若另有參與人爭取支持，優先次序仍會調整。'
+      record(s,{id,kind:'長期互助',at:t,text,actors,links:['bloc:join:'+previous.id,join(d),d.paid]},actors)
+      remind(s,id,false)
+    }
+  }
+  c.pacts[d.id]=row
   c.favored??=d.actor
   reindex(s,c)
 }
@@ -143,7 +161,9 @@ function preferred(s:Society,c:Circle,excluded?:number){
     const p=s.w.people[id],row=c.pacts[c.members[id]],d=deal(s,row.id)
     if(!d||d.reported||d.recused)continue
     const help=s.network?.help[c.favored??-1]?.[id]
-    const value=p.grade+Math.floor(p.ambition/20)+(d.actor===id?2:0)+(d.intervention?2:0)+
+    const previous=row.previous&&c.pacts[row.previous]?deal(s,row.previous):undefined
+    const repeated=d.actor===id&&!d.refunded&&previous&&!previous.refunded&&!previous.reported
+    const value=p.grade+Math.floor(p.ambition/20)+(d.actor===id?2:0)+(d.intervention?2:0)+(repeated?2:0)+
       (d.stage==='結清'?2:0)+(row.kin?1:0)+(help&&help[1]&&s.w.t-help[2]<=48?2:0)+
       (c.favored===id?2:0)-Math.floor((s.w.t-row.last)/24)
     if(value>score){score=value;best=id}
@@ -170,8 +190,28 @@ function shift(s:Society,c:Circle,next:number,voluntary:boolean){
   c.favored=next
   c.until=t+24
 }
+// 只在既有參與人中尋找接續者。受教紀錄、交接及另一方的同意缺一不可。
+function successor(s:Society,c:Circle,leader:number){
+  const {t,people}=s.w,p=people[leader]
+  if(!p.departure||p.departure.at>t||p.seat!==null||p.death||!['退休','提前退休','卸任','辭職'].includes(p.departure.reason))return
+  const link=p.links.findLast(([at,k,id])=>{
+    if(at>p.departure!.at||t-at>144||k!=='指導'&&k!=='推薦'||!c.members[id]||
+      !duty(s,id)||relatedOfficer(s,id,p.id)||people[id].integrity>=85)return false
+    if(!people[id].links.some(([when,kind,other])=>other===p.id&&at===when&&
+      (k==='推薦'?kind==='獲薦':kind==='受教')))return false
+    const row=deal(s,c.members[id])
+    return row&&!row.refunded&&!row.reported&&!row.recused&&
+      roll(s.w.seed,id,t,877,100)<Math.min(90,people[id].ambition+Math.floor(p.trust/3))
+  })
+  if(!link)return
+  const next=link[2],actors=[officer(next),c.partner]
+  const text=people[next].name+'接受企業邀請，接續舊日帶教者卸任後的聯絡。職位仍須按正常程序考察。'
+  record(s,{id:'bloc:succession:'+c.first+':'+c.serial,at:t,kind:'接續互助',actors,text,
+    links:[...new Set([c.members[leader],c.members[next]].map(id=>'bloc:join:'+id))]},actors)
+  return next
+}
 function viewOf(s:Society,c:Circle,from:number,to:number){
-  if(!c.members[from]||!c.members[to]||from===to||conflicts(s.w,from,to))return 0
+  if(!c.members[from]||!c.members[to]||from===to||relatedOfficer(s,from,to))return 0
   if(c.rift?.by===from&&c.rift.against===to&&c.rift.until>s.w.t)return from===s.w.player?0:-1
   if(c.favored!==to)return 0
   const old=s.network?.help[from]?.[to]
@@ -199,7 +239,8 @@ export function blocSupport(s:Society,id:number,seat:number){
       const by=+person
       if(by===id||by===recommended)continue
       const role=duty(s,by)
-      if(!role||role.place!==target.place||role.grade<target.grade||!role.chief&&!role.committee&&role.field!==target.field)continue
+      if(!role||role.place!==target.place||role.grade<target.grade||!role.chief&&!role.committee&&role.field!==target.field||
+        businessExcluded(s,by,target.place,target.field))continue
       views.set(by,(views.get(by)??0)+viewOf(s,c,by,id))
     }
   }
@@ -228,8 +269,9 @@ export function blocsTick(s:Society){
     if(c.rift&&c.rift.until<=t)delete c.rift
     const leader=c.favored
     if(leader===undefined||!duty(s,leader)||c.until<=t){
-      const next=preferred(s,c)
-      if(next!==undefined)shift(s,c,next,false)
+      const handover=leader===undefined?undefined:successor(s,c,leader)
+      const next=handover??preferred(s,c)
+      if(next!==undefined)shift(s,c,next,handover!==undefined)
     }
     const favored=c.favored
     if(favored===undefined||!duty(s,favored))continue
@@ -294,7 +336,7 @@ export function blocAction(g:Game,a:BlocAction){
   const peer=preferred(g,c,p.id),asked=a.mode==='爭取聲援',others=a.mode==='讓出聲援'
   const actors=[who,d.partner],id=quarter(d,who,t)
   const rift=c.rift&&c.rift.until>t&&(c.rift.by===peer&&c.rift.against===p.id||c.rift.by===p.id&&c.rift.against===peer)
-  const willing=peer!==undefined&&!conflicts(g.w,p.id,peer)&&!rift&&duty(g,p.id)&&
+  const willing=peer!==undefined&&!relatedOfficer(g,p.id,peer)&&!rift&&duty(g,p.id)&&
     g.w.people[peer].integrity<85&&roll(g.w.seed,p.id,Math.floor(t/6),875,100)<(d.stage==='結清'?82:58)
   let next:number|undefined,reply:string
   if(peer===undefined||!willing||others&&c.favored!==p.id)reply='對方沒有承諾出面，也未透露其他安排。'

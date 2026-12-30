@@ -3,6 +3,7 @@ import type {Original} from './works.ts'
 import {type Civic,type Society,me,town,meet} from './society.ts'
 import {date,limit,roll,year,ym} from './time.ts'
 import {mayJoin,detained} from './officials/model.ts'
+import {inspectionPost} from './inspectionCareer.ts'
 import {boss,holder,placeName,recordResult} from './officials.ts'
 import {officer} from './events.ts'
 import {delegated,officeAssistant} from './orders.ts'
@@ -175,6 +176,11 @@ export function fileRoutine(g:Game){
     return
   }
 }
+function canCorrectHere(g:Game,v:Project){
+  const p=me(g)
+  return v.owner===p.id&&p.seat===v.seat&&v.host===undefined&&
+    holder(g.w,g.w.seats[v.seat],false)===p&&!inspectionPost(g,p.id)
+}
 function review(g:Game,v:Project,t:number){
   const p=me(g),q=g.locals[v.place],d=dossiers[v.id]
   const plan=plans(v.id)[v.method]
@@ -200,7 +206,8 @@ function review(g:Game,v:Project,t:number){
   ],[],v.serial)
   if(!pass)enqueue(g,'舊案','「'+d[2]+'」的來函',result,[
     {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，消耗 8 精力，組織評價回升。'},
-    {id:'field',title:'聯繫原班子一起補救',detail:'協調受影響的一方。當地可以挽回部分民意。',...(detained(p,t)?{disabled:'人身受限，可透過書面說明。'}:{})}
+    ...(canCorrectHere(g,v)?[{id:'field',title:'聯繫原班子一起補救',detail:'以現職協調受影響的一方。當地可以挽回部分民意。'}]:
+      !detained(p,t)?[{id:'file-receipt',title:'簽收來函，交現任處理',detail:'無權調度原單位。未補交材料，當年責任按原卷核對。'}]:[])
   ],[{label:'原任地',value:placeName(v.place,v.from)},{label:'登記時間',value:date(t)}],v.serial)
 }
 export function reviewProjects(g:Game){
@@ -245,7 +252,8 @@ export function resolve(g:Game,id:string){
     case 'field':
     case 'correct': {
       const v=g.projects.find(a=>a.serial===g.agenda[0]?.file)
-      if(!v||v.amendment||v.result!=='限期整改')throw Error('舊卷已處理或案號不符。')
+      if(!v||v.owner!==p.id||v.amendment||v.result!=='限期整改')throw Error('舊卷已處理或案號不符。')
+      if(id==='field'&&!canCorrectHere(g,v))throw Error('原任業務已交接，須由現任處理。')
       v.amendment={at:t,action:id}
       if(id==='file-receipt'){
         note(g,'舊案','已簽收「'+dossiers[v.id][2]+'」來函，未補交材料，按原卷核對。')
@@ -263,6 +271,7 @@ export function resolve(g:Game,id:string){
       break
     }
     case 'reviewed-work':note(g,'施政復核',g.agenda[0].title+'，回執已存卷。');break
+    case 'ack-result':note(g,'人事','已閱考察意見，保留原職與資歷。');break
     case 'ack':note(g,'交接','交接清單已讀。新公文按本期分工送達，過去簽署的文件仍可追查。');break
     default:throw Error('找不到對應的決定')
   }

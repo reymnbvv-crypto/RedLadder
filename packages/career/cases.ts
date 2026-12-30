@@ -6,7 +6,9 @@ import {jurisdiction,regime,regimeSource,measureDecision,filingDecision,type Aut
 import {type Game,enqueue,note} from './life.ts'
 import {me,type Society} from './society.ts'
 import {reconcileActing} from './officials.ts'
-import {mayServe} from './officials/model.ts'
+import {detained,mayServe} from './officials/model.ts'
+import {political} from './network.ts'
+import {relatedOfficer} from './interests.ts'
 import {parentOf,placeName,regionKey} from './officials/regions.ts'
 import {date,dayLabel,firstDay,roll,ym} from './time.ts'
 
@@ -356,7 +358,7 @@ export function discloseTo(s:Society,c:FileCase,id:number){
 // 受託、干預及主管施壓另立原件。意見可以拖延或促成上級接手，不能更改既存證據和已核實的責任。
 export function interfere(s:Society,c:FileCase,by:number,kind:'拖延'|'打擊對手'|'包庇'|'選擇性處理',filed=false){
   const p=s.w.people[by],t=s.w.t
-  if(!p||p.seat===null||!mayServe(p,t)||terminal(c)||['司法','執行'].includes(c.stage))throw denied()
+  if(!p||p.seat===null||s.w.seats[p.seat].person!==by||p.retire<=t||!mayServe(p,t)||terminal(c)||['司法','執行'].includes(c.stage))throw denied()
   const source=c.id+'/pressure/'+c.entries.length,actors=[officer(by),unit(c.primary)],place=s.w.seats[p.seat].place
   const reported=filed||kind==='包庇'||kind==='選擇性處理'
   const text=p.name+'對正在核辦的事項提出不當要求，意圖'+kind+'。'
@@ -371,8 +373,25 @@ export function interfere(s:Society,c:FileCase,by:number,kind:'拖延'|'打擊�
   }else{
     c.next=Math.max(c.next,t+2)
     journal(s,c,'緩辦','有關人員藉故拖延，案卷保留待上級覆查。')
+    limitStaff(s,c,by,source,1)
   }
   return source
+}
+function limitStaff(s:Society,c:FileCase,by:number,source:string,seats:1|3){
+  const work=c.handling??={actions:[]}
+  work.support={by,source,seats,until:s.w.t+4,route:c.routes.length}
+}
+// 本地可以協調調卷、暫緩增援，不能退回原件或變更必辦。來函只影響本任期的增補名額。
+function coordinate(s:Society,c:FileCase,by:number,help:boolean){
+  const p=s.w.people[by],office=tenure(s.w,p)
+  if(!office||!mayServe(p,s.w.t))throw denied()
+  const actors=[officer(by),unit(c.primary)],kind=help?'政治協調':'存疑介入'
+  const source=c.id+'/coordination/'+c.entries.length,day=receivedDay(s,c)
+  const text=help?'來函請依法兼查有利與不利原件，協調增援一名調查人員。':
+    '地方以人手不足為由暫緩增援，待核是否干預。已委派的承辦人及必辦程序照常。'
+  record(s,{id:source,kind,actors,at:s.w.t,day,text,subject:by,office,links:[ref(c)]},actors)
+  journal(s,c,kind,text,by,source,day)
+  limitStaff(s,c,by,source,help?3:1)
 }
 function politics(s:Society,c:FileCase){
   if(c.pressure||c.reopening||c.origins.some(o=>o.issue==='干預案件'))return
@@ -382,9 +401,13 @@ function politics(s:Society,c:FileCase){
     if(!group)continue
     for(const id of Object.keys(group.members).map(Number)){
       const p=s.w.people[id]
-      if(id===s.w.player||id===subject||p.seat===null||!mayServe(p,t)||p.grade<s.w.people[subject].grade)continue
+      if(id===s.w.player||id===subject||p.seat===null||s.w.seats[p.seat].person!==id||p.retire<=t||
+        !mayServe(p,t)||p.grade<s.w.people[subject].grade)continue
       if(roll(s.w.seed,id,c.at,981,100)<Math.max(2,55-p.integrity/2)){
-        interfere(s,c,id,group.favored===subject?'拖延':'打擊對手')
+        const ally=group.favored===subject&&!(group.rift?.by===id&&group.rift.against===subject&&group.rift.until>t)
+        if(p.integrity>=70)coordinate(s,c,id,true)
+        else if(ally&&p.integrity>=45)coordinate(s,c,id,false)
+        else interfere(s,c,id,ally?'拖延':'打擊對手')
         return
       }
     }
@@ -608,7 +631,8 @@ export function casesTick(s:Society){
 }
 
 export const caseSchema=z.strictObject({
-  type:z.literal('case'),mode:z.enum(['自行說明','送件','補查']),id:z.string().min(1).max(120),source:z.string().min(1).max(200).optional()
+  type:z.literal('case'),mode:z.enum(['自行說明','送件','補查','爭取支持','請託干預']),id:z.string().min(1).max(120),
+  source:z.string().min(1).max(200).optional(),person:z.int().nonnegative().optional(),at:z.int().nonnegative().optional()
 })
 export type CaseAction=z.infer<typeof caseSchema>
 function submitted(c:FileCase,person:number){
@@ -625,26 +649,78 @@ function availableProofs(g:Game,c:FileCase,id:number){
 }
 function ownReceipts(g:Game){
   const subject=me(g).id,who=officer(subject)
-  const eligible=['第三方代付','利益款項','收受財物','銀行借款','親屬贈與','醫療支出','政治引薦']
+  const eligible=['第三方代付','利益款項','收受財物','銀行借款','親屬贈與','醫療支出','政治引薦','達成約定','關說','職權干預','簽辦','隱患未報',
+    '親屬冒名','核對代付','默許保留']
   return Object.keys(g.book.heard[who]??{}).flatMap((id,i)=>{
     const f=g.book.facts[id]
     if(!f||!eligible.includes(f.kind)||f.subject!==undefined&&f.subject!==subject||g.book.facts['explain-'+subject+'-'+id])return []
     const k=knownOriginal(g,who,id)
     if(!k)return []
     return [{id:'paper-'+(i+1),source:id,label:k.text,when:date(k.at)}]
-  }).reverse()
+  }).reverse().sort((a,b)=>Number(!!g.book.facts[b.source].payment)-Number(!!g.book.facts[a.source].payment))
 }
 const receiving=(g:Game,c:FileCase,id:number)=>c.stage==='核對'||c.stage==='申辯'&&!!
   c.current?.some(k=>g.cases.hearings[k].person===id&&g.cases.hearings[k].answered===undefined)
+const approachKey=(c:FileCase,id:number)=>c.id+'/support/'+(c.archived?.length??0)+'/'+id
+function receivedNotice(g:Game,c:FileCase,id:number){
+  return c.entries.findLast(e=>{
+    if(!e.source||e.at<(c.filed??c.at)||!['立案通知','核對通知'].includes(e.kind))return false
+    const letter=g.book.facts[e.source]
+    return letter?.subject===id&&letter.kind===e.kind&&e.text===letter.text&&
+      known(g,officer(id),letter.id).some(k=>k.how==='通知'&&k.text===letter.text)
+  })?.source
+}
+function supportOptions(g:Game,c:FileCase){
+  const p=me(g),t=g.w.t
+  if(g.ended||p.death||detained(p,t)||!c.subjects.includes(p.id)||!['立案','調查','核對'].includes(c.stage)||
+    g.book.facts[approachKey(c,p.id)]||!receivedNotice(g,c,p.id))return []
+  // 可聯絡的是實際認識且仍在職的舊識。不能由選項推知誰在辦案、對方是否承諾或是否曾反映。
+  return g.circle.flatMap(contact=>{
+    const q=g.w.people[contact.id]
+    if(!q||contact.last>t||!contact.times&&contact.reason!=='直屬上司'||relatedOfficer(g,p.id,q.id)||
+      q.seat===null||g.w.seats[q.seat].person!==q.id||q.retire<=t||!mayServe(q,t))return []
+    return [{id:q.id,name:q.name,when:date(contact.last),intervene:p.seat!==null&&mayServe(p,t)&&
+      g.w.seats[p.seat].person===p.id&&p.retire>t}]
+  })
+}
+function approach(g:Game,c:FileCase,a:CaseAction){
+  const p=me(g),t=g.w.t,other=supportOptions(g,c).find(o=>o.id===a.person),improper=a.mode==='請託干預'
+  if(!other||a.at!==t||a.source!==undefined||improper&&!other.intervene)throw denied()
+  const id=other.id,q=g.w.people[id],contact=g.circle.find(x=>x.id===id)!
+  const bond=g.network?.help[id]?.[p.id],ally=bond&&bond[1]>0&&t-bond[2]<144
+  const split=(bond?.[3]??0)>t||(g.blocs.byOfficer[id]??[]).some(key=>{
+    const rift=g.blocs.groups[key]?.rift
+    return rift?.by===id&&rift.against===p.id&&rift.until>t
+  })
+  const close=!split&&(contact.respect>=52||ally)
+  const helper=close&&!duty(g,c.id,id)&&!c.subjects.includes(id)
+  const favored=helper&&(!improper||q.integrity<50&&q.grade>=p.grade)
+  const disclosed=improper&&!favored&&(split||q.integrity>=65||!!duty(g,c.id,id))
+  const source=approachKey(c,p.id),actors=[officer(p.id),officer(id)]
+  const response=favored?(improper?'答應私下要求緩辦，這次請託及介入均可另查。':'願具名請機關兼查有利材料，分工由機關核定。'):
+    disclosed?'拒絕介入，並表示會向機關反映這次請託。':'沒有同意出面。'
+  const text='你向'+q.name+(improper?'請託擱置本案。':'請求支持依法核對原件。')+q.name+response
+  const day=receivedDay(g,c)
+  record(g,{id:source,at:t,day,kind:improper?disclosed?'干預案件':'私下施壓':'請求支持',subject:p.id,
+    actors,text,office:tenure(g.w,p),links:[receivedNotice(g,c,p.id)!],...(improper?{issue:'干預案件' as const,conduct:{role:'施壓' as const}}:{})},actors)
+  if(favored){
+    if(improper)interfere(g,c,id,'拖延')
+    else coordinate(g,c,id,true)
+    political(g,id,p.id,'支持',text)
+  }else if(improper)political(g,id,p.id,'分歧',text)
+  note(g,'聯絡舊識',text)
+}
 export function caseAction(g:Game,a:CaseAction){
   const p=me(g)
+  if(a.mode==='爭取支持'||a.mode==='請託干預')return approach(g,receivedFile(g,a.id),a)
+  if(a.at!==undefined||a.person!==undefined||a.mode!=='送件'&&a.source!==undefined)throw denied()
   if(a.mode==='自行說明'){
     const paper=ownReceipts(g).find(r=>r.id===a.id)
     if(p.death||!paper)throw denied()
     const f=g.book.facts[paper.source],who=officer(p.id)
     const actors=[who,unit('受理機關')],text='主動說明本人已知的'+f.kind+'，提交憑據核對。'
     record(g,{id:'explain-'+p.id+'-'+paper.source,at:g.w.t,day:sourceDay(g,paper.source),kind:'自報',subject:p.id,deal:f.deal,work:f.work,
-      place:f.place,actors,links:[paper.source],text,issue:f.deal?'利益交換':'來源核對'},actors)
+      place:f.place,actors,links:[paper.source],text,issue:f.issue??(f.kind==='簽辦'||f.kind==='隱患未報'?'失職':f.deal?'利益交換':'來源核對')},actors)
     note(g,'自報',text)
     return
   }
@@ -696,9 +772,11 @@ function personalFile(g:Game,c:FileCase,id:number){
   })):[]
   const served=c.entries.findLast(e=>e.source&&known(g,who,e.source).some(k=>k.how==='通知'))
   const agency=served?.source?known(g,who,served.source).find(k=>k.how==='通知')?.by?.slice(5):undefined
+  const contact=known(g,who,approachKey(c,id)).find(k=>k.how==='親歷')
   return {
     id:receiptOf(g,id,c.id),when:log[0]?.date??'',name:agency??'原受理機關',status:current?.kind??'已收件',
-    log:log.toReversed(),documents,options:eligible?availableProofs(g,c,id).map(({id,label})=>({id,label})):[],more:eligible&&c.stage==='核對'&&!submitted(c,id)
+    log:log.toReversed(),documents,options:eligible?availableProofs(g,c,id).map(({id,label})=>({id,label})):[],more:eligible&&c.stage==='核對'&&!submitted(c,id),
+    contacts:supportOptions(g,c),response:contact?.text
   }
 }
 export function casesView(g:Game){

@@ -23,10 +23,10 @@ function check(g:Game,c:FileCase){
   for(const channel of all)investigate(g,c,channel)
   return findings(g,c)[0]
 }
-function request(g:Game){
+function request(g:Game,impersonate=false){
   const p=me(g),target=targets(g,p.id).find(r=>r.work===g.works.find(v=>v.player?.follow)!.id)!
   return propose(g,{actor:p.id,place:target.place,target,started:'家屬牽線',form:'代付',
-    benefit:relative(p.id,'父親'),cents:medicalCost(g),demand:'先付款'})!
+    benefit:relative(p.id,'父親'),cents:medicalCost(g),demand:'先付款',impersonate})!
 }
 function answer(g:Game,d:Deal,reply:'yes'|'report'){
   g.w.t=d.next
@@ -280,6 +280,66 @@ test('僅有轉告與單方說法不證明本人同意。單方證言可列為�
   expect(after.disputed).toContain(denial)
   expect(after.excluded).not.toContain(denial)
   expect(after.proceeds).toBe(0)
+})
+
+test('親屬冒名、本人核對和默許依當時原件分列。親屬的私下表態不倒填本人知情或答應請託',()=>{
+  const g=fresh(),p=me(g),d=request(g,true),c=inquiry(g,d.paid!,{deal:d.id})
+  const first=check(g,c)
+  expect(first.facts).toContain(d.impersonated)
+  expect(first.reasons.join('')).toContain('借用本人名義')
+  expect(first).toMatchObject({liability:'未證實',proceeds:0,benefits:[d.benefit]})
+  expect(first.knownAt).toBeUndefined()
+  expect(known(g,officer(p.id),d.impersonated!)).toEqual([])
+  const paid=JSON.stringify(g.book.facts[d.paid!])
+  g.w.t=d.next
+  progressDeals(g)
+  expect(known(g,officer(p.id),d.impersonated!)).toEqual([])
+  step(g,{type:'choose',id:'contact-'+d.id+'-check'})
+  expect(known(g,officer(p.id),d.impersonated!)[0]).toMatchObject({how:'告知',at:g.w.t})
+  expect(findings(g,c)[0]).toEqual(first)
+  const later=check(g,c)
+  expect(later.facts).toContain(d.checked)
+  expect(later).toMatchObject({liability:'未證實',knownAt:d.at+2,proceeds:0})
+  g.w.t++
+  step(g,{type:'deal',id:d.id,version:d.revision,mode:'默許'})
+  expect(findings(g,c)[0]).toEqual(later)
+  const kept=check(g,c)
+  expect(kept.facts).toContain(d.tolerated)
+  expect(kept.reasons.join('')).toContain('默許親屬保留利益')
+  expect(kept).toMatchObject({liability:'未證實',knownAt:d.at+2,proceeds:0})
+  expect(d.agreed).toBeUndefined()
+  expect(kept.intervention).toBeUndefined()
+  expect(JSON.stringify(g.book.facts[d.paid!])).toBe(paid)
+})
+
+test('僅有親屬單方聲稱或別人的核對紀錄，不列為本人知情或同意',()=>{
+  const g=fresh(),d=request(g),c=inquiry(g,d.paid!,{deal:d.id}),at=g.w.t
+  const who=officer(d.actor),other=relative(d.actor,'母親')
+  record(g,{id:'self-claim',kind:'默許保留',subject:d.actor,deal:d.id,actors:[who,d.benefit],at,text:'家人稱對方同意。',links:[d.paid!]},[d.benefit])
+  record(g,{id:'wrong-recipient',kind:'核對代付',subject:d.actor,deal:d.id,actors:[who,other],at,text:'另筆核對。',links:[d.paid!]},[who,other])
+  d.links.push('self-claim','wrong-recipient')
+  const row=check(g,c)
+  expect(row.facts).not.toContain('self-claim')
+  expect(row.knownAt).toBeUndefined()
+  expect(row.reasons.join('')).not.toMatch(/默許親屬|找受益親屬/)
+  expect(row.proceeds).toBe(0)
+})
+
+test('正式交接後的隱瞞紀錄可查同一人任前答覆，不能沿著附件拿家屬的整本帳或認定本人經營',()=>{
+  for(const same of [true,false]){
+    const g=fresh(),p=me(g),id=officer(p.id),at=g.w.t,prior=same?id:officer(p.id+1)
+    const kin=relative(p.id,'手足'),payer=unit('委託人')
+    record(g,{id:'private',at:at-2,kind:'親屬贈與',actors:[kin,payer],payment:{from:payer,to:kin,cents:500},text:'另筆親屬交易。'},[kin])
+    record(g,{id:'before',at:at-1,kind:'任前取捨',actors:[prior],text:'已收到家業報表。',links:['private']},[prior])
+    record(g,{id:'entry',at,kind:'利益衝突',subject:p.id,office:tenure(g.w,p),actors:[id],text:'交接後未報告。',links:['before']},[id])
+    const c=inquiry(g,'entry',{issue:'利益衝突'}),r=check(g,c)
+    expect(r.facts).toEqual(same?['entry','before']:[])
+    expect(r.liability).toBe('未證實')
+    expect(r.knownAt).toBe(same?at-1:undefined)
+    expect(r.proceeds).toBe(0)
+    expect(r.reasons.join('').includes('交接時未申報')).toBe(same)
+    expect(Object.values(g.book.files[c.id].pieces).some(p=>p.fact==='private')).toBe(false)
+  }
 })
 
 test('未列為被查人的介紹人、實際簽辦者或親屬受益者，不得以承辦授權自行調查該案',()=>{

@@ -20,17 +20,32 @@ export function approachStep(g:Game){
   const first=boss(w,p.id)
   const junior=nearby.filter(o=>canRecommend(w,o.id,t)&&o.ambition>=45)
   const peers=nearby.filter(o=>o.grade===p.grade&&o.goal!=='安穩任滿')
-  const types:('work'|'refer'|'back')[]=[]
-  if(first&&available(first)&&first.grade>p.grade)types.push('work')
-  if(junior.length)types.push('refer')
-  if(peers.length)types.push('back')
-  if(!types.length)return
-  const kind=types[roll(w.seed,p.id,t,222,types.length)]
-  const pool=kind==='refer'?junior:kind==='back'?peers:[first!]
+  // 同一任內同一人不重提原條件。近來確曾一起辦事、履約或換了職責，才有再來的理由。
+  const seen=n?.requests??[]
+  const slots=[
+    {kind:'work' as const,candidates:first&&available(first)&&first.grade>p.grade?[first]:[]},
+    {kind:'refer' as const,candidates:junior},{kind:'back' as const,candidates:peers}
+  ].map(({kind,candidates})=>({kind,candidates:candidates.filter(o=>{
+    const last=seen.findLast(x=>x.person===o.id&&x.kind===kind&&x.seat===o.seat&&x.host===p.seat&&
+      x.from===p.terms.at(-1)?.from)
+    const events=n?.ties[o.id]?.events??[]
+    const conflict=events.findLast(x=>['失約','分歧','改投','履約','合作','帶教'].includes(x.kind))
+    if(conflict&&['失約','分歧','改投'].includes(conflict.kind)&&t-conflict.at<72)return false
+    return !last||!!conflict&&conflict.at>last.at&&['履約','合作','帶教'].includes(conflict.kind)
+  })})).filter(x=>x.candidates.length)
+  if(!slots.length)return
+  const {kind,candidates:pool}=slots[roll(w.seed,p.id,t,222,slots.length)]
   const o=pool[roll(w.seed,p.id,t,223,pool.length)]
   const rival=pool.find(a=>a!==o&&a.grade===o.grade)
   const facts=[{label:'來訪人',value:o.name+' · '+personPost(w,o)}]
-  network(g).lastVisit=t
+  const ledger=network(g)
+  ledger.lastVisit=t
+  for(const person of rival&&kind!=='work'?[o,rival]:[o]){
+    const history=n?.ties[person.id]?.events.findLast(v=>['履約','合作','帶教'].includes(v.kind))
+    if(history)facts.push({label:person.name+' · 前情',value:date(history.at)+' '+history.detail})
+    ledger.requests??=[]
+    ledger.requests.push({kind,person:person.id,seat:person.seat!,host:p.seat,from:p.terms.at(-1)!.from,at:t})
+  }
   const decline={id:'approach-pass',title:'先不作承諾',detail:'聽過來意，這次不接下新工作。'}
   if(kind==='work'){
     enqueue(g,'來訪',o.name+'請你主持專項工作','上級希望你接手一件需要連續跟進的差事。可邀同僚具名協辦，交卷時須分功。',[

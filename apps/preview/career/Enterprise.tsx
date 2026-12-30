@@ -48,11 +48,14 @@ export function EnterprisePanel({view,busy,act}:Play){
           <div><dt>報表結存</dt><dd>{amount(company.cash)}</dd></div>
           <div><dt>本戶收益權估值</dt><dd>{company.amount===undefined?'未出資':amount(company.amount)}</dd></div>
         </dl>
-        <p>{company.rights}</p>
-        {company.conflict&&<p className="st-alert">{company.conflict}{company.reported?' 已提出迴避申請。':''}</p>}
+        <p>經營人為{company.managerName}。{company.rights}</p>
+        {company.assigned&&<p className="st-note">最近分工紀錄　{company.assigned}</p>}
+        {company.conflict&&!company.reported&&<p className="st-alert">{company.amount===undefined?
+          '親屬企業的業務與目前職務仍有關聯。即使本人未持份，涉及該企業的公務仍須按分工迴避。':company.conflict}</p>}
         {r&&<><h3>{r.date} 年度結算</h3>
           <Facts facts={[{label:'營業收入',value:amount(r.sales)},{label:'成本及稅費',value:amount(r.cost)},
-            {label:'本年盈虧',value:amount(r.profit)},{label:'已分紅',value:amount(r.distributed)}]}/>
+            {label:'本年盈虧',value:amount(r.profit)},{label:'已分紅',value:amount(r.distributed)},
+            ...(r.transition?[{label:'其中轉往外地成本',value:amount(r.transition)}]:[])]}/>
         </>}
         {!view.ended&&!view.confined&&company.choices.map(c=><div className="st-enterprise-choice" key={c.label}>
           <button type="button" className="st-quiet" disabled={paused||!!c.disabled} onClick={()=>confirm(c)}>{c.label}</button>
@@ -67,7 +70,7 @@ export function EnterprisePanel({view,busy,act}:Play){
       <details className="st-notes"><summary>查看本局出資約定</summary>
         <p>早期按家庭副業試算。收益權以出資約定為準，未賦予在任幹部經營權。家人掌理日常收付，每滿一年結帳。</p>
         <p>盈餘先補往年虧損，再取當年可分收益的一半按份分紅。退資按當時結存計算，可能低於出資額。</p>
-        <p>重大盈虧、分戶或利益衝突會送請本人決定。選「逐案親議」還會收到每年結算的協商通知。</p>
+        <p>重大虧損、分戶或利益衝突會送請本人決定。選「逐案親議」還會收到每年結算的協商通知。</p>
       </details>
     </section>
     {pending&&company&&<Modal title={pending.label} close={()=>confirm(undefined)}>

@@ -33,7 +33,15 @@ test('接任沿用當地既有工程、原住址、家庭、年結和資產，�
     expect(g.start.married).toBe(!!before.spouse)
     expect({...f,arrangement:null}).toEqual({...before,arrangement:null})
     expect(p.entered).toBe(base.w.people[p.id].entered)
-    expect(g.works.map(v=>[v.author,v.chair,v.place,v.loan,v.progress])).toEqual(base.works.map(v=>[v.author,v.chair,v.place,v.loan,v.progress]))
+    expect(g.works.length).toBe(base.works.length+Number(id==='hazard'))
+    expect(g.works.slice(0,base.works.length).map(v=>[v.author,v.chair,v.place,v.loan,v.progress])).toEqual(base.works.map(v=>[v.author,v.chair,v.place,v.loan,v.progress]))
+    if(id==='hazard'){
+      const v=g.works.at(-1)!
+      expect(v.author).toBe(p.id)
+      expect(v.from).toBe(g.joined)
+      expect(v.contract?.warnings?.length).toBe(1)
+      expect(v.contract?.damage).toBeUndefined()
+    }
     const snapshot=JSON.stringify(g.works)
     regionView(g)
     expect(JSON.stringify(g.works)).toBe(snapshot)

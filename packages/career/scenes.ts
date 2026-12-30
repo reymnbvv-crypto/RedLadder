@@ -1,6 +1,8 @@
+import {stageOverlap} from './enterprise.ts'
 // 試玩局接手當期在任的虛構幹部。只布置初始關係、卷宗及待議名冊，
 // 其後的考察、投票、接補和交接全部走正常半月結算。
 import {story} from './works.ts'
+import {stageHazard} from './leadership.ts'
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {type Scenario,type Setup,defaults} from './api.ts'
 import {type Game,enqueue,note} from './life.ts'
@@ -68,7 +70,7 @@ export function takeRole(s:Society,id:Scenario){
     if(id==='review')return reviewRoster(w,skip).role
     // 1995 年來安縣工業線的原班人馬，原有財力可支持兩種送議規模。
     if(id==='policy')return seats.find(v=>v.place===2&&v.grade===3&&v.field==='工業'&&!v.party)
-    if(id==='takeover'){
+    if(id==='takeover'||id==='hazard'){
       const jobs=s.works.filter(v=>local(v.place)&&!v.done&&v.manager!==v.chair&&v.end>=w.t+12&&v.warned)
         .sort((a,b)=>b.loan-a.loan||b.end-a.end)
       for(const v of jobs){
@@ -82,7 +84,7 @@ export function takeRole(s:Society,id:Scenario){
       const p=w.people[v.person!],supervisor=boss(w,p.id)
       return p.party&&w.t-p.inGrade>=24&&supervisor&&supervisor.seat!==null&&available(w,w.seats[supervisor.seat],skip)
     })
-    if(id==='race'){
+    if(id==='race'||id==='overlap'){
       for(const seat of seats){
         if(seat.grade!==4||seat.party||!seat.chief)continue
         const pool=fit(w,seat,skip).filter(p=>w.seats[p.seat!].place===seat.place)
@@ -217,6 +219,9 @@ function brief(g:Game,scene:Scenario){
 }
 export function stageScenario(g:Game){
   g.nextWork=g.w.t+8
-  brief(g,g.start.scenario!)
+  const scene=g.start.scenario!
+  if(scene==='hazard')stageHazard(g)
+  else brief(g,scene==='overlap'?'race':scene)
+  if(scene==='overlap')stageOverlap(g)
   updateCircle(g)
 }

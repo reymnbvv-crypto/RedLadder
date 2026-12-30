@@ -1,10 +1,12 @@
 import type {Deal} from './deals.ts'
 import type {Society} from './society.ts'
 import {officer,record,tenure} from './events.ts'
-import {committee,conflicts,eligibility,holder,local,placeName,regionKey,title,type Person} from './officials.ts'
+import {boss,committee,eligibility,holder,local,placeName,regionKey,title,type Person} from './officials.ts'
 import {mayServe} from './officials/model.ts'
 import {conflictsInContest,meetingPlace} from './council.ts'
 import {speaker} from './network.ts'
+import {businessExcluded,relatedOfficer} from './interests.ts'
+import {acknowledgeWarning} from './workRisk.ts'
 import {canDirect,currentSignature,isRecused,story} from './works.ts'
 import {limit,roll} from './time.ts'
 export {isRecused,recuseWork} from './works.ts'
@@ -28,7 +30,7 @@ function contacts(s:Society,id:number){
   for(const [key,row] of Object.entries(s.network?.help[id]??{}))if(row[0]>0&&row[2]>=from&&row[2]<=t)ids.add(+key)
   const peers=Array.from(ids).flatMap(other=>{
     const b=w.people[other]
-    if(!b||other===id||other===w.player||b.seat===null||conflicts(w,id,other)
+    if(!b||other===id||other===w.player||b.seat===null||relatedOfficer(s,id,other)
       ||holder(w,w.seats[b.seat],false)!==b||speaker(s,other,id)<0||speaker(s,id,other)<0)return []
     return [b]
   })
@@ -37,11 +39,11 @@ function contacts(s:Society,id:number){
 }
 function canRecommend(s:Society,p:Person,r:RequestTarget){
   const {w}=s,a=w.seats[r.seat!],c=a.opening!.contest!
-  return !conflictsInContest(w,c,p.id)&&committee(w,meetingPlace(a)).includes(p)
+  return !businessExcluded(s,p.id,a.place,a.field)&&!conflictsInContest(w,c,p.id)&&committee(w,meetingPlace(a)).includes(p)
 }
 function equipment(s:Society,p:Person){
   const a=s.w.seats[p.seat!]
-  return !a.party&&a.grade>=(local(a.place)?2:4)?a:undefined
+  return !a.party&&a.grade>=(local(a.place)?2:4)&&!businessExcluded(s,p.id,a.place,a.field)?a:undefined
 }
 function available(s:Society,r:RequestTarget){
   const {w}=s
@@ -86,12 +88,13 @@ export function targets(s:Society,actor:number){
     if(!a||rows.some(r=>r.kind==='資源分配'&&r.place===a.place&&r.field===a.field))continue
     rows.push({kind:'資源分配',place:a.place,field:a.field,label:placeName(a.place,w.t)+' · 優先調用'+a.field+'部門公用設備'})
   }
-  return rows
+  return rows.filter(r=>!businessExcluded(s,actor,r.place,r.field??(r.seat===undefined?'':w.seats[r.seat].field)))
 }
 function routes(s:Society,d:Deal){
   const r=d.target
   const contest=r.kind==='人事推薦'?s.w.seats[r.seat!]?.opening?.contest:undefined
   if(d.recused||r.kind==='工程驗收'&&isRecused(s,d.actor,r.work!)||
+    businessExcluded(s,d.actor,r.place,r.field??(r.seat===undefined?'':s.w.seats[r.seat].field))||
     contest&&contest.since===r.since&&contest.recusals?.includes(d.actor))return {reason:'已申報迴避，不再經手本案。'}
   if(!available(s,r))return {reason:'原案已處理、名冊更動或不再受理。'}
   const eligible=contacts(s,d.actor).filter(p=>authorized(s,p,r))
@@ -109,6 +112,15 @@ function accepts(s:Society,d:Deal,p:Person){
   const chance=55-p.integrity+Math.floor(p.ambition/2)+ties*10
   return roll(s.w.seed,p.id,d.at,851+d.actor,100)<chance
 }
+function mediation(s:Society,actor:number,peer:number){
+  const w=s.w,a=w.people[actor],b=w.people[peer]
+  if(a.seat===null||b.seat===null||!tenure(w,a)||!tenure(w,b))return
+  if(boss(w,peer)?.id===actor)return '隸屬制約' as const
+  if(a.links.some(([at,k,id])=>id===peer&&k==='共事'&&at<=w.t&&at>=w.t-48)||
+    w.seats[a.seat].place===w.seats[b.seat].place&&w.seats[a.seat].field===w.seats[b.seat].field)
+    return '職務工作聯繫' as const
+  if(actor===w.player&&s.circle.some(c=>c.id===peer&&c.times>0&&c.last<=w.t))return '私人往來' as const
+}
 export function intervene(s:Society,d:Deal,direct:boolean){
   const {w}=s,r=d.target,t=w.t
   if(!s.deals.active.some(i=>s.deals.rows[i]===d)||d.stage!=='已約定'||!d.agreed||t<d.at||t>=d.until||d.intervention||d.outcome)
@@ -125,10 +137,13 @@ export function intervene(s:Society,d:Deal,direct:boolean){
   const actors=direct?[officer(d.actor)]:[officer(d.actor),officer(p.id)],place=regionKey(r.place)
   // 直接引用約定與既有給付。單方反映等其他原件不成為此次送辦的附件。
   const links=d.paid?[d.agreed,d.paid]:[d.agreed]
+  const connection=direct?undefined:mediation(s,d.actor,p.id)
+  const warning=accepted&&r.kind==='工程驗收'?acknowledgeWarning(s,s.works[r.work!],p.id):undefined
   record(s,{id,at:t,kind:direct?'職權干預':'關說',place,actors,links,office:tenure(w,w.people[d.actor]),
+    ...(connection?{conduct:{mediation:connection}}:{}),
     subject:d.actor,work:r.work,deal:d.id,
     text:w.people[d.actor].name+(direct?'親自經手':'請'+p.name+'過問')+' · '+r.label+'。'},actors)
-  record(s,{id:source,at:t,kind:accepted?'簽辦':'婉拒關說',place,actors,text,office:tenure(w,p),links:[id],
+  record(s,{id:source,at:t,kind:accepted?'簽辦':'婉拒關說',place,actors,text,office:tenure(w,p),links:warning?[id,warning]:[id],
     subject:p.id,work:r.work,deal:d.id},actors)
   d.intervention=id;d.disposition=source;d.links.push(id,source)
   if(accepted){

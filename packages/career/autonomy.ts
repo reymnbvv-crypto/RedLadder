@@ -1,8 +1,8 @@
 import {meetingPlace} from './council.ts'
-import {propose,type Deal,type Proposal} from './deals.ts'
+import {propose,requestedAmount,type Deal,type Proposal} from './deals.ts'
 import {family,officer,relative} from './events.ts'
 import {pressure,rates} from './family.ts'
-import {contractorId} from './finance.ts'
+import {contractor,contractorId} from './finance.ts'
 import {targets,type RequestTarget} from './influence.ts'
 import {committee,conflicts,holder,index,local,regions,type Person} from './officials.ts'
 import type {Society} from './society.ts'
@@ -72,9 +72,10 @@ function contact(s:Society,p:Person,target:RequestTarget,prior?:Deal){
   const form:Deal['form']=started==='家屬牽線'&&draw(937)<68?'代付':
     target.kind==='人事推薦'&&draw(938)<55?'承諾':draw(939)<(y<1988?46:25)?'實物':'現金'
   const benefit=form==='代付'?relative(p.id,'父親'):form==='實物'||started==='家屬牽線'?family(p.id):officer(p.id)
-  const demand:Deal['demand']=form==='承諾'||draw(940)<(started==='本人提出'?32:59)?'事成酬謝':'先付款'
+  const demand:Deal['demand']=form==='現金'&&p.retire>t&&p.retire-t<48&&draw(950)<30?'離任後給付':
+    form==='承諾'||draw(940)<(started==='本人提出'?32:59)?'事成酬謝':'先付款'
   const scale=1+p.grade+draw(941,8)+(target.kind==='工程驗收'?3:0)
-  const cents=form==='代付'?living*3:form==='承諾'?0:Math.round(base*scale/4)
+  const cents=form==='代付'?living*3:form==='承諾'?0:requestedAmount(s,p.id,target,trader??contractor(s,place),Math.round(base*scale/4))
   const proposal:Proposal={actor:p.id,place,target,started,benefit,demand,form,cents,...(broker===undefined?{}:{broker})}
   propose(s,proposal)
 }

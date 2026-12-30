@@ -102,12 +102,12 @@ for(const year of origins)test(year+' 開局十五年，快轉、查人、交接
   expect(me(g).tours.map(t=>t.kind)).toContain('掛職')
   expect(me(g).terms[1].reason).toBe('提拔')
   expect(me(g).grade).toBe(me(g).terms.filter(x=>x.reason==='提拔').length)
-  // 1C.8.1 A2、A3 補查收受及重核處分交接。固定兩局的生效期與實際落選次數，仍逐期對照同版快轉。
+  // 1C.8.1 補查收受、工程損害及重核處分交接。固定兩局的生效期與實際落選次數，仍逐期對照同版快轉。
   expect(g.deals.rows.filter(d=>d.actor===me(g).id).every(d=>!d.agreed&&!d.intervention)).toBe(true)
   expect(g.deals.rows.some(d=>d.actor!==me(g).id&&d.intervention&&d.outcome)).toBe(true)
-  expect(me(g).grade).toBe(year===1979?3:2)
-  expect(me(g).terms.map(x=>x.from)).toEqual(year===1979?[0,75,203,349]:[300,488,575])
-  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?7:3)
+  expect(me(g).grade).toBe(3)
+  expect(me(g).terms.map(x=>x.from)).toEqual(year===1979?[0,75,203,310]:[300,422,536,643])
+  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?3:4)
   const major=g.works.filter(v=>v.player?.consulted)
   expect(major).toHaveLength(Math.floor(g.projects.length/2))
   expect(new Set(major.map(v=>v.topic)).size).toBe(major.length)

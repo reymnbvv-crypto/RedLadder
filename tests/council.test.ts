@@ -56,6 +56,24 @@ test('同一缺額、同一名單，分歧擱置、查證通過和協調換人�
   }
   expect(JSON.stringify(councilView(g.w))).not.toMatch(/verified|score|integrity|ambition|speaker/)
 },90000)
+test('名冊成形後因處分離職，會前撤下人選，已提出的議案退回複核',()=>{
+  const g=play('finance'),c=cases(g)[0].opening!.contest!
+  const [firstRow,second]=c.candidates
+  const started=copy(g)
+  first(started)
+  for(const state of [g,started]){
+    const p=state.w.people[firstRow.id]
+    state.w.seats[p.seat!].person=null
+    p.seat=null
+  }
+  const choices=pending(g)!.options.map(o=>o.id)
+  expect(choices).toContain('meeting-name-'+second.id)
+  expect(choices).not.toContain('meeting-name-'+firstRow.id)
+  expect(()=>choose(g,'meeting-name-'+firstRow.id)).toThrow()
+  expect(pending(started)!.options.map(o=>o.id)).toEqual(['meeting-auto'])
+  choose(started,'meeting-auto')
+  expect(c.candidates[0]).toBe(firstRow)
+},90000)
 test('整批調整逐案表態，承諾他案支持可兌現也能反悔，同版重讀指向同一人',()=>{
   const g=play('slate'),seats=cases(g)
   expect(seats.length).toBe(3)

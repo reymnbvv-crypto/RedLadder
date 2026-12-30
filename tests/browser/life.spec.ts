@@ -85,6 +85,11 @@ test('判決後在辦公桌親自決定是否上訴，查看執行與家族三�
   await expect(p.locator('.st-hearing')).toContainText('刑事判決已送達',{timeout:75_000})
   await link(p,'回辦公桌').click()
   await button(p,'服判，不提出上訴').click()
+  await expect(p.getByRole('dialog')).toContainText('登記服判')
+  await button(p,'返回考慮').click()
+  await expect(button(p,'自行提出上訴')).toBeEnabled()
+  await button(p,'服判，不提出上訴').click()
+  await button(p,'確認答覆').click()
   await ready(p)
   for(let i=0;i<14&&!await link(p,'遺產與家族後續').count();i++){
     const c=p.locator('.st-memo .st-choices button:enabled').first()

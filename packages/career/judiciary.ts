@@ -25,6 +25,7 @@ type ExecutionReview={
 }
 export type Court={
   stage:Stage;next:number;transfer:number;judgments:Judgment[];supplements:number
+  indictment?:{source:string;included:string[];offense:string;cents:number;loss?:number}
   matters?:Matter[];referralSource?:string
   complaint?:Complaint;approval?:string;referral?:'監委移送'|'檢察偵辦'|'待核'
   charged?:number;trial?:number;investigation?:number;custody?:number;defense?:'自行辯護'|'委託辯護人'|'如實供述'
@@ -617,6 +618,7 @@ export function advanceCourt(s:Society,c:FileCase,h:Hearing){
       event(s,c,h,'補充偵查','材料尚有矛盾，退回查證。第 '+q.supplements+' 次。')
       return
     }
+    if(!rec&&ctx.losses.length)return stay(s,c,h,'工程損害已核實，須另查本人職權、行為時瀆職規定及犯罪構成。')
     if(!rec||rec.band.status!=='可追訴')
       return nonprosecution(s,c,h,rec?rec.reasons.join(' '):'移送的主要證據經查不實。',rec?.basis??[],false)
     const reason=discretion(s,h,ctx,rec)
@@ -624,7 +626,11 @@ export function advanceCourt(s:Society,c:FileCase,h:Hearing){
     q.charged=day
     q.stage='一審'
     q.trial=day
-    event(s,c,h,'起訴','檢察機關就'+rec.band.offense+'提起公訴，起訴指控金額 '+money(rec.band.cents)+'。')
+    const {offense,cents,included,lossCents}=rec.band
+    const extra=ctx.losses.length&&offense!=='濫用職權'?'瀆職嫌疑、特別罪名及數罪併罰尚待另核。':''
+    const source=event(s,c,h,'起訴','檢察機關就'+offense+'提起公訴，'+(lossCents?'核實直接損失 '+money(lossCents):
+      '指控收受金額 '+money(cents))+'。'+extra,day,true,undefined,included)
+    q.indictment={source,included:included??[],offense,cents,loss:lossCents}
     // 是否羈押另核重大且有實際危險的事由。不能從免職、立案或起訴直接推定。
     if(set.detention||set.extreme&&set.particularlyBadImpact&&set.majorLoss&&c.pressure&&
       s.book.facts[c.pressure]?.subject===p.id){

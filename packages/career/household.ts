@@ -331,6 +331,12 @@ export function careSlots(g:Game,t:number){
   return Number(visit||g.w.difficulty!=='寫實'&&t%2===1&&company||g.w.difficulty==='寬鬆'&&elder)
 }
 export const reservedCare=(g:Game,t:number)=>careSlots(g,t)>0
+// 手動排程仍有照護承諾。徵詢時不能用自動排班的空位判斷家庭負擔。
+export function owesCare(g:Game){
+  const a=plan(g)
+  return g.promise>=g.w.t&&g.care<(a.careNeed??carePolicy.elder)||
+    a.repair>=g.w.t&&a.careAt<carePolicy.companionship
+}
 export function careWarning(g:Game){
   const t=g.w.t+1,a=plan(g),needed=careSlots(g,t)
   if(g.ended||!needed)return ''

@@ -1,7 +1,7 @@
 import data from '../../data/scenarios/sentencing.json' with {type:'json'}
 import {civilDay,dayLabel} from './time.ts'
 
-export type Offense='受賄'|'貪污'|'利用影響力受賄'
+export type Offense='受賄'|'貪污'|'利用影響力受賄'|'濫用職權'
 export type Aggravation='救災等特定款物'|'貪賄挪用前處分'|'故意犯罪前案'|'贓款用於非法活動'|
   '拒不配合致無法追繳'|'惡劣影響或嚴重後果'|'多次索賄'|'謀取不正當利益致損失'|'謀取職務提拔調整'
 export type CriminalAct={
@@ -12,6 +12,8 @@ export type CriminalAct={
   mediated?:boolean;influence?:boolean;priorArrangement?:boolean;retired?:boolean
   serious?:boolean;exceptional?:boolean;majorLoss?:boolean;particularlyBadImpact?:boolean;extraordinaryLoss?:boolean
   largeAmount?:boolean;aggravations?:Aggravation[]
+  lossCents?:number;lossDay?:number;government?:boolean
+  transition82?:{day:number;finding:'投案自首'|'被捕後如實坦白全部並檢舉'|'查明持續隱瞞拒不投案或坦白檢舉'}
 }
 export type SuspensionFacts={
   lessSerious:boolean;noRepeatRisk:boolean;noCommunityHarm?:boolean;completeRepayment?:boolean
@@ -40,6 +42,7 @@ export type SentenceBand={
   detention:boolean;life:boolean;capital:boolean;suspendedDeath:boolean;lifeWithoutParole:boolean
   fineMin:number;fineMax:number;confiscation:'無'|'可併'|'應併'|'罰金或沒收';exempt:boolean
   expires?:number;basis:string[];reasons:string[]
+  included?:string[];lossCents?:number
 }
 export type VerdictKind='待核'|'無罪'|'不追訴'|'免予刑事處罰'|'拘役'|'有期徒刑'|'無期徒刑'|'死緩'|'死刑'
 export type Recommendation={
@@ -143,7 +146,7 @@ function edition(offense:Offense,day:number):Edition{
   if(since(day,'change15'))return 'change15'
   if(since(day,'pen97'))return 'pen97'
   if(since(day,'sum88'))return 'sum88'
-  if(offense==='受賄'&&dayLabel(day).slice(0,4)>='1982')return 'economic'
+  if(offense==='受賄'&&since(day,'economic'))return 'economic'
   return 'pen80'
 }
 function term(b:SentenceBand,min:number,max:number,detention=false){
@@ -155,8 +158,6 @@ function historical(q:SentenceInput,acts:CriminalAct[],version:Edition):Sentence
   const loss=acts.some(a=>a.majorLoss),exceptional=acts.some(a=>a.exceptional)
   const serious=exceptional||acts.some(a=>a.serious)
   if(version==='prior')return hold(b,'待核','1979 年舊條例金額幣制、當時政策及刑法第九條銜接待核，保留原案。')
-  if(version==='economic'&&acts.some(a=>dayLabel(a.day).startsWith('1982-')))
-    return hold(b,'待核','1982 年特別決定的施行與自首、坦白過渡原文待核。')
   if(version==='pen80'||version==='economic'){
     if(bribe&&version==='pen80'){
       if(loss)term(b,60,180)
@@ -256,7 +257,22 @@ function combined(q:SentenceInput,acts:CriminalAct[]){
     old.reasons.push('兩法均入罪，按修訂刑法一併處理。若新法較嚴，另提酌情從輕意見。')
   }
   if(old.status!=='可追訴'||versions.includes(nowLaw))return old
-  if(nowLaw==='economic'&&oldLaw==='pen80')return hold(old,'待核','跨越一九八二年特別決定，舊行為的過渡適用待核。')
+  if(first.offense==='受賄'&&oldLaw==='pen80'&&since(q.day,'economic')){
+    const limit=civilDay('1982-05-01')
+    const checks=acts.map(a=>{
+      const v=a.transition82
+      if(!v||!within(v.day,a.day,q.day))return
+      if(v.finding==='查明持續隱瞞拒不投案或坦白檢舉')return v.day>=limit?'決定':undefined
+      return v.day<limit?'原法':undefined
+    })
+    old.basis.push(...basis('economic'))
+    if(checks.includes(undefined)||unique(checks).length!==1)
+      return hold(old,'待核','舊受賄行為須核實一九八二年五月一日前自首、被捕後如實坦白全部並檢舉或持續隱瞞的原件。')
+    if(checks[0]==='決定')old=historical(q,acts,'economic')
+    old.reasons.push(checks[0]==='原法'?'限期內符合自首或坦白檢舉條件，按決定施行前法律處理。':
+      '已查明持續隱瞞，依決定作為繼續犯罪處理。')
+    if(nowLaw==='economic')return old
+  }
   if(since(q.day,'pen97')&&!since(first.day,'pen97')&&
     acts.some(a=>a.offense==='受賄'&&a.mediated&&(!a.official||!a.improper)))
     return hold(old,'待核','修訂前後斡旋受賄的身分或不正當利益要件不同，須先核實是否適用較輕法律。')
@@ -283,6 +299,29 @@ function statute(q:SentenceInput,b:SentenceBand,start:number){
     note:escaped?'已證實符合行為時法律規定的逃避偵審例外。':ignored?'被害人期內控告，應立案而未立案。':
       extended?'二十年後經最高人民檢察院核准追訴。':'依具體法定最高刑核算追訴期限 '+years+' 年。'}
 }
+// 僅處理明知而違規放行、已核實具體經濟損失的公務決定。不把損失列為收受金額。
+function abuse(q:SentenceInput,items:CriminalAct[],accepted?:CriminalAct[]){
+  const a=items[0],b=blank(a,'pen97'),loss=a.lossCents,at=a.lossDay
+  if(items.length!==1||!since(a.day,'abuse13')||!a.government)
+    return hold(b,'待核','須核對行為時瀆職規定、國家機關身分及逐案追訴條件。')
+  b.basis.push(...basis('abuse13'))
+  if(!a.official||!a.usedOffice||!a.intent||a.cents||!Number.isSafeInteger(loss)||!loss||
+    at===undefined||!within(at,a.day,q.day))return hold(b,'證據不足','尚未查實本人明知違規放行與實際損失的因果關係。')
+  if(q.investigationDay!==undefined&&at>q.investigationDay)
+    return hold(b,'待核','經濟損失在原案立案以後才發生，須另查是否追加。')
+  const [major,severe]=money.abuse13
+  b.lossCents=loss
+  if(loss<major*100)return hold(b,'不構成','實際直接損害未達三十萬元，未核實其他重大損失。')
+  if(loss>=severe*100)term(b,36,84)
+  else term(b,6,36,true)
+  b.reasons.push('核實簽收、違規放行、投用及實損原件。'+(loss>=severe*100?'損失達一百五十萬元，情節特別嚴重。':'損失達三十萬元。'))
+  const pursuit=statute(q,b,at)
+  b.expires=pursuit.expires
+  b.reasons.push('自損失發生日起算。'+pursuit.note)
+  if(pursuit.barred)return hold(b,'過時效','已過追訴期限。')
+  accepted?.push(a)
+  return b
+}
 function evaluate(q:SentenceInput,accepted?:CriminalAct[]):SentenceBand{
   const items=assertedActs(q),a=items[0],initial=blank(a,edition(a.offense,a.day))
   if(q.finalDay!==undefined&&q.finalDay<q.day)
@@ -296,6 +335,7 @@ function evaluate(q:SentenceInput,accepted?:CriminalAct[]):SentenceBand{
   if(!since(a.day,'pen80'))return historical(q,items,'prior')
   if(items.some(row=>row.day<anniversary(q.birthDay,18)))
     return hold(initial,'待核','未成年人的責任及處遇另核，本劇本僅處理成年官員。')
+  if(a.offense==='濫用職權')return abuse(q,items,accepted)
   for(const row of items){
     if(row.offense!=='受賄'||!row.intent||!row.received||!row.usedOffice||!row.cents)continue
     if(!since(row.day,'sum88')&&row.solicited&&!row.forBenefit)
@@ -355,6 +395,7 @@ function evaluate(q:SentenceInput,accepted?:CriminalAct[]):SentenceBand{
   }
   if(b.exempt&&since(q.day,'probation12'))b.basis.push(...basis('probation12'))
   b.basis=unique(b.basis)
+  b.included=acts.map(a=>a.id)
   accepted?.push(...acts)
   return b
 }

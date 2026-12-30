@@ -1,10 +1,10 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.8.1-A4'
+export const edition='1C.8.1'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
 export type Orders=Record<Domain,typeof meetingModes[number]>
-export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy'] as const
+export const scenarios=['study','race','arrival','finance','slate','retirement','takeover','review','policy','hazard','overlap'] as const
 export type Scenario=typeof scenarios[number]
 export const mirrors=['代付當事人','代付調查','代付審理','代付批准','舊案前任','舊案現查','代付分工'] as const
 export type Mirror=typeof mirrors[number]
@@ -70,8 +70,9 @@ export type Action=
   |{type:'works';id:number;mode:'inspect'|'direct'|'assign'|'release'|'appeal'|'refer';person?:number}
   |{type:'policy';topic:string;lead:number;fund:number}
 export type Fact={label:string;value:string}
-export type Option={id:string;title:string;detail:string;disabled?:string}
-export type Decision={people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]}
+export type Option={id:string;title:string;detail:string;disabled?:string;confirm?:string}
+export type Decision={people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
+  voice?:{id:string;source:string;channel:string;line:string}}
 export type Officer={id:number;name:string;age:number;place:string;post:string;grade:string;relation:string}
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;canRecommend:boolean;hint:string;actions:Option[]}
 export type RecordLine={date:string;kind:string;text:string;person?:number;source?:string}
@@ -123,9 +124,11 @@ export type Request=
  |{type:'export';key?:string}
  |{type:'import';json:string}
  |{type:'act';action:Action}
+ |{type:'inquiry';file:string;version:number}
  |{type:'person';id:number}
  |{type:'search';q:string}
 export type Result={
+  inquiry?:ReturnType<typeof import('./oversight.ts').inquiryView>
   biography?:import('./biography.ts').Biography
   slots:Slot[];usage:{bytes:number;quota?:number;usage?:number};places:Place[];version:string
   viewUnavailable?:boolean

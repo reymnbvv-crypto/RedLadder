@@ -78,6 +78,12 @@ function File({play,tab}:{play:Play;tab:Folder}){
   const restricted=view.confined&&tab!=='estate'&&tab!=='vitality'
   const blocked=busy||restricted||!!view.decision||view.visits>=3||view.energy<2
   const after=view.ended&&tab==='estate'
+  const optional=(o:Choice)=>o.action.type==='ventures'&&['守成','技改','擴張','競標','借款','公開接洽'].includes(o.action.mode)
+  const regular=options.filter(optional),main=options.filter(o=>!optional(o))
+  const controls=(items:Choice[])=>items.length>0&&<div className="st-actions">
+    {items.map((o,i)=><button type="button" key={i} className="st-quiet"
+      disabled={blocked} onClick={()=>set(o)}>{o.label}</button>)}
+  </div>
   return <div className="st-grid">
     <section className="st-sheet st-later">
       <h2>{summary}</h2>
@@ -96,8 +102,12 @@ function File({play,tab}:{play:Play;tab:Folder}){
       {!view.ended&&!restricted&&options.length>0&&<>
         <h3>本人辦理</h3>
         <small>本期剩餘 {3-view.visits} 個時段，精力 {view.energy}。每項耗一時段及 2 精力。</small>
-        <div className="st-actions">{options.map((o,i)=><button type="button" key={i} className="st-quiet"
-          disabled={blocked} onClick={()=>set(o)}>{o.label}</button>)}</div>
+        {controls(main)}
+        {regular.length>0&&<details className="st-papers" key={view.t}>
+          <summary>另行安排經營事項（{regular.length}）</summary>
+          <p>若無需另作安排，可直接回辦公桌推進。收入、支出與債務會在年報結算。</p>
+          {controls(regular)}
+        </details>}
       </>}
       {!after&&detail.map((text,i)=><p key={i}>{text}</p>)}
     </section>

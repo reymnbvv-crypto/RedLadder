@@ -5,8 +5,11 @@ import {committee,conflicts,holder,index,local,provincial,parentOf,recordResult,
 import {jointWork,speaker} from './network.ts'
 import {officer,record,tenure,unit} from './events.ts'
 import {regionKey} from './officials/regions.ts'
+import {businessExcluded} from './interests.ts'
 import type {Civic,Society} from './society.ts'
 import {limit,roll,year} from './time.ts'
+import {type Contract,award,siteDecision,siteTest,monitorSite,acknowledgeWarning,routineResponse} from './workRisk.ts'
+export {acknowledgeWarning}
 
 // 收文時的原件隨本案歸檔。只有查核後才能在玩家畫面顯示隱情。
 export type Original={
@@ -23,6 +26,7 @@ export type Work={
   concession?:{by:number;source:string;effective?:boolean;met?:boolean}
   warned?:number;response?:'修正'|'協調'|'照舊';done?:number;pass?:boolean;later?:boolean
   handled?:{at:number;person:number;notice:number;omitted:boolean};inspection?:string
+  contract?:Contract
   player?:{from:number;role:string;proposed?:number;checked?:number;direct?:boolean;assigned?:number
     badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number
     consulted?:boolean;follow?:boolean;advice?:string;led?:boolean;ordered?:number;staffed?:number;marks:[number,string][]}
@@ -44,7 +48,10 @@ export function localTeam(s:Society,place:number){
   }
   return team
 }
-export const isRecused=(s:Society,id:number,work:number)=>!!s.works[work]?.recusals?.some(r=>r.id===id)
+export const isRecused=(s:Society,id:number,work:number)=>{
+  const v=s.works[work]
+  return !!v&&(!!v.recusals?.some(r=>r.id===id)||id===s.w.player&&businessExcluded(s,id,v.place,topicOf(v).field))
+}
 export function recuseWork(s:Society,id:number,work:number,source:string){
   const v=s.works[work],fact=s.book.facts[source]
   if(!v||!s.w.people[id]||!fact?.actors.includes(officer(id)))throw Error('請核對工程、迴避人與申報原件。')
@@ -65,7 +72,8 @@ export function currentSignature(s:Society,id:number,source:string){
     now.from===original.from&&now.tour===original.tour
 }
 export const canDirect=(s:Society,v:Work,p:Person)=>{
-  if(p.supervision?.at===s.w.t||!inOffice(s,p.id,v.place)||isRecused(s,p.id,v.id))return false
+  if(p.supervision||!inOffice(s,p.id,v.place)||isRecused(s,p.id,v.id)||
+    p.id===s.w.player&&businessExcluded(s,p.id,v.place,topicOf(v).field))return false
   const a=s.w.seats[p.seat!]
   return !!a.chief&&!provincial(v.place)||
     (a.field===topicOf(v).field||a.field==='綜合'&&a.chief)&&p.grade>=(local(v.place)?2:4)
@@ -91,14 +99,17 @@ export function selectTopic(s:Society,place:number,lead:Person,player=false,prio
       (lead.goal==='爭取主政'&&a.metric==='work'?18:0)+(lead.goal==='安穩任滿'&&a.metric==='safety'?16:0)
       -recent.filter(v=>v.topic===i).length*70-seen.filter(v=>v.topic===i).length*220+roll(w.seed,i+place*20,t,316,35)
   }
-  return topics.map((a,i)=>({a,i,value:score(i)})).filter(({a,i})=>a.from<=year(t)&&a.to>=year(t)&&!running.some(v=>v.topic===i))
+  return topics.map((a,i)=>({a,i,value:score(i)})).filter(({a,i})=>a.from<=year(t)&&a.to>=year(t)&&
+    !running.some(v=>v.topic===i)&&(!player||!businessExcluded(s,lead.id,place,a.field)))
     .sort((a,b)=>b.value-a.value||a.i-b.i)[0]?.i
 }
 export const planCost=(plan:number)=>[4,7,2][plan]
 export const planDebt=(plan:number)=>[7,0,2][plan]
 // 有公議阻力的方案會被縮減。沒有表態的玩家不被記入自動表決。
-export function launch(s:Society,place:number,topic:number,author:Person,plan:number,proposal?:Original){
+export function launch(s:Society,place:number,topic:number,author:Person,plan:number,proposal?:Original,preset=false){
   const {w}=s,t=w.t,q=s.locals[place],team=localTeam(s,place),field=topics[topic].field
+  if((proposal||author.id===w.player)&&w.player!==null&&businessExcluded(s,w.player,place,field))
+    throw Error('業務已申報迴避，請將來文退回辦公室。')
   const staff=team.filter(p=>p.id!==w.player&&!conflicts(w,author.id,p.id))
   const head=staff.find(p=>w.seats[p.seat!].chief&&!w.seats[p.seat!].party)??staff.reduce((a,b)=>a.grade>b.grade?a:b)
   const board=committee(w,place).filter(p=>!conflicts(w,author.id,p.id)&&(p.id!==w.player||proposal!==undefined))
@@ -125,10 +136,11 @@ export function launch(s:Society,place:number,topic:number,author:Person,plan:nu
   if(decision===0)q.work=limit(q.work+3)
   if(decision===1)q.safety=limit(q.safety+2)
   if(decision===2)q.support=limit(q.support+2)
+  if(!preset)award(s,v)
   s.works.push(v)
   return v
 }
-function propose(s:Society,place:number){
+function propose(s:Society,place:number,preset:boolean){
   const {w}=s,t=w.t,q=s.locals[place]
   const minimum=local(place)?2:4
   let author:Person|undefined,best=-Infinity
@@ -144,7 +156,7 @@ function propose(s:Society,place:number){
   if(i===undefined)return
   const mode=q.debt>52||q.budget<14?2:author.goal==='爭取主政'||author.ambition>74?0:
     author.goal==='專業深耕'||author.goal==='安穩任滿'?1:roll(w.seed,place,t,315,3)
-  launch(s,place,i,author,mode)
+  launch(s,place,i,author,mode,undefined,preset)
 }
 export function handover(s:Society,v:Work){
   const {w}=s
@@ -172,14 +184,16 @@ export function handover(s:Society,v:Work){
     }
   }
 }
-export function mitigate(s:Society,v:Work,mode:NonNullable<Work['response']>){
+export function mitigate(s:Society,v:Work,mode:NonNullable<Work['response']>,by=v.manager){
   if(v.response)return
   const q=s.locals[v.place]
   v.response=mode
-  if(v.warned!==undefined&&v.manager>=0){
-    const player=v.manager===s.w.player,notice=player?v.player?.alert??s.w.t:s.w.t
+  if(v.warned!==undefined&&by>=0){
+    const player=by===s.w.player,warning=acknowledgeWarning(s,v,by)
+    const notice=warning?s.book.facts[warning].at:player?v.player?.alert??s.w.t:s.w.t
     const omitted=player?!!v.player?.ignored:mode==='照舊'
-    v.handled={at:s.w.t,person:v.manager,notice,omitted}
+    v.handled={at:s.w.t,person:by,notice,omitted}
+    if(mode!=='照舊'||omitted)siteDecision(s,v,by)
   }
   if(mode==='修正'){
     const fee=Math.min(5,q.budget)
@@ -222,12 +236,9 @@ function inspection(s:Society,v:Work,failed:boolean,later=false){
     const followed=owner&&(p?.supervised!==undefined||p?.informed!==undefined)
     const omitted=owner?!!p?.ignored&&!followed:!!manager?.omitted
     const noticeAt=owner?p?.alert??manager?.notice:manager?.notice
-    const serious=omitted&&v.fault&&risky(v)&&v.progress<65
-    const kind=later?'任後回查':serious?'工程事故':'工程未達標'
-    // 劇本以工程原始類型、警報後實際處置及驗收缺口推演受影響範圍，不把財力點折算成人民幣。
-    const hazardous=['levee','water','clinic','road','school'].includes(topicOf(v).id)
-    const severe=kind==='工程事故'&&hazardous&&v.response==='照舊'&&v.progress<55
-    const widespread=severe&&['levee','water'].includes(topicOf(v).id)&&v.progress<40
+    const incident=omitted&&v.fault&&risky(v)&&v.progress<65
+    const kind=later?'任後回查':incident?'工程事故':'工程未達標'
+    // 保留施工期一般事故。重大程度及現金損失須另憑實際毀損和受影響範圍核定。
     const who=officer(subject),id='work-'+v.id+'-'+subject,actors=[who,site]
     const source=v.concession?.source,links=source?[source]:[]
     const at=manager?.at??(source&&v.concession?.by===subject?s.book.facts[source]?.at:undefined)??noticeAt??w.t
@@ -241,9 +252,8 @@ function inspection(s:Society,v:Work,failed:boolean,later=false){
     }
     if(s.book.facts[id+'-check'])links.push(id+'-check')
     record(s,{...address,id:id+(later?'-later':''),at:w.t,kind,actors,links,issue:'失職',
-      conduct:{role:manager?'主責':v.concession?.by===subject?'簽辦':'督辦',noticeAt,omitted,grave:serious,
-        ...(severe?{harm:widespread?'特別重大':'重大',impact:widespread?'跨地區':'當地'}:{})},
-      text:label+kind+'。'+(widespread?'受損範圍延伸至鄰地。':severe?'當地公共服務嚴重受損。':'')+(omitted?'收到警報後仍維持原案，待調閱當時責任分工。':'需依原卷核對當時分工和處置。')},[site])
+      conduct:{role:manager?'主責':v.concession?.by===subject?'簽辦':'督辦',noticeAt,omitted,grave:false},
+      text:label+kind+'。'+(omitted?'收到警報後仍維持原案，待調閱當時責任分工。':'需依原卷核對當時分工和處置。')},[site])
     if(!later)v.inspection=id
   }
 }
@@ -257,7 +267,8 @@ function finish(s:Society,v:Work){
   }
   const ok=met||!!opinion?.effective&&score>=95
   v.pass=ok;v.done=w.t
-  inspection(s,v,!met)
+  siteTest(s,v)
+  if(!v.contract?.opening||v.progress<65)inspection(s,v,!met)
   const key=metric(v.topic)
   // 署名能改變臨界案件的驗收結論，不能抹除地方實際承擔的損失。
   q[key]=limit(q[key]+(met?9:-7));q.economy=limit(q.economy+(met?4:-3))
@@ -280,8 +291,10 @@ function finish(s:Society,v:Work){
 }
 function followUp(s:Society,v:Work){
   const {w}=s,q=s.locals[v.place],maintenance=q.budget+q.stability/2-q.debt/3
-  const ok=v.later=maintenance+((v.concession?.met??v.pass)?30:0)+(v.response==='修正'?8:0)>=35+roll(w.seed,v.id,w.t,362,50)
-  inspection(s,v,!ok,true)
+  const service=v.contract?.service?.mode
+  const ok=v.later=!v.contract?.damage&&maintenance+((v.concession?.met??v.pass)?30:0)+(v.response==='修正'?8:0)+
+    (service==='停用檢修'?26:service==='限制使用'?8:0)>=35+roll(w.seed,v.id,w.t,362,50)
+  if(!v.contract?.opening)inspection(s,v,!ok,true)
   q[metric(v.topic)]=limit(q[metric(v.topic)]+(ok?4:-5))
   q.budget=limit(q.budget+(ok?3:-2));q.debt=limit(q.debt+(ok?-1:3))
   if(!local(v.place)){
@@ -301,15 +314,22 @@ function quarter(s:Society,v:Work){
   v.progress=limit(v.progress+pace+Math.floor((skill-78)/9)+roll(w.seed,v.id,t,356,5)-2)
   v.quality+=Math.floor((skill-82)/10)+roll(w.seed,v.id,t,357,7)-3
   if(!v.warned&&t>=v.from+12&&(v.fault||v.progress<26||s.locals[v.place].debt>=50))v.warned=t
-  if(v.warned&&!v.response&&t>=v.warned+6)
-    mitigate(s,v,manager&&manager.integrity>=65&&s.locals[v.place].budget>=8?'修正':(manager?.trust??0)>60?'協調':'照舊')
+  if(v.warned&&!v.response&&manager)acknowledgeWarning(s,v,manager.id)
+  if(v.warned&&!v.response&&t>=v.warned+6){
+    const mode=manager&&v.contract?routineResponse(s,v,manager):
+      manager&&manager.integrity>=65&&s.locals[v.place].budget>=8?'修正':(manager?.trust??0)>60?'協調':'照舊'
+    mitigate(s,v,mode)
+  }
   if(t>=v.end)finish(s,v)
 }
-export function advanceWorks(s:Society){
+export function advanceWorks(s:Society,preset=false){
   const t=s.w.t
   for(const v of s.works){
     if(!v.done)quarter(s,v)
-    else if(v.later===undefined&&t>=v.done+48)followUp(s,v)
+    else if(v.later===undefined){
+      if(v.contract?.opening)monitorSite(s,v)
+      if(t>=v.done+48)followUp(s,v)
+    }
   }
   for(const [i,q] of s.locals.entries()){
     if(t%12===0){
@@ -320,6 +340,6 @@ export function advanceWorks(s:Society){
       for(const k of ['economy','budget','safety','support','work','service','stability'] as const)
         q[k]=limit(q[k]+Math.round((46-q[k])*.14))
     }
-    if(t%24===6*(i%4)&&active(s,i).length<3)propose(s,i)
+    if(t%24===6*(i%4)&&active(s,i).length<3)propose(s,i,preset)
   }
 }

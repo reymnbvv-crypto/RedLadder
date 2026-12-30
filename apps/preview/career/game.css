@@ -388,3 +388,14 @@
   .st-fast{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(66px,1.2fr)}
   .st .st-dispatch .st-dochead,.st-quick a{letter-spacing:0}
 }
+
+.st-voice{font:500 16px/1.7 var(--serif);color:var(--jade);border-left:2px solid var(--sand);margin:8px 0 14px;padding:0 12px}
+.st-voice small{display:block;color:var(--leaf);font:500 13px/1.8 "Noto Sans TC",sans-serif}
+.st-small-voice,.st-dispatch .st-locate{display:none}
+@media(max-width:840px){
+  .st-main-stamp,.st-wide-voice{display:none}
+  .st-small-voice{display:block}
+  .st-dispatch .st-locate{display:inline-flex;flex-shrink:0;align-items:center;color:inherit;min-height:44px;
+    gap:3px;margin:-7px 0;padding:6px 0 6px 10px;font-size:14px;letter-spacing:0}
+  .st-locate svg{width:16px;height:16px}
+}

@@ -132,6 +132,12 @@ test.describe('窄螢幕生涯操作',()=>{
     await link(p,'下海經商').click()
     for(const action of ['商量創業資金','異地創業']){
       await confirm(p,action)
+      if(action==='異地創業'){
+        const drawer=p.locator('.st-later details').filter({hasText:'另行安排經營事項'})
+        await expect(drawer.locator('button').first()).toBeHidden()
+        await drawer.locator('summary').click()
+        await expect(drawer.locator('button').first()).toBeVisible()
+      }
       for(const width of widths){
         await fit(p,width)
         await direct(link(p,'回辦公桌推進'))

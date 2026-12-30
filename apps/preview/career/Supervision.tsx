@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,NotebookPen,Users} from 'lucide-react'
+import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,Network,NotebookPen,Users} from 'lucide-react'
 import {date} from '../../../packages/career/time.ts'
 import type {Action} from '../../../packages/career/api.ts'
 import {Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
@@ -110,11 +110,77 @@ function Delegation(play:Play){
       <p>只依收件登記核對關聯。維持現狀可直接推進，立案後不再調整分卷。</p>
       <Actions key={selected.id} play={play} items={selected.plans} register={register}/>
     </>}
+    {!!selected.batches.length&&<Project key={selected.id} play={play} items={selected.batches} register={register}/>}
     <h3>指定核查方向</h3>
     <p>交由已獲委派的成員先查一個方向。</p>
     <Select label="調查成員" value={agent.person} options={selected.actions.map(m=>m.person)}
       format={id=>selected.actions.find(m=>m.person===id)!.name} onChange={assign}/>
     <Actions key={selected.id+'-'+agent.person} play={play} items={agent.choices} register={register+'。交辦給'+agent.name+'。'}/>
+  </section>
+}
+function Project({play,items,register}:{play:Play;items:Operation[];register:string}){
+  const [choice,pick]=useState(0)
+  const current=items[choice]?choice:0,item=items[current]
+  return <>
+    <h3>專案分組</h3>
+    <Select label="專案分組及方向" value={current} options={items.map((_,i)=>i)} format={i=>items[i].label} onChange={pick}/>
+    <p className="st-note" aria-live="polite">{item.label}</p>
+    <Actions play={play} items={[{...item,label:'核定專案分組'}]} register={register+'。'+item.label}/>
+  </>
+}
+function Applications(play:Play){
+  const {offers}=play.view.duty
+  if(!offers.length)return null
+  return <section className="st-sheet st-supervise">
+    <h2><FileSearch/>承辦及協查申請</h2>
+    <p>分工通知只列可申請的工作。閱卷範圍和期限依個案委派決定。</p>
+    <Allocation {...play}/>
+    <Actions play={play} items={offers}/>
+  </section>
+}
+type Assigned=Play['view']['duty']['files'][number]
+function Inquiry({play,file}:{play:Play;file:Assigned}){
+  const {view,run,busy,data}=play,q=data.inquiry
+  const [open,show]=useState(true),[list,switchList]=useState(false),[index,pick]=useState(0),[which,choose]=useState(0)
+  const authorized=q&&q.file===file.id&&q.version===file.version&&q.actor===view.me.id&&
+    q.sheets.every(row=>view.duty.files.some(other=>other.id===row.file))
+  if(!open||!authorized)return <button type="button" className="st-quiet st-inquiry-button" disabled={busy}
+    onClick={()=>{show(true);void run({type:'inquiry',file:file.id,version:file.version})}}>
+    <Network/>展開調查網絡</button>
+  const sheet=q.sheets[index]??q.sheets[0],matter=sheet.matters[which]??sheet.matters[0]
+  return <section className="st-inquiry" aria-label="調查網絡">
+    <div className="st-between"><h3>調查網絡</h3><button type="button" className="st-text" onClick={()=>show(false)}>收合</button></div>
+    <p className="st-muted">限本次委派。按來源合看原件和轉述，兩份獨立原件可作交叉核對。列名與責任分開認定。</p>
+    {q.sheets.length>1&&<Select label="已獲授權的關聯卷" value={q.sheets.indexOf(sheet)} options={q.sheets.map((_,i)=>i)}
+      format={i=>q.sheets[i].title} onChange={n=>{pick(n);choose(0)}}/>}
+    {!!sheet.common.length&&<p className="st-note">{sheet.common.join('、')} · {sheet.agency}</p>}
+    {sheet.matters.length>1&&<Select label="查核事項" value={sheet.matters.indexOf(matter)} options={sheet.matters.map((_,i)=>i)}
+      format={i=>'第 '+(i+1)+' 件 · '+sheet.matters[i].title} onChange={choose}/>}
+    {!matter?<p>尚無准予調閱的具體事項。</p>:<>
+      <div className="st-actions" role="group" aria-label="調查網絡檢視">
+        <button type="button" className="st-quiet" aria-pressed={!list} onClick={()=>switchList(false)}>關聯圖</button>
+        <button type="button" className="st-quiet" aria-pressed={list} onClick={()=>switchList(true)}>逐件清單</button>
+      </div>
+      <div className="st-inquiry-subject">
+        <strong>{matter.subjects.join('、')}</strong>
+        <p>{matter.title}</p>
+        <small>{matter.status} · {matter.items.length} 個來源</small>
+      </div>
+      <div className={list?'st-inquiry-list':'st-inquiry-tree'}>
+        {matter.items.map((row,i)=><details key={index+'-'+which+'-'+i} open={!list}>
+          <summary><strong>{row.label}</strong> · {row.status}{row.excluded?' · 有排除紀錄':''}
+            <small>{row.when} · {row.channels.join('、')}{row.copies>1?' · 同源 '+row.copies+' 份':''}</small>
+          </summary>
+          <p>{row.text}</p>
+          {!!row.points.length&&<ul>{row.points.map((point,j)=><li key={j}>
+            <span>{point.role}</span> {point.label}{point.when&&<small>{point.when}</small>}
+          </li>)}</ul>}
+        </details>)}
+      </div>
+      <h4>分項查核</h4>
+      <Facts facts={matter.checks.map(row=>({label:row.label,value:row.status}))}/>
+      {matter.result.map((s,i)=><p key={i}>{s}</p>)}
+    </>}
   </section>
 }
 export function Assignments(play:Play){
@@ -144,6 +210,7 @@ export function Assignments(play:Play){
         </div>}
         <h3>授權材料</h3>
         <Timeline key={file.id} lines={file.materials} empty="尚無獲准調閱的材料。"/>
+        <Inquiry key={file.id+'-'+file.version} play={play} file={file}/>
         <details key={file.id+'-procedure'} open={file.role!=='調查'}><summary>認定、申辯及程序依據</summary>
           {[...file.lines,...file.replies,...file.disposition,...file.approval,...file.route].map((s,i)=><p key={i}>{s}</p>)}
         </details>
@@ -162,6 +229,7 @@ export function Assignments(play:Play){
           '本期可依收件登記分配工作。核准閱卷後，才會顯示材料與當事人答覆。':'先在紀檢仕途核對職前訓練、轉任及當期資格。'}巡視來件與案件調查須另行分工，法院獨立裁判。</p>
         <a className="st-text" href="#career/desk">查看辦公桌來文</a></section>}
       {!dispatchOnly&&<Delegation {...play}/>}
+      <Applications {...play}/>
       <Initiative {...play}/>
     </div>
   </div>

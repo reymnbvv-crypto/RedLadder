@@ -10,6 +10,7 @@ import {rounds} from './finality.ts'
 import {canShare,changeKin,kinCash,partnerId,syncElders,syncKin,type Kin} from './kin.ts'
 import type {Game} from './life.ts'
 import {home,me,town} from './society.ts'
+import {conflicts} from './officials/regions.ts'
 import {age,civilDay,dayLabel,firstDay,roll,year} from './time.ts'
 import {reportedStatement} from './enterprise.ts'
 import {businessAfter,businessSuccessor,liquidateVenture,settleVentureDebt,ventureAssets} from './ventures.ts'
@@ -19,6 +20,7 @@ type Entry={at:number;text:string;source:string}
 type Branch={
   id:Actor;name:string;birth:number;role:string;job:string;gen:number;parents:Actor[];spouse?:Actor
   bornHere?:boolean;deceased?:number;rank?:number;retired?:number;careerAt?:number;houseAt?:number
+  affinity?:{parent:number;childBirth:number;source:string};guidance?:string
   // 生前已有親屬帳者沿用原帳。身後由死亡日結存另立接續帳，不再改動舊帳。
   cash?:number;debt:number;home:number;investment:number;capital:number
   accounts:{at:number;earn:number;cost:number;repaid:number;borrowed:number;balance:number}[]
@@ -602,17 +604,44 @@ function addPerson(g:Game,birth:number,role:string,gen:number,parents:Actor[],su
   return g.estate.people[id]={id,birth,role,gen,parents,name:relatedName(g,id,birth,surname),
     bornHere:true,job:parents.length?'學齡前':'受僱工作',cash:0,debt:0,home:0,investment:0,capital:0,accounts:[]}
 }
+// 只從確曾交往的虛構幹部家中媒合，按對方已有子女的出生半月核對成年與重婚。
+// 兩家同意與本人後來是否走親分列。結親不給官職，也不把親家納為利益集團成員。
+function matchFamily(g:Game,b:Branch,at:number){
+  if(g.estate.settlement||!kin(g,b.id)||draw(g,b.id,at,1761)>=55)return
+  const options=g.circle.flatMap(r=>{
+    const q=g.w.people[r.id]
+    if(!q||!r.times||r.last>at||at-r.last>144||r.respect<44||q.death||
+      q.id===g.w.spouse||conflicts(g.w,q.id,me(g).id))return []
+    const birth=g.families[q.id]?.children.find(y=>Math.abs(y-b.birth)<=6*24&&age(y,at)>=22&&
+      !all(g).some(a=>a.affinity?.parent===q.id&&a.affinity.childBirth===y))
+    if(birth===undefined||roll(g.w.seed,q.id,at,1762,100)>=55+r.respect/3)return []
+    return [{q,birth}]
+  })
+  return options.length?options[draw(g,b.id,at,1763,options.length)]:undefined
+}
 function familyStep(g:Game,b:Branch,at:number){
   const years=age(b.birth,at)
   if(!['子女','手足','孫輩','曾孫輩','甥姪','晚輩'].includes(b.role)||years<23||years>50)return
   if(!b.spouse||!estateLiving(g,b.spouse,at)){
     if(draw(g,b.id,at,1731)>=(years<26?17:years<35?27:8))return
-    const birth=at-Math.max(22,years+draw(g,b.id,at,1732,7)-3)*24
-    const spouse=addPerson(g,birth,'姻親',b.gen,[],['張','林','陳','周','王','劉','江','何'][draw(g,b.id,at,1733,8)])
+    const match=matchFamily(g,b,at)
+    const birth=match?.birth??at-Math.max(22,years+draw(g,b.id,at,1732,7)-3)*24
+    const spouse=addPerson(g,birth,'姻親',b.gen,[],match?.q.name[0]??['張','林','陳','周','王','劉','江','何'][draw(g,b.id,at,1733,8)])
     b.spouse=spouse.id
     spouse.spouse=b.id
     b.houseAt=spouse.houseAt=at
-    write(g,'婚姻',b.name+'與'+spouse.name+'成家，婚前財產及原有債務分開。',[b.id,spouse.id],{show:true})
+    const text=b.name+'與'+spouse.name+'成家，婚前財產及原有債務分開。'+
+      (match?'雙方自願結親，'+match.q.name+'成為姻親。相關公務另核迴避。':'')
+    const source=write(g,'婚姻',text,[b.id,spouse.id],{show:true})
+    if(!g.estate.settlement){
+      const k=kin(g,b.id)
+      k?.letters.push(source)
+      if(k&&match){
+        k.marriage={source,at,parent:match.q.id,spouse:spouse.id}
+        spouse.affinity={source,parent:match.q.id,childBirth:birth}
+        inform(g,source,officer(match.q.id),'告知',text,spouse.id)
+      }
+    }
     return
   }
   const spouse=relation(g,b.spouse)
@@ -621,6 +650,7 @@ function familyStep(g:Game,b:Branch,at:number){
   if(children.length>=2||children.some(x=>at-x.birth<48)||draw(g,b.id,at,1734)>=(children.length?11:33))return
   const role=b.role==='子女'?'孫輩':b.role==='孫輩'?'曾孫輩':b.role==='手足'?'甥姪':'晚輩'
   const child=addPerson(g,at,role,b.gen+1,[b.id,spouse.id],b.name[0])
+  if(spouse.affinity)child.guidance=spouse.affinity.source
   write(g,'出生',b.name+'與'+spouse.name+'的孩子'+child.name+'出生。',[b.id,spouse.id,child.id],{show:true})
 }
 function career(g:Game,b:Branch,at:number){
@@ -639,7 +669,11 @@ function career(g:Game,b:Branch,at:number){
   else if(b.careerAt===undefined){
     b.careerAt=at
     const n=draw(g,b.id,at,1735)
-    if(n<30&&selfRun){b.rank=0;job='基層機關辦事員'}
+    const trained=k?.study==='準備招考'||!!b.guidance&&draw(g,b.id,at,1764)<50
+    if(b.guidance&&trained)write(g,'家學',b.name+'參考兩家長輩留下的工作經驗，自行報考。未取得長輩的職權。',
+      [b.id],{show:true,links:[b.guidance]})
+    if(n<(trained?45:k?.study==='學徒訓練'?12:30)&&selfRun){b.rank=0;job='基層機關辦事員'}
+    else if(k?.study==='學徒訓練')job='工廠技術員'
     else if(b.job==='在學'||b.job==='學齡前')job='受僱工作'
   }else if(b.rank!==undefined){
     const years=(at-b.careerAt)/24
@@ -933,6 +967,9 @@ export function estateTick(g:Game){
   if(e.settlement||me(g).death||t<=(e.through??-Infinity))return
   sync(g)
   if(t%24===23)familyYear(g,t)
+  const parents=g.kin.people.flatMap(k=>k.marriage&&(k.dead??Infinity)>t&&estateLiving(g,k.marriage.spouse,t)?[k.marriage.parent]:[])
+  if(parents.length)g.w.inLaws=[...new Set(parents)]
+  else delete g.w.inLaws
   e.through=t
 }
 

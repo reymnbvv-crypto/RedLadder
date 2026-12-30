@@ -7,10 +7,18 @@ import {kinCash,changeKin,partnerId} from './kin.ts'
 import {enqueue,type Game,note} from './life.ts'
 import {regionKey,placeName} from './officials/regions.ts'
 import {atWork,home,me,town,type Society} from './society.ts'
-import {date,firstDay,limit,roll,ym} from './time.ts'
+import {date,firstDay,limit,roll,year,ym} from './time.ts'
 
 type Deposit={id:string;at:number;end:number;principal:number;rate:number;owner:Actor;closed?:number}
-export type Trader={id:Actor;name:string;cash:number;place:number;trust:number;leverage:number}
+type TradeYear={
+  at:number;opening:number;sales:number;cost:number;interest:number;principal:number
+  credit:number;equipment:number;dividend:number;cash:number;debt:number
+}
+type TradeAccount={
+  from:number;equipment:number;debt:number;markets:number[];years:TradeYear[]
+  owners:{owner:Actor;percent:number}[];manager:Actor
+}
+export type Trader={id:Actor;name:string;cash:number;place:number;trust:number;leverage:number;account?:TradeAccount}
 export type Bill={id:string;patient:Actor;payer:Actor;at:number;cents:number;refund?:string}
 export type Finance={
   adjustments?:Record<string,Adjustment>
@@ -110,17 +118,41 @@ export const transfer=(g:Society,tx:Transfer)=>transferBatch(g,[tx])
 
 // 本局虛構的外部企業與自家企業分帳，不借用任何史料人物。
 export const contractorId=(place:number,merchant=false)=>firm((merchant?'商貿-':'工程-')+regionKey(place))
+// 以當年薪資基數估算各期市場規模，單位為分。外部企業的股本金和設備為開局前史，
+// 此後只從營收、借款及逐筆往來變動現金。受聘企業及本人創業的帳戶不能互相墊付。
+function marketSize(t:number,merchant:boolean){
+  const y=year(t),months=y<1988?500:y<1993?1700:y<2000?6300:y<2008?13800:24500
+  return rates(t)[0]*Math.floor(months*(merchant?.32:1))
+}
 export function contractor(g:Society,place=town(g),merchant=false){
   const id=contractorId(place,merchant)
   let trader=g.finance.traders.find(c=>c.id===id)
   if(!trader){
     const channel=merchant?895:731
     const name=['信源','金橋','中嶺','南華','福興','同成'][roll(g.w.seed,place,0,channel,6)]
-    trader={id,name:placeName(place,g.w.t)+name+(merchant?'商行':'工程行'),place,cash:rates(g.w.t)[0]*(merchant?80:180),
-      trust:35+roll(g.w.seed,place,0,channel+1,36),leverage:roll(g.w.seed,place,0,channel+2,100)}
+    const leverage=roll(g.w.seed,place,0,channel+2,100),t=g.w.t
+    const cash=Math.round(marketSize(t,merchant)*(28+leverage/8)/100)
+    const manager=unit(id+'-經理'),fund=unit(id+'-出資人'),share=leverage<60?65:35
+    trader={id,name:placeName(place,t)+name+(merchant?'商行':'工程行'),place,cash,
+      trust:35+roll(g.w.seed,place,0,channel+1,36),leverage,
+      account:{from:t,manager,owners:[{owner:manager,percent:share},{owner:fund,percent:100-share}],
+        debt:Math.floor(cash*leverage/700),equipment:Math.floor(cash/2),markets:[place],years:[]}}
     g.finance.traders.push(trader)
   }
   return trader
+}
+// 簽約看可承作的總額。付款須另留本年還本付息與三個月週轉，兩者不可混用。
+export function contractCapacity(g:Society,c:Trader){
+  const a=c.account
+  if(!a)return Math.max(0,c.cash)
+  const net=Math.max(0,c.cash+a.equipment-a.debt)
+  return Math.min(2*marketSize(g.w.t,c.id===contractorId(c.place,true)),net*6)
+}
+export function paymentCapacity(g:Society,c:Trader){
+  const a=c.account
+  const venture=!a?(g as Partial<Game>).ventures?.firms.find(f=>f.id===c.id):undefined
+  const debt=a?.debt??venture?.debt??0
+  return Math.max(0,c.cash-Math.ceil(debt*.25)-(a?3*rates(g.w.t)[0]:Math.round((venture?.order??0)*.6)))
 }
 export function syncFinance(g:Game){
   contractor(g)
@@ -146,7 +178,8 @@ export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'�
   const text=(outside?method.name+'代付':method==='自費'?'共同帳自付':'信用社借款支付')+' · '+kin.role+'住院費 '+money(cents)+
     (silent&&outside?'。'+kin.role+kin.name+'為先結清住院費，自行同意由對方直接向醫院付款。共同帳沒有扣款，本人尚未參與。':'')
   if(!transferBatch(g,[...advance,{...source,id,from:payer,to:unit('醫院'),benefit:patient,cents,kind,text,
-    links:[...links,...advance.map(x=>x.id)],witnesses:[patient,...(silent?[]:[officer(p.id)])]}]))return false
+    links:[...links,...advance.map(x=>x.id)],witnesses:[patient,...(silent?[]:[officer(p.id)]),
+      ...(outside&&method.account?[method.account.manager]:[])]}]))return false
   g.finance.bills.push({id,patient,payer,at:g.w.t,cents})
   if(!silent||!outside)note(g,'醫療',text)
   return true
@@ -206,11 +239,30 @@ export function financeTick(g:Game){
   }
 }
 export function tradeTick(g:Society){
-  // 營業資金來自外部業務，定期按劇本物價調整。不以家庭支付沖抵公共資源。
-  if(g.w.t%24===23)for(const trader of g.finance.traders){
-    if(trader.id.startsWith('firm:venture-'))continue
-    const margin=roll(g.w.seed,trader.place,g.w.t,734,31)-8
-    trader.cash=Math.max(0,Math.min(rates(g.w.t)[0]*350,trader.cash+margin*rates(g.w.t)[0]))
+  const t=g.w.t
+  if(t%24!==23)return
+  for(const c of g.finance.traders){
+    const a=c.account
+    if(!a||a.years.at(-1)?.at===t)continue
+    const merchant=c.id===contractorId(c.place,true),opening=c.cash
+    const demand=marketSize(t,merchant),draw=roll(g.w.seed,c.place,t,merchant?738:734,31)
+    const expansion=Math.min(5,a.markets.length-1)
+    const scale=(80+expansion*6+g.locals[c.place].economy/3)/100
+    const sales=Math.floor(Math.min(contractCapacity(g,c),demand*scale)*(draw+70)/100)
+    const interest=Math.min(Math.round(a.debt*.05),sales+opening)
+    const cost=Math.min(opening+sales-interest,Math.round(sales*(105-draw)/100))
+    const profit=sales-cost-interest
+    const principal=Math.min(Math.ceil(a.debt/5),opening+profit)
+    const shortfall=Math.max(0,Math.round(demand*.28)-opening-profit+principal)
+    const credit=profit>0?Math.max(0,Math.min(shortfall,Math.floor((opening+a.equipment)*.7)-a.debt+principal)):0
+    const equipment=Math.min(Math.floor(Math.max(0,profit)*.1),opening+profit-principal)
+    // 控股出資人要求分配的比例較高。只分可支用的本年盈餘，不把貸款當作分紅。
+    const dividend=Math.min(opening+profit-principal-equipment,
+      Math.floor(Math.max(0,profit)*(a.owners[0].percent>=50?.18:.33)))
+    a.debt+=credit-principal
+    a.equipment+=equipment
+    c.cash=opening+profit+credit-principal-equipment-dividend
+    a.years.push({at:t,opening,sales,cost,interest,principal,credit,equipment,dividend,cash:c.cash,debt:a.debt})
   }
 }
 function myPatient(g:Game){

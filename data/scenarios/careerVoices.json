@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "rows": [
+    {"id":"post-local","stage":"接任","role":"候選人","channel":"談話","action":"接受","from":1979,"to":1991,"line":"材料還得放在一起比。先說說，手上的差事誰能接？"},
+    {"id":"post-new","stage":"接任","role":"候選人","channel":"談話","action":"接受","from":1992,"to":2012,"line":"考察組要看做成了哪些事。集體定下的，請把你的分工說清楚。"},
+    {"id":"post-record","stage":"接任","role":"候選人","channel":"談話","action":"接受","from":2013,"line":"履歷和交接材料要對得上。有需要迴避的事，也請一併說明。"},
+    {"id":"post-away","stage":"交流","role":"候選人","channel":"談話","action":"接受","line":"接收單位留的是一段時間。這邊掛著的事，走之前得交給人。"},
+    {"id":"post-care","stage":"照護","role":"候選人","channel":"談話","action":"延後","requires":["交接日"],"line":"原定{交接日}交接。家裡若需要你照看，現在就把報到的日子商量好。"},
+    {"id":"post-conflict","stage":"迴避","role":"候選人","channel":"徵詢函","action":"利益處理","line":"請把親屬經營的事項和擬任分工逐一列明。涉及交接的，另附處理意見。"},
+    {"id":"post-limits","stage":"意願有效","role":"候選人","channel":"徵詢函","action":"接受","line":"此前登記的去向意願仍然有效。請就本次職缺答覆。"},
+    {"id":"deal-a","stage":"接洽","role":"受託人","channel":"私下來話","action":"接受條件","from":1979,"to":1991,"line":"事情辦得成辦不成，先給句話。我也好回去交代。"},
+    {"id":"deal-b","stage":"接洽","role":"受託人","channel":"私下來話","action":"接受條件","from":1992,"line":"各家都在等個準信。你要是肯點頭，我今天就回去安排。"},
+    {"id":"deal-contact","stage":"接洽","role":"受託人","channel":"私下來話","action":"婉拒","line":"這事若是為難，就當我今天只來坐坐。"},
+    {"id":"deal-after","stage":"事後知情","role":"受託人","channel":"家中傳話","action":"查明","line":"這筆帳，家裡和對方的說法得先對一對。你是什麼時候知道的？"},
+    {"id":"deal-post","stage":"離職給付","role":"受託人","channel":"私下來話","action":"拒收","line":"那時說好的事，今天還算數嗎？"},
+    {"id":"return-prior","stage":"交回原件","role":"原經手人","channel":"查詢函","action":"原件","line":"請照當年收件的先後說明。接任以後的處置，另向現任查詢。"},
+    {"id":"return-check","stage":"維護","role":"現任","channel":"會商","action":"檢修","line":"接過來的卷宗只記到驗收。今天要再查，得定下人手和經費。"},
+    {"id":"return-save","stage":"救援","role":"現任","channel":"會商","action":"救援","line":"現場還在等回音。先把能調的人手說定，責任逐項查。"},
+    {"id":"return-result","stage":"整改","role":"現任","channel":"會商","action":"補救","line":"當年說的辦法，現在遇到了難處。你還在任上，打算怎樣收尾？"},
+    {"id":"return-file","stage":"說明","role":"原經手人","channel":"查詢函","action":"說明","requires":["原任地"],"line":"請核對在{原任地}經手的材料。當地如何補救，交現任分工。"},
+    {"id":"caller-name","stage":"推薦","role":"受託人","channel":"私下來話","action":"推薦","requires":["來訪人"],"line":"{來訪人}把話說到一半，才問起那張推薦表。"},
+    {"id":"caller-trade","stage":"作證","role":"受託人","channel":"私下來話","action":"背書","line":"這回你願意出面，往後核對經歷，我也能把一起做過的事說清楚。"}
+  ]
+}

@@ -6,14 +6,15 @@ import {note,type Game} from './life.ts'
 import {recordTie} from './network.ts'
 import {link,recommendReason} from './officials/appointments.ts'
 import {detained,type Person} from './officials/model.ts'
-import {conflicts,holder,regionKey,title} from './officials/regions.ts'
+import {holder,regionKey,title} from './officials/regions.ts'
+import {relatedOfficer} from './interests.ts'
 import {me,meet} from './society.ts'
 import {date,firstDay,roll,span} from './time.ts'
 
 // 這裡只記交情，不替離職人保留席位。具名推薦沿用任免名單，案件則只送新原件。
 type Contact={person:Person;last:number;junior:boolean;rival:boolean;standing:number}
-type Memory={attempt?:number;met?:number;pause?:number;asked?:number;taught?:number;pressure?:number;cut?:number;change?:number;warned?:number}
-type Request={source:string;from:number;to:number;kind:'說情'|'排擠'|'引薦';junior?:number}
+type Memory={attempt?:number;met?:number;pause?:number;asked?:number;taught?:number;pressure?:number;cut?:number;change?:number;warned?:number;consulted?:number}
+type Request={source:string;from:number;to:number;kind:'說情'|'排擠'|'引薦'|'舊部請益';junior?:number}
 export type Legacy={
   serial:number;through?:number;due:Record<number,number[]>;scheduled:Record<number,number>;registered:Record<number,number>
   memory:Record<string,Memory>;letters:Record<number,string[]>;queue:Request[];submitted:Record<string,true>
@@ -34,7 +35,7 @@ const free=(g:Game,p:Person)=>p&&(p.death?.at??Infinity)>g.w.t&&!detained(p,g.w.
 const departed=(g:Game,p:Person)=>free(g,p)&&p.seat===null&&!p.assignment&&p.departure!==undefined&&
   p.departure.at<=g.w.t&&p.departure.reason!=='死亡'
 const serving=(g:Game,p:Person)=>p.seat!==null&&holder(g.w,g.w.seats[p.seat],false)===p&&p.supervision?.at!==g.w.t
-const family=(g:Game,a:number,b:number)=>conflicts(g.w,a,b)||g.families[a]?.spouse?.officer===b||g.families[b]?.spouse?.officer===a
+const family=relatedOfficer
 const pair=(a:number,b:number)=>a+'/'+b
 const memory=(g:Game,a:number,b:number)=>g.legacy.memory[pair(a,b)]??={}
 const available=(t:number,last:number|undefined,delay:number)=>last===undefined||t-last>=delay
@@ -213,6 +214,13 @@ export function legacyAction(g:Game,input:LegacyAction){
 function options(g:Game,r:Request){
   const old=g.w.people[r.from],to=g.w.people[r.to],prefix=r.source+'-'
   const choice=(title:string,detail:string)=>({id:prefix+title,title,detail})
+  if(r.kind==='舊部請益'){
+    const result=[choice('婉拒','留下來信，請對方依現職分工向主管請示。')]
+    if(departed(g,to)&&serving(g,old)&&!family(g,old.id,to.id)&&
+      old.terms.at(-1)?.from===g.book.facts[r.source].office?.from)
+      result.push(choice('分享經驗','只談當年做法，由舊部自行決定是否採用。不能代批公文或調動人員。'))
+    return result
+  }
   if(r.kind==='排擠')return [
     choice('保留來信','拒絕對方要求，留下原件。對方可能繼續阻礙往來。'),
     choice('暫停引薦','為免門生受牽連，一年內不再替這名門生引薦。已完成的任免不受影響。')]
@@ -246,7 +254,18 @@ function answerRival(g:Game,r:Request,pause:boolean){
 export function answerLegacy(g:Game,id:string){
   const r=pending(g),which=r&&options(g,r).find(o=>o.id===id)?.title
   if(!r||!which)throw denied()
-  if(r.kind==='排擠')answerRival(g,r,which==='暫停引薦')
+  if(r.kind==='舊部請益'){
+    const p=me(g),q=g.w.people[r.from],m=memory(g,p.id,q.id),shared=which==='分享經驗'
+    const learned=shared&&q.skill<p.skill&&q.skill<80&&q.trust>=45
+    if(shared)m.taught=m.met=g.w.t
+    if(learned)q.skill++
+    const text=shared?p.name+'與'+q.name+'談及昔日帶教經驗。'+(learned?'對方採納了建議。':'對方表示仍須向現任主管核對。'):
+      p.name+'未就來信提供指點，保留原函。'
+    write(g,'答覆請益',text,shared?[p.id,q.id]:[p.id],{links:[r.source]})
+    if(shared)response(g,p.id,q.id,text,1)
+    else m.change=Math.max(-4,(m.change??0)-1)
+  }
+  else if(r.kind==='排擠')answerRival(g,r,which==='暫停引薦')
   else if(r.kind==='引薦')referral(g,r,which==='具名推薦')
   else replyPressure(g,r,which==='送交'?'送交':which==='附和'?'附和':'拒絕')
   g.legacy.queue.splice(g.legacy.queue.indexOf(r),1)
@@ -310,6 +329,22 @@ function schedule(g:Game,p:Person,at:number){
   const due=g.legacy.due[at]??=[]
   due.push(p.id)
 }
+function consult(g:Game,p:Person,rows:Contact[]){
+  if(g.legacy.queue.some(r=>r.to===p.id))return
+  const t=g.w.t
+  for(const r of rows){
+    const q=r.person,term=q.terms.at(-1)
+    if(!r.junior||r.standing<4||r.rival||!term||!serving(g,q)||family(g,p.id,q.id))continue
+    const m=memory(g,p.id,q.id)
+    if(m.consulted===term.from||!available(t,m.taught,24)||(m.pause??-Infinity)>t)continue
+    const seat=g.w.seats[q.seat!]
+    const text=q.name+'來信。如今任'+title(seat,t)+'，接到一項'+seat.field+'分工，想請你談談當年怎麼核對承辦人送來的材料。'
+    const source=write(g,'舊部請益',text,[q.id,p.id],{office:tenure(g.w,q)})
+    g.legacy.queue.push({source,kind:'舊部請益',from:q.id,to:p.id})
+    m.consulted=term.from
+    return
+  }
+}
 export function rememberDeparture(g:Game,id:number){
   const p=g.w.people[id]
   if(!p||p.seat!==null||!p.departure||p.departure.at>g.w.t||p.departure.reason==='死亡'||g.legacy.registered[id]===p.departure.at)return
@@ -345,6 +380,7 @@ export function legacyTick(g:Game){
     supplement(g,p,rows)
     fallout(g,p,rows)
     if(id!==w.player)autonomous(g,p,rows)
+    else consult(g,p,rows)
   }
   delete l.due[t]
 }

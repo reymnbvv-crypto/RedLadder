@@ -132,6 +132,13 @@ function sources(s:Society,f:Fact):Source[]{
     const item:Origin={subject,place,at:s.w.t,cause:r.cause,issue,
       fact:f.id,mandatory:!!r.mandatory,...(deal?{deal:deal.id}:{}),...(work!==undefined?{work}:{})}
     result.push({item,rank:r.rank,linked:refs.filter(x=>!x.deal&&x.fact.work===undefined).map(x=>x.fact.id)})
+    // 事故只憑已指明的放行原件追查同標段的往來。收件時分列案由，兩條線均須自行調取證物。
+    if(f.kind==='工程事故'&&f.conduct?.chain&&work!==undefined){
+      const sign=s.book.facts[f.conduct.chain.decision],business=sign&&transaction(s,sign)
+      if(sign?.kind==='簽辦'&&sign.subject===subject&&sign.work===work&&sign.deal===business?.id&&
+        business&&business.actor===subject&&business.target.work===work&&business.disposition===sign.id)
+        result.push({item:{...item,cause:'關聯案件',issue:'利益交換',deal:business.id},rank:r.rank,linked:[]})
+    }
   }
   return result
 }

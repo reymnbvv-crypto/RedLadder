@@ -6,7 +6,7 @@ import {principal,trackClaim} from './proceeds.ts'
 import {money,rates} from './family.ts'
 import type {Society} from './society.ts'
 import type {Game} from './life.ts'
-import {firstDay} from './time.ts'
+import {civilDay,firstDay} from './time.ts'
 import type {CriminalAct,SentenceInput} from './sentencing.ts'
 
 // 鑑定與後來的更正分卷保存。僅採用已交付、與本人原件相符的部分。
@@ -21,6 +21,7 @@ export type Assessment={
   noProsecution?:boolean;doubt?:boolean;excluded?:boolean;pregnant?:boolean
   reject?:boolean;error?:boolean;stop?:boolean;resisted?:boolean;separateApproval?:boolean
   faultDay?:number;resistanceDay?:number;egregious?:boolean;afterService?:boolean;supremeProsecutorApproval?:boolean
+  supports?:string[];transition82?:CriminalAct['transition82']
 }
 export type Report={at:number;day:number;subject:number;about:string;source:string;assessment:Assessment;corrects?:string}
 // 決定、送達及執行均在已取得的材料之後。行為日仍取本人行為原件。
@@ -83,16 +84,29 @@ export function reviewImpact(s:Society,c:FileCase,rows:Finding[]){
     const incident=docs.find(f=>f.kind==='工程事故'&&f.work===sign.work&&f.subject===r.subject&&
       f.links?.includes(sign.id)&&f.conduct?.grave&&f.conduct.harm&&f.conduct.omitted&&
       (f.conduct.noticeAt??Infinity)<=sign.at&&f.at>=sign.at)
-    if(!incident||docs.some(f=>f.kind==='工程追蹤'&&f.subject===r.subject&&f.work===sign.work&&f.at<=incident.at))continue
+    if(!incident)continue
+    const contract=s.works[sign.work!]?.contract,chain=incident.conduct?.chain
+    const loss=rows.find(v=>v.subject===r.subject&&v.liability==='失職'&&v.disposition===sign.id&&
+      v.facts.includes(incident.id)&&v.grave&&v.loss>0)
+    if(contract&&(!chain||!loss||chain.contract!==contract.source||chain.decision!==sign.id))continue
+    if(!contract&&docs.some(f=>f.kind==='工程追蹤'&&f.subject===r.subject&&f.work===sign.work&&f.at<=incident.at))continue
     const paid=docs.find(f=>f.deal===sign.deal&&f.payment&&f.subject===r.subject&&r.facts.includes(f.id))
-    if(!paid||c.reports?.some(v=>v.about===paid.id))continue
-    const wide=incident.conduct?.impact==='跨地區',extreme=incident.conduct?.harm==='特別重大'&&wide
+    if(!paid||contract&&contract.firm!==paid.payment?.from||c.reports?.some(v=>v.about===paid.id))continue
+    const wide=incident.conduct?.impact==='跨地區'
+    const affected=chain?s.book.facts[chain.reaction].conduct?.affected??0:0
+    const severe=incident.conduct?.harm==='特別重大'&&(!contract||affected>=3000&&loss!.loss>=150_000_000)
+    const extreme=severe&&wide
     const sought=docs.some(f=>f.kind==='主動索求'&&f.subject===r.subject&&f.deal===sign.deal)
-    const deliberate=sought&&paid.at<=sign.at&&r.returned===0
+    const repeat=docs.find(f=>f.subject===r.subject&&f.kind==='帶險放行'&&f.work===sign.work&&
+      f.at>sign.at&&f.at<incident.at&&chain&&f.links?.includes(chain.opening))
+    const deliberate=sought&&paid.at<=sign.at&&r.returned===0&&(!contract||!!repeat)
+    const supports=chain?[incident.id,...Object.values(chain),...(repeat?[repeat.id]:[])]:undefined
     assess(s,c,r.subject,paid.id,'專項核查比對警報、本人簽辦、工程缺口及事故原件，確認違規放行與'+
-      (wide?'跨區':'當地')+'損失相關。刑度及法定排除情形另行審查。',
-      {severity:extreme?'特別嚴重':'嚴重',majorLoss:true,extraordinaryLoss:extreme,
-        particularlyBadImpact:wide,extreme,immediateNecessary:extreme&&deliberate,lifelongNecessary:extreme&&!deliberate})
+      (wide?'跨區':'當地')+'損失相關。'+(loss?'實損 '+money(loss.loss)+'，影響 '+affected+' 戶。':'')+
+      (repeat?'本人收到複測報告後再度同意維持運轉。':'')+'刑度及法定排除情形另行審查。',
+      {severity:severe?'特別嚴重':'嚴重',majorLoss:true,extraordinaryLoss:severe,
+        particularlyBadImpact:extreme,extreme,immediateNecessary:extreme&&deliberate,
+        lifelongNecessary:extreme&&!deliberate&&!!repeat,supports})
   }
 }
 export type CriminalContext={
@@ -102,35 +116,67 @@ export type CriminalContext={
 export function criminalInput(s:Society,c:FileCase,id:number,rows:Finding[],day:number,ctx:CriminalContext={}){
   const p=s.w.people[id],proofs=reports(s,c,id,day),acts:CriminalAct[]=[]
   const set:Assessment={}
+  const mine=weigh(rows.filter(r=>r.subject===id),proofs)
+  const losses=mine.filter(r=>r.liability==='失職'&&r.grave&&r.loss>0)
+  const present=(ref:string)=>mine.some(r=>r.liability!=='澄清'&&r.liability!=='未證實'&&r.facts.includes(ref))
+  const credited=new Set<string>()
   let doubts=false
-  for(const r of rows){
-    if(r.subject!==id||r.proceeds<=0||!['利益交換','收受'].includes(r.liability))continue
-    const items=proofs.filter(x=>r.facts.includes(x.about))
+  for(const r of mine){
+    if(r.proceeds<=0||!['利益交換','收受'].includes(r.liability))continue
+    const material=r.facts.map(x=>s.book.facts[x])
+    const payments=material.filter(f=>f.payment&&['利益款項','收受財物','第三方代付','挪取公款'].includes(f.kind))
+    for(const paid of payments){
+    const receipt=r.receipts?.find(a=>a.fact===paid.id)
+    if(credited.has(paid.id)||r.receipts&&!receipt||!receipt&&payments.length!==1)continue
+    const cents=receipt?.proceeds??r.proceeds
+    if(!cents||cents>paid.payment!.cents||cents>r.proceeds)continue
+    credited.add(paid.id)
+    const items=proofs.filter(x=>(x.about===paid.id||r.facts.includes(x.about)&&!s.book.facts[x.about].payment)&&
+      (!x.assessment.supports||x.assessment.supports.every(present)&&losses.some(l=>l.disposition===r.disposition)))
     const a:Assessment=Object.assign({},...items.map(x=>x.assessment))
     Object.assign(set,a)
     if(a.excluded)continue
     if(a.doubt)doubts=true
-    const material=r.facts.map(x=>s.book.facts[x])
-    const paid=material.find(f=>f.payment&&['利益款項','收受財物','第三方代付','挪取公款'].includes(f.kind))
-    const deal=paid?.deal&&s.deals.rows.find(d=>d.id===paid.deal)
-    const solicited=material.some(f=>f.kind==='主動索求'&&f.subject===id)
-    const agreement=material.find(f=>f.kind==='達成約定'&&f.actors.includes(officer(id)))
-    const official=p.terms.some(x=>x.from<=r.conductAt&&r.conductAt<(x.to??Infinity))
-    const intervene=material.find(f=>f.id===r.intervention)
-    const usedOffice=!!intervene&&!!intervene.office||!!agreement?.office||!!a.publicFunds
+    const deal=paid.deal&&s.deals.rows.find(d=>d.id===paid.deal)
+    const solicited=material.some(f=>f.kind==='主動索求'&&f.subject===id&&f.deal===paid.deal)
+    const agreement=material.find(f=>f.kind==='達成約定'&&f.actors.includes(officer(id))&&f.deal===paid.deal)
+    const intervene=material.find(f=>f.id===r.intervention&&f.deal===paid.deal)
+    const at=Math.max(paid.at,intervene?.at??paid.at,agreement?.at??paid.at)
+    const serving=(t:number)=>p.terms.some(x=>x.from<=t&&t<(x.to??Infinity))
+    const official=serving(at),left=p.departure&&p.departure.at<=paid.at?p.departure:undefined
+    const retired=!!left&&['退休','提前退休','病退'].includes(left.reason)
+    const deferred=!!left&&!official&&!!agreement?.conduct?.deferred&&!!intervene&&!!r.outcome&&
+      serving(agreement.at)&&serving(intervene.at)&&agreement.at<=intervene.at&&intervene.at<left.at
+    const connection=intervene?.conduct?.mediation
+    const lobby=intervene?.kind==='關說'
+    const usedOffice=lobby?connection==='職務工作聯繫'||connection==='隸屬制約':
+      !!intervene?.office||!!agreement?.office||!!a.publicFunds
     const aggravated:NonNullable<CriminalAct['aggravations']>=[]
     if(deal&&deal.target.kind==='人事推薦'&&r.intervention)aggravated.push('謀取職務提拔調整')
     if(a.majorLoss&&r.intervention)aggravated.push('謀取不正當利益致損失')
     if(a.particularlyBadImpact)aggravated.push('惡劣影響或嚴重後果')
     const refunded=material.some(f=>f.kind==='退還款項'&&paid&&f.links?.includes(paid.id)&&f.at===paid.at)
-    acts.push({id:paid?.id??r.group,offense:a.publicFunds?'貪污':a.influence?'利用影響力受賄':'受賄',
-      day:eventDay(s,r),cents:r.proceeds,received:!!paid,official,usedOffice,
+    acts.push({id:paid.id,offense:a.publicFunds?'貪污':a.influence?'利用影響力受賄':'受賄',
+      day:eventDay(s,{...r,conductAt:at,facts:[paid.id,...(agreement?[agreement.id]:[]),...(intervene?[intervene.id]:[])]}),
+      cents,received:true,official,usedOffice,
       intent:!!agreement||solicited||!!a.publicFunds,forBenefit:!!agreement||!!intervene,solicited,
-      improper:!!intervene,mediated:intervene?.kind==='關說',influence:a.influence,priorArrangement:a.priorArrangement,
+      improper:!!intervene,mediated:lobby&&!(connection==='隸屬制約'&&day>=civilDay('2003-11-13')),
+      influence:a.influence,priorArrangement:a.priorArrangement??deferred,retired,transition82:a.transition82,
       publicProperty:a.publicFunds,returnedPromptly:refunded&&!agreement&&!intervene,
       serious:!!a.severity||r.grave,exceptional:a.severity==='特別嚴重',majorLoss:a.majorLoss,
       extraordinaryLoss:a.extraordinaryLoss,particularlyBadImpact:a.particularlyBadImpact,largeAmount:a.amountLarge,
       aggravations:aggravated})
+    }
+  }
+  if(!acts.length)for(const loss of losses){
+    const sign=loss.disposition?s.book.facts[loss.disposition]:undefined
+    const incident=loss.facts.map(k=>s.book.facts[k]).find(f=>f.conduct?.chain?.decision===sign?.id&&f.kind==='工程事故')
+    if(!sign||!incident?.conduct?.chain||!sign.office||!['帶險放行','簽辦'].includes(sign.kind))continue
+    const post=p.terms.find(t=>t.from===sign.office!.from&&t.from<=sign.at&&sign.at<(t.to??Infinity))
+    const seat=post&&s.w.seats[post.seat]
+    acts.push({id:sign.id,offense:'濫用職權',day:sign.day??firstDay(sign.at),cents:0,lossCents:loss.loss,
+      lossDay:incident.day??firstDay(incident.at),government:!!seat&&!seat.party,official:!!seat,
+      usedOffice:sign.office.holder===officer(id),intent:true,received:false,majorLoss:true})
   }
   const proven=acts.length>0&&!doubts
   const input:SentenceInput={acts,day,suspension:set.suspension,birthDay:firstDay(p.birth),proven,pregnant:set.pregnant,
@@ -138,9 +184,11 @@ export function criminalInput(s:Society,c:FileCase,id:number,rows:Finding[],day:
     remorse:set.remorse??(ctx.confession!==undefined&&!!ctx.repaid),repaid:ctx.repaid,reducedHarm:set.reducedHarm,
     minor:set.minor??ctx.minor,beforeCharge:ctx.charged===undefined||
       ctx.restitution!==undefined&&ctx.restitution<ctx.charged&&ctx.confession!==undefined&&ctx.confession<ctx.charged,
-    extreme:set.extreme,immediateNecessary:set.immediateNecessary,lifelongNecessary:set.lifelongNecessary,
+    extreme:set.extreme,immediateNecessary:set.immediateNecessary&&(!set.supports||
+      !ctx.repaid&&!set.remorse&&!set.surrender&&!set.merit&&!set.majorMerit&&!set.reducedHarm),
+    lifelongNecessary:set.lifelongNecessary,
     courtDay:ctx.trial,chargedDay:ctx.charged,investigationDay:ctx.investigation,supremeProsecutorApproval:set.supremeProsecutorApproval}
-  return {input,set}
+  return {input,set,losses}
 }
 
 // 收繳只按辨識出的原給付計算，按來源防止並案、再審及刑事執行重複收取。

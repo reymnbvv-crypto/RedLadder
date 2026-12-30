@@ -56,6 +56,16 @@ function Answer({row,view,busy,act}:{row:Entry}&Pick<Play,'view'|'busy'|'act'>){
       <h2><Signature/>申辯與答覆</h2>
       <Timeline lines={row.replies.toReversed()}/>
     </section>}
+    {(row.amounts.length>0||row.indictment)&&<section className="st-sheet">
+      <h2><BookMarked/>涉案金額</h2>
+      {row.indictment&&<p className="st-note">{row.indictment}</p>}
+      {row.amounts.map((a,i)=><details key={i}>
+        <summary>{a.when} · 原給付 {a.paid}</summary>
+        <p>線索涉及 {a.discovered}，原件核實 {a.proved}。</p>
+        <p>處理決定認定 {a.recognized} · 起訴計入 {a.included}</p>
+      </details>)}
+      <p className="st-muted">限本輪已送達的本人材料。同一給付按原件列一次，退還及追繳另計。</p>
+    </section>}
     {row.decision&&<section className="st-sheet">
       <h2><Landmark/>處理決定</h2>
       <p className="st-note">{row.decision}</p>

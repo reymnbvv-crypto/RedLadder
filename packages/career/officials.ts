@@ -122,6 +122,7 @@ function decide(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
   const chosen=ballot(w,s,c,pool,h)
   if(!chosen){delete o.contest;o.next=t+2;return}
   c.winner=chosen.id
+  if(chosen.id===w.player&&c.requestedStart!==undefined)c.start=c.requestedStart
   o.next=c.start
   for(const loser of pool){
     if(loser===chosen)continue
@@ -135,7 +136,8 @@ function decide(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
     }
   }
   if(chosen.id===w.player){
-    h.event({kind:'人事',seat:s.id,people:[chosen.id],text:'考察重視「'+c.priority+'」，'+chosen.proof+'。你獲選出任'+label(s,t)+'，下個半月才正式交接。'})
+    h.event({kind:'人事',seat:s.id,people:[chosen.id],text:'考察重視「'+c.priority+'」，'+chosen.proof+'。你獲選出任'+label(s,t)+'，'+
+      (c.requestedStart?'依申請延後一個月，交接前仍按原職辦事。':'下個半月才正式交接。')})
   }
 }
 function fill(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>,agents:Set<number>){
@@ -174,22 +176,23 @@ function fill(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>,agents:Set<numbe
     delete o.contest;o.next=t+1
   }
 }
-export function answerOffer(w:OfficeWorld,t:number,answer:Answer,h:Hooks){
+export function answerOffer(w:OfficeWorld,t:number,answer:Answer,h:Hooks,postpone=false){
   const offer=w.offer, me=self(w)
   if(!me||!offer||t!==w.t||t>=offer.decision)throw Error('徵詢已結束')
   const s=w.seats[offer.seat]
   if(offer.kind==='借調'||offer.kind==='掛職'){
-    if(answer==='accept')w.pendingTour=offer
+    if(answer==='accept')w.pendingTour=postpone?{...offer,start:offer.start+2,until:offer.until!+2}:offer
   }else{
     const c=s.opening?.contest
     if(!c||!c.candidates.some(x=>x.id===me.id))throw Error('徵詢名冊已變動')
     c.answer=answer
+    if(postpone)c.requestedStart=c.start+2
   }
   // 接受時僅預留本案的決定與交接日；正式到任後才有現職留任期限。
   // 暫緩期滿後本地任免可以恢復，避免同一批借調連續擠掉正式考察。
   const skipTour=answer==='defer'&&(offer.kind==='借調'||offer.kind==='掛職')
   if(skipTour)w.nextTour=t+48
-  w.nextOffer=answer==='accept'?offer.start+1:t+(answer==='defer'?12:answer==='refuse'?30:1)
+  w.nextOffer=answer==='accept'?offer.start+(postpone?3:1):t+(answer==='defer'?12:answer==='refuse'?30:1)
   if(answer==='local'||answer==='province'){
     w.deferred={scope:answer,place:w.seats[me.seat!].place,until:t+48}
   }
@@ -198,7 +201,7 @@ export function answerOffer(w:OfficeWorld,t:number,answer:Answer,h:Hooks){
   const text={accept:'同意參與'+offer.kind+'程序，仍按原職辦事。',defer:'已向組織說明家庭困難，半年內暫緩徵詢。'+(skipTour?'同類交流兩年後再詢，期間可主動爭取。':''),
     local:'兩年內只考慮現任地職缺，仍可參加當地考察。',province:'兩年內不跨省調動，仍可參加省內考察。',
     refuse:'婉拒本次徵詢，一年多內將另覓人選，組織評價受影響。'}[answer]
-  h.event({kind:'人事',seat:s.id,people:[me.id],text})
+  h.event({kind:'人事',seat:s.id,people:[me.id],text:text+(postpone?'如能成行，已另約延後一個月報到。':'')})
 }
 function tours(w:OfficeWorld,t:number,h:Hooks){
   const me=self(w)

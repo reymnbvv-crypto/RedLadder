@@ -189,13 +189,38 @@ test('剔除重複場次及來源分歧，委託差只用共同完整年份，�
 })
 
 
-test('寫實紀檢種子 54，工程驗收補入舊案。相同金額依新結果另行審理，追繳仍只有一筆',()=>{
+test('寫實紀檢種子 54 未證明關說的職務聯繫。原款不起訴後驗收補到，送原司法程序核對，不二次追繳',()=>{
   const [plan]=plans({year:'1979',seed:'54',route:'紀檢',difficulty:'寫實',orders:'重點親議',years:'5'})
   const s=world(plan)
   play(s,plan,[])
   expect(s.w.t).toBe(120)
+  const second=Object.values(s.cases.hearings).find(h=>h.prior&&h.person===1511)!
+  const old=s.cases.hearings[second.prior!],r=old.rows[0]
+  expect(r.outcome).toBeUndefined()
+  expect(s.book.facts[r.intervention!].conduct?.mediation).toBeUndefined()
+  expect(old.court?.judgments.at(-1)?.kind).toBe('不起訴')
+  expect(second.linkedCourts).toEqual([old.id])
+  expect(second.reviewOnly).toBe(true)
+  expect(second.effect?.decision).toEqual(old.effect?.decision)
+  expect(s.book.facts[second.id+'/judicial-review'].kind).toBe('司法核對')
+  expect(second.keys).toHaveLength(0)
+  expect(old.keys).toHaveLength(1)
+  expect(s.cases.treasury.charges[old.keys[0]].charged).toBe(r.proceeds)
+},45000)
+test('種子 54 職務聯繫對照。斡旋依據待核，工程驗收補入後重審紀律，追繳仍只有一筆',()=>{
+  const [plan]=plans({year:'1979',seed:'54',route:'紀檢',difficulty:'寫實',orders:'重點親議',years:'5'})
+  const s=world(plan)
+  play(s,{...plan,years:2},[])
+  // 受控分支僅在第 55 期關說前加入雙方共事經歷，沿用實際收付、驗收、交卷及處理。
+  s.w.people[1511].links.push([s.w.t,'共事',968])
+  play(s,{...plan,years:3},[])
+  expect(s.w.t).toBe(120)
   const second=Object.values(s.cases.hearings).find(h=>h.prior&&h.rows.some(r=>r.outcome))!
   const old=s.cases.hearings[second.prior!],original=old.rows[0],now=second.rows[0]
+  expect(old.person).toBe(1511)
+  expect(s.book.facts[original.intervention!].conduct?.mediation).toBe('職務工作聯繫')
+  expect(old.court?.stage).toBe('待核')
+  expect(old.court?.progress).toContain('斡旋')
   expect(now.proceeds).toBe(original.proceeds)
   expect(original.outcome).toBeUndefined()
   expect(now.facts.filter(id=>!original.facts.includes(id)).map(id=>s.book.facts[id].kind)).toContain('工程驗收結果')

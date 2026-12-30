@@ -26,11 +26,12 @@ export const inspectionCareerSchema=z.strictObject({
 })
 export type InspectionAction=z.infer<typeof inspectionCareerSchema>
 type Credit='稱職'|'失誤'|'立功'
+type Quality='覆核程序'|'交叉查證'|'補正錯誤'|'排除干預'|'不當介入'
 type Appraisal={at:number;score:number;grade:'優秀'|'稱職'|'待改進';count:number}
 type Line={at:number;text:string}
 type Profile={
   service:number;training:number;band:number;lastRise:number;cycle:number
-  ratings:Appraisal[];terms:InspectionPost[];history:Line[];credits:{source:string;at:number;kind:Credit}[]
+  ratings:Appraisal[];terms:InspectionPost[];history:Line[];credits:{source:string;at:number;kind:Credit;quality?:Quality;file?:string}[]
   next?:number;course?:{from:number;until:number;seat:number;term:number};certified?:number
 }
 type Nomination={person:number;term:number;seat:number;score:number;post?:string}
@@ -152,11 +153,12 @@ export function releaseInspectionMission(s:Society,id:number,source:string){
   delete career(s).missions[id]
   return true
 }
-export function inspectionCredit(s:Society,id:number,source:string,kind:Credit):boolean{
+export function inspectionCredit(s:Society,id:number,source:string,kind:Credit,quality?:Quality,docket?:string):boolean{
   if(!inspectionPost(s,id)?.qualified||!source.trim()||!['稱職','失誤','立功'].includes(kind))return false
   const file=personFile(s,id)
-  if(file.credits.some(entry=>entry.source===source))return false
-  file.credits.push({source,at:s.w.t,kind})
+  // 同卷反覆核閱同一類工作只認一次。補正和排除干預各自列入，沒有按落馬人數或刑度計分。
+  if(file.credits.some(entry=>entry.source===source||docket&&entry.file===docket&&entry.quality===quality))return false
+  file.credits.push({source,at:s.w.t,kind,...(quality?{quality}:{}),...(docket?{file:docket}:{})})
   return true
 }
 
@@ -326,6 +328,8 @@ function assess(s:Society,p:Person,post:InspectionPost){
   file.cycle=0
   if(work.length)recordResult(p,t,'紀檢監察',score>=55,post.role==='主管'&&score>=80)
   let text='年度考評'+rating.grade+'，核對 '+work.length+' 項任務紀錄。'
+  const quality=work.filter(q=>q.quality==='補正錯誤'||q.quality==='排除干預')
+  if(quality.length||bad)text+='補正或排除干預 '+quality.length+' 項，失誤 '+bad+' 項。'
   const cap=settings.localCeiling[payGrade(p,t)]
   if(score>=55&&mayHold(p,t,p.grade)&&paySeniority(p,t)===t&&file.band<cap&&
     file.service-file.lastRise>=(rating.grade==='優秀'?24:48)){
@@ -519,6 +523,9 @@ export function inspectionCareerView(s:Society,id:number):InspectionCareerView{
     const latest=file.ratings.at(-1)
     detail.push('專業訓練 '+training+' 個月 · 有效資歷 '+file.service+' 個半月 · 專業薪檔 '+(file.band+1)+
       (latest?' · 上次考評'+latest.grade:''))
+    const work=file.credits.filter(c=>c.at>(latest?.at??-1)&&c.at<=t)
+    if(work.length)detail.push('本輪考評依程序與查證品質記錄。'+
+      ['覆核程序','交叉查證','補正錯誤','排除干預','不當介入'].map(label=>label+' '+work.filter(c=>c.quality===label).length).join(' · '))
   }
   if(!employed(s,p))return result
   const place=area(s,p)

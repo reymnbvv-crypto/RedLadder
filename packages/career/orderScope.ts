@@ -19,9 +19,11 @@ export function personalReason(d:Decision,orders:Orders):string{
   if(why)return why.value
   switch(d.kind){
     case '人事議事':case '議事':return sent('人事','本人已收到班子議案，仍需表態。')
-    case '任免':case '交流':case '回任':case '考察核實':case '退離':return '本人的任職去向和交接須本人確認。'
+    case '組織徵詢':case '任免':case '交流':case '回任':case '考察核實':case '退離':return '本人的任職去向和交接須本人確認。'
+    case '人事':return sent('人事','已送達本人核閱的考察意見。')
     case '施政':return sent('施政','這份報告仍待本人擇案。代擬限符合條件的小額核查或分期方案，並須有同部門實任同事可承辦。')
     case '施政復核':case '任中評議':return sent('施政','未由共同承辦人按原分工完成核閱，保留本人意見。')
+    case '舊案回訪':return '本人收過的材料和現任的處置權須分開核對。只能依本次來函及當前分工答覆。'
     case '班子議事':case '任內分工':case '中期查驗':case '重大卷宗':return '職責分工、集體表決及工程風險須由本人處理。'
     case '家計':return sent('家事','年末預算核對已送達，仍需本人回覆。')
     case '家事':return '照護、家庭承諾與財產安排另議，日常委託只涵蓋年末預算。'

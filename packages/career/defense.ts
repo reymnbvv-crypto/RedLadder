@@ -18,7 +18,7 @@ export type Reply=z.infer<typeof replySchema>
 export type Submission=Reply&{at:number;day:number;subject:number;answer:string;accepted:boolean;investigate:boolean;exclude?:number;exclusions?:number[];carriedFrom?:number}
 export type Dispute={group:string;title:string;detail:string[];options:{label:string;description:string;reply:Reply}[]}
 const denied=()=>Error('請依本人收到的通知與本次提供的材料陳述。')
-const officeActs=new Set(['關說','簽辦','婉拒關說','職權干預','干預案件','私下施壓'])
+const officeActs=new Set(['關說','簽辦','婉拒關說','職權干預','干預案件','私下施壓','帶險放行','警報簽收'])
 const incidents=new Set(['工程事故','工程未達標','任後回查','隱患未報'])
 const benefits=new Set(['第三方代付','利益款項','收受財物'])
 const favorable=new Set(['申報迴避','拒絕','婉拒','撤回','澄清','合法來源','銀行借款','親屬贈與','工程追蹤','反證','更正',

@@ -23,6 +23,10 @@
 .st-local-file>span{font-size:14px;color:var(--rust)}
 .st-local-file p{margin:7px 0 10px;font-size:15px}
 .st-local-file .st-facts dd{text-align:left}
+.st-site{padding:10px 14px;margin:14px 0;background:#f6efdf;border-inline-start:3px solid var(--leaf)}
+.st-site h3{margin:0 0 8px;font-size:17px}
+.st-site .st-facts div{align-items:start}
+.st-site .st-facts dt{font-variant-numeric:tabular-nums}
 .st-local-file .st-filters{margin:16px 0 10px}
 .st-local-file .st-input,.st-local-file .st-input select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .st-work-actions{display:flex;gap:8px;flex-wrap:wrap}

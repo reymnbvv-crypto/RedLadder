@@ -6,6 +6,7 @@ import {
 } from './inspectionCareer.ts'
 import {connections} from './interests.ts'
 import type {Hearing} from './justice.ts'
+import {mayServe} from './officials/model.ts'
 import {parentOf} from './officials/regions.ts'
 import {recusalDecision,type Authority,type Jurisdiction} from './regimes.ts'
 import type {Society} from './society.ts'
@@ -145,6 +146,28 @@ function free(s:Society,c:FileCase,q:Assignment,p:InspectionPost){
     c.team?.members.some(m=>m.person===id&&m.until===t)||!eligible(s,c,q,p))return false
   return project(q,p)?canJoin(s,id,'專案',p.place):workload(s,id)<capacity(p)
 }
+// 借調、迴避和當期工作量均照原程序複核。申請只可補缺，正式指定才可增派一名協查成員。
+export function opening(s:Society,c:FileCase,p:InspectionPost){
+  const a=c.routes.at(-1)?.agency
+  if(!a||!p.qualified||!['調查','承辦','派駐'].includes(p.role)||p.kind!==a.kind||
+    !['受理','初核','立案','調查'].includes(c.stage)||!a.designation&&a.place!==p.place)return
+  const q=assignment(s,c)
+  if(!q||q.role!=='調查'||!free(s,c,q,p))return
+  const extra=project(q,p),seats=held(c,s.w.t)
+  if(seats.length>=Math.max(teamSize(s,c),extra&&!c.pressure?3:0))return
+  if(c.team&&c.team.route!==c.routes.length&&seats.length)return
+  return extra?'申請協查' as const:'申請承辦' as const
+}
+// 來函影響下一次補員，已經送達的必答及有效委派照常。換任、期限與上級接手均使地方安排失效。
+export function teamSize(s:Society,c:FileCase){
+  const support=c.handling?.support
+  if(!support||support.until<=s.w.t||c.routes.length!==support.route||c.escalated)return 2
+  const f=s.book.facts[support.source],p=s.w.people[support.by],office=p&&tenure(s.w,p)
+  if(!f?.office||!office||f.office.holder!==office.holder||f.office.from!==office.from||
+    f.office.seat!==office.seat||f.office.tour!==office.tour||p.seat===null||
+    s.w.seats[p.seat].person!==p.id||p.retire<=s.w.t||!mayServe(p,s.w.t))return 2
+  return support.seats
+}
 // 僅供機關分工，不能把無權核閱的案件名單交給個人。
 export function caseCandidates(s:Society,c:FileCase,role:CaseRole):number[]{
   const q=assignment(s,c)
@@ -232,7 +255,7 @@ function reconcile(s:Society,c:FileCase,q:Assignment|undefined){
 }
 function fill(s:Society,c:FileCase,role:CaseRole){
   // 委派具名成員只代表個人可經手的範圍。缺員時其餘審批、見證仍由有權機關承接。
-  let vacancies=(role==='批准'?1:2)-held(c,s.w.t).length
+  let vacancies=(role==='批准'?1:role==='調查'?teamSize(s,c):2)-held(c,s.w.t).length
   if(vacancies<=0)return
   for(const id of caseCandidates(s,c,role)){
     assignCase(s,c,id,role)

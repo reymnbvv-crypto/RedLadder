@@ -45,7 +45,8 @@ type Mode=VenturesAction['mode']
 type Choice={label:string;description:string;action:VenturesAction}
 type Risk='一般'|'待核'|'衝突'|'須核准'
 type ReviewResult={risk:Risk;reason:string;until?:number;report?:boolean}
-type Offer=Industry&{label:string;mode:Mode;affiliate?:number;caseWork?:boolean;manager?:Actor;company?:Actor}
+type PastWork={employer:Actor;source:string}
+type Offer=Industry&{label:string;mode:Mode;affiliate?:number;caseWork?:boolean;manager?:Actor;company?:Actor;former?:PastWork}
 type Contact={id:number;target:RequestTarget}
 type Plan=Choice&{offer?:Offer;company?:Company;contact?:Contact;next?:Kin}
 export type VenturesView={summary:string;detail:string[];records:Entry[];options:Choice[]}
@@ -95,7 +96,7 @@ function supervisionExit(g:Game){
 }
 const inside=(target:number,origin:number)=>target===origin||prefecture[target]===origin||province[target]===origin
 // 核實原任期及實際承辦的地方。帶教席只證明交流範圍，不把職位級別授予借調者。
-export function ventureRestriction(g:Game,offer:Industry&{mode:Mode;affiliate?:number;caseWork?:boolean}):ReviewResult{
+export function ventureRestriction(g:Game,offer:Industry&{mode:Mode;affiliate?:number;caseWork?:boolean;former?:PastWork}):ReviewResult{
   const p=me(g),t=g.w.t,left=exit(g),prior=posts(g)
   const ordinary:ReviewResult={risk:'一般',reason:'按已核任期與業務範圍未見本項從業限制。'}
   if(!left){
@@ -122,7 +123,10 @@ export function ventureRestriction(g:Game,offer:Industry&{mode:Mode;affiliate?:n
   const until=left.at+(leader?72:48)
   if(t>=until)return ordinary
   const report=left.reason==='辭職'&&applied('resignation',left.at)
+  const signing=offer.former&&g.book.facts[offer.former.source]
   const related=prior.find(({seat,from,to,tour})=>{
+    if(signing?.kind==='簽辦'&&signing.office?.holder===mine(g)&&signing.office.seat===seat.key&&signing.at<to&&
+      (signing.at>=from||!tour&&signing.office.from===p.terms.findLast(term=>term.seat===seat.id)?.from))return true
     if(!inside(offer.place,seat.place))return false
     if(!tour&&seat.chief||seat.field===offer.field)return true
     return g.works.some(v=>v.place===offer.place&&v.from<to&&(v.done??Infinity)>=from&&topicOf(v).field===offer.field&&
@@ -176,6 +180,21 @@ function offers(g:Game){
     }
     rows.push({mode:'受聘',label:'受聘本地企業',place,field},{mode:'受聘',label:'受聘外地商行',place:away,field:other})
     const retired=exit(g)!
+    // 只向當時親簽且知道對方身分的人顯示原企業，不把別人的關說或傳聞列入履歷。
+    const represented=new Set<Actor>()
+    for(let i=g.deals.rows.length-1;i>=0&&represented.size<3;i--){
+      const d=g.deals.rows[i],r=d.target
+      if(d.actor!==p.id||d.signedBy!==p.id||!d.disposition||!d.proposed||r.kind==='人事推薦'||
+        represented.has(d.partner)||!knownOriginal(g,mine(g),d.disposition)||!knownOriginal(g,mine(g),d.proposed)||
+        g.book.facts[d.disposition].at>=retired.at)continue
+      const employer=g.finance.traders.find(c=>c.id===d.partner&&c.account&&c.trust>=45)
+      if(!employer)continue
+      const field=r.work===undefined?r.field:topicOf(g.works[r.work]).field
+      if(!field)continue
+      represented.add(employer.id)
+      rows.push({mode:'受聘',label:'受聘原業務企業「'+employer.name+'」',place:employer.place,field,
+        former:{employer:employer.id,source:d.disposition}})
+    }
     if(prior&&!prior.party&&retired.reason==='辭職'&&applied('temporary',retired.at)&&!applied('old',retired.at))
       rows.push({mode:'受聘',label:'受聘原機關所屬服務企業',place,field,affiliate:prior.id})
     if(supervisionExit(g)!==undefined)
@@ -260,7 +279,7 @@ function plans(g:Game){
   if(q)add('分帳',q.partner.id,'商量創業資金','和'+q.partner.name+'商議，各從共同帳分得 '+money(q.cents)+' 自行支配，扣除債務後至少留一個月基準薪資。雙方同意才撥付，開業另辦。')
   if(reportDue(g))add('申報','annual','報告本年度從業情況','向原機關提交任職、出資與經營紀錄，已報告仍另核是否合規。')
   for(const offer of offers(g)){
-    const {mode,place,field}=offer,id=[mode,place,field,offer.affiliate??offer.company??offer.manager??''].join('/')
+    const {mode,place,field}=offer,id=[mode,place,field,offer.affiliate??offer.company??offer.manager??offer.former?.employer??''].join('/')
     const n=capital(g,offer),check=ventureRestriction(g,offer)
     if(n&&cashOf(g,spendFrom(g,n))<n)continue
     if(check.risk==='須核准'&&!b.approval)add('請准',id,'請原任免機關核准受聘',check.reason,{offer})
@@ -268,7 +287,8 @@ function plans(g:Game){
       mode==='投資'?'，取得四分之一股權，限出資額承擔風險':'，自負經營盈虧與債務'):
       offer.company?'親屬仍處理收支，原有股權不變':'月酬 '+money(base)
     const warning=check.risk==='衝突'||check.risk==='須核准'?'冒險 · ':''
-    add(mode,id,warning+offer.label,placeName(place,t)+' · '+field+'。'+cost+'。'+check.reason,{offer})
+    const previous=offer.former?'原經手事項 · '+g.book.facts[offer.former.source].text:''
+    add(mode,id,warning+offer.label,placeName(place,t)+' · '+field+'。'+cost+'。'+previous+check.reason,{offer})
   }
   const position=job(g)
   if(position){
@@ -357,10 +377,12 @@ function hired(g:Game,o:Offer){
   const affiliate=o.affiliate===undefined?undefined:firm('venture-employer-'+o.affiliate)
   if(affiliate&&!g.finance.traders.some(c=>c.id===affiliate))
     g.finance.traders.push({id:affiliate,name:'原機關所屬服務企業',place:o.place,cash:0,trust:55,leverage:0})
-  const employer=relative??(affiliate?g.finance.traders.find(c=>c.id===affiliate)!:contractor(g,o.place,true))
+  const employedBy=affiliate??o.former?.employer
+  const employer=relative??(employedBy?g.finance.traders.find(c=>c.id===employedBy)!:contractor(g,o.place,true))
   const name=employer.name
   const text=o.label+'。'+(relative?'本人決定經營方向，親屬仍負責日常收付。':'薪酬按月支付。')+risk.reason
   const refs=relative?[relative.statements.at(-1)!.id]:[]
+  if(o.former)refs.push(o.former.source)
   if(o.affiliate!==undefined&&book(g).approval?.seat===o.affiliate)refs.push(book(g).approval!.source)
   const source=entry(g,'企業任職',text,o.place,[employer.id,...(relative?[relative.manager]:[])],refs,risk.risk)
   book(g).jobs.push({id:employer.id,name,from:t,place:o.place,field:o.field,family:!!relative,source,pay:relative?0:rates(t)[0]})
@@ -749,6 +771,12 @@ function payroll(g:Game,j:Employment){
     {id:source+'/pay',from:j.id,to:mine(g),cents:j.pay,kind:'受聘報酬',text,links:[source+'/sales',j.source]}]
   if(!transferBatch(g,rows))throw invalid()
   entry(g,'企業受薪',text,j.place,[j.id],[source+'/pay',j.source])
+  const a=g.finance.traders.find(c=>c.id===j.id)?.account,r=a?.years.at(-1)
+  if(a&&r?.at===t&&j.from<=t-23){
+    const profit=r.sales-r.cost-r.interest
+    entry(g,'受聘年報','「'+j.name+'」年度營收 '+money(r.sales)+'，'+(profit<0?'虧損 ':'獲利 ')+money(Math.abs(profit))+
+      '，設備 '+money(a.equipment)+'，借款餘額 '+money(a.debt)+'。薪酬已另按月支付。',j.place,[j.id,a.manager],[j.source])
+  }
 }
 export function venturesTick(g:Game){
   const b=book(g),p=me(g),t=g.w.t

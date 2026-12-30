@@ -7,6 +7,7 @@ import {findings,type Finding} from './evidence.ts'
 import {officer,record,schedule,unit,unschedule} from './events.ts'
 import {money} from './family.ts'
 import {rounds,separateJudged} from './finality.ts'
+import {servedReceipts} from './receiptLedger.ts'
 import {advanceCourt,answerAppeal,answerComplaint,answerExecution,courtDefense,describeJudgment,judicialOpen,transferCourt,type Court} from './judiciary.ts'
 import {note,type Game} from './life.ts'
 import {aggravates,sanctions,impose,correct,remedyDeadline,remedyResponse,type SanctionSet,type SanctionState,type Remedy,
@@ -373,7 +374,8 @@ function question(g:Game,h:Hearing):Decision|null{
   const served=kind==='檢察申訴'?q!.complaint!.served:kind==='上訴'?q!.judgments.at(-1)!.day:
     kind==='執行覆核'?q!.executionReview!.day:kind==='申辯'?h.opened:awaiting(h)[0]?.opened??day(g,c,h)
   const options:Option[]=[],facts=[{label:'本次送達',value:dayLabel(served)}]
-  const option=(id:string,title:string,detail:string)=>options.push({id:choose(g,h,id),title,detail})
+  const option=(id:string,title:string,detail:string,confirm?:string)=>
+    options.push({id:choose(g,h,id),title,detail,...(confirm?{confirm}:{})})
   let title='',body=''
   switch(kind){
     case '申辯':
@@ -389,7 +391,7 @@ function question(g:Game,h:Hearing):Decision|null{
       body='人民檢察院認定本人情節輕微，決定不提起公訴。可至「紀律」核對原件並補送反證。如不服，可在收件後七日內申訴。'
       facts.push({label:'最遲提出',value:dayLabel(q!.complaint!.deadline)})
       option('complain','向人民檢察院申訴','請求復查原認定及在卷反證，由檢察機關另行通知結果。')
-      option('forgo','不提出申訴','本人決定不就這份檢察決定申訴，其他救濟分開處理。')
+      option('forgo','不提出申訴','本人決定不就這份檢察決定申訴，其他救濟分開處理。','本次檢察申訴將登記為不提出，不再另行詢問。')
       break
     case '上訴':
       title='刑事判決已送達'
@@ -397,14 +399,14 @@ function question(g:Game,h:Hearing):Decision|null{
       facts.push({label:'最遲提出',value:dayLabel(q!.deadline!)})
       option('appeal','自行提出上訴','請求上級法院審理認定及量刑。')
       option('lawyer','委託辯護人上訴','委由辯護人提出上訴，要求覆查程序與證據。')
-      option('accept','服判，不提出上訴','待上訴期滿，仍須依法履行覆核程序。')
+      option('accept','服判，不提出上訴','待上訴期滿，仍須依法履行覆核程序。','本次將登記服判，不再另行詢問是否上訴。')
       break
     case '辯護':
       title='人民法院受理公訴'
-      body='公訴案件進入審判。可查閱已獲准的卷證，核對本人身分與原始收付。'
+      body='公訴案件進入審判。可查閱已獲准的卷證，核對本人身分、職權與行為原件。'
       option('counsel','委託辯護人','委託辯護人核對取證程序及量刑因素。')
       option('defend','自行辯護','以在卷證據提出本人意見。')
-      option('admit','當庭如實供述','確認本人實際經手。法院另核口供與證據。')
+      option('admit','當庭如實供述','確認本人實際經手。法院另核口供與證據。','供述將記入庭審筆錄，請先核對本人參與的事項。')
       break
     case '執行覆核':
       title='執行待核通知'
@@ -418,7 +420,7 @@ function question(g:Game,h:Hearing):Decision|null{
       body=summary(h.effect!.decision)+'。各條線救濟程序分開，在「紀律」可分項提出申請或答覆。'
       for(const a of awaiting(h))facts.push({label:'救濟 '+(a.number+1),value:applicationLabel(h,a)})
       option('challenge','提出所有可用救濟','就列出的各項分別提出申請。')
-      option('decline','不申請所列救濟','本人決定不申請本次救濟，不影響其他程序。')
+      option('decline','不申請所列救濟','本人決定不申請本次救濟，不影響其他程序。','所列各項將逐一登記為不申請。如只放棄部分救濟，請先至本人案件分項答覆。')
       break
   }
   return {kind:'紀律',title,body,facts,options}
@@ -541,7 +543,14 @@ export function justiceView(g:Game){
     const receipts=outstanding(g,h).map(({charge,limit})=>({label:charge.kind+'未清 '+money(limit-charge.taken),allow:allowPay}))
     const rulings=rounds(g,h).reverse().flatMap(v=>v.court?.judgments.filter(j=>servedOriginal(g,c,id,j.source)).map(j=>({
       date:dayLabel(j.day),kind:describeJudgment(j),text:j.reason}))??[])
-    return [{file:receiptOf(g,id,file),round:h.round,revision:version(g,c,h),topics,remedies,receipts,offer:offer?money(offer):'',rulings,
+    const charge=h.court?.indictment
+    const decided=!!effect&&servedOriginal(g,c,id,effect.source)
+    const charged=!!charge&&servedOriginal(g,c,id,charge.source)
+    const amounts=servedReceipts(g,c,h,decided,charged).map(v=>({when:dayLabel(g.book.facts[v.receipt].day??firstDay(v.at)),
+      paid:money(v.paid),discovered:money(v.discovered),proved:money(v.proved),
+      recognized:decided?money(v.recognized):'待送達',included:charged?money(v.included):'未收起訴書'}))
+    return [{file:receiptOf(g,id,file),round:h.round,revision:version(g,c,h),topics,remedies,receipts,amounts,offer:offer?money(offer):'',rulings,
+      indictment:charged?charge.offense+(charge.loss?' · 核定直接損失 '+money(charge.loss):' · 起訴計額 '+money(charge.cents)):'',
       decision:effect?summary(effect):'',reasons:[...(effect?.reasons??[]),
         ...(h.court?.executionReview?[h.court.progress+' 預定續核日 '+dayLabel(firstDay(h.court.next))+'。']:[])],
       basis:[...new Set([...(effect?.basis??[]),...(h.court?.executionReview?.basis??[])])],

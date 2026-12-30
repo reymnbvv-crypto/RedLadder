@@ -28,7 +28,7 @@ export function rounds(s:Society,h:Hearing){
 }
 
 const income=new Set(['利益款項','收受財物','第三方代付','挪取公款'])
-const actions=new Set(['職權干預','關說','簽辦','違規經商','私下施壓','干預案件','工程事故','隱患未報','工程未達標','任後回查'])
+const actions=new Set(['職權干預','關說','簽辦','帶險放行','違規經商','私下施壓','干預案件','工程事故','隱患未報','工程未達標','任後回查'])
 function receipts(s:Society,r:Finding){
   if(r.receipts)return r.receipts
   if(!r.proceeds)return []
@@ -87,6 +87,8 @@ export function separateJudged(s:Society,h:Hearing,rows:Finding[],review=false){
     })
     let matched=false
     for(const {id,m} of previous){
+      // 新發生的損害原件另核瀆職。較早審理的同次簽字不能使後來的事故消失，也不能重算收款。
+      if(r.liability==='失職'&&r.loss&&r.facts.some(k=>s.book.facts[k].conduct?.chain&&!m.acts.includes(k)))continue
       const common=m.paid.some(k=>items.some(x=>x.fact===k)||r.facts.includes(k)||refuted.includes(k))
       const prior=m.acts.some(k=>r.facts.includes(k)||refuted.includes(k))||
         m.group===r.group&&['澄清','未證實'].includes(r.liability)

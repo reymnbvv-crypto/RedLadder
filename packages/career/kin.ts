@@ -5,7 +5,8 @@ import type {Option,RecordLine} from './api.ts'
 import {inform,known,knownOriginal,officer,record,relative,type Actor} from './events.ts'
 import {maintenance,money,post,rates,schooling,settleFormer,type Partner} from './family.ts'
 import {note,type Game} from './life.ts'
-import {home,me,personPost,town} from './society.ts'
+import {home,me,meet,personPost,town} from './society.ts'
+import {detained} from './officials/model.ts'
 import {age,date,limit,roll,year,ym} from './time.ts'
 
 type AccountLine=[at:number,income:number,out:number,balance:number]
@@ -15,10 +16,12 @@ export type Kin={
   ties:Relationship[];letters:string[];monthly:AccountLine[];annual:AccountLine[]
   knownAt?:number;knownCash?:number;statement?:string;knownJob:string;jobAt:number
   lastTalk?:number;agreement?:{from:number;until:number};houseTrust?:number
+  marriage?:{at:number;source:string;parent:number;spouse:Actor;last?:number}
+  study?:'繼續升學'|'學徒訓練'|'準備招考'
 }
 export type KinBook={people:Kin[];through?:number}
 export const kinSchema=z.strictObject({
-  type:z.literal('relative'),mode:z.enum(['ask','explain','agree']),
+  type:z.literal('relative'),mode:z.enum(['ask','explain','agree','visit']),
   id:z.custom<Actor>(a=>typeof a==='string'&&/^(officer:\d+|kin:\d+:.{1,64})$/.test(a))
 })
 export type KinAction=z.infer<typeof kinSchema>
@@ -239,6 +242,16 @@ function employment(g:Game,k:Kin){
   const t=g.w.t
   if(k.role==='配偶'||k.role==='前配偶'||(t-k.birth)%24!==0)return
   const years=age(k.birth,t)
+  if(years===18&&k.role==='子女'){
+    const seed=roll(g.w.seed,k.birth,t,764,100)
+    k.study=seed<30?'準備招考':seed<55||home(g).unpaid&&seed<75?'學徒訓練':'繼續升學'
+    const text=k.name+'自己選擇'+k.study+'，日後自行決定求職和經營。',id='kin-study:'+k.id
+    record(g,{id,at:t,kind:'親屬求學',text,actors:[k.id]},[k.id])
+    if(together(g,k)||canShare(g,k)){
+      inform(g,id,officer(me(g).id),'告知',text,k.id)
+      k.letters.push(id)
+    }
+  }
   let job=k.job
   if([6,22,60].includes(years))job=occupation(g,k.birth,k.role)
   else if(years>22&&years<60&&life.job.includes(job)&&roll(g.w.seed,k.birth,t,762,12)===0)
@@ -270,12 +283,21 @@ export function kinTick(g:Game){
 }
 
 const conversation=(k:Kin,t:number,mode:KinAction['mode'])=>'kin-talk:'+k.id+':'+t+':'+mode
+function affinity(g:Game,k:Kin){
+  const m=k.marriage
+  return m&&knownOriginal(g,officer(me(g).id),m.source)&&g.estate.people[m.spouse]?.deceased===undefined?m:undefined
+}
 function unavailable(g:Game,k:Kin,mode:KinAction['mode']){
   const t=g.w.t
   if(g.ended||deceased(k,t))return '目前無法聯絡。'
   if(age(k.birth,t)<18)return '成年後才可商議個人財務。'
   if(g.book.facts[conversation(k,t,mode)]||g.book.facts[report(k,t,mode)])return '這半月已談過，下一期再聯絡。'
   if(mode==='agree'&&agreed(k,t))return '雙方已有約定。'
+  if(mode==='visit'){
+    const m=affinity(g,k)
+    if(!m)return '目前沒有已知的姻親可接洽。'
+    if(m.last!==undefined&&t-m.last<24)return '一年內已商議過。'
+  }
 }
 export function kinAction(g:Game,a:KinAction){
   const k=g.kin.people.find(r=>r.id===a.id)
@@ -283,6 +305,20 @@ export function kinAction(g:Game,a:KinAction){
   const disabled=unavailable(g,k,a.mode)
   if(disabled)throw Error(disabled)
   const t=g.w.t,player=officer(me(g).id),id=conversation(k,t,a.mode)
+  if(a.mode==='visit'){
+    const m=affinity(g,k)!,q=g.w.people[m.parent]
+    const willing=k.trust>=55&&!q.death&&!detained(q,t)&&roll(g.w.seed,q.id,t,765,100)<q.trust+15
+    const text=willing?k.name+'邀兩家會面，與'+q.name+'討論晚輩的求學和就業。人事或案件若有利害關係仍須迴避。':
+      k.name+'未能安排這次會面，家人仍按自己的意願往來。'
+    const actors=willing?[player,k.id,officer(q.id)]:[player,k.id]
+    record(g,{id,at:t,kind:'姻親往來',actors,text,links:[m.source]},actors)
+    m.last=t
+    k.letters.push(id)
+    if(willing)meet(g,q.id,'姻親來訪',2)
+    else k.trust=limit(k.trust-1)
+    note(g,'姻親往來',text)
+    return
+  }
   const rapport=k.trust+(together(g,k)?8:0)+(recent(k,t)?4:0)
   const accepted=rapport>=({ask:55,explain:48,agree:65})[a.mode]
   const reply=a.mode==='agree'?(accepted?'同意從本期起每季報一次收支，一年後再商量。':'不願長期報帳，仍各自管理。'):
@@ -303,7 +339,8 @@ export function kinAction(g:Game,a:KinAction){
 const prompts=[
   ['ask','詢問近況','先聊家常，增進信任。對方可以保留自己的財務安排。'],
   ['explain','要求說明收支','直接詢問積蓄與近期往來，可能損及信任。'],
-  ['agree','商議財務安排','從本期起，每季互通一次收支，約定一年。帳戶仍由本人保管。']
+  ['agree','商議財務安排','從本期起，每季互通一次收支，約定一年。帳戶仍由本人保管。'],
+  ['visit','商議兩家走親','請家人安排與姻親見面。雙方都可以婉拒，不能替任何人承諾人事安排。']
 ] as const
 export function kinView(g:Game){
   const t=g.w.t,player=officer(me(g).id)
@@ -337,8 +374,11 @@ export function kinView(g:Game){
     const balance=disclosed?money(k.knownCash!)+' · '+date(k.knownAt!)+' 告知':'尚未說明個人積蓄'
     const relation=dead?'已故':k.trust>=70?'願意商量':k.trust>=50?'保持往來':'仍有顧慮'
     const agreement=!dead&&agreed(k,t)?'每季說明一次，'+date(k.agreement!.until)+' 到期':''
-    const options:Option[]=dead||years<18||g.ended?[]:prompts.map(([id,title,detail])=>({id,title,detail,disabled:unavailable(g,k,id)}))
-    return {id:k.id,name:k.name,role:k.role,years,job:k.knownJob,jobAt:date(k.jobAt),residence,balance,relation,agreement,letters,options}
+    const match=affinity(g,k)
+    const options:Option[]=dead||years<18||g.ended?[]:prompts.filter(([id])=>id!=='visit'||match)
+      .map(([id,title,detail])=>({id,title,detail,disabled:unavailable(g,k,id)}))
+    const inLaw=match?date(match.at)+' · 與'+g.w.people[match.parent].name+'家結親':undefined
+    return {id:k.id,name:k.name,role:k.role,years,job:k.knownJob,jobAt:date(k.jobAt),residence,balance,relation,agreement,letters,options,inLaw}
   })
   return {people}
 }

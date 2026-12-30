@@ -1,0 +1,7 @@
+{
+  "levee":{"part":"堤段","units":24,"months":460,"defect":"涵管滲漏，護坡承載力不足","failure":"護坡潰損，灌區停水","households":310,"linked":true},
+  "water":{"part":"截污設施","units":28,"months":420,"defect":"旁路截流失效，夜間排放超標","failure":"截污設施損毀，下游取水中斷","households":340,"linked":true},
+  "road":{"part":"邊坡防護段","units":20,"months":380,"defect":"邊坡鬆動，落石網缺口未補","failure":"坍方毀損護網，客運停駛","households":105,"linked":false},
+  "clinic":{"part":"轉診設備","units":12,"months":150,"defect":"轉診設備未能通過負載測試","failure":"轉診設備故障，巡診中斷","households":56,"linked":false},
+  "school":{"part":"通學便橋構件","units":16,"months":195,"defect":"橋面接縫鬆動，通行測試不合格","failure":"通學便橋損毀，接送中斷","households":70,"linked":false}
+}

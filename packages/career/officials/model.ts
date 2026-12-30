@@ -124,6 +124,8 @@ export type Answer='accept'|'defer'|'refuse'|'local'|'province'
 export type Review='review-file'|'review-cross'|'review-pass'
 export type Preference='服從安排'|'留在本地'|'爭取交流'|'爭取黨務'|'主動爭取'
 export interface Contest {
+  /** 只在申請人本人獲任時生效。其餘候選人的交接日期不變。 */
+  requestedStart?:number
   consult?:import('../council.ts').Consultation
   /** 本輪個案迴避。下一輪即使仍是同一個席位，也須另行認定。 */
   recusals?:number[]
@@ -192,6 +194,9 @@ export interface Supply {
 }
 export interface OfficeWorld {
   council?:import('../council.ts').CouncilState
+  /** 只在當次任期及分工內生效。原件和企業持份仍各歸本帳。 */
+  businessPlans?:import('../enterprise.ts').Arrangement[]
+  inLaws?:number[]
   seed:number
   t:number
   people:Person[]

@@ -70,7 +70,16 @@ export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>情境試玩</h1>
-      <p>每段試玩另開一局。可從存檔簿回到「決定前」比較選擇。承辦案件時，在「紀律」查閱獲准接手的卷宗。</p></div>
+      <p>每段試玩另開一局，可從存檔簿回到「決定前」比較選擇。案件與談話均為虛構。手機從「政務」查承辦卷宗，從「個人」查本人案件。</p></div>
+    <h2 className="st-sample-title">任前與任後 · 兩封來函</h2>
+    <div className="st-scenes st-cases st-pair">
+      {scenes.letters.map(({id,name,hint})=>
+        <button key={id} type="button" className="st-sheet" aria-label={name+'試玩'} disabled={busy}
+          onClick={()=>void run({type:'sample',year:1991,scene:id as Scenario},'desk')}>
+          <span className="st-between"><b>{name}</b><ArrowRight/></span>
+          <small>{hint}</small>
+        </button>)}
+    </div>
     <nav className="st-sample-nav" aria-label="跳到試玩情境">
       {[['pay','代付'],['old','舊案'],['justice','判決'],['life','退離'],['office','調任']].map(([key,name])=>
         <button type="button" key={key} onClick={()=>{
@@ -86,13 +95,13 @@ export function Samples({data,busy,run}:Session){
         onClick={()=>void run({type:'sample',year:1991,scene},i===0?'desk':'discipline')}>
         <span className="st-between"><b>{['當事官員','調查人員','審理人員','分管主管'][i]}</b><ArrowRight/></span>
         <small>{['工程行來訪，聽完來意再決定是否接受、拒絕或申報。',
-          '從巡視移交入手，核對帳目、職權及有利資料。','核對補證、陳述和程序，決定是否退補。',
+          '從巡視移交入手，核對帳目，再展開調查網絡，逐一比對材料。','核對補證、陳述和程序，決定是否退補。',
           '是否簽署呈報，或退回重新審理？'][i]}</small>
       </button>)}</div>
     <p><button type="button" className="st-quiet" aria-label="代付分工試玩" disabled={busy}
       onClick={()=>void run({type:'sample',year:1991,scene:'代付分工'},'discipline')}>
       主管初核 · 同一工程又來一封信</button></p>
-    <p className="st-muted">另加一份失職來函。先試併案，推進半個月後比較分卷續辦。這時只能分工，還不能看原件。</p>
+    <p className="st-muted">另加一份失職來函。試著分組、併案，推進半個月後比較分卷續辦。只獲准分工時不能看原件。</p>
     <h2 tabIndex={-1} id="sample-old" className="st-sample-title">十年前的舊案 · 一張回執</h2>
     <div className="st-scenes st-cases st-pair">{mirrors.slice(4,6).map((scene,i)=>
       <button key={scene} className="st-sheet" type="button" aria-label={scene+'試玩'} disabled={busy}

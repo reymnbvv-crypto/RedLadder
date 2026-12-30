@@ -57,7 +57,8 @@ test('一般生涯由接洽、自報、主動繳回到法院審查普通緩刑�
   expect(d.paid).toBeDefined()
   step(g,{type:'deal',mode:'關說',id:d.id,version:d.revision})
   expect(g.book.facts[d.disposition!].kind).toBe('婉拒關說')
-  step(g,{type:'case',mode:'自行說明',id:casesView(g).receipts[0].id})
+  const receipt=casesView(g).receipts.find(o=>o.label===g.book.facts[d.paid!].text)!
+  step(g,{type:'case',mode:'自行說明',id:receipt.id})
   const paper='explain-'+p.id+'-'+d.paid
   const self=()=>Object.values(g.cases.files).find(c=>c.origins.some(x=>x.fact===paper))
   const subject=()=>{const c=self();return c?hearings(g,c)[0]:undefined}

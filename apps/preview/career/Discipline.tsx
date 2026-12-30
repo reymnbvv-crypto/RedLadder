@@ -1,7 +1,7 @@
 import {useLayoutEffect,useState} from 'react'
 import {Archive,BookOpenCheck,FileCheck2,Files,Landmark,MailOpen,Scale} from 'lucide-react'
 import {ownPending,pendingReply,useDisplay} from './Worklist.tsx'
-import {Facts,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import {Facts,Modal,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {Assignments,Posting,Patrol} from './Supervision.tsx'
 import {Hearing} from './Hearing.tsx'
 import './discipline.css'
@@ -16,7 +16,7 @@ function Source(play:Play){
   return <div className="st-grid">
     <section className="st-sheet">
       <h2><FileCheck2/>向組織說明</h2>
-      <p>可就已知收付款或引薦主動提出說明，附上該筆材料。主管機關按當時制度核對來源和個人責任。</p>
+      <p>可就已知收付款、約定或本人簽辦主動提出說明，附上該筆材料。主管機關按當時制度核對來源和個人責任。</p>
       <Receipt play={play} match={a=>a.type==='case'&&a.mode==='自行說明'}/>
       {!item?<p className="st-note">尚無可提交的已知憑據。</p>:<>
         <Select label="本人經手或取得的憑據" value={item.id} options={receipts.map(r=>r.id)}
@@ -62,6 +62,33 @@ function Procedure({view}:Play){
     </section>
   </div>
 }
+function Contact({play,file}:{play:Play;file:Play['view']['cases']['files'][number]}){
+  const {view,busy,act}=play
+  const [person,pick]=useState(-1),[mode,ask]=useState<'爭取支持'|'請託干預'>()
+  const friend=file.contacts.find(q=>q.id===person)??file.contacts[0]
+  if(!friend)return file.response?<p className="st-note">{file.response}</p>:null
+  const blocked=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
+  return <>
+    <h3>聯絡舊識</h3>
+    <p>可請認識的人支持依法核查，對方也可能拒絕。每輪只聯絡一人，占一個時段與兩點精力。</p>
+    <Select label="可聯絡的舊識" value={friend.id} options={file.contacts.map(p=>p.id)}
+      format={id=>file.contacts.find(p=>p.id===id)!.name} onChange={pick}/>
+    <p className="st-muted">上次往來 · {friend.when}{view.decision?'。請先答覆辦公桌上的來文。':''}</p>
+    <div className="st-actions">
+      <button type="button" className="st-quiet" disabled={blocked} onClick={()=>ask('爭取支持')}>爭取支持</button>
+      {friend.intervene&&<button type="button" className="st-quiet" disabled={blocked} onClick={()=>ask('請託干預')}>請託干預</button>}
+    </div>
+    {mode&&<Modal title={mode} close={()=>ask(undefined)}>
+      <p>{mode==='爭取支持'?'請'+friend.name+'具名要求一併查證有利材料。證據是否成立由承辦機關核實。':
+        '請'+friend.name+'私下要求擱置調查。對方可能反映這次請託，你和出面的人都可能另案受查。原始材料會保留。'}</p>
+      <div className="st-actions">
+        <button type="button" className="st-quiet" disabled={busy} onClick={()=>ask(undefined)}>再想一想</button>
+        <button type="button" className="st-primary" disabled={blocked}
+          onClick={()=>void act({type:'case',mode,id:file.id,at:view.t,person:friend.id},'已聯絡'+friend.name)}>確認聯絡</button>
+      </div>
+    </Modal>}
+  </>
+}
 function Personal(play:Play){
   const {view,busy,act}=play
   const {files,help}=view.cases
@@ -96,6 +123,7 @@ function Personal(play:Play){
       </>}
       {f.more&&<button type="button" disabled={busy} className="st-quiet"
         onClick={()=>void act({type:'case',mode:'補查',id:f.id},'已請求補查')}>申請補充核實</button>}
+      <Contact key={f.id} play={play} file={f}/>
       <h3>{f.name}</h3>
       <Timeline key={f.id} lines={f.log} take={take}/>
     </section>

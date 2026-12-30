@@ -1,4 +1,5 @@
 import {ym} from '../time.ts'
+import {businessExcluded,inLawConflict} from '../interests.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import {mayHold,mayLead,mayServe,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
 import {boss,conflicts,familyConflict,gradeName,index,local,prefecture,province,provincial,regions,yearAt} from './regions.ts'
@@ -33,6 +34,8 @@ export function recommendReason(w:OfficeWorld,id:number,t:number,by=w.player){
   const target=w.people[id]
   if(!me||!target||me.seat===null||target.seat===null)return '雙方須在職'
   if(conflicts(w,me.id,id))return '配偶考察須迴避'
+  const role=w.seats[target.seat]
+  if(inLawConflict(w,me.id,id)||businessExcluded({w},me.id,role.place,role.field))return '涉及家族關係或分工迴避，不可推薦'
   if(me.assignment||target.assignment)return '交流期間不可代原單位推薦'
   if(me.grade<=target.grade)return '只能推薦較低職級的後輩'
   if(w.seats[me.seat].place!==w.seats[target.seat].place)return '只限本地任職的幹部'
@@ -146,6 +149,8 @@ export function sponsor(w:OfficeWorld,p:Person,t:number){
   const r=p.recommend
   if(r&&t>=r.at&&t-r.at<48&&r.by!==p.id){
     const by=w.people[r.by]
+    if(inLawConflict(w,r.by,p.id)||p.seat!==null&&r.by===w.player&&
+      businessExcluded({w},r.by,w.seats[p.seat].place,w.seats[p.seat].field))return null
     if(by?.seat!=null&&!conflicts(w,p.id,by.id)&&!by.assignment&&mayServe(by,t)&&by.grade>p.grade)return r.by
   }
   return null

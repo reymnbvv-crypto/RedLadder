@@ -7,6 +7,11 @@ import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
 import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,responsibility,isRecused} from './works.ts'
 import {limit,roll,ym} from './time.ts'
+import {acknowledgeWarning,siteDecision,siteManager,earlierWarning,respondToRecall,retainService,rescue} from './workRisk.ts'
+import {money} from './family.ts'
+import {knownOriginal,officer} from './events.ts'
+import {mayServe} from './officials/model.ts'
+import {businessExcluded} from './interests.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
 
@@ -14,6 +19,22 @@ type Instruction=Extract<Action,{type:'works'}>
 const active=(g:Game,place:number)=>g.works.filter(v=>v.place===place&&!v.done)
 const who=(g:Game,id:number)=>g.w.people[id]?.name??'暫缺'
 const seatOf=(g:Game)=>dutySeat(g.w,me(g))!
+// 情境只給既有辦理權和一件具體隱患。沿用預算、承包、簽收和一般生涯的交接決定。
+export function stageHazard(g:Game){
+  const t=g.w.t,p=me(g),place=town(g),topic=topics.findIndex(a=>a.id==='water')
+  const v=launch(g,place,topic,p,2,{serial:1,at:t,place,topic,seat:p.seat!,local:{...g.locals[place]},fault:true})
+  const d=story(v)
+  v.warned=t
+  v.player={from:t,role:'主責縣長',follow:true,marks:[[t,'簽收下游反映，查驗待辦。']]}
+  const warning=acknowledgeWarning(g,v,p.id)
+  if(!warning||!v.contract)throw Error('試玩標段缺少合約或承辦席位。')
+  const text=d.issue+' '+g.book.facts[warning].text
+  note(g,'情境試玩',text)
+  enqueue(g,'交接','下游的停水通知',text+' 下半月決定是否停工複驗。完工後仍須追蹤實際運轉情形。',[
+    {id:'ack',title:'調閱工程清冊',detail:'可在辦公桌存檔，比較停工與先行使用的結果。'}
+  ],[{label:'主責',value:placeName(place,t)+' · '+title(seatOf(g),t)},{label:'標段',value:g.book.facts[v.contract.source].text},
+    {label:'原議',value:d.plans[v.plan]},{label:'財力',value:String(g.locals[place].budget)}])
+}
 function role(g:Game){
   if(me(g).supervision)return '紀檢監察分工，地方專案由原單位接辦'
   const a=seatOf(g)
@@ -91,12 +112,15 @@ function decide(g:Game,original:Original,plan:number){
 }
 function alert(g:Game,v:Work){
   const a=engage(g,v),d=story(v),here=canDirect(g,v,me(g))
+  if(here)acknowledgeWarning(g,v,me(g).id)
   a.alert=g.w.t
   const warning=v.warned?'有異常報告':'進入中期查驗'
   const options:Decision['options']=[
     {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:'追加 5 財力，不足舉債。工期延長一季，補救風險。耗 8 精力。'},
     {id:'convene-'+v.id,title:here?'由承辦召集協調':'整理證詞，請主管協調',detail:'短期減少用工，成效視承辦人的組織評價而定。耗 3 精力。'},
-    {id:'retain-'+v.id,title:here?'維持原定期限':'按原案覆文',detail:'保住眼前進度和用工，已收到的警報與處置會一併存卷。'}
+    {id:'retain-'+v.id,title:here?'維持原定期限':'按原案覆文',detail:'保住眼前進度和用工，已收到的警報與處置會一併存卷。'+
+      (v.contract&&v.warned?(here?'你將批准':'若建議獲採，主管將批准')+'先行使用，複驗前可能帶險運轉。':''),
+      ...(v.contract&&v.warned&&here?{confirm:'警報已簽收。複驗前先行使用可能造成事故，放行決定會留在工程原卷。'}:{})}
   ]
   if(here){
     const a=seatOf(g)
@@ -114,8 +138,11 @@ function alert(g:Game,v:Work){
 }
 // 閱卷期間仍能往來。畫面與提交共用此判斷，不把舊的禁用理由寫回原件。
 function checkFile(g:Game,command:string,file?:Original,v?:Work){
+  const p=me(g)
+  if(p.seat===null||p.supervision||!mayServe(p,g.w.t))return '現已無權辦理，請移交現任。'
   if(file){
     if(file.place!==town(g)||file.seat!==seatOf(g)?.id)return '分工已交接，請移交現任。'
+    if(businessExcluded(g,p.id,file.place,topics[file.topic].field))return '業務已申報迴避，請退回辦公室。'
     if(command==='major'&&g.energy<submissionCost(g))return '精力不足，無法送議。'
   }else{
     if(!v?.player||v.done!==undefined||v.response)return '案件已處理或已結束。'
@@ -138,6 +165,7 @@ function checkFile(g:Game,command:string,file?:Original,v?:Work){
   }
 }
 export function workDecision(g:Game,entry:Game['agenda'][number]):Decision{
+  if(entry.kind==='舊案回訪')return revisitDecision(g,entry)
   if(entry.kind!=='中期查驗'&&entry.kind!=='重大卷宗')return entry
   const {original,...visible}=entry
   const v=entry.kind==='中期查驗'?g.works[Number(entry.options[0].id.split('-')[1])]:undefined
@@ -150,13 +178,29 @@ export function workDecision(g:Game,entry:Game['agenda'][number]):Decision{
 }
 export function answerWork(g:Game,id:string){
   const entry=g.agenda[0]
-  if(!entry||entry.kind!=='中期查驗'&&entry.kind!=='重大卷宗')return false
+  if(!entry||entry.kind!=='中期查驗'&&entry.kind!=='重大卷宗'&&entry.kind!=='舊案回訪')return false
   if(!workDecision(g,entry).options.some(o=>o.id===id&&!o.disabled))throw Error('案件條件已變，請重新核對。')
   if(id==='return-file'){
     note(g,'地方專案','「'+entry.title+'」已退回辦公室。')
     return true
   }
   const [command,key,k]=id.split('-'),i=Number(key)
+  if(entry.kind==='舊案回訪'){
+    const v=g.works[i],c=v.contract!
+    let message:string
+    if(command==='sendcopy'||command==='archivecopy'){
+      respondToRecall(g,v,command==='sendcopy')
+      message=command==='sendcopy'?'送交本人當年簽收的警報原件，已請現任單位複驗。':'答覆由現任單位查檔，未另附文件。'
+    }else if(command==='rescue'||command==='relief'){
+      rescue(g,v,command==='rescue')
+      message=g.book.facts[c.damage!.rescue!].text
+    }else{
+      retainService(g,v,command==='maintain'?'停用檢修':command==='restrict'?'限制使用':'維持運轉')
+      message=g.book.facts[c.service!.source].text
+    }
+    minute(g,v,message)
+    return true
+  }
   if(command==='auditwork'){
     const v=g.works[i],a=engage(g,v)
     g.insight--;g.energy-=5;g.visits.push(-1);a.checked=g.w.t;a.supervised=g.w.t;v.quality+=4
@@ -188,7 +232,7 @@ export function answerWork(g:Game,id:string){
         !conflicts(g.w,b.id,me(g).id)&&!isRecused(g,b.id,v.id))
       const vote=board.filter(b=>b.trust+alignment(g,b.id)*8>roll(g.w.seed,b.id,v.id,378,95))
       const ok=vote.length*2>board.length
-      mitigate(g,v,ok?'協調':'照舊')
+      mitigate(g,v,ok?'協調':'照舊',me(g).id)
       const text='部門支援 '+vote.length+'／'+board.length+'，'+(ok?'由各部門抽調人手。':'支持不足，維持原議。')
       for(const b of board)recordTie(g,b.id,'消息',story(v).name+(vote.includes(b)?' · 同意調度':' · 保留意見'))
       minute(g,v,text)
@@ -196,20 +240,67 @@ export function answerWork(g:Game,id:string){
       v.quality+=me(g).field===topicOf(v).field?14:6;v.response='協調'
       minute(g,v,'完成部門專項覆驗，送交主管備查。')
     }
+    if(command!=='consult')siteDecision(g,v,me(g).id)
     return true
   }
   if(!['rectify','convene','retain'].includes(command))return false
   const v=g.works[i],p=v.player!,mode=command==='rectify'?'修正':command==='convene'?'協調':'照舊'
-  if(mode==='照舊'&&v.warned)p.ignored=true
+  const direct=canDirect(g,v,me(g))
+  if(mode==='照舊'&&v.warned&&direct)p.ignored=true
   if(mode!=='照舊')p.supervised=g.w.t
   g.energy=limit(g.energy-(mode==='修正'?8:mode==='協調'?3:0))
-  const adopted=canDirect(g,v,me(g))||p.checked!==undefined||me(g).trust>=roll(g.w.seed,v.id,g.w.t,381,85)
+  const adopted=direct||p.checked!==undefined||me(g).trust>=roll(g.w.seed,v.id,g.w.t,381,85)
   if(!adopted&&mode!=='照舊')p.informed=g.w.t
-  mitigate(g,v,adopted?mode:'照舊')
+  mitigate(g,v,adopted?mode:'照舊',direct?me(g).id:v.manager)
   minute(g,v,adopted?'中期決議 · '+v.response+'。':'意見已呈報，主管決定照舊。')
   return true
 }
+function revisitDecision(g:Game,entry:Decision):Decision{
+  const v=g.works[Number(entry.options[0].id.split('-')[1])],p=me(g),c=v?.contract
+  const copy=entry.options[0].id.startsWith('sendcopy-'),aid=entry.options[0].id.startsWith('rescue-')
+  const pending=aid?c?.damage?.at===g.w.t&&!c.damage.rescue:c?.recall===g.w.t&&!c.service
+  const current=!!c&&siteManager(g,v)?.id===p.id
+  const valid=pending&&(copy?!current&&!!earlierWarning(g,v,p):current)
+  if(valid)return entry
+  return {...entry,options:[{id:'return-file',title:'退回現任單位',detail:'交接、迴避或權限已變，原件退回，不代簽。'}]}
+}
+// 事故與回查來文沿用辦公桌的簽收程序。原任卸職後僅可就本人留存的警報作答。
+export function oldWorkStep(g:Game){
+  const p=me(g),t=g.w.t
+  if(p.death||g.ended||t%6!==0)return
+  for(const v of g.works){
+    const c=v.contract
+    if(!c?.opening||c.recall!==t&&c.damage?.at!==t)continue
+    if(g.agenda.some(d=>d.kind==='舊案回訪'&&d.options[0].id.endsWith('-'+v.id)))continue
+    const current=siteManager(g,v)?.id===p.id,name=story(v).name,where=placeName(v.place,t)
+    if(c.damage){
+      const a=c.damage
+      if(current&&!a.rescue)enqueue(g,'舊案回訪',name+' · '+a.severity+'事故',g.book.facts[a.source].text,[
+        {id:'rescue-'+v.id,title:'增派救援，安排臨時安置',detail:'追加 6 財力，不足舉債。縮短服務中斷期，緩解民怨。'},
+        {id:'relief-'+v.id,title:'啟動現場預案',detail:'動用既有救援人手，維持原定搶修工期。'}
+      ],[{label:where,value:g.book.facts[a.reaction].text},{label:'搶修',value:'預估 '+a.days+' 天。救援與原決策責任分開調查。'}])
+      else if(v.player)minute(g,v,'收到事故通報。'+g.book.facts[a.source].text+'救援由現任單位負責。')
+      continue
+    }
+    if(c.service)continue
+    if(current)enqueue(g,'舊案回訪',name+' · 投用後複測',g.book.facts[c.defect!].text,[
+      {id:'maintain-'+v.id,title:'停用檢修後再開放',detail:'追加 5 財力，不足舉債。就業短期減少，排除已知隱患。'},
+      {id:'restrict-'+v.id,title:'限制使用，加密巡檢',detail:'追加 2 財力，不足舉債。降低負荷，仍有未修復的部分。'},
+      {id:'continuework-'+v.id,title:'照常運轉',detail:'不追加支出。維持現有負荷，簽收與決定分別存卷。',
+        confirm:'已收到不合格的複測報告，繼續運轉可能擴大損失。'}
+    ],[{label:where,value:'現有財力 '+g.locals[v.place].budget+'。'+g.book.facts[c.opening].text},
+      {label:'當時警報',value:story(v).turn}])
+    else{
+      const copy=earlierWarning(g,v,p)
+      if(copy)enqueue(g,'舊案回訪',name+' · 來函核對舊卷',where+'複測發現缺口，請核對當年警報。你可轉交留存的原件，現任才有權決定停用或檢修。',[
+        {id:'sendcopy-'+v.id,title:'附上警報回執，建議檢修',detail:'將當時簽收的原件送回，有助接任者決定停用檢修。'},
+        {id:'archivecopy-'+v.id,title:'答覆請調閱原卷',detail:'由現任單位按檔案核對，不另付證件，也不變更舊紀錄。'}
+      ],[{label:'本人留存 · '+ym(g.book.facts[copy].at),value:g.book.facts[copy].text}])
+    }
+  }
+}
 export function workStep(g:Game,last:number){
+  oldWorkStep(g)
   const {w}=g,t=w.t,place=town(g),p=me(g)
   for(const v of g.works){
     if(!v.done&&p.supervision)continue
@@ -259,7 +350,7 @@ function messenger(g:Game,v:Work){
     .find(b=>b.grade<p.grade&&(x.assigned===b.id||g.circle.some(c=>c.id===b.id&&c.times>0)))
 }
 function effects(g:Game,v:Work,blocked:boolean){
-  const p=me(g),here=town(g)===v.place,active=p.seat!==null&&!p.supervision&&!v.done&&!g.ended&&!isRecused(g,p.id,v.id)
+  const p=me(g),here=town(g)===v.place,active=p.seat!==null&&mayServe(p,g.w.t)&&!p.supervision&&!v.done&&!g.ended&&!isRecused(g,p.id,v.id)
   const direct=active&&here&&canDirect(g,v,p)
   const authority=direct&&v.manager===p.id
   const contact=active?messenger(g,v):undefined
@@ -342,6 +433,38 @@ export function supervise(g:Game,t:number){
     v.player.supervised=t
   }
 }
+function siteHistory(g:Game,v:Work){
+  const c=v.contract,rows:Fact[]=[]
+  if(!c)return rows
+  const p=me(g),who=officer(p.id)
+  const direct=!g.ended&&canDirect(g,v,p)
+  const append=(source:string|undefined,label:string,authorized=false)=>{
+    if(!source||!authorized&&!knownOriginal(g,who,source))return
+    const fact=g.book.facts[source]
+    if(fact?.at<=g.w.t)rows.push({label:ym(fact.at)+' '+label,value:fact.text})
+  }
+  append(c.source,'承包',direct)
+  for(const code of c.warnings??[])append(code,'簽收',direct)
+  append(c.decision,'決定',direct)
+  if(c.tested!==undefined&&direct&&v.done!==undefined){
+    rows.push({label:ym(v.done)+' 品質',value:'實測 '+c.tested+'／100。'+
+      (c.opening?'缺口未排除即投用。':c.defect?'複測發現缺口，尚未投用。':'已完成品質查驗。')})
+    append(c.defect,'複測',true)
+    append(c.opening,'投用',true)
+  }
+  append(c.sent,'舊卷',direct)
+  append(c.service?.source,'維護',direct)
+  const loss=c.damage
+  if(loss&&(direct||v.player?.marks.some(([at,text])=>at>=loss.at&&text.includes('收到事故通報')))){
+    append(loss.source,loss.severity+'事故',true)
+    if(direct){
+      append(loss.reaction,'民情',true)
+      append(loss.rescue,'救援',true)
+      rows.push({label:'服務中斷',value:'預估 '+loss.days+' 日，救援追加支出另列。'})
+    }
+  }
+  return rows
+}
 function card(g:Game,v:Work,blocked:boolean){
   const {w}=g,x=v.player,d=story(v),{commands,contact,candidates}=effects(g,v,blocked)
   const history:Fact[]=[{label:ym(v.from)+' 原議',value:who(g,v.author)+'提出 · '+d.plans[v.plan]+'，會簽 '+v.yes+'／'+v.total+
@@ -360,7 +483,7 @@ function card(g:Game,v:Work,blocked:boolean){
       {label:'查核',value:x?.checked!==undefined?concern(v):v.done?'以驗收紀錄為準':'尚未查核'},
       {label:'你的職權',value:v.done?'已結案':isRecused(g,me(g).id,v.id)?'已申報迴避，本案轉交其他人處理':v.place!==town(g)?contact?'僅可請'+contact.name+'協助，對方可婉拒':'已離任，無可聯絡的舊部':
         canDirect(g,v,me(g))?'可調度本案人手，依選人和監督紀錄追責':'可協助查證，由主管決定分工'}],
-    history,commands,people:candidates.map(b=>({id:b.id,name:b.name,detail:title(w.seats[b.seat!],w.t)+' · '+
+    history,site:siteHistory(g,v),commands,people:candidates.map(b=>({id:b.id,name:b.name,detail:title(w.seats[b.seat!],w.t)+' · '+
       (b.field===topicOf(v).field?'專業對口':b.skill>=65?'有跨線經驗':'需加強覆核')+(alignment(g,b.id)>0?' · 曾有合作':'')}))}
 }
 export function regionView(g:Game,hasDecision=false){

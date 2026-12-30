@@ -32,7 +32,8 @@ function prepare(date='2009-03-01'){
   home(g).arrangement!.own=0
   expect(transfer(g,{id:'paid',from:payer.id,to:mine,benefit:mine,subject,deal,cents,kind:'利益款項',text:'交付財物。'})).toBe(true)
   record(g,{id:'promise',kind:'達成約定',actors:[mine,payer.id],subject,at,deal,text:'答應關說。'},[mine,payer.id])
-  record(g,{id:'contact',kind:'關說',actors,subject,at,deal,office:tenure(g.w,p),text:'出面關說。',links:['promise','paid']},actors)
+  record(g,{id:'contact',kind:'關說',actors,subject,at,deal,office:tenure(g.w,p),
+    conduct:{mediation:'職務工作聯繫'},text:'核實雙方有職務工作聯繫，利用該關係出面關說。',links:['promise','paid']},actors)
   record(g,{id:'reply',kind:'婉拒關說',actors,subject:other.id,at,deal,office:tenure(g.w,other),text:'拒絕干預。',links:['contact']},actors)
   record(g,{id:'result',kind:'資源分配結果',actors,subject,at,deal,text:'已核對分配結果。',links:['reply']},actors)
   g.deals.rows.push({id:deal,at,until:at+1,actor:subject,partner:payer.id,benefit:mine,stage:'結清',

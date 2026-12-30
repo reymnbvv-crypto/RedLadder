@@ -1,0 +1,327 @@
+import {beforeAll,expect,test} from 'vitest'
+import {defaults} from '../packages/career/api.ts'
+import {blocsTick,blocsView} from '../packages/career/blocs.ts'
+import {dealsView,progressDeals,propose} from '../packages/career/deals.ts'
+import {enterpriseTick,enterpriseView} from '../packages/career/enterprise.ts'
+import {estateTick} from '../packages/career/estate.ts'
+import {family,known,knownOriginal,officer,relative} from '../packages/career/events.ts'
+import {cashOf,contractor,contractCapacity,medicalCost,paymentCapacity,tradeTick} from '../packages/career/finance.ts'
+import {pending,start,step} from '../packages/career/game.ts'
+import {targets} from '../packages/career/influence.ts'
+import {businessExcluded,relatedOfficer} from '../packages/career/interests.ts'
+import {kinAction,kinView} from '../packages/career/kin.ts'
+import {workDecision} from '../packages/career/leadership.ts'
+import {answerLegacy,legacyDecision,legacyTick,legacyView,rememberDeparture} from '../packages/career/legacy.ts'
+import type {Game} from '../packages/career/life.ts'
+import {contactActions} from '../packages/career/network.ts'
+import {holder,leave} from '../packages/career/officials.ts'
+import {link} from '../packages/career/officials/appointments.ts'
+import {policyView} from '../packages/career/policy.ts'
+import {home,me,town} from '../packages/career/society.ts'
+import {roll} from '../packages/career/time.ts'
+import {venturesAction,venturesTick,venturesView} from '../packages/career/ventures.ts'
+import {canDirect,launch,selectTopic,topicOf} from '../packages/career/works.ts'
+
+let opening:string,entered:string
+const fresh=(source=opening):Game=>JSON.parse(source)
+const choose=(g:Game,id:string)=>step(g,{type:'choose',id})
+function enter(g:Game,id:string,check?:()=>void){
+  choose(g,id)
+  check?.()
+  expect(me(g).grade).toBe(3)
+  if(id!=='refuse')choose(g,'review-file')
+  step(g,{type:'advance',ticks:2})
+  if(id!=='refuse')choose(g,'ack')
+}
+beforeAll(()=>{
+  const g=start({...defaults,year:1991,seed:323,scenario:'overlap',married:true,party:true})
+  opening=JSON.stringify(g)
+  enter(g,'interest-hide')
+  entered=JSON.stringify(g)
+},60000)
+test('同一份提拔徵詢完成考察後才核定分工，五種選擇分別保留實際經手、知情及家計',()=>{
+  for(const id of ['interest-file','interest-exit','interest-reassign','interest-hide','refuse']){
+    const g=fresh(),p=me(g),c=g.enterprise.firms[0],who=officer(p.id)
+    const balance=cashOf(g,who),stake=enterpriseView(g).firms[0].amount!*100,company=c.cash
+    const old=p.seat,offered=g.w.offer!.seat,original=c.statements.at(-1)!
+    expect(stake).toBe(14934)
+    expect(c.manager).toBe(relative(p.id,'手足'))
+    expect(knownOriginal(g,who,original.id)).toBeDefined()
+    expect(pending(g)?.options.map(o=>o.id)).not.toContain('accept')
+    expect(pending(g)?.options.find(o=>o.id==='interest-hide')?.confirm).toBeTruthy()
+    enter(g,id,()=>expect(cashOf(g,who)).toBe(balance+(id==='interest-exit'?stake:0)))
+    expect(p.seat).toBe(id==='refuse'?old:offered)
+    expect(p.grade).toBe(id==='refuse'?3:4)
+    expect(c.cash).toBe(company-(id==='interest-exit'?stake:0))
+    expect(g.book.facts[original.id]).toBeDefined()
+    if(id==='refuse'){
+      expect(g.w.businessPlans).toHaveLength(1)
+      expect(g.book.facts['business:offer:'+offered+':400'].kind).toBe('婉拒任職')
+      continue
+    }
+    const plan=g.w.businessPlans!.at(-1)!,arrived=g.book.facts[plan.confirmed!]
+    expect(arrived.office?.seat).toBe(g.w.seats[offered].key)
+    expect(g.book.facts[plan.source].links).toContain(original.id)
+    expect(arrived.kind).toBe(id==='interest-hide'?'利益衝突':'分工核定')
+    for(const field of ['水利','綜合']){
+      const w=g.works.find(v=>v.place===town(g)&&v.done===undefined&&topicOf(v).field===field)!
+      const barred=id==='interest-reassign'||field==='水利'&&id!=='interest-hide'
+      expect(businessExcluded(g,p.id,w.place,field)).toBe(barred)
+      expect(canDirect(g,w,p)).toBe(!barred)
+      expect(w.manager===p.id).toBe(!barred)
+    }
+    if(id==='interest-exit'){
+      expect(c.shares.some(x=>x.owner===who)).toBe(false)
+      expect(c.relocation?.through).toBe(c.since+48)
+      for(let i=1;i<=3;i++){
+        g.w.t=c.since+24*i
+        enterpriseTick(g)
+        expect((c.statements.at(-1)?.result?.transition??0)>0).toBe(i<=2)
+      }
+    }
+  }
+},30000)
+test('經營人不同意退出時不移轉持份，不接受任用，仍可改選申報',()=>{
+  const g=fresh(),c=g.enterprise.firms[0],balance=c.cash,p=me(g)
+  g.kin.people.find(k=>k.id===c.manager)!.trust=20
+  expect(pending(g)?.options.find(o=>o.id==='interest-exit')?.disabled).toBeFalsy()
+  choose(g,'interest-exit')
+  expect(c.cash).toBe(balance)
+  expect(c.shares).toHaveLength(2)
+  expect(g.w.offer).toBeDefined()
+  expect(pending(g)?.options.find(o=>o.id==='interest-exit')?.disabled).toBeTruthy()
+  expect(()=>choose(g,'interest-exit')).toThrow()
+  enter(g,'interest-file')
+  expect(p.grade).toBe(4)
+  expect(enterpriseView(g).firms[0].reported).toBe(true)
+})
+test('調整職務後不可從新立項、已收卷宗、施政提案或人際推薦繞道經手',()=>{
+  const g=fresh()
+  enter(g,'interest-reassign')
+  const p=me(g),place=town(g),topic=g.works.find(v=>v.place===place)!.topic
+  const file={serial:1,place,topic,seat:p.seat!,at:g.w.t,local:{...g.locals[place]},fault:false}
+  const before=g.locals[place].budget
+  expect(policyView(g).topics).toEqual([])
+  expect(selectTopic(g,place,p,true)).toBeUndefined()
+  expect(()=>launch(g,place,topic,p,1,file)).toThrow()
+  expect(g.locals[place].budget).toBe(before)
+  const decision=workDecision(g,{kind:'重大卷宗',title:'送議',body:'先前收件',facts:[],original:file,
+    options:[{id:'major-'+topic+'-0-0',title:'送議',detail:'經手原案'}]})
+  expect(decision.options.filter(o=>!o.disabled).map(o=>o.id)).toEqual(['return-file'])
+  const junior=g.w.people.find(q=>q.seat!==null&&g.w.seats[q.seat].place===place&&q.grade<p.grade)!
+  expect(contactActions(g,junior.id).find(o=>o.id==='推薦')?.disabled).toContain('迴避')
+})
+test('企業依淨值承攬、保留還本與週轉來源，年報可由期初現金逐筆重算',()=>{
+  const g=fresh(entered),c=contractor(g),a=c.account!
+  expect(a.owners.reduce((n,x)=>n+x.percent,0)).toBe(100)
+  expect(a.owners.some(x=>x.owner===a.manager)).toBe(true)
+  for(let i=0;i<20;i++){
+    g.w.t+=23-g.w.t%24+(i?24:0)
+    const debt=a.debt,cash=c.cash,equipment=a.equipment,total=a.years.length,capacity=contractCapacity(g,c)
+    tradeTick(g)
+    tradeTick(g)
+    const r=a.years.at(-1)!
+    expect(a.years).toHaveLength(total+1)
+    expect(r.sales).toBeLessThanOrEqual(capacity)
+    expect(r.opening).toBe(cash)
+    expect(r.cash).toBe(cash+r.sales-r.cost-r.interest+r.credit-r.principal-r.equipment-r.dividend)
+    expect(c.cash).toBe(r.cash)
+    expect(a.debt).toBe(debt+r.credit-r.principal)
+    expect(a.equipment).toBe(equipment+r.equipment)
+    expect(paymentCapacity(g,c)).toBeLessThan(c.cash)
+  }
+  c.cash=100
+  a.debt=1_000_000_000_000
+  expect(contractCapacity(g,c)).toBe(0)
+  expect(paymentCapacity(g,c)).toBe(0)
+})
+function request(g:Game,demand:'先付款'|'離任後給付',benefit=officer(me(g).id)){
+  const c=contractor(g),q=dealsView(g).requests.find(r=>r.kind==='資源分配'&&r.route.includes('本人署名'))!
+  step(g,{type:'deal',mode:'提議',id:q.id,partner:c.id,version:g.w.t,form:'現金',cents:1000,demand,benefit})
+  return g.deals.rows.at(-1)!
+}
+test('交易不能動用週轉金，也不能替不願收款的親屬作主',()=>{
+  for(const bankrupt of [true,false]){
+    const g=fresh(entered),c=contractor(g),k=g.kin.people.find(k=>k.role==='父親')!
+    c.trust=100
+    if(bankrupt)c.cash=1000
+    else k.trust=20
+    const before=c.cash
+    const d=request(g,'先付款',bankrupt?officer(me(g).id):k.id)
+    expect(d.stage).toBe('拒絕')
+    expect(d.agreed??d.paid).toBeUndefined()
+    expect(c.cash).toBe(before)
+  }
+})
+test('冒名、核對、默許、退款與親簽各有來源，知情之前看不到私下代付',()=>{
+  const g=fresh(entered),p=me(g),who=officer(p.id),c=contractor(g),f=home(g)
+  const target=targets(g,p.id).find(r=>r.kind==='資源分配'&&r.place===town(g)&&r.field==='綜合')!
+  const before=c.cash,joint=f.cash,cents=medicalCost(g)
+  const d=propose(g,{actor:p.id,target,place:target.place,form:'代付',demand:'先付款',
+    started:'家屬牽線',benefit:relative(p.id,'父親'),cents,impersonate:true})!
+  expect(c.cash).toBe(before-cents)
+  expect(dealsView(g).rows.some(r=>r.id===d.id)).toBe(false)
+  expect(known(g,who,d.impersonated!)).toEqual([])
+  g.w.t=d.next
+  progressDeals(g)
+  expect(known(g,who,d.impersonated!)).toEqual([])
+  expect(pending(g)?.kind).toBe('利益往來')
+  const saved=JSON.stringify(g)
+  for(const action of ['check','return','tacit','yes']){
+    const x=fresh(saved),r=x.deals.rows.at(-1)!
+    choose(x,'contact-'+r.id+'-'+action)
+    expect(r.intervention).toBeUndefined()
+    expect(!!r.agreed).toBe(action==='yes')
+    expect(!!r.tolerated).toBe(action==='tacit')
+    expect(known(x,who,r.impersonated!).length).toBe(action==='check'?1:0)
+    expect(home(x).cash).toBe(joint-(action==='return'?cents:0))
+    expect(contractor(x).cash).toBe(before-(action==='return'?0:cents))
+    if(action==='return')expect(x.book.facts[r.refunded!].payment).toMatchObject({from:family(p.id),to:c.id,cents})
+    if(action==='yes'){
+      step(x,{type:'deal',mode:'履行',id:r.id,version:r.revision})
+      expect(r.signedBy).toBe(p.id)
+      expect(x.book.facts[r.intervention!].links).toContain(d.paid)
+    }
+  }
+},20000)
+test('離職後給付分開核對約定、經手、交接與收款，原企業受聘追溯親簽原件',()=>{
+  const g=fresh(entered),p=me(g),c=contractor(g),who=officer(p.id)
+  c.trust=100
+  g.locals[town(g)].budget=50
+  const before=c.cash,personal=cashOf(g,who),d=request(g,'離任後給付')
+  expect(g.book.facts[d.agreed!].conduct?.deferred).toBe(true)
+  step(g,{type:'deal',mode:'履行',id:d.id,version:d.revision})
+  g.w.t++
+  progressDeals(g)
+  expect(d.success).toBe(true)
+  expect(d.paid).toBeUndefined()
+  leave(g.w,p)
+  p.departure={at:g.w.t,reason:'退休'}
+  progressDeals(g)
+  expect(d.presented).toBeUndefined()
+  g.w.t++
+  progressDeals(g)
+  expect(pending(g)?.kind).toBe('利益往來')
+  const rejected=fresh(JSON.stringify(g))
+  choose(rejected,'contact-'+d.id+'-decline')
+  expect(contractor(rejected,c.place).cash).toBe(before)
+  expect(rejected.deals.rows.at(-1)?.paid).toBeUndefined()
+  choose(g,'contact-'+d.id+'-receive')
+  expect(c.cash).toBe(before-d.cents)
+  expect(cashOf(g,who)).toBe(personal+d.cents)
+  expect(g.book.facts[d.paid!].payment).toMatchObject({from:c.id,to:who,benefit:who,cents:d.cents})
+  expect(g.book.facts[d.paid!].at).toBeGreaterThan(p.departure.at)
+  expect(dealsView(g).requests).toEqual([])
+  expect(()=>choose(g,'contact-'+d.id+'-receive')).toThrow()
+  const offer=venturesView(g).options.find(o=>o.label.includes('原業務企業'))!
+  venturesAction(g,offer.action)
+  const j=g.ventures.jobs.at(-1)!
+  expect(j.id).toBe(c.id)
+  expect(g.book.facts[j.source].links).toContain(d.disposition)
+  g.w.t+=47-g.w.t%24
+  tradeTick(g)
+  venturesTick(g)
+  expect(g.ventures.records.at(-1)?.text).toContain('年度營收')
+  expect(p.seat).toBeNull()
+})
+test('受控家譜中雙方結親才成立姻親迴避，晚輩仍可拒絕走親，家產不換職級',()=>{
+  const g=fresh(entered),w=g.w,p=me(g),k=g.kin.people.find(k=>k.role==='手足')!
+  // 固定同一年成家的兩名成年人。兩局僅改父母之間是否有正式往來。
+  w.seed=50
+  w.t=407
+  const q=w.people.find(q=>q.id!==p.id&&!q.death&&q.birth<=k.birth-20*24&&g.families[q.id]&&roll(w.seed,q.id,w.t,1762,100)<80)!
+  g.families[q.id].children=[k.birth]
+  g.circle=[{id:q.id,met:w.t,last:w.t,times:1,respect:90,reason:'共事'}]
+  expect(relatedOfficer(g,p.id,q.id)).toBe(false)
+  const stranger=fresh(JSON.stringify(g))
+  stranger.circle[0].times=0
+  estateTick(stranger)
+  expect(relatedOfficer(stranger,p.id,q.id)).toBe(false)
+  const grade=p.grade,seat=p.seat
+  estateTick(g)
+  expect(k.marriage?.parent).toBe(q.id)
+  expect(knownOriginal(g,officer(p.id),k.marriage!.source)).toBeDefined()
+  expect(knownOriginal(g,officer(q.id),k.marriage!.source)).toBeDefined()
+  expect(relatedOfficer(g,p.id,q.id)).toBe(true)
+  expect(w.inLaws).toContain(q.id)
+  expect(kinView(g).people.find(r=>r.id===k.id)?.inLaw).toContain(q.name)
+  k.trust=10
+  kinAction(g,{type:'relative',mode:'visit',id:k.id})
+  const fact=g.book.facts[k.letters.at(-1)!]
+  expect(fact.text).toContain('未能安排')
+  expect(fact.actors).not.toContain(officer(q.id))
+  expect(()=>kinAction(g,{type:'relative',mode:'visit',id:k.id})).toThrow()
+  expect([p.grade,p.seat]).toEqual([grade,seat])
+  g.estate.people[k.marriage!.spouse]!.deceased=++w.t
+  estateTick(g)
+  expect(relatedOfficer(g,p.id,q.id)).toBe(false)
+  expect(w.inLaws).toBeUndefined()
+})
+function pupil(g:Game){
+  const p=me(g),w=g.w
+  const q=w.people.find(q=>q.id!==p.id&&q.seat!==null&&q.retire>w.t+96&&q.grade<p.grade&&
+    holder(w,w.seats[q.seat],false)===q&&roll(w.seed,q.id,408,877,100)<90)!
+  p.links=[]
+  p.merit=p.trust=p.skill=95
+  q.ambition=100
+  q.integrity=q.trust=q.skill=65
+  link(w,p.id,q.id,'指導','受教')
+  return q
+}
+test('長期互助要有兩次不同履約，卸任後接續聯絡者須已參與，不能替門生安排任用',()=>{
+  const g=fresh(entered),p=me(g),c=contractor(g),q=pupil(g),w=g.w
+  c.trust=100
+  g.locals[town(g)].budget=50
+  const qGrade=q.grade
+  const ids:string[]=[]
+  for(let i=0;i<2;i++){
+    const target=targets(g,p.id).find(r=>r.kind==='資源分配'&&r.place===town(g)&&r.field==='綜合')!
+    const d=propose(g,{actor:p.id,target,place:target.place,started:'本人提出',form:'現金',demand:'先付款',
+      broker:q.id,benefit:officer(p.id),cents:1300})!
+    expect(d.stage).toBe('已約定')
+    expect(d.basis?.prior).toBe(i)
+    step(g,{type:'deal',mode:'履行',id:d.id,version:d.revision})
+    w.t++
+    progressDeals(g)
+    expect(d.stage).toBe('結清')
+    expect(blocsView(g).history.filter(r=>r.kind==='長期互助')).toHaveLength(i)
+    ids.push('bloc:join:'+d.id)
+  }
+  const last=g.deals.rows.at(-1)!
+  expect(g.book.facts['bloc:link:'+last.id].links).toEqual([...ids,last.paid])
+  const position=q.seat
+  leave(w,p)
+  p.departure={at:w.t,reason:'退休'}
+  w.t=408
+  blocsTick(g)
+  const takeover=Object.values(g.book.facts).find(f=>f.kind==='接續互助'&&f.actors.includes(officer(q.id)))!
+  expect(takeover.links).toContain(ids.at(-1))
+  expect(known(g,officer(p.id),takeover.id)).toEqual([])
+  expect(legacyView(g).records.at(-1)?.text).toContain('已終止')
+  expect(g.blocs.groups[c.id]?.favored).toBe(q.id)
+  expect([q.grade,q.seat,p.seat]).toEqual([qGrade,position,null])
+})
+test('舊部來信只在原任期請益一次，答覆不具簽辦效力，換任後不代新任答覆',()=>{
+  const g=fresh(entered),p=me(g),q=pupil(g),w=g.w,grade=q.grade
+  w.t++
+  leave(w,p)
+  p.departure={at:w.t,reason:'退休'}
+  rememberDeparture(g,p.id)
+  w.t=g.legacy.scheduled[p.id]
+  legacyTick(g)
+  const decision=legacyDecision(g)!
+  expect(decision.title).toContain('舊部請益')
+  const reply=decision.options.find(o=>o.title==='分享經驗')!.id
+  const stale=fresh(JSON.stringify(g))
+  leave(stale.w,stale.w.people[q.id])
+  expect(()=>answerLegacy(stale,reply)).toThrow()
+  expect(legacyDecision(stale)?.options).toHaveLength(1)
+  answerLegacy(g,reply)
+  expect(q.skill).toBe(66)
+  expect(q.grade).toBe(grade)
+  expect(p.seat).toBeNull()
+  expect(g.book.facts[legacyView(g).records.at(-1)!.source!].office).toBeUndefined()
+  w.t=g.legacy.scheduled[p.id]
+  legacyTick(g)
+  expect(legacyDecision(g)).toBeNull()
+})

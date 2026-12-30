@@ -1,3 +1,6 @@
+import voices from '../../data/scenarios/careerVoices.json' with {type:'json'}
+import workRisk from '../../data/scenarios/workRisk.json' with {type:'json'}
+import {inquiryView} from './oversight.ts'
 import works from '../../data/scenarios/works.json' with {type:'json'}
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {biography} from './biography.ts'
@@ -26,7 +29,7 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,offices,costs,issues,policy,history,scenes,works,market,regimes,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,voices,offices,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
@@ -87,6 +90,7 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
         if(!game)throw Error('請先建立或讀取一局。')
         switch(r.type){
           case 'biography':result.biography=biography(game.state);break
+          case 'inquiry':result.inquiry=inquiryView(game.state,r.file,r.version);break
           case 'manual':await library.manual(game);break
           case 'export':result.json=await library.exportFile(game);break
           case 'person':result.person=dossier(game.state,r.id);break

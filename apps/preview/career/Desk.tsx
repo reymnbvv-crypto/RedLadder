@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useRef,useState} from 'react'
 import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,ClipboardPenLine,House,MapPin,NotebookPen,SlidersHorizontal,Users} from 'lucide-react'
 import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
@@ -62,14 +62,19 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
 function Papers({view}:Pick<Play,'view'>){
   const {level}=useDisplay(),d=view.decision!
   const facts=d.facts.filter(f=>f.label!=='親答原因')
-  const urgent=(f:typeof facts[number])=>/期限|截止|到期|風險|警告|救濟|時限|授權|尚餘|答覆日|送達日|最遲|權限/.test(f.label)||
+  const urgent=(f:typeof facts[number])=>/期限|截止|到期|風險|警告|警報|搶修|救濟|時限|授權|尚餘|答覆日|送達|續核|最遲|權限/.test(f.label)||
     /最遲|屆滿|截止|期限|到期/.test(f.value)
   const visible=facts.filter(urgent),more=facts.filter(f=>!urgent(f))
+  const quote=d.voice&&<blockquote className="st-voice">
+    <small>{d.voice.channel} · {d.voice.source}</small>{d.voice.line}
+  </blockquote>
   return <>
+    {level!=='日常簡報'&&<div className="st-wide-voice">{quote}</div>}
     <Facts facts={visible}/>
     {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
     <details className="st-papers" key={level} open={level==='完整卷宗'}>
       <summary>{more.length?'隨文資料 '+more.length+' 項 · ':''}為何須本人答覆</summary>
+      {level==='日常簡報'?quote:<div className="st-small-voice">{quote}</div>}
       <p>{personalReason(d,view.orders)}</p>
       <Facts facts={more}/>
     </details>
@@ -126,6 +131,13 @@ export function Scores({view}:{view:View}){
 export function Desk(props:Play){
   const {view,inspect,act,busy}=props
   const {me,family,decision:d,ended}=view
+  const memo=useRef<HTMLElement>(null)
+  function locate(){
+    const target=memo.current?.querySelector<HTMLElement>(d?'.st-choices button:enabled':'.st-clock button:enabled')
+    if(!target)return
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'center'})
+  }
   const [edit,show]=useState(false)
   const [orders,arrange]=useState(false)
   const net=family.income-family.expenses
@@ -143,8 +155,11 @@ export function Desk(props:Play){
     <div className="st-grid">
       <section className="st-sheet st-dispatch">
         <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:view.active?'辦公桌':'生活紀事'}</span>
-          <small>{d?'本人須答':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small></header>
-        <article key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
+          <small className={ended?'':'st-main-stamp'}>{d?'本人須答':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small>
+          {!ended&&<button type="button" disabled={busy} onClick={locate} className="st-locate" aria-label={d?'前往答覆選項':'前往推進選項'}>
+            {d?'本人須答':'推進選項'}<ChevronDown aria-hidden="true"/></button>}
+        </header>
+        <article ref={memo} key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
           {d?<>
             <h1 className={d.kind.startsWith('人事議事')?'st-appointment':undefined}>{d.title}</h1><p>{d.body}</p>
             <Papers view={view}/>

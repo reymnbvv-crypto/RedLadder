@@ -1,4 +1,4 @@
-import {workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
+import {oldWorkStep,workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
 import {access} from './directory.ts'
 import {stageScenario,takeRole,takeExitRole,sceneWorld} from './scenes.ts'
@@ -20,7 +20,7 @@ import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,remember
 import {lifeRoutes,mortalities,mirrors,trials,domains,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,checkAsset,assetResolve,assetReply} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
-import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
+import {businessOffer,businessAnswer,businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
 import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
 import {dealSchema,dealAction,currentDeal,dealResolve,contactReply,incoming} from './deals.ts'
 import {blocSchema,blocAction} from './blocs.ts'
@@ -29,13 +29,13 @@ import {caseSchema,caseAction,caseResolve} from './cases.ts'
 import {z} from 'zod'
 import {mayHold,mayServe,detained} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
-import {regionKey} from './officials/regions.ts'
+import {province,regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,fileRoutine} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
-import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold} from './household.ts'
+import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
 import {proposePolicy,policyDecision,policyEvidence,workOnPolicy} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
@@ -208,7 +208,8 @@ function notify(g:Game,last=town(g)):Hooks['event']{
         meet(g,id,'同一職缺的競爭者')
         recordTie(g,id,'競逐',e.text)
       }
-      enqueue(g,'人事','本次考察結果',e.text,[{id:'ack',title:'留任，記下考察意見',detail:'保留原職和已累積的資歷。'}])
+      // 落選已登記於紀事，沒有新職權要交接。逐案親議仍可要求每件停讀。
+      if(g.orders.人事==='逐案親議')enqueue(g,'人事','本次考察結果',e.text,[{id:'ack-result',title:'留任，記下考察意見',detail:'保留原職和已累積的資歷。'}])
     }
     if(['回任','任免','交流'].includes(e.kind)){
       const t=g.w.t,place=town(g)
@@ -255,7 +256,7 @@ export function pending(g:Game):Decision|null{
     }
     if(g.agenda.length){
       const entry=g.agenda[0]
-      if(entry.kind==='中期查驗'||entry.kind==='重大卷宗')return workDecision(g,entry)
+      if(entry.kind==='中期查驗'||entry.kind==='重大卷宗'||entry.kind==='舊案回訪')return workDecision(g,entry)
       if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
       if(entry.kind==='舊案'||entry.kind==='組織'){
         const choices=entry.options.map(o=>o.id==='join'||o.id==='correct'?
@@ -281,15 +282,33 @@ export function pending(g:Game):Decision|null{
   else if(tour&&inspectionPost(g,p.id))facts.push({label:'紀檢監察分工',value:'已核定的分工仍有效。接受後至交流到任日才交回現有授權。'})
   facts.push(...briefingAt(g,s.place))
   offerFacts(g,s.place,grade,facts)
+  const origin=town(g),away=origin!==s.place,cross=province[origin]!==province[s.place]
+  const prior=g.w.deferred
+  const restricted=prior&&prior.until>t?prior:undefined
+  if(restricted)facts.push({label:'原有意願',value:date(restricted.until)+' 前'+
+    (restricted.scope==='local'?'只考慮本地':'不跨省')+'，這次仍在範圍內。'})
+  const care=owesCare(g),moving=away&&f.home!==s.place&&!!f.spouse
+  if(care)facts.push({label:'照護承諾',value:'交接期間原有照護與陪伴約定照常計算。'})
+  const business=businessOffer(g)
+  if(business)facts.push(...business.facts)
+  // 紀檢跨區協查另有核准期間，不能自行推遲。正式職缺的署理到期也不能延長。
+  const flexible=tour?!g.inspectionCareer?.travel&&!!o.until&&o.until+2<p.retire:
+    !!s.opening&&s.opening.expires>o.start+2&&p.retire>o.start+2
+  const options:Decision['options']=business?.options.slice()??[
+    {id:'accept',title:'接受徵詢',detail:tour?'保留原職，按期回任。':'參與考察，正式到任後才會取得新職權。'}]
+  if(!business&&flexible&&(care||moving||g.projects.some(v=>!v.result&&v.due>=o.start&&v.due<o.start+2))){
+    options.push({id:'postpone',title:care?'先安排照護，延後報到':moving?'先安頓家人，延後報到':'等本月查驗結束再交接',
+      detail:(tour?'保留交流名額，回任日一併順延。':'照常參加考察，獲選才生效。')+
+        '延至 '+date(o.start+2)+' 交接，屆時再核資格。'})
+  }
+  options.push({id:'defer',title:'申請暫緩',detail:'退出本次，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')+
+    '長期不便調動，可在「調整方針」選擇留在本地。'})
+  if(away&&restricted?.scope!=='local')options.push({id:'local',title:'兩年內只考慮本地',detail:'退出本次徵詢，保留任職地內的升遷與調整。'})
+  if(cross&&!restricted)options.push({id:'province',title:'兩年內暫不跨省',detail:'退出本次徵詢，仍接受同省不同地區的安排。'})
+  options.push({id:'refuse',title:'婉拒調動',detail:'留下完成手頭工作，一年三個月內不再徵詢，組織評價下降。'})
   return {
     kind:'組織徵詢',title:o.kind+' · '+placeName(s.place,t),body:(tour?s.field+'工作組':title(s,t)+'（'+gradeName(s.grade,t)+'）')+'。'+o.reason,
-    facts,options:[
-      {id:'accept',title:'接受徵詢',detail:tour?'保留原職，按期回任。':'參與考察，正式到任後才會取得新職權。'},
-      {id:'defer',title:'申請暫緩',detail:'本次退出，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')+'長期不便調動，可在「調整方針」選擇留在本地。'},
-      {id:'local',title:'兩年內只考慮本地',detail:'退出本次徵詢，保留任職地內的升遷與調整。'},
-      {id:'province',title:'兩年內暫不跨省',detail:'退出本次徵詢，仍接受同省不同地區的安排。'},
-      {id:'refuse',title:'婉拒調動',detail:'留下完成手頭工作，短期內減少機會，組織評價下降。'}
-    ]
+    facts,options
   }
 }
 
@@ -456,6 +475,7 @@ function tick(g:Game){
     w.offer=null
     delete g.course
     reviewProjects(g)
+    oldWorkStep(g)
     familyTick(g,last,personal)
     settleFamily(g)
     for(const [,text] of f.changes.slice(news))note(g,'家事',text)
@@ -612,7 +632,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
     }
     case 'right':rightAction(g,a);return
     case 'case':
-      if(a.mode==='自行說明'){
+      if(a.mode==='自行說明'||a.mode==='爭取支持'||a.mode==='請託干預'){
         if(pending(g)||g.visits.length>=3||g.energy<2)throw Error('請先處理來文，另留一個時段與兩點精力。')
         caseAction(g,a)
         g.visits.push(-1)
@@ -650,8 +670,10 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       if(a.id.startsWith('inspect-'))return answerDesk(g,a.id)
       if(a.id.startsWith('right-'))return answerRight(g,a.id)
       if(w.offer){
-        if(a.id!=='accept'&&a.id!=='defer'&&a.id!=='refuse'&&a.id!=='province'&&a.id!=='local')throw Error('須答覆組織徵詢。')
-        answerOffer(w,t,a.id,hooks(g,notify(g)))
+        const id=a.id==='postpone'?'accept':businessAnswer(g,a.id)??a.id
+        if(id==='pending')return
+        if(id!=='accept'&&id!=='defer'&&id!=='refuse'&&id!=='province'&&id!=='local')throw Error('須答覆組織徵詢。')
+        answerOffer(w,t,id,hooks(g,notify(g)),a.id==='postpone')
       }else if(a.id.startsWith('meeting-')){
         answerMeeting(w,a.id,hooks(g,notify(g)),g.visits)
       }else if(a.id.startsWith('review-')){

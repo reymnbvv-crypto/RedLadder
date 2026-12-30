@@ -7,6 +7,7 @@ import {alignment,recordTie} from './network.ts'
 import {blocSpeaker} from './blocs.ts'
 import {hasMeeting} from './council.ts'
 import {officer} from './events.ts'
+import {businessExcluded} from './interests.ts'
 import {delegated} from './orders.ts'
 import {limit,roll,year,ym} from './time.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
@@ -27,7 +28,8 @@ export type Mandate={
 type PersonRow={id:number;name:string;post:string;field:string;specialty:string}
 const metricNames:Record<string,string>={safety:'安全',service:'公共服務',budget:'地方財力',work:'就業',support:'民意'}
 const subject=(m:Mandate)=>topics.find(topic=>topic.id===m.topic)!
-const current=(g:Game,m:Mandate)=>!me(g).supervision&&me(g).seat===m.seat&&me(g).terms.at(-1)?.from===m.tenure
+const current=(g:Game,m:Mandate)=>!me(g).supervision&&me(g).seat===m.seat&&me(g).terms.at(-1)?.from===m.tenure&&
+  !businessExcluded(g,m.owner,m.place,subject(m).field)
 const boardLevel=(seat:Seat)=>seat.grade>=(local(seat.place)?3:5)
 const active=(g:Game)=>g.mandates?.find(m=>m.status==='執行中'&&current(g,m))
 export function agendaField(g:Game){
@@ -107,7 +109,7 @@ function budget(seat:Seat|undefined){
   ]
 }
 function proposals(g:Game,seat:Seat){
-  const list=topics.filter(a=>a.from<=year(g.w.t)&&a.to>=year(g.w.t))
+  const list=topics.filter(a=>a.from<=year(g.w.t)&&a.to>=year(g.w.t)&&!businessExcluded(g,me(g).id,seat.place,a.field))
   const narrow=!seat.chief&&seat.field!=='綜合'
   const chosen=list.filter(a=>!narrow||a.field===seat.field||a.field==='綜合'||seat.party&&a.field==='組織')
   return chosen.sort((a,b)=>Number(b.field===seat.field)-Number(a.field===seat.field))
@@ -117,6 +119,7 @@ function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number,
   if(me(g).supervision?.at===g.w.t)return '現任紀檢監察職務，原行政席位不再授予施政權。'
   if(me(g).assignment)return '回任後可再提案。'
   if(holder(g.w,seat,false)!==me(g))return '目前無此席位的正式職權。'
+  if(g.w.businessPlans&&!proposals(g,seat).length)return '已調整分工，本地施政提議交由其他同事。'
   const last=g.mandates?.findLast(m=>current(g,m))
   if(last&&last.status!=='退回')return '本任已有一項重點。'
   if(last&&g.w.t<last.from+12)return '退回後可於 '+ym(last.from+12)+' 重新提案。'
@@ -329,7 +332,8 @@ function followPlan(g:Game,m:Mandate){
 // 回到原席和接任前職是不同事件。未正式到任者不代替原任作政策決定。
 function transfer(g:Game,m:Mandate){
   const {w}=g,seat=w.seats[m.seat]
-  const next=holder(w,seat,false)
+  const onDuty=holder(w,seat,false)
+  const next=onDuty&&!businessExcluded(g,onDuty.id,m.place,subject(m).field)?onDuty:undefined
   if(!current(g,m)&&m.receiver!==(next?.id??null)){
     m.handover=true
     m.receiver=next?.id??null
@@ -342,7 +346,7 @@ function transfer(g:Game,m:Mandate){
     }
   }
   const person=holder(w,w.seats[m.desk],false)
-  const operator=person&&!conflicts(w,m.owner,person.id)?person:undefined
+  const operator=person&&!conflicts(w,m.owner,person.id)&&!businessExcluded(g,person.id,m.place,subject(m).field)?person:undefined
   if((m.operator===undefined?m.lead:m.operator)!==(operator?.id??null)){
     m.handover=true
     m.operator=operator?.id??null

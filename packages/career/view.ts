@@ -1,3 +1,4 @@
+import {voiced} from './voices.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
@@ -105,7 +106,7 @@ export function display(g:Game,b:Bundle):View{
   const local=dossier(g,p.id),active=p.seat!==null&&mayServe(p,t),difficulty=w.difficulty??'標準'
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
-  const decision=pending(g),dinner=family.options.find(o=>o.id==='gather')
+  const decision=voiced(pending(g),t,regions[town(g)].key),dinner=family.options.find(o=>o.id==='gather')
   if(dinner){
     dinner.detail+=' 宴請占一個時段。'
     dinner.disabled??=gathering(g).disabled

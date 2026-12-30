@@ -36,8 +36,28 @@ test('1979 暫核舊幣制，1980 受賄與貪污分檔，1982 特別決定跨�
   expect(sentence(input('1981-12-31',1_000,{majorLoss:true}))).toMatchObject({minMonths:60,maxMonths:180})
   expect(sentence(input('1981-12-31',1_000,{offense:'貪污',publicProperty:true,exceptional:true},{extreme:true})))
     .toMatchObject({life:true,capital:true})
-  expect(sentence(input('1982-04-01',5_000_000,consequence,{extreme:true})).status).toBe('待核')
+  expect(sentence(input('1982-03-31',5_000_000,consequence,{extreme:true})).capital).toBe(false)
+  expect(sentence(input('1982-04-01',5_000_000,consequence,{extreme:true})).capital).toBe(true)
+  const cross=(transition82?:CriminalAct['transition82'])=>sentence(input('1982-03-31',5_000_000,
+    {...consequence,transition82},{extreme:true,day:day('1982-05-02')}))
+  expect(cross().status).toBe('待核')
+  expect(cross({day:day('1982-04-30'),finding:'投案自首'}).maxMonths).toBe(60)
+  expect(cross({day:day('1982-05-01'),finding:'投案自首'}).status).toBe('待核')
+  expect(cross({day:day('1982-05-01'),finding:'查明持續隱瞞拒不投案或坦白檢舉'}).capital).toBe(true)
   expect(sentence(input('1986-01-01',5_000_000,consequence,{extreme:true})).capital).toBe(true)
+})
+
+test('瀆職依實際毀損與損害日計時效，受賄金額維持零，未查明主體及舊案保留待核',()=>{
+  const abuse=(lossCents:number,date='2013-01-09',government=true)=>sentence(input(date,0,
+    {offense:'濫用職權',received:false,government,lossCents,lossDay:day('2014-01-10')},
+    {day:day('2015-02-01'),investigationDay:day('2014-01-11')}))
+  expect(abuse(150_000_000,'2013-01-08').status).toBe('待核')
+  expect(abuse(150_000_000,'2013-01-09',false).status).toBe('待核')
+  expect(abuse(29_999_999).status).toBe('不構成')
+  expect(abuse(30_000_000)).toMatchObject({status:'可追訴',cents:0,maxMonths:36,detention:true,expires:day('2019-01-10')})
+  expect(abuse(149_999_999).maxMonths).toBe(36)
+  expect(abuse(150_000_000)).toMatchObject({status:'可追訴',cents:0,minMonths:36,maxMonths:84,capital:false,
+    fineMax:0,expires:day('2024-01-10')})
 })
 
 test('1991 貪賄一般金額以分檢查。受賄另有重大因果損失分支，索賄從重不自動判死',()=>{

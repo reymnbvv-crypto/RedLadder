@@ -1,18 +1,20 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults,mirrors,type Mirror} from '../packages/career/api.ts'
-import {scope,casesTick,casesView,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
-import {known,officer,readFile,record,unit} from '../packages/career/events.ts'
+import {auditPivots} from '../packages/career/caseNetwork.ts'
+import {scope,casesTick,casesView,closeInquiry,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
+import {known,officer,readFile,record,relative,tenure,unit,withdraw,type Actor} from '../packages/career/events.ts'
+import {findings,relay} from '../packages/career/evidence.ts'
 import {financeView} from '../packages/career/finance.ts'
 import {parseAction,parseSetup,pending,start,step} from '../packages/career/game.ts'
 import {initInspectionCareer,inspectionPost,inspectors,newInspectionCareer,inspectionCareerTick} from '../packages/career/inspectionCareer.ts'
 import {hearings} from '../packages/career/justice.ts'
 import type {Game} from '../packages/career/life.ts'
 import {mirrorNext} from '../packages/career/mirror.ts'
-import {deskAction,deskView,type DeskAction} from '../packages/career/oversight.ts'
-import {province} from '../packages/career/officials.ts'
+import {deskAction,deskView,inquiryView,type DeskAction} from '../packages/career/oversight.ts'
+import {province,regionKey} from '../packages/career/officials.ts'
 import {firstDay} from '../packages/career/time.ts'
 import {me} from '../packages/career/society.ts'
-import {assignCase,syncTeam,teamDuty} from '../packages/career/taskforce.ts'
+import {assignCase,syncTeam,teamDuty,teamSize} from '../packages/career/taskforce.ts'
 
 const saved:Partial<Record<Mirror,string>>={}
 let allocation:string
@@ -142,6 +144,7 @@ test.each(['包庇','選擇性處理'] as const)('承辦人要求%s後自原案�
   step(g,option(g,mode))
   expect(teamDuty(g,c,id)).toBeUndefined()
   expect(c.team!.excluded).toContain(id)
+  expect(g.inspectionCareer!.profiles[id].credits.at(-1)).toMatchObject({file:c.id,kind:'失誤',quality:'不當介入'})
   next(g)
   const other=g.cases.byPerson[id].map(k=>g.cases.files[k]).find(v=>v.origins.some(o=>o.issue==='干預案件'))!
   expect(other.id).not.toBe(c.id)
@@ -446,4 +449,289 @@ test('2024 派駐取得委派能看在卷材料，另報派出機關核准才可
   expect(options()).toHaveLength(4)
   w.t=seat.until
   expect(()=>seek(g,c,'談話',id)).toThrow()
+})
+
+function graph(g:Game){
+  const file=deskView(g).files[0]
+  return inquiryView(g,file.id,file.version)
+}
+test('調查網絡只循可讀原件，轉述去重。撤權、變更分工和讀檔不能回看舊圖',()=>{
+  const g=fresh('代付調查'),c=subject(g),id=me(g).id
+  const piece=Object.values(g.book.files[c.id].pieces)[0]
+  relay(g,c,piece.id,unit('轉呈單位'))
+  const before=JSON.stringify(g)
+  const q=graph(g),row=q.sheets[0].matters[0]
+  expect(row.status).toBe('涉及線索')
+  expect(row.items).toHaveLength(1)
+  expect(row.items[0]).toMatchObject({copies:2,points:[]})
+  expect(row.checks.every(x=>x.status==='未知')).toBe(true)
+  expect(JSON.stringify(q)).not.toMatch(/7,200|巡視組|mirror-|轉呈單位|firm:|file-/)
+  expect(JSON.stringify(g)).toEqual(before)
+  step(g,option(g,'調閱','查帳'))
+  expect(()=>inquiryView(g,q.file,q.version)).toThrow()
+  const after=graph(g),checked=after.sheets[0].matters[0]
+  expect(checked.status).toBe('待核')
+  expect(checked.items.some(x=>x.points.some(p=>p.role==='支付'))).toBe(true)
+  expect(checked.checks.find(x=>x.label==='款項')?.status).toBe('核實')
+  expect(checked.checks.find(x=>x.label==='知情')?.status).toBe('未知')
+  expect(JSON.stringify(after)).not.toMatch(/firm:|kin:|mirror-|file-/)
+  expect(JSON.stringify(after)).toContain('7,200.00')
+  const replay=JSON.parse(JSON.stringify(g)) as Game
+  expect(graph(replay)).toEqual(after)
+  withdraw(replay,c.id,id)
+  expect(()=>inquiryView(replay,after.file,after.version)).toThrow()
+  step(g,option(g,'申請迴避'))
+  expect(()=>inquiryView(g,after.file,after.version)).toThrow()
+  expect(deskView(g).offers).toHaveLength(0)
+  expect(()=>inquiryView(fresh('代付審理'),after.file,after.version)).toThrow()
+  expect(graph(fresh('代付審理')).sheets[0].matters[0].status).toBe('核實')
+},15000)
+
+test('主管依收件關聯分配甲乙兩組，成員不得重複調度或事先借閱另一卷，重播一致',()=>{
+  const g=fresh('代付分工'),c=subject(g),b=g.cases.files[c.related[0]]
+  const batches=deskView(g).dispatch[0].batches
+  const a=batches.find(o=>o.action.related)!.action
+  expect(a.mode).toBe('專案分組')
+  expect(JSON.stringify(batches)).not.toMatch(/7,200|mirror-|file-/)
+  expect(()=>step(g,{...a,assistant:a.person})).toThrow()
+  expect(()=>step(g,{...a,relatedVersion:a.relatedVersion!+1})).toThrow()
+  expect(()=>step(g,{...a,related:b.id})).toThrow()
+  expect(()=>inquiryView(g,a.file!,a.version!)).toThrow()
+  expect(g.visits).toHaveLength(0)
+  const replay=JSON.parse(JSON.stringify(g)) as Game
+  for(const q of [g,replay])step(q,parseAction(a))
+  expect(JSON.stringify(g.cases)).toBe(JSON.stringify(replay.cases))
+  expect(g.visits).toHaveLength(1)
+  expect(c.handling!.projects![0]).toMatchObject({group:'甲',worker:a.person,peer:b.id,channel:'查帳'})
+  expect(b.handling!.projects![0]).toMatchObject({group:'乙',worker:a.assistant,peer:c.id,channel:'職權'})
+  expect(c.handling!.projects![0].source).toBe(b.handling!.projects![0].source)
+  expect(()=>step(g,a)).toThrow()
+  expect(deskView(g).dispatch).toEqual([])
+  expect(()=>readFile(g,c.id,me(g).id)).toThrow()
+  expect(()=>readFile(g,b.id,a.person!)).toThrow()
+  expect(c.subjects).toHaveLength(1)
+  expect(b.subjects).toHaveLength(1)
+  expect(findings(g,b)[0].liability).toBe('未證實')
+  expect(JSON.stringify(g.log.at(-1))).not.toContain('7,200')
+  next(g)
+  expect(c.stage).toBe('立案')
+  expect(b.filed).toBeUndefined()
+},15000)
+
+test('同一份立案通知下可請求查證或不當請託。表態、失勢和反映另有原件，不改代付',()=>{
+  const base=fresh('代付當事人')
+  expect(casesView(base).files).toHaveLength(0)
+  answer(base,'yes')
+  next(base)
+  const personal=casesView(base).files[0],id=personal.contacts[0].id
+  const action={type:'case',id:personal.id,mode:'爭取支持',at:base.w.t,person:id} as const
+  expect(()=>step(base,{...action,person:me(base).id})).toThrow()
+  expect(()=>step(base,{...action,at:base.w.t-1})).toThrow()
+  const original=JSON.stringify(base.book.facts['mirror-bill'])
+  for(const mode of ['支持','保護','反映','限制'] as const){
+    const g=JSON.parse(JSON.stringify(base)) as Game,c=subject(g),q=g.w.people[id]
+    g.circle.find(x=>x.id===id)!.respect=85
+    q.integrity=mode==='反映'?99:20
+    if(mode==='限制'){
+      me(g).custody={kind:'在押',from:g.w.t,source:'限制'}
+      expect(casesView(g).files[0].contacts).toHaveLength(0)
+      expect(()=>step(g,action)).toThrow()
+      continue
+    }
+    const request={...action,mode:mode==='支持'?'爭取支持' as const:'請託干預' as const}
+    const energy=g.energy
+    step(g,parseAction(request))
+    expect(g.energy).toBe(energy-2)
+    expect(()=>step(g,request)).toThrow()
+    expect(casesView(g).files[0].contacts).toEqual([])
+    expect(JSON.stringify(g.book.facts['mirror-bill'])).toBe(original)
+    if(mode==='支持'){
+      expect(c.entries.at(-1)?.kind).toBe('政治協調')
+      expect(teamSize(g,c)).toBe(3)
+      q.discipline=g.w.t+1
+      expect(teamSize(g,c)).toBe(2)
+      expect(g.network!.ties[id].events.at(-1)?.kind).toBe('支持')
+    }else if(mode==='保護'){
+      expect(g.book.facts[c.pressure!]).toMatchObject({subject:id,kind:'私下施壓'})
+      expect(c.escalated).toBe(true)
+      expect(c.next).toBe(g.w.t+1)
+    }else{
+      expect(g.network!.ties[id].events.at(-1)?.kind).toBe('分歧')
+      next(g)
+      expect(g.cases.byPerson[me(g).id].some(key=>key!==c.id&&g.cases.files[key].origins.some(o=>o.issue==='干預案件'))).toBe(true)
+    }
+  }
+},20000)
+
+function newLetter(g:Game,c:FileCase){
+  const o=c.origins[0],at=g.w.t,fact='另函'
+  record(g,{id:fact,kind:'來函',at,actors:[unit('工程來函')],text:'另卷未公開內容',subject:o.subject,deal:o.deal})
+  return lodge(g,{...o,at,fact},true)
+}
+test('申請承辦前只見匿名補缺。兩卷須各有給付原件才連線，撤權後即使主卷版次不變也不能回讀',()=>{
+  const g=fresh('代付調查'),c=subject(g),id=me(g).id,b=newLetter(g,c)
+  const offer=deskView(g).offers[0]
+  expect(offer.action.mode).toBe('申請承辦')
+  expect(JSON.stringify(offer)).not.toMatch(/file-|另函|另卷|7,200|江世平|利益交換|2011/)
+  expect(()=>inquiryView(g,offer.action.file!,offer.action.version!)).toThrow()
+  expect(()=>step(g,{...offer.action,mode:'申請協查'})).toThrow()
+  expect(()=>step(g,{...offer.action,version:100})).toThrow()
+  step(g,parseAction(offer.action))
+  expect(teamDuty(g,b,id)).toBe('調查')
+  expect(()=>step(g,offer.action)).toThrow()
+  expect(graph(g).sheets).toHaveLength(1)
+  b.stage='初核'
+  seek(g,c,'查帳',id)
+  seek(g,b,'查帳',id)
+  const q=graph(g)
+  expect(q.sheets).toHaveLength(2)
+  expect(q.sheets[1].common).toContain('同一原件')
+  withdraw(g,b.id,id)
+  expect(inquiryView(g,q.file,q.version).sheets).toHaveLength(1)
+  expect(()=>inquiryView(g,q.sheets[1].file,b.revision)).toThrow()
+},10000)
+
+test('跨區申請協查須正式指定，不繼承調查權。缺件、到期及轉職均使委派失效',()=>{
+  const g=fresh('代付調查'),c=subject(g),id=me(g).id
+  step(g,option(g,'申請迴避'))
+  const b=newLetter(g,c),t=g.w.t,by=province[b.origins[0].place],source='專案指定'
+  b.designation={kind:'行政監察',by,to:by,source,fromDay:firstDay(t),untilDay:firstDay(t+2)}
+  const j=scope(g,b)
+  b.routes.push({at:t,agency:j.primary,reason:'提辦',notes:j.notes})
+  b.primary=j.primary.name
+  expect(deskView(g).offers).toHaveLength(0)
+  record(g,{id:source,kind:'提辦決定',at:t,actors:[unit(b.primary)],text:'報請提辦',links:[b.origins[0].fact]})
+  const a=deskView(g).offers[0].action
+  expect(a.mode).toBe('申請協查')
+  expect(()=>step(g,{...a,mode:'申請承辦'})).toThrow()
+  step(g,parseAction(a))
+  expect(g.inspectionCareer!.missions[id]).toMatchObject({kind:'專案',until:t+2})
+  expect(teamDuty(g,c,id)).toBeUndefined()
+  const q=graph(g)
+  const clone=JSON.parse(JSON.stringify(g)) as Game
+  me(clone).terms.at(-1)!.from++
+  expect(()=>inquiryView(clone,q.file,q.version)).toThrow()
+  g.w.t+=2
+  expect(()=>inquiryView(g,q.file,q.version)).toThrow()
+  expect(()=>step(g,a)).toThrow()
+},10000)
+
+test('循款查得異地新給付才重啟舊卷。空有同企業或同名角色不轉送，兩地另核管轄和責任',()=>{
+  const g=fresh('代付調查'),c=subject(g)
+  expect(deskView(g).files[0].options.some(o=>o.action.mode==='循款協查')).toBe(false)
+  step(g,option(g,'調閱','查帳'))
+  expect(deskView(g).files[0].options.some(o=>o.action.mode==='循款協查')).toBe(false)
+  next(g)
+  const request=option(g,'循款協查'),d=g.deals.rows.find(x=>x.id===c.origins[0].deal)!
+  const place=9,at=g.w.t
+  const people=g.w.people.filter(p=>p.seat!==null&&g.w.seats[p.seat].place===place&&p.grade<=1&&
+    !p.party&&!g.w.seats[p.seat].party&&!g.inspectionCareer?.active[p.id]&&!p.assignment&&p.retire>at+10)
+  const [other,innocent]=people
+  // 受控異地帳證。沿用同一實際付款企業，另造與原案無關的約定及兩位具名人。
+  const deal='異地往來',paid='異地新收據',agreed='異地新約定',fact='初次反映'
+  const subjectId=other.id,who=officer(subjectId),actors=[who,d.partner],address={subject:subjectId,deal,place:regionKey(place),at,actors}
+  record(g,{...address,id:fact,kind:'來函',text:'沒有附上付款原件。'})
+  record(g,{...address,id:agreed,kind:'達成約定',text:'移交的約定原件。'},actors)
+  record(g,{...address,id:paid,kind:'利益款項',text:'其他當事人的收款原件。',links:[agreed],
+    payment:{from:d.partner,to:who,benefit:who,cents:20000}},actors)
+  const target={...d.target,place,work:undefined}
+  g.deals.rows.push({...d,at,target,id:deal,actor:subjectId,paid,agreed,links:[paid,agreed],benefit:who},
+    {...d,at,target,id:'僅同企業',actor:innocent.id,agreed:undefined,links:[]})
+  const old=lodge(g,{at,subject:subjectId,place,deal,fact,cause:'舉報',issue:'利益交換',mandatory:true})
+  old.result=[]
+  closeInquiry(g,old,'未取得給付材料。')
+  g.cases.active=g.cases.active.filter(k=>k!==old.id)
+  expect(option(g,'循款協查')).toEqual(request)
+  const before=JSON.stringify(g.book.facts[paid])
+  step(g,parseAction(request))
+  expect(old.reopening).toBe(true)
+  expect(old.archived![0].findings).toEqual([])
+  expect(old.primary).not.toBe(c.primary)
+  expect(old.entries.at(-1)?.kind).toBe('跨區移送')
+  expect(old.related).toContain(c.id)
+  expect(teamDuty(g,old,me(g).id)).toBeUndefined()
+  expect(()=>seek(g,old,'查帳',me(g).id)).toThrow()
+  expect(JSON.stringify(graph(g))).not.toContain('其他當事人的收款原件')
+  expect(g.cases.byPerson[innocent.id]??[]).toHaveLength(0)
+  expect(()=>step(g,request)).toThrow()
+  expect(JSON.stringify(g.book.facts[paid])).toBe(before)
+  expect(findings(g,c)[0].proceeds).toBe(720000)
+  old.stage='初核'
+  seek(g,old,'查帳')
+  seek(g,old,'談話')
+  expect(findings(g,old)[0]).toMatchObject({subject:other.id,proceeds:20000})
+},15000)
+
+test('自治承辦循款也須先查得兩份不同來源的原件。本人有調查委派時保留決定',()=>{
+  const g=fresh('代付當事人'),c=subject(g)
+  answer(g,'yes')
+  const audits=(o:FileCase)=>o.handling?.actions.filter(a=>a.mode==='循款協查')??[]
+  expect(audits(c)).toEqual([])
+  for(let i=0;i<8&&c.stage!=='核對';i++)next(g)
+  expect(c.stage).toBe('核對')
+  expect(audits(c)).toHaveLength(1)
+  const audit=audits(c)[0],refs=findings(g,c)[0].references.filter(r=>r.at<=audit.at)
+  expect(refs.some(r=>g.book.facts[r.fact].payment)).toBe(true)
+  expect(new Set(refs.map(r=>r.source)).size).toBeGreaterThanOrEqual(2)
+  expect(g.book.facts[audit.source].subject).toBe(audit.person)
+  expect(c.team!.members.some(m=>m.person===audit.person&&m.role==='調查'&&m.from<=audit.at&&m.until>audit.at)).toBe(true)
+  const personal=fresh('代付調查'),b=subject(personal)
+  next(personal)
+  expect(pending(personal)?.kind).toBe('辦案')
+  expect(option(personal,'循款協查').at).toBe(personal.w.t)
+  expect(audits(b)).toEqual([])
+},12000)
+
+function additionalPayment(g:Game,c:FileCase,target:Actor){
+  const d=g.deals.rows.find(q=>q.id===c.origins[0].deal)!,who=g.w.people[d.actor]
+  const id='另筆實付',actors=[d.partner,target]
+  record(g,{id,deal:d.id,subject:who.id,at:g.w.t,actors,kind:'利益款項',text:'付款憑據。',
+    payment:{from:d.partner,to:target,benefit:target,cents:3000},
+    ...(target===officer(who.id)?{office:tenure(g.w,who)}:{})},actors)
+  d.links.push(id)
+  return id
+}
+
+test('同一人任職及收款分列，未經委派者查帳前後均無權得知是否能循款核查',()=>{
+  const g=fresh('代付調查'),c=subject(g),p=g.w.people[c.subjects[0]]
+  additionalPayment(g,c,officer(p.id))
+  expect(()=>auditPivots(g,c,p.id)).toThrow()
+  seek(g,c,'查帳',me(g).id)
+  expect(()=>auditPivots(g,c,p.id)).toThrow()
+  const bill=graph(g).sheets[0].matters[0].items.find(i=>i.label==='利益款項')!
+  expect(bill.points.filter(q=>q.label===p.name).map(q=>q.role)).toEqual(['當時任職','收取及受益'])
+})
+
+test('同卷甲組查出乙組親屬有直接利害，保留已收帳證、另派乙組，不能繼續取證',()=>{
+  const g=fresh('代付分工'),c=subject(g)
+  const a=deskView(g).dispatch[0].batches.find(o=>!o.action.related&&o.action.channel==='查帳')!.action
+  const id=additionalPayment(g,c,relative(a.assistant!,'父親'))
+  expect(teamDuty(g,c,a.assistant!)).toBe('調查')
+  step(g,parseAction(a))
+  const papers=Object.values(g.book.files[c.id].pieces)
+  expect(papers.some(e=>e.fact===id&&e.evidence?.channel==='查帳')).toBe(true)
+  expect(papers.some(e=>e.evidence?.channel==='職權')).toBe(false)
+  expect(c.handling!.actions.at(-1)?.text).toContain('另派')
+  expect(teamDuty(g,c,a.assistant!)).toBeUndefined()
+  expect(()=>readFile(g,c.id,a.assistant!)).toThrow()
+  expect(()=>step(g,a)).toThrow()
+})
+
+test('當事人的給付原件被更正排除，承辦人的補正仍記入考評，後續查證不能再領同一件功績',()=>{
+  const g=fresh('代付調查'),c=subject(g),d=g.deals.rows.find(q=>q.id===c.origins[0].deal)!
+  const prior=JSON.stringify(g.book.facts[d.paid!])
+  step(g,option(g,'調閱','查帳'))
+  const id='原機關更正'
+  record(g,{id,kind:'更正',actors:[unit('核對機關')],links:[d.paid!],deal:d.id,subject:d.actor,
+    at:g.w.t,conduct:{refutes:[d.paid!]},text:'收款原件另有爭議，不能採作本案給付證明。'})
+  d.links.push(id)
+  step(g,option(g,'調閱','反證'))
+  step(g,option(g,'調閱','談話'))
+  const credits=g.inspectionCareer!.profiles[me(g).id].credits.filter(e=>e.file===c.id)
+  expect(credits.map(e=>e.quality)).toEqual(['覆核程序','補正錯誤','交叉查證'])
+  expect(credits.filter(e=>e.kind==='立功')).toEqual([credits[1]])
+  expect(deskView(g).career.detail.join('')).toContain('補正錯誤 1')
+  expect(findings(g,c)[0].proceeds).toBe(0)
+  expect(findings(g,c)[0].excluded.length).toBeGreaterThan(0)
+  expect(JSON.stringify(g.book.facts[d.paid!])).toBe(prior)
 })

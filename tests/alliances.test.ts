@@ -112,6 +112,14 @@ test('同僚來訪會提出競合請託，答應後須真的出面，反悔、�
   }
   const option=g.agenda[0].options[1]
   expect(option.id).toMatch(/^approach-back-\d+-\d+$/)
+  const declined=clone(g)
+  step(declined,{type:'choose',id:'approach-pass'})
+  network(declined).lastVisit=-72
+  approachStep(declined)
+  const newAsks=declined.agenda[0]?.options.map(v=>v.id)??[]
+  for(const id of option.id.split('-').slice(2)){
+    expect(newAsks.some(v=>v.startsWith('approach-back-')&&v.split('-').includes(id))).toBe(false)
+  }
   step(g,{type:'choose',id:option.id})
   const {id,rival,due}=network(g).promiseTo!
   expect(visibleNetwork(g).promises[0].value).toContain('公開支持')

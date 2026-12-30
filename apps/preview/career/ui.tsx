@@ -73,11 +73,26 @@ export function Facts({facts}:{facts:Fact[]}){
 }
 export function Options({items,choose,busy}:{items:Option[];choose:(id:string)=>void;busy:boolean}){
   const prefix=useId()
-  return <div className="st-choices">{items.map((o,i)=><button type="button" key={o.id} onClick={()=>choose(o.id)} aria-label={o.title}
-    aria-describedby={prefix+i} disabled={busy||!!o.disabled}>
+  const [review,ask]=useState<Option>()
+  const current=items.find(o=>o===review&&!o.disabled)
+  const needsReview=(o:Option)=>!!o.confirm||/^contact-.+-yes$/.test(o.id)
+  function select(o:Option){
+    if(needsReview(o))ask(o)
+    else choose(o.id)
+  }
+  return <><div className="st-choices">{items.map((o,i)=><button type="button" key={o.id} onClick={()=>select(o)} aria-label={o.title}
+    aria-haspopup={needsReview(o)?'dialog':undefined} aria-describedby={prefix+i} disabled={busy||!!o.disabled}>
     <span aria-hidden="true">{'甲乙丙丁戊己庚辛壬癸'[i]||i+1}</span>
     <span><strong>{o.title}</strong><span id={prefix+i}><small>{o.detail}</small>{o.disabled&&<small className="st-alert">{o.disabled}</small>}</span></span>
     <ChevronRight/></button>)}</div>
+    {current&&<Modal title={current.title} close={()=>ask(undefined)}>
+      <p>{current.detail}</p>
+      <p className="st-alert">{current.confirm??'答應後即記下雙方約定。事後拒絕或退款，仍保留已作的承諾。'}</p>
+      <div className="st-actions">
+        <button className="st-quiet" onClick={()=>ask(undefined)}>返回考慮</button>
+        <button className="st-primary" disabled={busy} onClick={()=>{ask(undefined);choose(current.id)}}>確認答覆</button>
+      </div>
+    </Modal>}</>
 }
 // showModal 會使視窗外的提示不可操作。只顯示此次開啟之後收到的錯誤。
 export const ModalError=createContext<{message:string}|undefined>(undefined)

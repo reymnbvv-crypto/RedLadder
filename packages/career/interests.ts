@@ -1,12 +1,33 @@
 import type {Origin} from './cases.ts'
 import {accountOwner,officer,type Actor} from './events.ts'
 import type {Game} from './life.ts'
+import type {OfficeWorld} from './officials/model.ts'
 import {conflicts} from './officials/regions.ts'
 import type {Society} from './society.ts'
 
 export function relatedOfficer(s:Society,id:number,other:number){
   return id===other||conflicts(s.w,id,other)||s.families[id]?.spouse?.officer===other||
-    s.families[other]?.spouse?.officer===id
+    s.families[other]?.spouse?.officer===id||inLaws(s,id,other)
+}
+
+function inLaws(s:Society,id:number,other:number){
+  if(s.w.player!==id&&s.w.player!==other)return false
+  const peer=s.w.player===id?other:id,g=s as Partial<Game>
+  return !!g.kin?.people.some(k=>k.marriage?.parent===peer&&k.marriage.at<=s.w.t&&
+    (k.dead??Infinity)>s.w.t&&(g.estate?.people[k.marriage.spouse]?.deceased??Infinity)>s.w.t)
+}
+
+// 徵詢不授權。核對交接後的實際任期，避免落選、借調回任或重返同一席時沿用舊分工。
+export function businessExcluded(s:Pick<Society,'w'>,who:number,place:number,field:string){
+  const w=s.w
+  if(w.player!==who||!w.businessPlans)return false
+  const p=w.people[who],seat=p.assignment?.seat??p.seat,from=p.assignment?.from??p.terms.at(-1)?.from
+  return w.businessPlans.some(a=>a.start===from&&a.start<=w.t&&
+    a.seat===seat&&a.tour===!!p.assignment&&a.mode!=='隱瞞'&&a.places.includes(place)&&
+    (a.mode==='調整分工'||a.fields.includes(field)))
+}
+export function inLawConflict(w:OfficeWorld,id:number,other:number){
+  return !!w.inLaws&&(id===w.player&&w.inLaws.includes(other)||other===w.player&&w.inLaws.includes(id))
 }
 
 // 只回傳迴避判斷，不對外提供持股名冊或隱名身分。本人、家人和企業帳分別核對。

@@ -26,6 +26,7 @@ export function KinPanel({view,act,busy}:Play){
         {label:'生活安排',value:k.residence},
         {label:'最近得知的近況',value:k.job+' · '+k.jobAt},
         {label:'個人積蓄',value:k.balance},
+        ...(k.inLaw?[{label:'姻親',value:k.inLaw}]:[]),
         ...(k.agreement?[{label:'財務約定',value:k.agreement}]:[])
       ]}/>
       <p className="st-muted">家人各自保管積蓄。上次告知後，帳上金額和工作都可能有變動。</p>

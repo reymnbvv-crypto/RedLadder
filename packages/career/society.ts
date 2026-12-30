@@ -168,7 +168,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   for(const task of dueWork(s)){
     if(task.kind!=='季度協作')continue
     localWork(s,t)
-    advanceWorks(s)
+    advanceWorks(s,preset==='1AB 試玩前史')
     unschedule(s,task.id)
     schedule(s,{...task,day:firstDay(t+6)})
   }

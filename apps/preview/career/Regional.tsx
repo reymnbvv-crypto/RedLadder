@@ -25,6 +25,10 @@ function File({card,play}:{card:Card;play:Play}){
     <p>{card.issue}</p>
     <div className="st-term-meter"><progress aria-label="專案進度" value={card.progress} max={100}/>{card.progress}%</div>
     <Facts facts={card.facts}/>
+    {!!card.site.length&&<section className="st-site">
+      <h3>標段與安全紀錄</h3>
+      <Facts facts={card.site}/>
+    </section>}
     {card.commands.length>0&&<>
       <h3>本期處置</h3>
       <p className="st-muted">每次占一個時段，還有 {3-view.visits} 個時段、{view.energy} 精力。親辦每季另占一格及 4 精力，委派後只報異常。</p>

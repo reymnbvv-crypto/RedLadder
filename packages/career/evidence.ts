@@ -21,6 +21,8 @@ export function eventDay(s:Society,r:Finding){
 
 export type Channel='查帳'|'談話'|'職權'|'現場'|'反證'
 export type Conduct={
+  mediation?:'職務工作聯繫'|'隸屬制約'|'私人往來';deferred?:boolean;affected?:number
+  chain?:{warning:string;decision:string;opening:string;contract:string;damage:string;reaction:string}
   role?:'主責'|'主管'|'承辦'|'督辦'|'原議'|'簽辦'|'施壓'|'經營'
   noticeAt?:number;omitted?:boolean;loss?:number;grave?:boolean;refutes?:string[]
   harm?:'重大'|'特別重大';impact?:'跨地區'|'當地'
@@ -126,6 +128,10 @@ const refunds=new Set(['退還代付','退還款項','退還實物'])
 export function originConductAt(s:Society,o:Origin){
   const f=s.book.facts[o.fact]
   if(o.deal)return s.deals.rows.find(d=>d.id===o.deal)?.at??f.at
+  if(f.kind==='工程事故'&&f.conduct?.chain){
+    const signed=s.book.facts[f.conduct.chain.decision]
+    if(signed?.subject===o.subject&&signed.work===f.work&&signed.at<=f.at)return signed.at
+  }
   if(o.work!==undefined||!referrals.has(f.kind)||!['來源核對','違規收受','利益交換'].includes(o.issue))return f.at
   let at:number|undefined
   for(const id of [...(f.links??[]),...(o.extra??[])]){
@@ -138,16 +144,19 @@ export function originConductAt(s:Society,o:Origin){
 }
 const lawful=new Set(['銀行借款','親屬贈與','定存收回','自費進修','醫療支出','家計','轉入家計','合法來源'])
 const favorable=new Set(['工程追蹤','申報迴避','婉拒','拒絕','撤回','澄清','更正','反證','合法來源'])
-const dialogue=new Set(['達成約定','知情','主動索求','請託','政治引薦'])
+const householdDialogue=new Set(['親屬冒名','核對代付','默許保留'])
+const dialogue=new Set(['達成約定','知情','主動索求','請託','政治引薦',...householdDialogue])
 const action=new Set(['關說','職權干預'])
-const orders=new Set(['簽辦','婉拒關說','干預案件','私下施壓','違規經商'])
+const orders=new Set(['簽辦','婉拒關說','干預案件','私下施壓','違規經商','帶險放行','警報簽收','任前取捨'])
 const incidents=new Set(['工程未達標','工程事故','任後回查'])
-function channelOf(f:Fact):Channel|undefined{
+const fieldRecords=new Set(['標段合約','品質複測','投用紀錄','現場損失清冊','受災戶聯名反映','救援處置','舊案回覆'])
+function channelOf(f:Fact,selected:Fact[]):Channel|undefined{
   if(refunds.has(f.kind)||favorable.has(f.kind))return '反證'
   if(f.payment)return '查帳'
   if(dialogue.has(f.kind))return '談話'
+  if(f.kind==='利益衝突'&&selected.some(q=>q.kind==='任前取捨'&&f.links?.includes(q.id)))return '職權'
   if(orders.has(f.kind)||action.has(f.kind))return '職權'
-  if(incidents.has(f.kind)||f.kind==='隱患未報'||['工程驗收結果','人事推薦結果','資源分配結果'].includes(f.kind))return '現場'
+  if(incidents.has(f.kind)||fieldRecords.has(f.kind)||f.kind==='隱患未報'||['工程驗收結果','人事推薦結果','資源分配結果'].includes(f.kind))return '現場'
 }
 function validOffice(s:Society,f:Fact,target?:RequestTarget){
   const signed=f.office
@@ -180,21 +189,50 @@ function validOffice(s:Society,f:Fact,target?:RequestTarget){
 }
 
 function corroborated(s:Society,f:Fact,subject?:number){
-  const present=new Set(f.actors.filter(a=>known(s,a,f.id,f.at).some(k=>k.how==='親歷')))
+  const present=new Set(f.actors.filter(a=>known(s,a,f.id,f.at).some(k=>k.how==='親歷'&&k.text===f.text)))
+  if(householdDialogue.has(f.kind)){
+    if(subject===undefined||subject!==f.subject||!f.deal||!f.actors.some(a=>a.startsWith('kin:'+subject+':')&&present.has(a)))return false
+    // 冒名時可以核對親屬和企業的兩份原話。官員沒有在場，不能替他補一份知情筆錄。
+    return f.kind==='親屬冒名'?f.actors.some(a=>a.startsWith('firm:')&&present.has(a))&&!present.has(officer(subject)):
+      present.has(officer(subject))
+  }
   return present.size>=2&&(subject===undefined||present.has(officer(subject)))
+}
+
+function sameHouseholdBill(f:Fact,receipt:Fact){
+  const bill=receipt.payment
+  if(!bill?.benefit||receipt.kind!=='第三方代付'||!f.deal||receipt.deal!==f.deal||f.subject!==receipt.subject||
+    !bill.benefit.startsWith('kin:'+f.subject+':')||!f.actors.includes(bill.benefit))return false
+  return f.kind==='親屬冒名'?f.actors.includes(bill.from)&&!!receipt.links?.includes(f.id):!!f.links?.includes(receipt.id)
 }
 
 // 僅從已收件的線索找關聯原件。反向追查限同筆往來及同一收付款的退還，不掃描無關私人帳冊。
 function material(s:Society,origins:Origin[],pieces:Entry[]){
   const ids=new Set(origins.flatMap(o=>[o.fact,...(o.extra??[])]))
   const deal=origins[0].deal===undefined?undefined:s.deals.rows.find(d=>d.id===origins[0].deal)
+  const accident=origins.some(o=>s.book.facts[o.fact]?.conduct?.chain)
   if(deal)for(const id of deal.links)ids.add(id)
   for(const p of pieces)if(p.evidence.channel==='送件'&&p.kind==='反證')ids.add(p.fact)
   const selected:Fact[]=[]
   for(const id of ids){
     const f=s.book.facts[id]
     if(!f||f.at>s.w.t||f.deal&&deal&&f.deal!==deal.id)continue
+    // 只有正式就任後收件的衝突才能連回同一人的任前答覆。家屬報表和交易並未一併授權。
+    if(f.kind==='任前取捨')continue
+    if(f.kind==='利益衝突'&&f.subject!==undefined&&origins.some(o=>o.subject===f.subject&&!o.deal&&o.issue==='利益衝突')){
+      const who=officer(f.subject)
+      const prior=f.links?.map(k=>s.book.facts[k]).find(q=>q?.kind==='任前取捨'&&q.at<=f.at&&q.actors.includes(who)&&
+        known(s,who,q.id,q.at).some(k=>k.how==='親歷'&&k.text===q.text))
+      if(prior&&f.office?.holder===who&&validOffice(s,f)){
+        selected.push(f)
+        if(!selected.includes(prior))selected.push(prior)
+        continue
+      }
+    }
+    // 事故卷只引用簽辦及現場紀錄。簽辦所連的私下約定、收據另由往來卷查證。
+    if(accident&&deal&&f.kind==='工程事故')continue
     selected.push(f)
+    if(accident&&!deal&&f.kind==='簽辦')continue
     if(f.kind!=='干預案件'&&f.kind!=='私下施壓')for(const ref of f.links??[]){
       const related=s.book.facts[ref]
       // 同份反映可夾數人的多筆受益或工程。一份收件不擴大本爭點的取證範圍。
@@ -218,8 +256,9 @@ function material(s:Society,origins:Origin[],pieces:Entry[]){
 export function originChecks(s:Society,o:Origin){
   const checks=new Set<Channel>([o.issue==='失職'?'現場':o.issue==='干預案件'||o.issue==='違規經商'?'職權':'查帳','反證'])
   if(o.deal){checks.add('談話');checks.add('職權')}
-  for(const f of material(s,[o],[]).selected){
-    const ch=channelOf(f)
+  const {selected}=material(s,[o],[])
+  for(const f of selected){
+    const ch=channelOf(f,selected)
     if(ch)checks.add(ch)
     if(f.payment&&benefits.has(f.kind))checks.add('談話')
   }
@@ -260,7 +299,7 @@ export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:n
           count++
         }
       }
-      const original=channelOf(f)
+      const original=channelOf(f,selected)
       const checkProof=channel==='反證'&&(submitted.has(f.id)||lawful.has(f.kind))
       if(!original||original!==channel&&!checkProof||pieces.some(p=>p.fact===f.id&&(p.kind==='核實'||p.kind==='原件')))continue
       const evidence:EvidenceRecord={group:key,channel,subject:deal?f.subject??(deal.links.includes(f.id)?deal.actor:undefined):receiptSubject(f)}
@@ -370,8 +409,12 @@ function verify(s:Society,pieces:Entry[],subject:number){
   for(const p of confirmed)learned.set(p.fact,p.evidence.learned!)
   for(const d of docs){
     const f=d.fact
-    if(f.kind!=='知情'||!relates(d,subject)||!f.actors.includes(officer(subject)))continue
-    for(const ref of f.links??[])if(originals.has(ref))learned.set(ref,Math.min(f.at,learned.get(ref)??Infinity))
+    if(!['知情','核對代付','默許保留'].includes(f.kind)||!relates(d,subject)||!f.actors.includes(officer(subject)))continue
+    for(const ref of f.links??[]){
+      const bill=originals.get(ref)?.fact
+      if(!bill?.payment||bill.at>f.at||f.kind!=='知情'&&!sameHouseholdBill(f,bill))continue
+      learned.set(ref,Math.min(f.at,learned.get(ref)??Infinity))
+    }
   }
   for(const a of testimony){
     if(a.evidence.claim!=='不知情')continue
@@ -399,6 +442,28 @@ function relates(d:Document,id:number){
 }
 function amount(n?:number){return n!==undefined&&Number.isSafeInteger(n)&&n>0?n:0}
 function linked(f:Fact,ref:string){return !!f.links?.includes(ref)}
+// 以個人決定、當時收到的警報、投用、損失及受災戶記錄交叉核對。只收現場結果不能認定失職。
+function traceDamage(incident:Fact,docs:Document[],subject:number){
+  const c=incident.conduct?.chain
+  if(!c)return
+  const files=new Map(docs.filter(d=>d.fact.work===incident.work).map(d=>[d.fact.id,d]))
+  const signed=files.get(c.decision),warning=files.get(c.warning),opened=files.get(c.opening)?.fact
+  const contract=files.get(c.contract)?.fact,loss=files.get(c.damage)?.fact,reaction=files.get(c.reaction)?.fact
+  if(!signed?.piece.evidence.validOffice||!warning||!opened||!contract||!loss||!reaction)return
+  const action=signed.fact,notice=warning.fact,owner=officer(subject)
+  if(action.subject!==subject||action.office?.holder!==owner||!['簽辦','帶險放行'].includes(action.kind)||
+    !linked(action,notice.id)||notice.at>action.at||notice.at!==incident.conduct?.noticeAt||action.at>loss.at||
+    !Object.values(c).every(key=>linked(incident,key))||opened.kind!=='投用紀錄'||contract.kind!=='標段合約'||
+    loss.kind!=='現場損失清冊'||loss.at!==incident.at||!linked(loss,contract.id)||!linked(loss,opened.id)||
+    !amount(loss.conduct?.loss)||loss.conduct?.loss!==incident.conduct?.loss||reaction.kind!=='受災戶聯名反映'||
+    !linked(reaction,loss.id)||!amount(reaction.conduct?.affected)||reaction.conduct?.impact!==incident.conduct?.impact)return
+  if(incident.conduct.role==='主管'){
+    if(notice.kind!=='品質複測'||!linked(opened,notice.id)||!linked(loss,action.id)||action.at<opened.at)return
+  }else if(notice.kind!=='警報簽收'||!warning.piece.evidence.validOffice||notice.subject!==subject||
+    notice.office?.seat!==action.office.seat||notice.office?.from!==action.office.from||!linked(notice,contract.id)||
+    !linked(opened,action.id)||action.at>opened.at||!opened.links?.some(id=>files.get(id)?.fact.kind==='品質複測'))return
+  return action
+}
 function repay(d:Document,payments:Document[],subject:number){
   const {fact:f,piece}=d,p=f.payment!
   const returned=payments.filter(x=>refunds.has(x.fact.kind)&&x.fact.at>=f.at&&
@@ -476,18 +541,31 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
     if(!result.benefits.includes(who))result.benefits.push(who)
   }
   if(received)reasons.push(result.knownAt===undefined?'有給付原件，尚無本人知情佐證。':'給付與知情各有依據。')
+  const replies=own.filter(({fact:f})=>householdDialogue.has(f.kind)&&docs.some(d=>sameHouseholdBill(f,d.fact)))
+  if(replies.some(d=>d.fact.kind==='親屬冒名'))reasons.push('親屬與付款企業的說法相符，親屬借用本人名義。當時本人是否知情仍須另證。')
+  if(replies.some(d=>d.fact.kind==='核對代付'))reasons.push('本人事後曾找受益親屬核對這筆代付款。')
+  if(replies.some(d=>d.fact.kind==='默許保留'))reasons.push('本人事後默許親屬保留利益。是否曾答應請託或經手公務須另查。')
   if(result.returned)reasons.push('退還另有原件，原給付和經手行為仍分別查證。')
 
-  const incident=own.find(d=>incidents.has(d.fact.kind))
+  const incident=own.find(d=>d.fact.kind==='工程事故'&&d.fact.conduct?.chain)??own.find(d=>incidents.has(d.fact.kind))
+  const chain=incident?.fact.conduct?.chain
+  const release=incident&&traceDamage(incident.fact,docs,subject)
   const breach=incident&&own.find(({fact:f})=>{
     const a=f.conduct
-    return (f===incident.fact||f.kind==='隱患未報'&&f.work===incident.fact.work)&&a?.role&&a.noticeAt!==undefined&&
+    return (!chain||release)&&(f===incident.fact||f.kind==='隱患未報'&&f.work===incident.fact.work)&&a?.role&&a.noticeAt!==undefined&&
       a.noticeAt<=f.at&&(a.omitted||f.kind==='隱患未報')&&f.at<=incident.fact.at
   })
-  const correction=own.find(({fact:f})=>f.kind==='工程追蹤'&&f.work===incident?.fact.work&&f.at<=(incident?.fact.at??Infinity))
+  const correction=own.find(({fact:f})=>f.kind==='工程追蹤'&&f.work===incident?.fact.work&&f.at<=(incident?.fact.at??Infinity)&&
+    (!chain||f.links?.includes(chain.decision)))
   const meddling=own.find(d=>['干預案件','私下施壓'].includes(d.fact.kind)&&
     (d.fact.office?.holder===who||d.fact.conduct?.role==='施壓'&&d.fact.actors.includes(who)))
   const business=own.find(d=>d.fact.kind==='違規經商'&&d.fact.conduct?.role==='經營'&&d.fact.actors.includes(who))
+  const conflict=own.find(d=>d.fact.kind==='利益衝突'&&d.piece.evidence.validOffice&&d.fact.office?.holder===who)
+  const prior=conflict&&docs.find(d=>d.fact.kind==='任前取捨'&&d.fact.actors.includes(who)&&linked(conflict.fact,d.fact.id))
+  if(prior){
+    learned(prior.fact.at)
+    reasons.push('任前答覆及交接原件顯示，到任前已知業務重疊，交接時未申報。實際經營、收付或干預仍須另查。')
+  }
   const exchanged=accepted&&agreed&&handled&&linked(handled.fact,agreed.fact.id)&&agreed.fact.at<=handled.fact.at
   if(meddling){
     result.liability='干預案件';result.conductAt=meddling.fact.at
@@ -502,9 +580,10 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
     result.liability='違規經商';result.conductAt=business.fact.at
     reasons.push('經營紀錄顯示本人實際參與。')
   }else if(breach&&!correction){
-    result.liability='失職';result.conductAt=breach.fact.at;learned(breach.fact.conduct!.noticeAt!)
+    result.liability='失職';result.conductAt=release?.at??breach.fact.at;learned(breach.fact.conduct!.noticeAt!)
+    if(release)result.disposition=release.id
     reasons.push('本人的分工、接獲警報及未處置紀錄已與實際事故核對。')
-  }else if(decision?.fact.kind==='簽辦'&&decision.fact.office?.holder===who&&!handled){
+  }else if(!chain&&decision?.fact.kind==='簽辦'&&decision.fact.office?.holder===who&&!handled){
     result.liability='失職';result.conductAt=decision.fact.at
     reasons.push('本人接受他人關說並簽辦，沒有證據將他人的收入歸在本人名下。')
   }else if(!handled&&(declined||correction||decision?.fact.kind==='婉拒關說'||excluded.length&&docs.some(d=>d.fact.kind==='更正')||
@@ -516,9 +595,11 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
   if(result.liability!=='未證實'&&result.liability!=='澄清'){
     for(const d of own){
       const a=d.fact.conduct
+      if(a?.chain&&(!release||d!==breach))continue
       if(a?.grave)result.grave=true
-      if(!amount(a?.loss)||losses.has(d.fact.id))continue
-      result.loss+=amount(a?.loss);losses.add(d.fact.id)
+      const key=a?.chain?.damage??d.fact.id
+      if(!amount(a?.loss)||losses.has(key))continue
+      result.loss+=amount(a?.loss);losses.add(key)
     }
   }
   return result
