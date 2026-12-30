@@ -18,7 +18,9 @@ import {household,settle,pressure,type Household} from './family.ts'
 import {firstDay,limit,roll,ym} from './time.ts'
 
 export type Civic={economy:number;debt:number;stability:number;budget:number;work:number;service:number;safety:number;support:number}
-export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string}
+export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string
+  shared?:{at:number;family:string;finances:string;goal:string}
+}
 export type Society={
   book:Book
   finance:Finance;deals:DealWorld;blocs:BlocWorld
@@ -32,13 +34,17 @@ export const town=(s:Society)=>atWork(s.w,me(s))
 export const home=(s:Society)=>s.families[s.w.player!]
 export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
   if(p.death&&p.death.at<=t)return '已故'
-  if(p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity))return p.custody.kind
+  // 職務名冊只列任職狀態。個案拘束另依到達本人的文書或獲授權卷宗顯示。
+  if(p.id===w.player){
+    const held=[p.custody,...(p.additionalCustody??[])].find(c=>c&&c.from<=t&&t<(c.until??Infinity))
+    if(held)return held.kind
+  }
   if(p.seat===null&&p.departure?.reason==='退職')return '因病退職'
   if(p.seat===null&&p.departure?.reason==='病退')return '因病退休'
   if(p.seat===null&&p.departure?.reason==='提前退休')return '提前退休'
   if(p.seat===null&&p.awaitingPost)return '卸任待職'
   if(p.seat===null&&p.departure?.reason==='開除')return '已開除公職'
-  if(p.seat===null)return p.resigned!==undefined?'已辭職':'已退休'
+  if(p.seat===null)return p.resigned!==undefined?'已辭職':p.departure?.reason==='退休'?'已退休':'已離任'
   if(p.supervision?.at===t)return p.supervision.title
   const seat=w.seats[p.seat]
   return title(seat,t)+(p.assignment?' · '+p.assignment.kind+'（'+w.seats[p.assignment.seat].field+'）':'')
@@ -53,6 +59,14 @@ export function meet(s:Society,id:number,reason:string,change=0){
   contact.last=s.w.t
   contact.respect=limit(contact.respect+change)
   if(change)contact.times++
+  // 只有當面往來更新本人聽聞的近況。旁人的負債不會即時同步到舊識檔案。
+  const f=s.families[id]
+  if(f&&change&&contact.times>=2&&['請益','合作','推薦','自費聚餐'].includes(reason)){
+    contact.shared={at:s.w.t,goal:s.w.people[id].goal,
+      family:(f.spouse?'配偶從事'+f.spouse.job+'工作':'未婚')+(f.children.length?'，有子女':'')+(f.apart?'，兩地生活':''),
+      finances:f.pressure>1?'最近家計吃緊':f.apart?'兩地開銷拖累家計':
+        f.spouse&&f.spouse.resume>s.w.t?'配偶正在找新工作':f.debt?'還有借款要還':'未聽說有財務困難'}
+  }
   contact.reason=reason
 }
 // 詳細記帳及健康跟進的範圍不授予知情權。辦公桌只列工作接觸，不能據此猜出未公開的關係或辦案人。

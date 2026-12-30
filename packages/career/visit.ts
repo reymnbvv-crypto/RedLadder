@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {FileCase,Origin} from './cases.ts'
 import {inspectOrigins} from './detection.ts'
-import {delegate,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw,type Actor} from './events.ts'
+import {delegate,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw,type Realm,type Actor} from './events.ts'
 import {money} from './family.ts'
 import {originConflict,relatedOfficer} from './interests.ts'
 import {
@@ -24,6 +24,7 @@ type Visit=Scope&{
   id:string;version:number;phase:Phase;from:number;next:number;until:number;folder:string
   team:Member[];avoid:number[];leads:Origin[];transfers:string[];seen:string[];minutes:string[];public:string[]
   before:number;metric:'safety'|'service';visits:number;round:number
+  priorRounds?:{correction?:number;late?:number;reportDay?:number;monitor?:number;calendar?:string}[]
   feedbackDay?:number;planDay?:number;reportDay?:number;transferDay?:number;responded?:string
   entry?:number;monitor?:number;correction?:number;progress?:number;progressDay?:number;calendar?:string;status?:string;late?:number
 }
@@ -102,11 +103,26 @@ function avoidArea(s:Society,q:Scope,id:number){
   const home=s.w.people[id].home
   return local(q.target)?home===q.target:prefecture[home]===q.target
 }
+function relatedToChief(s:Society,v:Visit,id:number){
+  const chief=responsible(s,v)
+  return chief!==undefined&&relatedOfficer(s,id,chief)
+}
+// 人事交接到下一次排程之間也必須失效。舊卷不因日後重新參團而恢復。
+export function visitGrantCurrent(realm:Realm,file:string,person:number){
+  const s=realm as Society
+  if(!s.patrol||!file.startsWith('patrol/'))return true
+  const v=s.patrol.rows[file.split('/回訪')[0]]
+  const m=v?.team.find(x=>x.person===person&&x.folder===file&&x.left===undefined)
+  return !!m&&validMember(s,v,m)
+}
 function canRead(s:Society,v:Visit,m:Member){
+  return duty(s,v.folder,m.person)==='巡視'&&m.folder===v.folder&&m.left===undefined
+}
+function validMember(s:Society,v:Visit,m:Member){
   if(m.left!==undefined||m.folder!==v.folder||s.w.t>=m.until||!phaseActive(v))return false
   const id=m.person,mission=inspectionMission(s,id)
-  return !avoidArea(s,v,id)&&!host(s,v,id)&&mission?.source===m.folder&&mission.post===m.post&&inspectionPost(s,id)?.id===m.post&&
-    duty(s,v.folder,id)==='巡視'&&v.leads.every(o=>!originConflict(s,id,o))
+  return !avoidArea(s,v,id)&&!host(s,v,id)&&!relatedToChief(s,v,id)&&mission?.source===m.folder&&mission.post===m.post&&inspectionPost(s,id)?.id===m.post&&
+    v.leads.every(o=>!originConflict(s,id,o))
 }
 const roster=(s:Society,v:Visit)=>v.team.filter(m=>canRead(s,v,m))
 const assignments=(s:Society,id:number)=>(s.patrol.byMember[id]??[]).map(k=>s.patrol.rows[k])
@@ -396,6 +412,10 @@ function checkCorrection(s:Society,v:Visit,id?:number){
   minute(s,v,'補正通知','尚無足夠成效，請補報整改情況。',true)
   leave(s,v,true)
   v.phase='整改'
+  const {correction,late,reportDay,monitor,calendar}=v
+  ;(v.priorRounds??=[]).push({correction,late,reportDay,monitor,calendar})
+  delete v.late
+  delete v.monitor
   delete v.reportDay
   v.next=s.w.t+1
   v.correction=firstDay(s.w.t+3)
@@ -421,7 +441,7 @@ function actions(s:Society,v:Visit,id:number,m?:Member){
     offer('申請迴避','申請迴避','停止本次授權並交回卷宗，由派出機關調整分工。')
   }else if(responsible(s,v)===id){
     if(v.phase==='進駐'&&!v.responded)offer('陳述現況','向任務組說明現況','提出本地預算與實際工作紀錄。')
-    if(['進駐','報告','移交'].includes(v.phase)&&!s.book.facts[v.id+'/施壓'])
+    if(['進駐','報告'].includes(v.phase)&&v.feedbackDay===undefined&&!s.book.facts[v.id+'/施壓'])
       offer('要求隱匿','要求隱匿材料','會留下干預紀錄，可能另案追究。')
     if(v.phase==='整改'&&v.reportDay===undefined){
       if(v.planDay===undefined)offer('提交方案','提出整改方案','向派出機關提交改善'+measure(v)+'的方案。')
@@ -459,7 +479,7 @@ export function visitAction(s:Society,a:VisitAction,actor=s.w.player!){
 function schedule(s:Society,v:Visit){
   const t=s.w.t
   for(const m of v.team)if(m.left===undefined&&!canRead(s,v,m)){
-    if(v.leads.some(o=>originConflict(s,m.person,o)))v.avoid.push(m.person)
+    if(relatedToChief(s,v,m.person)||v.leads.some(o=>originConflict(s,m.person,o)))v.avoid.push(m.person)
     release(s,v,m)
     v.version++
   }
@@ -589,7 +609,7 @@ export function visitView(s:Society,actor=s.w.player!):{offers:Option[];tasks:Ta
       here?v.public.map(ref=>date(s.book.facts[ref].at)+' · '+s.book.facts[ref].text):
       v.minutes.flatMap(ref=>known(s,officer(actor),ref).map(k=>date(k.at)+' · '+k.text))
     if(!records.length)continue
-    const phase=m?v.phase:here?complete(v)||v.phase==='通知'?v.phase:v.feedbackDay!==undefined?'整改':'進駐':'已交回'
+    const phase=m?v.phase:here?complete(v)||v.phase==='通知'||v.feedbackDay!==undefined?v.phase:'進駐':'已交回'
     const summary=m?plan(v,s.w.t).tasks.join(' '):here?v.status??'依單位分工說明現況及回報改善情形。':'本次授權已結束，僅保留本人當時接獲的通知與經手紀錄。'
     tasks.push({id,title:label(v,v.from),role,phase,summary,due:m||here?due(v,!!m):undefined,team,records,
       actions:actions(s,v,actor,m)})

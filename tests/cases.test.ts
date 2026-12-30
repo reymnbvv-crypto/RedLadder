@@ -1,9 +1,9 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults,difficulties} from '../packages/career/api.ts'
-import {casesTick,casesView,caseAction,interfere,lodge,mergeFiles,notice,separateFile,type FileCase,type Origin} from '../packages/career/cases.ts'
+import {casesTick,casesView,caseAction,interfere,lodge,seek,mergeFiles,notice,separateFile,type FileCase,type Origin} from '../packages/career/cases.ts'
 import {propose,dealsView,type Deal} from '../packages/career/deals.ts'
-import {family,known,officer,record,tenure,unit,readFile,delegate,duty} from '../packages/career/events.ts'
-import {findings} from '../packages/career/evidence.ts'
+import {family,firm,known,officer,record,tenure,unit,readFile,delegate,duty} from '../packages/career/events.ts'
+import {findings,investigate} from '../packages/career/evidence.ts'
 import {financeAction,newFinance} from '../packages/career/finance.ts'
 import {pending,start,step} from '../packages/career/game.ts'
 import {intervene,targets} from '../packages/career/influence.ts'
@@ -278,4 +278,54 @@ test('跨區當事人跟進月帳但不擠入工作圈，離任後不會自動�
   expect(g.detail).toContain(stranger.id)
   expect(g.contacts.every(n=>contacts.includes(n))).toBe(true)
   expect(g.circle.map(o=>o.id)).toEqual(prior)
+})
+
+function direct(g:Game,issue:'違規經商'|'違規收受',links:string[]=[],received=true,day=firstDay(g.w.t)):Origin{
+  const p=me(g),who=officer(p.id),from=firm('獨立往來'),actors=[who,from],fact=issue+'-'+g.w.t
+  const base={id:fact,subject:p.id,actors,text:issue,issue,at:g.w.t,links,day}
+  if(issue==='違規經商')record(g,{...base,kind:issue,office:tenure(g.w,p),conduct:{role:'經營'}},actors)
+  else record(g,{...base,kind:'收受財物',payment:{from,to:who,cents:300000}},received?actors:[from])
+  return {at:g.w.t,issue,place:town(g),subject:p.id,cause:'審計',mandatory:true,fact}
+}
+test.each(['違規經商','違規收受'] as const)('獨立%s按可追溯的簽辦或收款線索初核，不需先有利益交換',issue=>{
+  const g=fresh(),c=lodge(g,direct(g,issue))
+  tick(g,2)
+  expect(c.stage).toBe('立案')
+  expect(findings(g,c)[0].liability).toBe(issue==='違規收受'?'收受':issue)
+})
+test('帳證不能替代本人知情。死後仍可查帳，但不能憑生前親歷生成新口供',()=>{
+  for(const received of [true,false]){
+    const g=fresh(),o=direct(g,'違規收受',[],received),c=lodge(g,o)
+    c.stage='初核'
+    expect(()=>seek(g,c,'查帳',me(g).id)).toThrow()
+    if(received)me(g).death={at:g.w.t,cause:'疾病',source:o.fact}
+    // 分開機關無權續查與取證本身。即使有權機關核閱舊帳也不能補造口供。
+    expect(investigate(g,c,'查帳')).toBe(1)
+    expect(investigate(g,c,'談話')).toBe(0)
+    expect(seek(g,c,'談話')).toBe(0)
+    expect(findings(g,c)[0].liability).toBe('未證實')
+    expect(Object.values(g.book.files[c.id].pieces).some(p=>p.evidence?.witness)).toBe(false)
+  }
+})
+test('核對前併入的獨立收款只補過站渠道，未重複核實原案或漏記三千元',()=>{
+  const g=fresh(),first=direct(g,'違規經商'),c=lodge(g,first)
+  tick(g,3)
+  expect(c.channel).toBe(2)
+  const o=direct(g,'違規收受',[first.fact])
+  expect(lodge(g,o)).toBe(c)
+  tick(g)
+  expect(findings(g,c).some(r=>r.liability==='收受'&&r.proceeds===300000)).toBe(true)
+  expect(c.entries.filter(e=>e.kind==='併入補查').map(e=>e.text)).toEqual(['違規收受 · 查帳、談話'])
+  expect(c.supplement).toBeUndefined()
+})
+test('同一期晚三天的原件收件與自報通知依日序，拒收失效附卷不動序號與索引',()=>{
+  const g=fresh(),day=firstDay(g.w.t)+3,o=direct(g,'違規經商',[],true,day)
+  o.cause='自報'
+  const before=JSON.stringify(g.cases)
+  expect(()=>lodge(g,{...o,extra:['不存在的原件']})).toThrow()
+  expect(JSON.stringify(g.cases)).toBe(before)
+  const c=lodge(g,o)
+  expect(c.entries.every(e=>e.day>=day)).toBe(true)
+  const receipt=c.entries.find(e=>e.kind==='自報收據')!
+  expect(g.book.facts[receipt.source!].day).toBe(day)
 })

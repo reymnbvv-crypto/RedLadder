@@ -47,10 +47,15 @@ const registration=(1987-1979)*24+(9-1)*2
 const conversation=(g:Game,k:Kin)=>'business:talk:'+k.id+':'+g.w.t
 const full=(g:Game,id:string)=>known(g,person(g),id).find(k=>k.how!=='傳聞'&&k.text.endsWith(g.book.facts[id].text))
 
+export function reportedStatement(g:Game,c:Company){
+  return c.statements.findLast(row=>full(g,row.id))
+}
 export function enterpriseValue(g:Game,sharedOnly=false){
   return g.enterprise.firms.reduce((value,c)=>{
-    const s=stake(g,c)
-    return value+(s&&(!sharedOnly||s.owner===joint(g))?portion(c,s):0)
+    const statement=reportedStatement(g,c)
+    if(!statement)return value
+    const s=statement.shares.find(row=>row.owner===joint(g)||!sharedOnly&&row.owner===person(g))
+    return value+(s?Math.floor(statement.cash*s.units/statement.shares.reduce((v,r)=>v+r.units,0)):0)
   },0)
 }
 function holders(g:Game,c:Company){
@@ -370,16 +375,16 @@ export function enterpriseView(g:Game){
     })
     const newest=lines.at(-1)
     if(!newest)return []
-    const {s,k}=newest,owner=stake(g,c),r=lines.findLast(l=>l.s.result)?.s
+    const {s,k}=newest,reported={...c,cash:s.cash,shares:s.shares},owner=stake(g,reported),r=lines.findLast(l=>l.s.result)?.s
     const history=lines.toReversed().map(({s,k})=>({
       date:date(s.at),kind:k.at===s.at?'經營':date(k.at)+' 得知',text:k.text
     }))
     return [{id:c.id,name:c.name,manager:c.manager,rights:s.rights,cash:s.cash/100,asOf:date(s.at),heard:date(k.at),
       place:placeName(c.place,s.at),field:c.field,conflict:businessConflict(g,c)?.text,
-      amount:owner?portion(c,owner,s.cash)/100:undefined,reported:!!c.overlap?.filed,
+      amount:owner?portion(reported,owner)/100:undefined,reported:!!c.overlap?.filed,
       annual:r?.result?{date:ym(r.at),sales:r.result.sales/100,cost:r.result.cost/100,
         profit:(r.result.sales-r.result.cost)/100,distributed:r.result.distributed/100}:undefined,
-      history,choices:[...subscription(g,c),...voluntary(g,c)]}]
+      history,choices:[...subscription(g,reported),...voluntary(g,reported)]}]
   })
   return {contacts,firms,joint:cashOf(g,joint(g))/100,year:t<registration?'家庭副業':'家族企業',order:g.orders['企業']}
 }

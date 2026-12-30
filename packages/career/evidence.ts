@@ -4,7 +4,7 @@ import {accountOwner,collect,duty,family,known,officer,readFile,receive,tenure,t
 import type {RequestTarget} from './influence.ts'
 import {conflicts,local,provincial,regionKey} from './officials.ts'
 import type {Society} from './society.ts'
-import {firstDay} from './time.ts'
+import {date,firstDay} from './time.ts'
 import {topicOf} from './works.ts'
 
 // 已取得的原件若有實際日，應按該日的版本。舉報日期、調卷日期及後來的退款不能取代行為日。
@@ -55,7 +55,7 @@ function receiptSubject(f:Fact){
   if(f.subject!==undefined||!f.payment||f.deal||f.work!==undefined)return f.subject
   return accountOwner(f.payment.benefit)??accountOwner(f.payment.to)??accountOwner(f.office?.holder)
 }
-function group(s:Society,o:Origin){
+export function originGroup(s:Society,o:Origin){
   if(o.deal!==undefined)return '往來/'+o.deal
   if(o.work!==undefined)return '工程/'+o.work
   // 同一筆獨立收付款可先遭抽查、後被反映。此處只歸併卷內爭點，原件仍需分別取得。
@@ -101,7 +101,7 @@ function insert(s:Society,c:FileCase,entry:Omit<Entry,'id'|'audience'|'at'>,inve
 
 // 收件只登記線索，沒有取得原帳、簽辦或其他人在場的證明。
 export function admitOrigin(s:Society,c:FileCase,o:Origin){
-  const fact=s.book.facts[o.fact],key=group(s,o),all=entries(s,c)
+  const fact=s.book.facts[o.fact],key=originGroup(s,o),all=entries(s,c)
   if(!fact||fact.at>o.at||o.at>s.w.t)throw denied()
   const via=o.via&&s.book.files[c.id].pieces[o.via]
   if(all.some(p=>p.evidence.channel==='受理'&&p.evidence.group===key&&p.fact===o.fact&&p.evidence.subject===o.subject))return
@@ -214,10 +214,21 @@ function material(s:Society,origins:Origin[],pieces:Entry[]){
   }
   return {deal,selected}
 }
+// 只從本次收件可追溯的材料決定手段。即使有可查方向，仍需逐項查權、核實。
+export function originChecks(s:Society,o:Origin){
+  const checks=new Set<Channel>([o.issue==='失職'?'現場':o.issue==='干預案件'||o.issue==='違規經商'?'職權':'查帳','反證'])
+  if(o.deal){checks.add('談話');checks.add('職權')}
+  for(const f of material(s,[o],[]).selected){
+    const ch=channelOf(f)
+    if(ch)checks.add(ch)
+    if(f.payment&&benefits.has(f.kind))checks.add('談話')
+  }
+  return checks
+}
 function grouped(s:Society,c:FileCase,all:Entry[]){
   const groups=new Map<string,Origin[]>()
   for(const o of c.origins){
-    const key=group(s,o)
+    const key=originGroup(s,o)
     if(!all.some(e=>e.evidence.channel==='受理'&&e.evidence.subject===o.subject&&
       e.fact===o.fact&&e.evidence.group===key))continue
     const items=groups.get(key)??[]
@@ -238,11 +249,13 @@ export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:n
     for(const f of selected){
       if(channel==='談話'&&f.payment&&benefits.has(f.kind)){
         for(const subject of new Set(origins.map(o=>o.subject))){
+          // 生前留存的筆錄仍可核閱，不能從帳證與知情紀錄替死者造出新供述。
+          if(!s.w.people[subject]||s.w.people[subject].death)continue
           const witness=officer(subject)
           const reports=known(s,witness,f.id)
           const seen=reports.find(k=>k.how==='親歷')??reports.find(k=>k.how==='告知')
           if(!seen||pieces.some(p=>p.fact===f.id&&p.evidence.witness===witness&&p.evidence.how===seen.how&&p.evidence.channel==='談話'))continue
-          insert(s,c,{fact:f.id,source:f.id,kind:'證言',text:'當事人陳述曾'+(seen.how==='親歷'?'親自經手':'獲告知')+'這筆收付。',
+          insert(s,c,{fact:f.id,source:f.id,kind:'證言',text:date(seen.at)+' · 既存紀錄顯示當事人'+(seen.how==='親歷'?'親自經手':'經他人告知')+'這筆收付。',
             evidence:{group:key,channel,subject,witness,how:seen.how,learned:seen.at,claim:'知情'}},investigator)
           count++
         }
@@ -268,7 +281,7 @@ export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:n
 const personal=(id:number,who:Actor|undefined)=>who===officer(id)||who===family(id)||!!who?.startsWith('kin:'+id+':')
 function proofOptions(s:Society,c:FileCase,id:number){
   const options=new Map<string,{label:string;group:string}>()
-  if(!c.subjects.includes(id)||!['核對','申辯','審理','司法','結案'].includes(c.stage)||c.stage==='結案'&&!c.reopening)return options
+  if(s.w.people[id]?.death||!c.subjects.includes(id)||!['核對','申辯','審理','司法','結案'].includes(c.stage)||c.stage==='結案'&&!c.reopening)return options
   const mine=officer(id),all=entries(s,c),released=s.book.files[c.id].disclosed[mine]
   for(const [key,origins] of grouped(s,c,all)){
     const concerned=origins.filter(o=>o.subject===id)
@@ -307,6 +320,7 @@ export function submitProof(s:Society,c:FileCase,id:number,fact:string){
   if(!option||entries(s,c).some(p=>p.fact===fact&&p.kind==='反證'&&p.evidence.subject===id))throw denied()
   insert(s,c,{kind:'反證',fact,source:fact,text:'本人提交，待覆核 · '+option.label,
     evidence:{group:option.group,channel:'送件',subject:id,witness:officer(id)}})
+  return option.group
 }
 export function statement(s:Society,c:FileCase,id:number,fact:string,claim:'知情'|'不知情',through?:number){
   const option=proofOptions(s,c,id).get(fact)

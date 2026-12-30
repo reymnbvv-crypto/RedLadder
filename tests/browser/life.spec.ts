@@ -1,4 +1,5 @@
 import {expect,test,type Page} from '@playwright/test'
+import {edition} from '../../packages/career/api.ts'
 import {readFile} from 'node:fs/promises'
 
 const button=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
@@ -28,9 +29,9 @@ async function separate(p:Page,early:boolean){
   await expect(button(p,'調整方針')).toHaveCount(0)
   await expect(p.locator('.st-clockhead')).toContainText(early?'提前退休':'已辭職')
 }
-async function download(p:Page){
+async function download(p:Page,person:string){
   const [file]=await Promise.all([p.waitForEvent('download'),button(p,'匯出傳記').click()])
-  expect(file.suggestedFilename()).toMatch(/^仕途-.+傳-1C\.\d+\.txt$/)
+  expect(file.suggestedFilename()).toBe('仕途-'+person+'傳-'+edition+'.txt')
   const text=await readFile(await file.path(),'utf8')
   for(const chapter of ['生平','仕途履歷','任職地圖','政績與責任','政治關係','家庭與財富','紀律紀錄','歷史影響','各方評語','原件摘錄'])
     expect(text).toContain('【'+chapter+'】')
@@ -72,7 +73,7 @@ test('小螢幕比較同一位副縣長的退休與辭職，協商開業後離�
   }
   await button(p,'三方評語').click()
   for(const v of ['組織鑑定','百姓記憶','家庭評語'])await expect(p.locator('.st-story')).toContainText(v)
-  const text=await download(p)
+  const text=await download(p,'田志富')
   expect(text).toContain('辭去公職')
   expect(text).toContain('異地創業')
 })
@@ -104,7 +105,7 @@ test('判決後在辦公桌親自決定是否上訴，查看執行與家族三�
   await link(p,'查看人生傳記').click()
   await button(p,'編纂人生傳記').click()
   await ready(p)
-  const text=await download(p)
+  const text=await download(p,'孔福勇')
   expect(text).toContain('司法執行')
   expect(text).toContain('身後家族追記')
 })

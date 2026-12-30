@@ -1,16 +1,18 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults,mirrors,type Mirror} from '../packages/career/api.ts'
-import {casesTick,casesView,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
+import {scope,casesTick,casesView,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
 import {known,officer,readFile,record,unit} from '../packages/career/events.ts'
 import {financeView} from '../packages/career/finance.ts'
 import {parseAction,parseSetup,pending,start,step} from '../packages/career/game.ts'
-import {initInspectionCareer,inspectionPost} from '../packages/career/inspectionCareer.ts'
+import {initInspectionCareer,inspectionPost,inspectors,newInspectionCareer,inspectionCareerTick} from '../packages/career/inspectionCareer.ts'
 import {hearings} from '../packages/career/justice.ts'
 import type {Game} from '../packages/career/life.ts'
 import {mirrorNext} from '../packages/career/mirror.ts'
-import {deskView,type DeskAction} from '../packages/career/oversight.ts'
+import {deskAction,deskView,type DeskAction} from '../packages/career/oversight.ts'
+import {province} from '../packages/career/officials.ts'
+import {firstDay} from '../packages/career/time.ts'
 import {me} from '../packages/career/society.ts'
-import {syncTeam,teamDuty} from '../packages/career/taskforce.ts'
+import {assignCase,syncTeam,teamDuty} from '../packages/career/taskforce.ts'
 
 const saved:Partial<Record<Mirror,string>>={}
 let allocation:string
@@ -398,4 +400,49 @@ test.each([2011,2021])('%s 次位對象跨省調任，以當期制度決定原�
   expect(child.subjects).toEqual([p.id])
   expect(c.subjects).not.toContain(p.id)
   expect(child.primary).not.toBe(c.primary)
+})
+
+test('2024 派駐取得委派能看在卷材料，另報派出機關核准才可查五項來源',()=>{
+  const g=fresh('代付分工'),w=g.w
+  const t=24*(2024-1979)+2
+  w.t=t-2
+  g.cases=newCases()
+  w.player=null
+  w.offer=null
+  g.agenda=[]
+  g.visits=[]
+  g.energy=100
+  for(const p of w.people){p.retire+=t;p.training=16;p.education='大學';delete p.supervision}
+  g.inspectionCareer=newInspectionCareer()
+  initInspectionCareer(g)
+  while(w.t<t){w.t++;inspectionCareerTick(g)}
+  const id=inspectors(g,0,'派駐').find(x=>x.kind==='國家監察'&&x.qualified)!.person
+  const target=w.people.find(p=>p.seat!==null&&w.seats[p.seat].place===0&&!w.seats[p.seat].party&&!p.party&&p.grade<=1&&!g.inspectionCareer?.active[p.id])!
+  const fact='駐點反映'
+  record(g,{id:fact,kind:'正式反映',at:t,subject:target.id,actors:[unit('受理單位')],text:'待核線索'})
+  const c=lodge(g,{at:t,subject:target.id,place:0,fact,cause:'舉報',issue:'來源核對',mandatory:true})
+  const by=province[0],source=c.id+'/指定'
+  c.designation={kind:'國家監察',by,to:by,source,fromDay:firstDay(t),untilDay:firstDay(t+3)}
+  const j=scope(g,c)
+  c.routes.push({at:t,agency:j.primary,reason:'提辦',notes:j.notes})
+  c.primary=j.primary.name
+  record(g,{id:source,kind:'提辦決定',text:'上級提辦',actors:[unit(c.primary)],at:t,links:[fact]})
+  c.stage='初核'
+  w.player=id
+  const seat=assignCase(g,c,id,'調查')
+  const options=()=>deskView(g).files[0].options.filter(o=>o.action.mode==='調閱')
+  expect(readFile(g,c.id,id)).toHaveLength(1)
+  expect(options()).toHaveLength(0)
+  expect(deskView(g).files[0].approval.join('')).toContain('派出機關')
+  expect(()=>seek(g,c,'談話',id)).toThrow()
+  const request=option(g,'報請核閱')
+  deskAction(g,request)
+  expect(options()).toHaveLength(5)
+  expect(()=>deskAction(g,request)).toThrow()
+  expect(deskView(g).files[0].options.some(o=>['調取','談話'].includes(o.action.mode))).toBe(false)
+  const check=option(g,'調閱','查帳')
+  deskAction(g,check)
+  expect(options()).toHaveLength(4)
+  w.t=seat.until
+  expect(()=>seek(g,c,'談話',id)).toThrow()
 })

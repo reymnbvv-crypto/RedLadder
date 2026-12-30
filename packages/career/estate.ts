@@ -8,6 +8,7 @@ import {canShare,changeKin,kinCash,partnerId,syncKin,type Kin} from './kin.ts'
 import type {Game} from './life.ts'
 import {home,me,town} from './society.ts'
 import {age,civilDay,dayLabel,firstDay,roll,year} from './time.ts'
+import {reportedStatement} from './enterprise.ts'
 import {businessAfter,businessSuccessor,liquidateVenture,settleVentureDebt,ventureAssets} from './ventures.ts'
 
 type Part={owner:Actor;units:number}
@@ -274,7 +275,7 @@ export function beforeDeath(g:Game,rows:Part[]){
   }
   return combine(rows.flatMap(r=>resolve(r,new Set())))
 }
-function inventory(g:Game){
+function inventory(g:Game,estimate=false){
   const f=home(g),mine=root(g),spouse=current(g)
   const together=spouse!==undefined&&estateLiving(g,spouse,g.w.t)
   const half=(n:number)=>together?Math.floor(n/2):0
@@ -293,9 +294,11 @@ function inventory(g:Game){
     lots.push({kind:'property',n,units,value,name:item.product,fee:Math.round(value*market.items[item.product].fee/100)})
   }
   for(const [n,c] of g.enterprise.firms.entries()){
-    const units=sum(beforeDeath(g,c.shares).map(p=>p.owner===mine?p.units:p.owner===family(f.id)?p.units-half(p.units):0))
+    const report=estimate?reportedStatement(g,c):c
+    if(!report)continue
+    const units=sum(beforeDeath(g,report.shares).map(p=>p.owner===mine?p.units:p.owner===family(f.id)?p.units-half(p.units):0))
     if(!units)continue
-    const value=Math.floor(c.cash*units/sum(c.shares.map(p=>p.units)))
+    const value=Math.floor(report.cash*units/sum(report.shares.map(p=>p.units)))
     lots.push({kind:'company',n,units,value,name:c.name,fee:0})
   }
   const ventures=ventureAssets(g),property=sum(lots.filter(x=>x.kind==='property').map(x=>x.value))
@@ -978,9 +981,9 @@ export function estateView(g:Game){
   const records=e.records.map(x=>({...x}))
   const detail:string[]=[]
   if(!s){
-    const inventoryNow=inventory(g)
+    const inventoryNow=inventory(g,true)
     detail.push('本人帳 '+money(inventoryNow.personal)+'，有效定存 '+money(inventoryNow.deposit)+'。',
-      '按當前持分估算，分出他人權益後，本人財產 '+money(inventoryNow.gross)+'，未清款 '+money(sum(inventoryNow.charges.map(x=>x.due)))+'。',
+      '按已知持分與最近收到的報告估算，分出他人權益後，本人財產 '+money(inventoryNow.gross)+'，未清款 '+money(sum(inventoryNow.charges.map(x=>x.due)))+'。',
       '共同帳與家庭日常負債依劇本分帳約定各半，另登產權按原持分。親屬私帳及已售物件不列入。')
     if(will?.owner)detail.push('最近一次自書日期 '+dayLabel(firstDay(will.at))+'。'+(e.agreed?'已與家人協商。':'保留本人原件。'))
     detail.push(basis(firstDay(t))+'。')

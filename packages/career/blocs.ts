@@ -239,7 +239,9 @@ export function blocsTick(s:Society){
     const actors=[officer(rival),officer(favored),c.partner]
     const id='bloc:rift:'+c.first+':'+t
     const text=people[rival].name+'與'+people[favored].name+'競逐職缺，雙方的聲援安排暫停一年。'
-    record(s,{id,kind:'內部分歧',at:t,text,actors,links:[join(d)]},actors)
+    record(s,{id,kind:'內部分歧',at:t,text,actors,links:[join(d)]},[c.partner])
+    for(const who of [officer(rival),officer(favored)])
+      inform(s,id,who,'通知','因職缺競逐出現分歧，對你的聲援安排暫停一年。',c.partner)
     remind(s,id,true)
     c.rift={by:rival,against:favored,until:t+24}
     if(rival!==player&&roll(s.w.seed,rival,t,874,100)<people[rival].integrity-30&&complaint(s,d,officer(rival))){

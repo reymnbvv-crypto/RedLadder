@@ -373,3 +373,38 @@ test('2022 年後派駐發現線索當期提出處置意見，尚未正式移交
   expect(duty(s,v.id,id)).toBe('巡視')
   expect(s.cases.active).toHaveLength(0)
 })
+
+test('任務中配偶出任被巡主官，舊操作即刻失效並撤回常設授權',()=>{
+  const s=scene(),{v}=send(s),member=v.team[1].person
+  s.w.player=member
+  const stale=action(s,member,'接待群眾')
+  s.w.spouse=manager(s)
+  expect(visitView(s,member).tasks.flatMap(t=>t.actions)).toEqual([])
+  expect(()=>readFile(s,v.folder,member)).toThrow()
+  expect(()=>visitAction(s,stale,member)).toThrow()
+  visitTick(s)
+  expect(v.avoid).toContain(member)
+  expect(()=>readFile(s,v.folder,member)).toThrow()
+})
+test('回饋後移交不能再要求隱匿。第一次逾期在補正後留作歷史，不縮短新期限',()=>{
+  const s=scene(),{v,id}=send(s),head=manager(s)
+  s.w.player=head
+  const stale=action(s,head,'要求隱匿')
+  report(s,id)
+  const card=visitView(s,head).tasks.find(t=>t.id===v.id)!
+  expect(card.phase).toBe('移交')
+  expect(card.actions.map(o=>o.action.mode)).not.toContain('要求隱匿')
+  expect(()=>visitAction(s,stale,head)).toThrow()
+  run(s,id,'移交')
+  v.correction=firstDay(s.w.t+1)
+  next(s,3)
+  expect(v.phase).toBe('回訪')
+  const late=v.late
+  expect(late).toBeDefined()
+  run(s,v.team.find(m=>m.folder===v.folder)!.person,'實地回訪')
+  expect(v.priorRounds?.at(-1)?.late).toBe(late)
+  expect(v.late).toBeUndefined()
+  next(s,2)
+  expect(v.phase).toBe('整改')
+  expect(v.late).toBeUndefined()
+})

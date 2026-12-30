@@ -52,28 +52,39 @@ export function findPeople(g:Game,text:string){
   const names=regions.map(({id})=>normalize(placeName(id,t)))
   for(const p of w.people){
     const key=normalize(p.name+' '+personPost(w,p)+' '+gradeName(p.grade,t))
-    const place=p.seat===null?w.seats[p.terms.at(-1)!.seat].place:atWork(w,p)
+    const place=p.seat===null?w.seats[p.terms.at(-1)?.seat??-1]?.place??p.home:atWork(w,p)
     if(key.includes(q)||names[place].includes(q))result.push(card(g,p,lead))
   }
   return result.sort((a,b)=>Number(b.name===text)-Number(a.name===text)||Number(a.post==='已退休')-Number(b.post==='已退休'))
 }
 export function dossier(g:Game,id:number):Dossier{
+  // 名冊和往來選項共用可知的任職資訊，未公開拘束並非公示的職務變動。實際接洽另按當下資格核對。
+  const target=g.w.people[id]
+  if(target&&g.w.player!==id&&detained(target,g.w.t)){
+    const people=g.w.people.slice()
+    people[id]={...target,custody:undefined,additionalCustody:undefined}
+    g={...g,w:{...g.w,people}}
+  }
   const w=g.w,t=w.t,p=w.people[id]
   if(!p)throw Error('找不到這名官員')
   const self=id===w.player,lead=boss(w,me(g).id)?.id,c=g.circle.find(a=>a.id===id)
   const f=g.families[id]
-  const known=self||id===w.spouse||(c?.times??0)>=2
+  const household=self||id===w.spouse,shared=c?.shared
   const bio:Fact[]=[
     {label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'成長地',value:placeName(p.home,Math.max(0,p.entered))},
     {label:'學歷與業務',value:p.education+' · '+p.field},
     {label:'入職時間',value:ym(p.entered)},{label:'政治面貌',value:p.party?'中共黨員':'群眾'}
   ]
-  if(self||known||lead===p.id||town(g)===atWork(w,p))bio.push({label:'目前意向',value:self?g.focus:p.seat===null?personPost(w,p):p.goal+' · '+(inclinations[p.goal]??'共事觀察')})
-  if(known&&f){
+  const goal=household?p.goal:shared?.goal
+  if(self||goal||lead===p.id)bio.push({label:'目前意向',value:self?g.focus:p.seat===null?personPost(w,p):
+    !goal?'直屬上司 · 尚待本人說明':(shared&&!household?ym(shared.at)+' 往來所知 · ':'')+goal+' · '+(inclinations[goal]??'共事觀察')})
+  if(household&&f){
     bio.push({label:'家庭近況',value:(f.spouse?'配偶從事'+f.spouse.job+'工作':'未婚')+(f.children.length?'，有子女':'')+(f.apart?'，兩地生活':'')})
     if(!self)bio.push({label:'往來所知',value:f.pressure>1?'最近家計吃緊':f.apart?'兩地開銷拖累家計':
       f.spouse&&f.spouse.resume>t?'配偶正在找新工作':f.debt?'還有借款要還':'未聽說有財務困難'})
   }
+  else if(shared)bio.push({label:'家庭近況',value:ym(shared.at)+' 當面得知 · '+shared.family},
+    {label:'往來所知',value:ym(shared.at)+' · '+shared.finances})
   const links=p.links.filter(([at,kind,other])=>at<=t&&(self||other===w.player||
     (g.contacts.includes(other)&&g.contacts.includes(p.id)&&kind==='共事'&&at>=g.joined))).toReversed().map(([at,kind,other])=>({label:ym(at)+' · '+kind,value:w.people[other].name}))
   const memories=g.network?.ties[id]?.events??[]

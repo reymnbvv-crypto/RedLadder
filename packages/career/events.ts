@@ -1,6 +1,7 @@
 import type {OfficeWorld,Person} from './officials/model.ts'
 import {mayServe} from './officials/model.ts'
 import {regionKey} from './officials/regions.ts'
+import {visitGrantCurrent} from './visit.ts'
 import {firstDay,periodOf} from './time.ts'
 
 // 本局人物使用獨立命名空間。史料的人名、名冊編號及現職者不能替換舊案的當事人。
@@ -122,8 +123,10 @@ export function withdraw(s:Realm,file:string,person:number){
 export function duty(s:Realm,file:string,person:number){
   const seat=current(s.w,person)
   if(!seat)return
-  return s.book.files[file]?.grants.findLast(g=>g.office.holder===seat.holder&&g.from<=s.w.t&&g.until>s.w.t&&
+  const role=s.book.files[file]?.grants.findLast(g=>g.office.holder===seat.holder&&g.from<=s.w.t&&g.until>s.w.t&&
     g.office.from===seat.from&&g.office.seat===seat.seat&&g.office.tour===seat.tour&&g.office.region===seat.region)?.role
+  if(role==='巡視'&&!visitGrantCurrent(s,file,person))return
+  return role
 }
 // 機關收件與個人取得職務授權分開。轉述的出處永遠沿用上游原件。
 export function receive(s:Realm,file:string,entry:Exhibit){
