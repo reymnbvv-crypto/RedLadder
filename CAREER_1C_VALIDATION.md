@@ -2,13 +2,15 @@
 
 範圍採[正式計畫與 30 項決議](DECISIONS.md#1c-正式開發計畫)、難度補充 B 和[跨批驗收標準](DECISIONS.md#跨批驗收標準)。[交接表](HANDOFF.md#1c-里程碑與並行分工)保留各批提交、驗證結果與工作流。版本辨識採生涯規則、世界版及內容摘要，另以網站建置提交追查交付內容。
 
-**目前狀態**　[1C.8 程式 c435507](https://github.com/reymnbvv-crypto/RedLadder/commit/c43550776f57dc516a3b5d6bceef0bcb61f97dd9)通過本機交接、型別檢查、629 項 Vitest、靜態建置、49 項 Playwright 及發布核對程式。GitHub 的[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52660151820)及[資料交接](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52660151827)全部通過。線上部署及人工試玩狀態以[交接紀錄](HANDOFF.md#可以恢復的狀態)為準。
+**已發布，待玩家試玩。** [1C.8 a9fd30c](https://github.com/reymnbvv-crypto/RedLadder/commit/a9fd30c428883cf2be9120f54272027c7aa2263a)通過本機交接、型別檢查、629 項 Vitest、靜態建置、49 項 Playwright 及發布核對程式。[GitHub Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52681589700) 驗證、部署和線上核對通過，[候選資料交接](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52681589754)通過。前幾次修正及結果見[候選與發布](HANDOFF.md#1c8-候選與發布)。
 
 [正式抽樣報告](CAREER_1C_SAMPLES.md)包含每千官員人年的案件率、司法移送及待核原因、十年委託比較、自治職缺與接班，另列[身後三十年](CAREER_1C_SAMPLES.md#身後三十年)及[交給 1D 的平衡基準](CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)。
 
+[瀏覽器等待時間](CAREER_1C_PERFORMANCE.md)列出八局生涯、十六場換屆和大案。一般推進 1,214 次，P95 為 0.790 秒。長推進及集中事件 288 次，P95 為 3.000 秒。另從相同起局比較[生活紀事與十年快轉](CAREER_1C_PERFORMANCE.md#日常推進與手動推進十年)，最長等待 10.923 秒。建局、讀檔、匯入及[額外追查](CAREER_1C_PERFORMANCE.md#逐年追查)分列。
+
 ## 一次試玩的走法
 
-正常開局在封面選 1979 年或 1991 年。想直接驗收，點「情境試玩」並用頁首跳轉。各入口另開新局。先手動存檔，改一個決定後，讀回同一份手動檔分支比較。細節見[試玩說明](README.md#皖閩篇驗收)。
+[正常開局](https://reymnbvv-crypto.github.io/RedLadder/#career)可選 1979 年或 1991 年。想直接驗收，點[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)並用頁首跳轉。各入口另開新局。先手動存檔，改一個決定後，讀回同一份手動檔分支比較。細節見[試玩說明](README.md#皖閩篇驗收)。
 
 | 入口 | 建議先做 | 比較的結果 |
 | --- | --- | --- |
@@ -68,6 +70,8 @@
 另以「提前退休試玩」定位。通過交接，1997 年 7 月下半月選第一項，接著推進十年。在另開的分頁為該版 Worker 加入計時點，與其他工作有重疊。外部點擊到返回約 6.95 秒，十段年度操作的 Worker 處理合計 6.06 秒，其中規則推演 5.59 秒，產生畫面資料 0.093 秒，其餘包含存讀及查詢。送出回覆後的同步工作另計約 0.60 秒，可能與畫面更新重疊。這是輔助定位，與超時場次的世界進度不同，不併入正式統計。
 
 [修正](apps/preview/career/Desk.tsx)保留在職「下一件事」及[逐年存檔](apps/preview/career/Career.tsx)。現於生活紀事按「下一件事」最多走三年。可另選「推進十年」、指定年月或「推演餘生」。長程操作首段即可要求暫停，仍先處理待辦、身分及拘束變動。縮短日常單次等待沒有降低十個年度的總計算量。所有實測仍從點擊算至整次操作完成。參見[窄螢幕與離線測試](tests/browser/life.spec.ts)。
+
+在同一對起局重測，生活紀事「推進至下一件事」最長等待分別為 3.359、5.241 秒，退休後分別多按 8、9 次。另選「推進十年」仍有三次超過十秒，皆在驗收時允許的十五秒內。兩局分別有 765、336 筆指令，改用年度推進或手動十年也能對回相同的匯出內容。完整存檔匯入須重播整段生涯，八次耗時 32.87～69.69 秒。
 
 首次重跑回歸時，舊版的瀏覽器測試還有子程序在執行。[十五年快轉與逐期對照](tests/career.test.ts)的 1991 年試例超過 45 秒時限，當次 603 項通過、1 項逾時。確認舊程序結束，保留相同設定，重新跑完 72 檔 604 項全部通過。這項試例一次比較多份世界的十五年歷程，玩家操作時間另按瀏覽器逐次計算。
 
