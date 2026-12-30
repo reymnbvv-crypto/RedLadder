@@ -82,6 +82,8 @@
 
 ### 第二階段整合驗證
 
+- **集中發布候選 [cc8a407](https://github.com/reymnbvv-crypto/RedLadder/commit/cc8a4071402d590b302716842911efeee4a15d56)。** [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230580)、[完整驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230604)通過，遠端 753 項 Vitest 和 64 項 Playwright 均通過。未上傳或部署。按玩家最新的[三年容許時間](DECISIONS.md#等待時間)驗收。六局補測縮為一局，保留原有八場換屆與審計專項數據。集中發布後再核對公開站。
+
 - 本機第一輪交接查核、型別與建置通過。Vitest 729/750，21 項失敗。全部留在本機處理。兩份[檢察](tests/prosecutor.test.ts)與[重查](tests/repeat-final.test.ts)測例以關說為前提，原件缺少可依法認定的職務工作聯繫，無法進入預期的申訴、緩刑及改判分支。補入已核實關係後 26/26，另保留[私人交情反例](tests/engineering.test.ts)。
 - [1979／54](tests/careerSample.test.ts)按寫實紀檢路線正常推進五年。第 55 期關說的職務關聯未證明，本人收款 183.75 元。檢方不起訴後，補到的驗收原件送有權司法機關核對，保留降級及單筆追繳。另從同一起點加入第 48 期共事經歷，其餘採相同策略。當年斡旋規定待核，紀律重查得以採入新結果，從降級改為撤職，仍只追回一筆。分開核對原局與受控條件後，該檔 11/11。
 

@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8.1 第二階段整合完成。** [第一階段](HANDOFF.md#第一階段整合驗證)由 `ef66b0b` 交付。[B1～B4](HANDOFF.md#第二階段實作紀錄)由 `0d547b9` 接續，家族與企業、工程跨任期責任、調查網絡、專案分組、敘事及手機操作已接入。[babd5ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52742556330)通過 751 項 Vitest、64 項 Playwright。另[修正晚年連續推進的快照等待](CAREER_1C_PERFORMANCE.md#晚年逐年追查與修正)，本機已重跑 753 項 Vitest 和 64 項 Playwright，均通過。見[整合驗證](HANDOFF.md#第二階段整合驗證)、[修正對照](REVIEW_1C.md#七1c81-第二階段修正對照)及[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊檔可匯出，新版另開新局。
+**1C.8.1 第二階段整合完成。** [第一階段](HANDOFF.md#第一階段整合驗證)由 `ef66b0b` 交付。[B1～B4](HANDOFF.md#第二階段實作紀錄)由 `0d547b9` 接續，家族與企業、工程跨任期責任、調查網絡、專案分組、敘事及手機操作已接入。[babd5ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52742556330)通過 751 項 Vitest、64 項 Playwright。另[修正晚年連續推進的快照等待](CAREER_1C_PERFORMANCE.md#晚年逐年追查與修正)，[cc8a407](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52759230604) 本機和遠端 753 項 Vitest、64 項 Playwright 均通過。[跨三年容許 10 秒](DECISIONS.md#等待時間)。見[整合驗證](HANDOFF.md#第二階段整合驗證)、[修正對照](REVIEW_1C.md#七1c81-第二階段修正對照)及[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊檔可匯出，新版另開新局。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
