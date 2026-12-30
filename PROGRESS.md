@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8.1 已在 GitHub Pages 集中發布，待玩家驗收。** [8eb4cfb 的驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)均通過，753 項 Vitest、64 項 Playwright。從[兩封來函及四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。舊檔可單獨匯出，新版另開新局。見[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)、[B1～B4](HANDOFF.md#第二階段實作紀錄)、[修正對照](REVIEW_1C.md#七1c81-第二階段修正對照)和[晚年複測與發布](HANDOFF.md#第二階段整合驗證)。[跨三年容許 10 秒](DECISIONS.md#等待時間)。下一步先收集玩家回饋，完整平衡與高層仕途另議。
+**1C.8.1 已在 GitHub Pages 集中發布，待玩家驗收。** [8eb4cfb 的驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)均通過，753 項 Vitest、64 項 Playwright。從[兩封來函及四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。舊檔可單獨匯出，新版另開新局。見[試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)、[B1～B4](HANDOFF.md#第二階段實作紀錄)、[修正對照](REVIEW_1C.md#七1c81-第二階段修正對照)和[晚年複測與發布](HANDOFF.md#第二階段整合驗證)。[跨三年容許 10 秒](DECISIONS.md#等待時間)。已[複核外部審查](HANDOFF.md#1c81-外部審查複核)，待議家族補報、紀檢分工與手機操作。組織免職見[原決定及期末統計勘誤](HANDOFF.md#組織免職的統計勘誤)。尚未改動遊戲。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
@@ -117,7 +117,7 @@
 
 ## 活躍文件導航
 
-- [1C.8.1 兩階段更新計畫](HANDOFF.md#1c81-兩階段更新計畫) · [十八項共識](DECISIONS.md#1c81-修正範圍) · [手機操作複核](HANDOFF.md#1c81-手機操作複核) · [大案運算及操作負擔](HANDOFF.md#1c81-大案與操作負擔) · [金額與重案對照](HANDOFF.md#1c81-金額與重案對照) · [1C.8 第一輪審查與獨立複核](REVIEW_1C.md) · [十局選項複核與敘事試點提案](HANDOFF.md#敘事與重玩試點)
+- [1C.8.1 兩階段更新計畫](HANDOFF.md#1c81-兩階段更新計畫) · [1C.8.1 外審複核](HANDOFF.md#1c81-外部審查複核) · [十八項共識](DECISIONS.md#1c81-修正範圍) · [手機操作複核](HANDOFF.md#1c81-手機操作複核) · [大案運算及操作負擔](HANDOFF.md#1c81-大案與操作負擔) · [金額與重案對照](HANDOFF.md#1c81-金額與重案對照) · [1C.8 第一輪審查與獨立複核](REVIEW_1C.md) · [十局選項複核與敘事試點提案](HANDOFF.md#敘事與重玩試點)
 - [1C 集中試玩及驗收](CAREER_1C_VALIDATION.md) · [200 局及 66 局對照](CAREER_1C_SAMPLES.md#1c81-原清單重測) · [等待時間與存讀](CAREER_1C_PERFORMANCE.md#1c81-生涯與集中事件) · [1D 平衡基準](CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [退離、待遇及人生模型](LIFE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
 
