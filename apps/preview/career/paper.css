@@ -38,10 +38,12 @@
 .st-shell,.st-between,.st-dochead{justify-content:space-between}
 .st-actions,.st-between,.st-filters{flex-wrap:wrap;gap:9px}
 .st-top{background:var(--jade);color:#ffefd2;border-bottom:3px solid #b99a67;position:relative;z-index:4}
-.st-active:has(.st-story)>.st-top{position:sticky;top:0}
+/* 傳記的存檔鍵取得焦點時不應將正文捲回頁首。固定整列並保留原本的高度和底線。 */
+.st-active:has(.st-story){padding-top:calc(var(--st-bar-height,65px) + 3px)}
+.st-active:has(.st-story)>.st-top{position:fixed;inset:0 0 auto}
 html:has(.st-story){scroll-padding-top:70px}
 .st-active .st-story :is(button,a){scroll-margin-top:76px}
-.st-top .st-shell{height:65px}
+.st-top .st-shell{height:var(--st-bar-height,65px)}
 .st-brand{font:700 28px var(--serif);letter-spacing:.13em;white-space:nowrap}
 .st-top .st-brand{gap:12px}
 .st-nav{gap:clamp(16px,2vw,34px);font-size:14px}

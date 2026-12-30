@@ -169,8 +169,8 @@
 }
 @media(max-width:840px){
   html:has(.st-active){scroll-padding-bottom:calc(69px + env(safe-area-inset-bottom,0px))}
-  .st-active{padding-bottom:calc(59px + env(safe-area-inset-bottom,0px))}
-  .st-active .st-top .st-shell{height:51px}
+  .st-active{--st-bar-height:51px;padding-bottom:calc(59px + env(safe-area-inset-bottom,0px))}
+  .st-active .st-top .st-shell{height:var(--st-bar-height)}
   .st-active .st-nav small{display:inline}
   .st-active .st-nav button>span{display:inline}
   .st-active .st-nav{font-size:13px}
