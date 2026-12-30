@@ -13,13 +13,24 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8 已集中發布，首輪審查已複核。** 現在討論 [1C.8.1 修正範圍](DECISIONS.md#1c81-修正範圍)，已核對[金額及重案](#1c81-金額與重案對照)，接續討論[大案與操作負擔](#1c81-大案與操作負擔)。從[四組試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。網頁對應 [a9fd30c](#1c8-候選與發布)。與[前版 1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)分開紀錄，保留[第四輪審查與修正](REVIEW_1AB_4.md)。舊生涯可單獨匯出，新版請重開。
+- **1C.8 已集中發布，首輪審查已複核。** 現在討論 [1C.8.1 修正範圍](DECISIONS.md#1c81-修正範圍)，已核對[金額及重案](#1c81-金額與重案對照)、[大案與操作負擔](#1c81-大案與操作負擔)及[手機操作](#1c81-手機操作複核)。前三輪十三項均選 C，經商操作從簡，接續討論家庭、退離、仕途與介面。從[四組試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。網頁對應 [a9fd30c](#1c8-候選與發布)。與[前版 1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)分開紀錄，保留[第四輪審查與修正](REVIEW_1AB_4.md)。舊生涯可單獨匯出，新版請重開。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
 - 核定檔版、世界版與存檔規則各自記錄。前兩者見 `npm run build` 產出的 `dist/version.json` 和 `dist/archive/manifest.json`。修改決定結算前要核對 [現行規則](packages/runtime/canal.ts) 與 [相容性檢查](packages/runtime/saves.ts)，舊檔不可直接套用不同規則。
 - `.local/` 的原文、尚未整理為公開候選的草稿、退回備註及下載快取不會隨 Git 搬移。重建後若需要原文，依來源重新核對。缺頁沿用待查狀態。
 - 不在公開倉庫提交私人內容或敏感指控。技術限制和恢復路徑見 [候選說明](COLLECTION.md)。目前沒有網路採集或定時任務。
+
+## 1C.8.1 手機操作複核
+
+[第三輪六項選擇與經商範圍](DECISIONS.md#1c81-大案調查與操作深度)後，使用發布版 a9fd30c 本機建置，Playwright 驅動 Chromium 模擬觸控，320 × 720 及 390 × 844 各自跑一次，另切換尺寸複核。沿用[晚年試玩流程](tests/browser/life.spec.ts)，未改寫遊戲狀態。下列座標以頁首為起點，單位為 CSS 像素，未測實機。
+
+1. 「辭職下海試玩」開局，320 寬的「呈請辭去公職」上緣在 745，需捲動。390 寬在 587。
+2. 確認呈請、回辦公桌推進兩次。320 寬時底部導覽自 663 起，「推演餘生」在 700～743，在頁首測試按鈕上緣內側約 6 像素、水平中央處，命中導覽「紀律」。捲動後可操作。
+3. 「下海經商」確認「商量創業資金」後，兩種寬度的文件寬度分別為 334、390。確認「異地創業」後為 330、411。交替調整尺寸重測，等待 5.5 秒後仍可見文件寬度大於視窗的情況，底部導覽的右緣隨之超界。與[一般推進與選項量測](CAREER_1C_PERFORMANCE.md)的流程和取樣點不同。
+4. 創業後同頁列出三人接掌及技改、擴張、競標、借款、公開接洽、退出等九個選擇。320 寬時「回辦公桌推進」上緣在 1,029。後續宜同時驗證導覽、下一步可見性及遮擋，並保留主動查閱與辦理的入口。
+
+家庭、財務、企業及退離等九檔 Vitest 首次雙工作程序與瀏覽器同時執行，84 項通過，住院代付一項超過 5 秒。停止並行後，單工作程序沿用原逾時門檻重跑九檔，85 項均通過。此為現版局部複核，未驗收改版。
 
 ## 1C.8.1 大案與操作負擔
 
