@@ -13,7 +13,7 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8.2 已整合。** [四批驗證](#1c82-開發與驗證)與[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。發布後以頁尾版本及 GitHub Actions 的線上核對為準。
+- **1C.8.2 四批已集中發布，待玩家驗收。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。先看[四批驗證](#1c82-開發與驗證)及[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。後續只補交接紀錄，線上程式版號以發布提交為準。
 - **1C.8.1 歷次發布。** [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)。 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
@@ -63,6 +63,14 @@
 
 - 跨版本實測用同源的兩次本機建置，Chromium 獨立儲存區、寬 320，關閉 Service Worker 以隔離版本切換。從 82e08e1 重建 1C.8.1，生涯 Worker 為 `careerWorker-CZNGSO3x.js`，以 1979 年預設人物報到。換為 1C.8.2 後，存檔簿標示舊版，禁止直接讀取，舊檔仍可匯出。升版前後取得的 JSON 全文相同。未加入跨版轉檔。
 - [舊版高風險索引](REVIEW_1C.md#定版高風險重播索引)屬 1C.8.1。新版 1991／18 沿用 `--rate 9 --staff --early` 及第 1014 期分支、第 1059 期起 8% 的策略，兩條路均無該筆工程請託，走到退休。510 步操作相同，原局同版逐步重播及世界摘要吻合。不能據此把舊版的一般局死刑路線作為新版保證，也不能推論新版所有生涯不可達。
+
+**發布候選補驗。** 以下是 1C.8.2 本機產物的觀察，並非實體手機測量或全體玩家的分布。
+
+- Chromium 156，320 × 720 觸控模擬。「提前退休」完成交接後正常推進，1997 年 7 月下半月「答應回家輪班」，點「推進至下一件事」至 2000 年 7 月下半月畫面更新並繪製兩幀，單次 4,417 毫秒。離線重載的日期相同，頁寬 320，未記錄到頁面例外或城門圖預載警告。
+- [高風險策略](tools/career/high-risk.ts)沿用 1991 年普通開局。種子 4，`--rate 9 --staff --early --counter`，工程 897 五次提議，實收 1,560,025.06 元，發生特別重大事故。本人被開除，兩案分別判有期徒刑十二年六個月和五年，347 步同版重播一致。
+- 種子 10，`--rate 6 --staff`，工程 1196 實收 4,019,097.60 元，本人被開除，兩審有期徒刑十二年六個月，764 步同版重播一致。三個種子的操作與世界摘要均由同版從報到重新執行核驗。這組驗證未重跑 1C.8.1 全部 22 條路線。
+
+**集中發布完成。** [58d8d1c 的工作流程](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 [GitHub 交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792570119)、型別檢查、768 項 Vitest、靜態建置與 68 項 Playwright。前三批未部署，第四批由 GitHub Actions 發布一次。[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857/job/163414628985)比對公開站提交、1C.8.2、兩個年代、四組情境、離線清單與資料分包。資料 `85b41e61c979`、世界 `d9c361537685a23d`、生涯模組 `careerWorker-BJMrLP9-.js`。從[試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)開始。
 
 ## 1C.8.1 兩階段更新計畫
 
