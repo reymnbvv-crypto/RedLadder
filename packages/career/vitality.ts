@@ -34,7 +34,10 @@ export const vitalitySchema=z.strictObject({type:z.literal('vitality'),mode:z.en
 export type VitalityAction=z.infer<typeof vitalitySchema>
 type Choice={label:string;description:string;action:VitalityAction}
 const denied=()=>Error('請核對本人的診療紀錄、目前狀態與可用餘額。')
-const custody=(p:Person,t:number)=>p.custody&&p.custody.from<=t&&t<(p.custody.until??Infinity)?p.custody.kind:undefined
+function custody(p:Person,t:number){
+  const current=(c:NonNullable<Person['custody']>)=>c.from<=t&&t<(c.until??Infinity)
+  return p.custody&&current(p.custody)?p.custody.kind:p.additionalCustody?.find(current)?.kind
+}
 const medical=(t:number)=>settings.care.findLast(([y])=>year(t)>=y)?.[1]??0
 const healthy=(p:Person)=>!p.death
 export function incapacitated(s:Society,id:number):boolean{

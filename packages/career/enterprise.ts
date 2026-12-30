@@ -2,7 +2,7 @@ import {z} from 'zod'
 import type {Option} from './api.ts'
 import {delegated} from './orders.ts'
 import {visitBusinessBarred} from './visit.ts'
-import {family,firm,inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
+import {family,firm,inform,knownOriginal,officer,record,tenure,unit,type Actor} from './events.ts'
 import {cashOf,transfer,transferBatch,type Transfer} from './finance.ts'
 import {money,rates} from './family.ts'
 import {canShare,partnerId,type Kin} from './kin.ts'
@@ -19,7 +19,7 @@ type Offer={id:string;at:number;end:number;amount:number;partner?:Actor}
 export type Company={
   id:Actor;name:string;cash:number;manager:Actor;place:number;field:string;since:number;last:number
   shares:Stake[];retained:number;statements:Statement[];offer?:Offer
-  overlap?:{key:string;id:string;filed?:string};paused?:number
+  overlap?:{key:string;id:string;filed?:string};paused?:number;lastBid?:number
 }
 export type EnterpriseBook={firms:Company[];through?:number}
 export const newEnterprise=():EnterpriseBook=>({firms:[]})
@@ -45,7 +45,7 @@ const market=unit('市場')
 // 1987 年 9 月起按個體經營試算，先前只模擬家戶副業，均未登記為股份公司。
 const registration=(1987-1979)*24+(9-1)*2
 const conversation=(g:Game,k:Kin)=>'business:talk:'+k.id+':'+g.w.t
-const full=(g:Game,id:string)=>known(g,person(g),id).find(k=>k.how!=='傳聞'&&k.text.endsWith(g.book.facts[id].text))
+const full=(g:Game,id:string)=>knownOriginal(g,person(g),id)
 
 export function reportedStatement(g:Game,c:Company){
   return c.statements.findLast(row=>full(g,row.id))
@@ -209,6 +209,8 @@ function annual(g:Game,c:Company){
   else if(g.orders.企業==='委託日常')delegated(g,'企業',report,c.manager,k.name+'交回「'+c.name+'」年報，依原約定結算。',[report])
 }
 
+// 本期基本週轉金隨物價調整。可分配的留存盈餘只取已實現且有現金支付的部分。
+const distributable=(c:Company,t:number)=>Math.max(0,Math.min(c.retained,c.cash-rates(t)[0]))
 function voluntary(g:Game,c:Company):Choice[]{
   const s=stake(g,c)
   if(!s||!full(g,last(c).id))return []
@@ -219,9 +221,9 @@ function voluntary(g:Game,c:Company):Choice[]{
   const choices:Choice[]=[]
   if(c.overlap&&!c.overlap.filed)choices.push(make('提出迴避','向任職機關說明出資及受益關係，留下申請紀錄。'))
   if(c.paused!==undefined)return choices
-  const sum=Math.min(c.retained,c.cash)
+  const sum=distributable(c,g.w.t)
   if(sum>0&&portion(c,s,sum)>0)choices.push(make('商議分紅',
-    '建議將留存盈餘 '+money(sum)+' 按份分配。議定後'+account+'可收 '+money(portion(c,s,sum))+'。',
+    '先留週轉金 '+money(rates(g.w.t)[0])+'，建議將留存盈餘中的 '+money(sum)+' 按份分配。議定後'+account+'可收 '+money(portion(c,s,sum))+'。',
     businessConflict(g,c)?.text??(g.book.facts['business:request:'+c.id+':'+g.w.t]?'本期已經商議過。':undefined)))
   const due=portion(c,s)
   if(due>0)choices.push(make('協議退資','按原約結算，'+account+'收回 '+money(due)+'，交回所持 '+s.units+' 份。'))
@@ -230,7 +232,7 @@ function voluntary(g:Game,c:Company):Choice[]{
 
 function settle(g:Game,c:Company,mode:BusinessAction['mode']){
   const s=stake(g,c)!,t=g.w.t,k=relative(g,c.manager),links=[last(c).id]
-  const amount=mode==='商議分紅'?Math.min(c.retained,c.cash):portion(c,s)
+  const amount=mode==='商議分紅'?distributable(c,t):portion(c,s)
   if(mode==='提出迴避'){
     const id=c.overlap!.id+':filed',actors=[person(g),unit('任職機關')]
     const text='已向任職機關申報「'+c.name+'」的家族權益，請求相關公務迴避。申請仍待處理。'

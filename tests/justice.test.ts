@@ -3,14 +3,16 @@ import {beforeAll,expect,test} from 'vitest'
 import {defaults,difficulties,trials,type Trial,type Action} from '../packages/career/api.ts'
 import {assess,collectPayment,obligation,restorePayment} from '../packages/career/adjudication.ts'
 import {casesView,journal,lodge} from '../packages/career/cases.ts'
+import {propose} from '../packages/career/deals.ts'
 import {officer,record,unit} from '../packages/career/events.ts'
 import {pending,start,step,parseAction,parseSetup} from '../packages/career/game.ts'
+import {targets} from '../packages/career/influence.ts'
 import {hearings,justiceStep,justiceView,openHearing} from '../packages/career/justice.ts'
 import {answerAppeal,releaseDue} from '../packages/career/judiciary.ts'
 import type {Game} from '../packages/career/life.ts'
 import {death} from '../packages/career/mortality.ts'
 import {detained,mayHold,mayServe} from '../packages/career/officials/model.ts'
-import {home,me} from '../packages/career/society.ts'
+import {home,me,town} from '../packages/career/society.ts'
 import {firstDay} from '../packages/career/time.ts'
 import {trialNext} from '../packages/career/trial.ts'
 import {auditStay} from '../tools/career/justice-audit.ts'
@@ -43,6 +45,43 @@ function command(g:Game){
 let opened:string
 beforeAll(()=>{opened=JSON.stringify(preview('重案申辯'))},45000)
 const fresh=():Game=>JSON.parse(opened)
+test('一般生涯由接洽、自報、主動繳回到法院審查普通緩刑，未指定鑑定或裁判',()=>{
+  const g=start({...defaults,year:1991,scenario:'takeover',seed:323})
+  step(g,{type:'choose',id:'ack'})
+  const p=me(g),place=town(g),benefit=officer(p.id)
+  const target=targets(g,p.id).find(t=>t.kind==='資源分配'&&t.place!==place&&t.field==='綜合')!
+  // 僅指定一次外來接洽。之後依本人權限辦理，照常推進其他事務與卷內程序。
+  const d=propose(g,{actor:p.id,place,target,started:'對方接洽',form:'現金',demand:'事成酬謝',cents:39300,benefit})!
+  for(let n=0;n<2&&!d.paid;n++)
+    step(g,{type:'deal',mode:'還價',id:d.id,version:d.revision,cents:500000,form:'現金',demand:'先付款',benefit})
+  expect(d.paid).toBeDefined()
+  step(g,{type:'deal',mode:'關說',id:d.id,version:d.revision})
+  expect(g.book.facts[d.disposition!].kind).toBe('婉拒關說')
+  step(g,{type:'case',mode:'自行說明',id:casesView(g).receipts[0].id})
+  const paper='explain-'+p.id+'-'+d.paid
+  const self=()=>Object.values(g.cases.files).find(c=>c.origins.some(x=>x.fact===paper))
+  const subject=()=>{const c=self();return c?hearings(g,c)[0]:undefined}
+  for(let n=0;n<60&&!subject()?.court?.judgments.length;n++){
+    const dec=pending(g)
+    if(dec?.title==='當事人陳述與申辯'){
+      const rows=justiceView(g)[0].topics,topic=rows.findIndex(x=>x.options.some(o=>o.confirm))
+      const index=rows[topic].options.findIndex(o=>o.confirm)
+      step(g,{...command(g),mode:'陳述',topic,index})
+      step(g,{...command(g),mode:'主動繳回'})
+      step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-send'))!.id})
+    }else{
+      const option=dec?.options.find(o=>o.id.endsWith('-admit')||o.id.endsWith('-decline'))
+      if(option)step(g,{type:'choose',id:option.id})
+      else next(g)
+    }
+  }
+  const c=self()!,q=subject()!.court!
+  expect(c.trial).toBeUndefined()
+  expect(c.reports?.length??0).toBe(0)
+  expect(q.judgments[0]).toMatchObject({kind:'有期徒刑',months:12,probationMonths:18})
+  expect(g.book.facts[q.suspensionReview!].kind).toBe('緩刑審查')
+  expect(g.book.facts[q.judgments[0].source].links).toContain(q.suspensionReview!)
+},45000)
 test('特別劇本不混入正常起局，鑑定、他人爭點、期限與刑度不可由指令偽造',()=>{
   expect(()=>parseSetup({...defaults,trial:'死刑覆核'})).toThrow()
   const g=fresh(),h=hearing(g),c=file(g),a=command(g)

@@ -2,7 +2,7 @@ import {useState,type ReactNode} from 'react'
 import {ArrowRight,BookOpen,ClipboardCheck,Download,FileText,MapPin} from 'lucide-react'
 import type {Biography} from '../../../packages/career/biography.ts'
 import {date} from '../../../packages/career/time.ts'
-import {Modal,Timeline,type Play} from './ui.tsx'
+import {Modal,Receipt,Timeline,type Play} from './ui.tsx'
 import './later.css'
 
 const labels={resume:'履歷概況',exit:'退離公職',vitality:'健康與醫療',legacy:'故舊往來',ventures:'下海經商',estate:'遺囑與家族',story:'人生傳記'} as const
@@ -75,12 +75,15 @@ function File({play,tab}:{play:Play;tab:Folder}){
   const {view,busy,act}=play
   const {summary,records,detail,options}=view[tab]
   const [choice,set]=useState<Choice>()
-  const blocked=busy||!!view.decision||view.visits>=3||view.energy<2
+  const restricted=view.confined&&tab!=='estate'&&tab!=='vitality'
+  const blocked=busy||restricted||!!view.decision||view.visits>=3||view.energy<2
   const after=view.ended&&tab==='estate'
   return <div className="st-grid">
     <section className="st-sheet st-later">
       <h2>{summary}</h2>
-      {detail.map((text,i)=><p key={i}>{text}</p>)}
+      {!view.ended&&!view.decision&&<a className="st-text" href="#career/desk">回辦公桌推進 <ArrowRight/></a>}
+      <Receipt play={play} match={a=>a.type===tab}/>
+      {after&&detail.map((text,i)=><p key={i}>{text}</p>)}
       {after&&<>
         <h3>身後家族續記</h3>
         <p>已推演至身後第 {view.after} 年。追記親屬去向、財產和經營變化，個人履歷留在去世當日。</p>
@@ -89,13 +92,14 @@ function File({play,tab}:{play:Play;tab:Folder}){
         <a href="#career/life/story" className="st-text">查看人生傳記 <ArrowRight/></a>
       </>}
       {view.decision&&<a className="st-text" href="#career/desk">先回覆「{view.decision.title}」 <ArrowRight/></a>}
-      {!view.ended&&options.length>0&&<>
+      {restricted&&<p className="st-muted">人身受限，這裡只供查閱。可依送達文書處理案件，或查看准許的醫療與遺囑安排。</p>}
+      {!view.ended&&!restricted&&options.length>0&&<>
         <h3>本人辦理</h3>
         <small>本期剩餘 {3-view.visits} 個時段，精力 {view.energy}。每項耗一時段及 2 精力。</small>
         <div className="st-actions">{options.map((o,i)=><button type="button" key={i} className="st-quiet"
           disabled={blocked} onClick={()=>set(o)}>{o.label}</button>)}</div>
       </>}
-      {!view.ended&&!view.decision&&<a className="st-text" href="#career/desk">回辦公桌推進 <ArrowRight/></a>}
+      {!after&&detail.map((text,i)=><p key={i}>{text}</p>)}
     </section>
     <section className="st-sheet"><h2><ClipboardCheck/>{labels[tab]}紀錄</h2>
       <Timeline lines={records.toReversed().map(x=>({date:date(x.at),text:x.text,kind:labels[tab]}))}/>

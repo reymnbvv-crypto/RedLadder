@@ -191,23 +191,28 @@ function divide(g:Game,item:Asset,keep:boolean){
   note(g,'財產',text)
 }
 
-export function assetAction(g:Game,action:AssetAction){
-  const parsed=assetSchema.safeParse(action)
-  if(!parsed.success||g.ended)throw unavailable()
-  const a=parsed.data
+export function checkAsset(g:Game,a:AssetAction){
+  if(g.ended)throw unavailable()
   if(a.mode==='買入'){
     const name=products.find(p=>market.items[p].open<=year(g.w.t)&&quote(g,p)===a.id)
     if(!name)throw unavailable()
     const option=quoteChoice(g,name,a.account!)
     if(option.disabled)throw Error(option.disabled)
-    acquire(g,name,a.account==='本人'?self(g):joint(g))
-    return
+    return {name}
   }
   const item=g.holdings.items.find(x=>x.id===a.id)
   if(!item||!current(g,item))throw unavailable()
   const option=choices(g,item).find(c=>c.action.mode===a.mode)
   if(!option)throw unavailable()
   if(option.disabled)throw Error(option.disabled)
+  return {item,option}
+}
+export function assetAction(g:Game,action:AssetAction){
+  const parsed=assetSchema.safeParse(action)
+  if(!parsed.success)throw unavailable()
+  const a=parsed.data,checked=checkAsset(g,a)
+  if(checked.name!==undefined)return acquire(g,checked.name,a.account==='本人'?self(g):joint(g))
+  const {item,option}=checked
   if(a.mode==='出售')return sell(g,item)
   if(a.mode==='折價承接'||a.mode==='變賣分帳')return divide(g,item,a.mode==='折價承接')
   const agent=unit('保養行'),text=description(item)+' · '+a.mode+'。'+option.detail

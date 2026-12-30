@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
 import {autonomousDeals} from '../packages/career/autonomy.ts'
+import {contractor} from '../packages/career/finance.ts'
 import {family,known,officer,openFile,record,relative,unit} from '../packages/career/events.ts'
 import {holder,province} from '../packages/career/officials.ts'
 import {newSociety,societyStep,type Society} from '../packages/career/society.ts'
@@ -15,6 +16,18 @@ function isolate(s:Society,from=1,until=72){
   }
   return s.deals.rows
 }
+
+test('同一地區另有自家企業時，自治接洽和實際付款都看同一間工程行',()=>{
+  const a=fresh(),b=fresh()
+  for(let place=0;place<a.locals.length;place++){
+    const trader=contractor(a,place)
+    b.finance.traders.unshift({...trader,id:`firm:venture-${place}`,trust:0,leverage:0,cash:0})
+    contractor(b,place)
+  }
+  const regular=isolate(a),separate=isolate(b)
+  expect(regular.length).toBeGreaterThan(0)
+  expect(separate.map(d=>[d.id,d.partner])).toEqual(regular.map(d=>[d.id,d.partner]))
+})
 
 test('無玩家也有兩省往來。抽到空缺或條件不合不補足配額，同半月和重讀只排一次',()=>{
   const s=fresh()

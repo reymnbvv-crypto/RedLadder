@@ -2,6 +2,7 @@ import {meetingPlace} from './council.ts'
 import {propose,type Deal,type Proposal} from './deals.ts'
 import {family,officer,relative} from './events.ts'
 import {pressure,rates} from './family.ts'
+import {contractorId} from './finance.ts'
 import {targets,type RequestTarget} from './influence.ts'
 import {committee,conflicts,holder,index,local,regions,type Person} from './officials.ts'
 import type {Society} from './society.ts'
@@ -59,7 +60,8 @@ function contact(s:Society,p:Person,target:RequestTarget,prior?:Deal){
   const broker=peer&&draw(931)<(promise?55:24)?peer.id:undefined
   const place=source!==undefined&&draw(932)<35?source:
     broker!==undefined&&draw(933)<45?w.seats[w.people[broker].seat!].place:target.place
-  const trader=s.finance.traders.find(a=>a.place===place)
+  // 與 propose 的預設付款方使用同一商戶鍵。尚未接洽時不預建帳戶。
+  const party=contractorId(place),trader=s.finance.traders.find(a=>a.id===party)
   const market=trader?(trader.leverage-50)/12+(trader.trust-50)/10-(trader.cash<2*base?18:0):0
   // 年代差別與接洽機率是劇本估算。查案尺度和未告知的外部材料不會改變此處的抽樣。
   const chance=(y<1988?27:y<1993?32:37)+motive+market+(prior?.stage==='結清'?7:0)

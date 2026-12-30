@@ -2,7 +2,8 @@ import {useState} from 'react'
 import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,NotebookPen,Users} from 'lucide-react'
 import {date} from '../../../packages/career/time.ts'
 import type {Action} from '../../../packages/career/api.ts'
-import {Facts,Modal,Options,Select,Timeline,type Play} from './ui.tsx'
+import {Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import {rankedDuties,rankedVisits} from './Worklist.tsx'
 import './supervision.css'
 
 type Operation={label:string;action:Action;description?:string;detail?:string}
@@ -16,7 +17,7 @@ function Actions({play,items,register}:{play:Play;items:Operation[];register?:st
     const cost=official&&(a.mode==='提請監督'||a.mode==='調閱')?view.duty.cost:2
     const other=view.decision&&!(official&&a.file&&view.decision.kind==='辦案'&&
       view.decision.options.some(x=>x.id.startsWith('inspect-'+a.file+'-')))
-    return busy||view.ended||!!other||!free&&(view.visits>=3||view.energy<cost)
+    return busy||view.ended||view.confined||!!other||!free&&(view.visits>=3||view.energy<cost)
   }
   async function send(o:Operation){
     const ok=await act(o.action,'已辦理 · '+o.label)
@@ -52,6 +53,7 @@ export function Posting(play:Play){
       <p>任期與證書決定能否接受委派。承辦卷宗按案授權，競聘分工與行政晉升分開考察。</p>
       <Allocation {...play}/>
       <Actions play={play} items={career.options}/>
+      <Receipt play={play} match={a=>a.type==='inspectionCareer'}/>
     </section>
     <section className="st-sheet"><h2><BadgeCheck/>專業履歷</h2>
       <Timeline lines={career.history.map(o=>({date:date(o.at),kind:'紀檢監察',text:o.text}))}
@@ -60,21 +62,31 @@ export function Posting(play:Play){
   </div>
 }
 function Initiative(play:Play){
-  const {view}=play,{places,cost}=view.duty
-  const [place,go]=useState(-1),[person,pick]=useState(-1)
+  const {places}=play.view.duty
+  const [place,go]=useState(-1)
   const item=places.find(r=>r.place===place)??places[0]
-  if(!item)return null
-  const id=item.people.some(q=>q.id===person)?person:-1
+  const reply=<Receipt play={play} match={a=>a.type==='oversight'&&a.mode==='提請監督'}/>
+  if(!item)return reply
   return <section className="st-sheet st-supervise">
     <h2><FileSearch/>主動監督</h2>
     <p>可查核分管轄區的單位或個人，每期每地僅限一次。初步發現提交機關處理，不當然授予本人閱卷權。</p>
     <Select label="監督地區" value={item.place} options={places.map(p=>p.place)}
-      format={i=>places.find(p=>p.place===i)!.name} onChange={n=>{go(n);pick(-1)}}/>
+      format={i=>places.find(p=>p.place===i)!.name} onChange={go}/>
+    {reply}
+    <Target key={item.place} play={play} item={item}/>
+  </section>
+}
+// 已核地區會移出名單。無論自行切換或系統改列下一地，都不能沿用上一地選定的人。
+function Target({play,item}:{play:Play;item:Play['view']['duty']['places'][number]}){
+  const {view}=play,{cost}=view.duty
+  const [person,pick]=useState(-1)
+  const id=item.people.some(q=>q.id===person)?person:-1
+  return <>
     <Select label="核查對象" value={id} options={[-1,...item.people.map(p=>p.id)]} onChange={pick}
       format={i=>i<0?'按分工例行核查':item.people.find(p=>p.id===i)!.name}/>
     <Actions play={play} items={[{label:'提請主動監督',description:'本次核閱用一個時段與 '+cost+' 點精力。按當期管轄及有限情報調查。',
       action:{type:'oversight',at:view.t,mode:'提請監督',place:item.place,...(id>=0?{person:id}:{})}}]}/>
-  </section>
+  </>
 }
 function Delegation(play:Play){
   const rows=play.view.duty.dispatch
@@ -87,7 +99,7 @@ function Delegation(play:Play){
     return (rows.length>1?'第 '+(index+1)+' 件 · ':'')+rows[index].name
   }
   const register=entry(selected.id)
-  return <section className="st-sheet st-supervise st-dispatch">
+  return <section className="st-sheet st-supervise st-delegation">
     <h2><Users/>分配調查工作</h2>
     <p>分工表只列收件及進度，核簽前另有閱卷程序。</p>
     <Select label="收件及階段" value={selected.id} options={rows.map(r=>r.id)}
@@ -106,15 +118,16 @@ function Delegation(play:Play){
   </section>
 }
 export function Assignments(play:Play){
-  const {view,act,busy}=play,{files}=view.duty
+  const {view,act,busy}=play,files=rankedDuties(view)
   const [selected,choose]=useState('')
-  const file=files.find(r=>r.id===selected)??files.find(r=>r.mandatory)??files[0]
+  const file=files.find(r=>r.id===selected)??files[0]
   const dispatchOnly=!file&&view.duty.dispatch.length>0
   const d=view.decision?.kind==='辦案'&&file&&view.decision.options.some(o=>o.id.startsWith('inspect-'+file.id+'-'))?view.decision:null
   return <div className="st-grid st-posting">
     <div className="st-register">
       {dispatchOnly&&<Delegation {...play}/>}
       <section className="st-sheet"><h2><Files/>承辦卷宗</h2>
+      <Receipt play={play} match={a=>a.type==='oversight'&&a.mode!=='提請監督'} follow={play.receipt?.action.type==='oversight'&&file&&play.receipt.action.file===file.id?'本卷交回期限 · '+file.until:undefined}/>
       {!file?<p className="st-note">本期沒有獲得授權的承辦卷宗。結案、迴避、任期或分工異動時收回原權限。</p>:<>
         <Select label="選擇承辦卷宗" value={file.id} options={files.map(o=>o.id)}
           format={id=>{const f=files.find(r=>r.id===id)!;return f.title+' · '+f.stage}} onChange={choose}/>
@@ -130,8 +143,8 @@ export function Assignments(play:Play){
           {file.role!=='調查'&&<p>核對當事人意見和程序依據後再簽辦。材料不足時，依權限退補或呈請覆核。</p>}
         </div>}
         <h3>授權材料</h3>
-        <Timeline lines={file.materials} empty="尚無獲准調閱的材料。"/>
-        <details open={file.role!=='調查'}><summary>認定、申辯及程序依據</summary>
+        <Timeline key={file.id} lines={file.materials} empty="尚無獲准調閱的材料。"/>
+        <details key={file.id+'-procedure'} open={file.role!=='調查'}><summary>認定、申辯及程序依據</summary>
           {[...file.lines,...file.replies,...file.disposition,...file.approval,...file.route].map((s,i)=><p key={i}>{s}</p>)}
         </details>
         <Allocation {...play}/>
@@ -139,7 +152,7 @@ export function Assignments(play:Play){
       </>}
       </section>
       {file&&!!file.history.length&&<section className="st-sheet"><h2><NotebookPen/>處理意見</h2>
-        <Timeline lines={file.history.toReversed()}/></section>}
+        <Timeline key={file.id} lines={file.history.toReversed()}/></section>}
     </div>
     <div className="st-register">
       {d?<section className="st-sheet st-answer"><h2><BookMarked/>{d.title}</h2>
@@ -147,19 +160,20 @@ export function Assignments(play:Play){
       </section>:<section className="st-sheet"><h2><Landmark/>權限提示</h2>
         <p>{file?'僅可處理現有委派的程序，未分工的事項交相應機關。':dispatchOnly?
           '本期可依收件登記分配工作。核准閱卷後，才會顯示材料與當事人答覆。':'先在紀檢仕途核對職前訓練、轉任及當期資格。'}巡視來件與案件調查須另行分工，法院獨立裁判。</p>
-        <a className="st-text" href="#career/desk">回辦公桌</a></section>}
+        <a className="st-text" href="#career/desk">查看辦公桌來文</a></section>}
       {!dispatchOnly&&<Delegation {...play}/>}
       <Initiative {...play}/>
     </div>
   </div>
 }
 export function Patrol(play:Play){
-  const {view}=play,{offers,tasks}=view.duty.visits
+  const {view}=play,{offers}=view.duty.visits,tasks=rankedVisits(view)
   const [key,pick]=useState('')
   const item=tasks.find(r=>r.id===key)??tasks[0]
   return <div className="st-grid st-posting">
     <section className="st-sheet">
       <h2><MapPinned/>巡視、巡察與派駐</h2>
+      <Receipt play={play} match={a=>a.type==='patrol'} follow={play.receipt?.action.type==='patrol'&&item?.id===play.receipt.action.id?item.due:undefined}/>
       {!item?<p className="st-note">目前沒有派任或收到進駐通知。先核對當期制度，分工與迴避條件按每次任務審查。</p>:<>
         <Select label="本期及過去的任務" options={tasks.map(r=>r.id)} value={item.id} onChange={pick}
           format={id=>tasks.find(r=>r.id===id)!.title}/>

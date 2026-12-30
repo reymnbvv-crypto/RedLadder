@@ -60,7 +60,7 @@ export function Start({data,busy,run}:Session){
         <h3>委託與回執</h3><p>辦公桌的「日常委託」可以分別設定七類事務。接手人和授權範圍留有回執。收到的通知、重大利益、迴避及本人權利仍請自行答覆。</p>
         <h3>收付與紀律</h3><p>家人收受代付，你何時知情、是否答應條件、是否動用職權，會留下不同紀錄。從家庭帳核實款項，到「紀律」查閱通知、提交材料或申辯。紀檢監察人員也從這裡依分工承辦。</p>
         <h3>離開官場</h3><p>從「履歷」查年資、申請退離、照顧健康及安排家業。交接後仍可推演餘生，遇重要選擇會暫停。身故後可查遺產、續讀家族發展，或匯出人生傳記。</p>
-        <h3>試玩與存檔</h3><p>從「調任試玩」可直接接手前任留下的堤防專案，或參與一次人事調整。建議在出現異議時手動存檔，之後可讀回比較其他做法。</p>
+        <h3>試玩與存檔</h3><p>從「情境試玩」可直接接手前任留下的堤防專案，或參與一次人事調整。建議在出現異議時手動存檔，之後可讀回比較其他做法。</p>
         <h3>本機存檔</h3><p>進度存在這個瀏覽器。每局只保留最近一次決定前的備份。想保留更早的轉折，請手動存檔。換裝置或清除網站資料前，請先匯出。舊版進度可另行匯出，同版規則與資料才能重播。</p>
       </div>
     </Modal>}
@@ -167,6 +167,8 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
   const educationOptions=form.year===1979?schools.slice(0,3):schools
   const min=entryAge(form.education)
   const canMarry=form.age>=(form.year===1979?20:22)-(form.sex==='女'?2:0)
+  const blocked=busy||!form.name.trim()||!data.places.length
+  const selectedPlace=data.places.find(p=>p.id===form.place)
   const difficulty=form.difficulty??'標準'
   const birth=form.year-form.age-(form.month>(index?7:1)?1:0)
   function randomize(){
@@ -186,7 +188,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
     <div className="st-between"><Back/><button className="st-text" onClick={randomize} type="button" disabled={busy}><Dices/>隨機人物</button></div>
     <form className="st-sheet st-form" onSubmit={e=>{
       e.preventDefault()
-      void run({type:'create',setup:{...form,married:canMarry&&form.married,name:form.name.trim(),seed:Number(seed)}},'desk')
+      if(!blocked)void run({type:'create',setup:{...form,married:canMarry&&form.married,name:form.name.trim(),seed:Number(seed)}},'desk')
     }}>
       <div className="st-teaser">
         <div className={'st-crop st-crop-'+form.year}><span>入仕劇本</span><b>{form.year}</b> 年{seasons[index]}</div>
@@ -222,7 +224,9 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
               {data.places.map(p=><option key={p.id} value={p.id}>{[p.province,form.year===1991?p.city1991??p.city:p.city,p.county].join(' · ')}</option>)}
             </select><ChevronDown/><button type="button" title="隨機選一縣" aria-label="隨機選一縣"
               onClick={()=>edit({place:pick(data.places)?.id??-1})}><Shuffle/></button>
-          </span></label>
+          </span>
+            {selectedPlace&&<small aria-live="polite">{[selectedPlace.province,form.year===1991?selectedPlace.city1991??selectedPlace.city:selectedPlace.city,selectedPlace.county].join(' · ')}</small>}
+          </label>
           <label className="st-input"><span>世界種子</span><input type="number" min="0" max="999999" step="1" required
             inputMode="numeric" value={seed} onChange={e=>text(e.target.value)}/></label>
         </div>
@@ -241,7 +245,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <p className="st-muted">影響本人因病或意外早逝的機會，與生涯難度分開。刑事裁判、死刑覆核及執行依案情處理。</p>
         </div>
         <p className="st-muted"><CalendarDays/>{birth} 年 {form.month} 月生。{form.education}起始年齡至少 {min} 歲。{!canMarry&&'未達本劇本結婚年齡。' }相同種子可重現初始官場。</p>
-        <button type="submit" className="st-primary" disabled={busy||!form.name.trim()||!data.places.length}>
+        <button type="submit" className="st-primary" disabled={blocked}>
           {busy?'正在核對名冊…':'確認報到'}<ArrowRight/>
         </button>
       </div>

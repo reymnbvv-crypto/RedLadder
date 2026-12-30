@@ -7,6 +7,7 @@ import {gathering,pending,stopForNotice,visiting} from './game.ts'
 import {financeView} from './finance.ts'
 import {dealsView} from './deals.ts'
 import {blocsView} from './blocs.ts'
+import {inspectionPost} from './inspectionCareer.ts'
 import {deskView} from './oversight.ts'
 import {justiceView} from './justice.ts'
 import {casesView} from './cases.ts'
@@ -68,20 +69,21 @@ export function dossier(g:Game,id:number):Dossier{
   const w=g.w,t=w.t,p=w.people[id]
   if(!p)throw Error('找不到這名官員')
   const self=id===w.player,lead=boss(w,me(g).id)?.id,c=g.circle.find(a=>a.id===id)
-  const f=g.families[id]
   const household=self||id===w.spouse,shared=c?.shared
+  const f=home(g)
   const bio:Fact[]=[
     {label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'成長地',value:placeName(p.home,Math.max(0,p.entered))},
     {label:'學歷與業務',value:p.education+' · '+p.field},
     {label:'入職時間',value:ym(p.entered)},{label:'政治面貌',value:p.party?'中共黨員':'群眾'}
   ]
-  const goal=household?p.goal:shared?.goal
-  if(self||goal||lead===p.id)bio.push({label:'目前意向',value:self?g.focus:p.seat===null?personPost(w,p):
-    !goal?'直屬上司 · 尚待本人說明':(shared&&!household?ym(shared.at)+' 往來所知 · ':'')+goal+' · '+(inclinations[goal]??'共事觀察')})
+  const goal=self?p.goal:shared?.goal
+  if(self?p.seat!==null&&mayServe(p,t):goal||lead===p.id)bio.push({label:'目前意向',value:self?g.focus:p.seat===null?personPost(w,p):
+    !goal?'直屬上司 · 尚待本人說明':(shared?ym(shared.at)+' 往來所知 · ':'')+goal+' · '+(inclinations[goal]??'共事觀察')})
   if(household&&f){
-    bio.push({label:'家庭近況',value:(f.spouse?'配偶從事'+f.spouse.job+'工作':'未婚')+(f.children.length?'，有子女':'')+(f.apart?'，兩地生活':'')})
-    if(!self)bio.push({label:'往來所知',value:f.pressure>1?'最近家計吃緊':f.apart?'兩地開銷拖累家計':
-      f.spouse&&f.spouse.resume>t?'配偶正在找新工作':f.debt?'還有借款要還':'未聽說有財務困難'})
+    const status=self?f.spouse?'配偶從事'+f.spouse.job+'工作':'未婚':'本人配偶'
+    bio.push({label:'家庭近況',value:status+(f.children.length?'，有子女':'')+(f.apart?'，兩地生活':'')})
+    if(!self)bio.push({label:'共同家計',value:f.pressure>1?'最近家計吃緊':f.apart?'兩地開銷拖累家計':
+      f.debt?'共同帳還有借款要還':'共同帳無借款'})
   }
   else if(shared)bio.push({label:'家庭近況',value:ym(shared.at)+' 當面得知 · '+shared.family},
     {label:'往來所知',value:ym(shared.at)+' · '+shared.finances})
@@ -100,7 +102,7 @@ import {venturesView} from './ventures.ts'
 import {legacySummary} from './legacy.ts'
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
-  const local=dossier(g,p.id)
+  const local=dossier(g,p.id),active=p.seat!==null&&mayServe(p,t),difficulty=w.difficulty??'標準'
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
   const decision=pending(g),dinner=family.options.find(o=>o.id==='gather')
@@ -117,19 +119,19 @@ export function display(g:Game,b:Bundle):View{
     !g.ended&&relations.promises.length?'承諾待辦 · '+relations.promises[0].value:g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
   return {start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
-    active:p.seat!==null&&mayServe(p,t),confined:detained(p,t),stopForNotice:stopForNotice(g),
+    active,confined:detained(p,t),stopForNotice:stopForNotice(g),
     exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[
-      {label:'難度與去向',value:w.difficulty+' · '+w.preference},
-      ...(request!==undefined&&w.follow?[{label:'跟隨意願',value:placeName(request,t)+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
-      ...(w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
+      active?{label:'難度與去向',value:difficulty+' · '+w.preference}:{label:'難度',value:difficulty},
+      ...(active&&request!==undefined&&w.follow?[{label:'跟隨意願',value:placeName(request,t)+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
+      ...(active&&w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
         [{label:'接任日期',value:date(g.joined)},{label:'入仕時間',value:ym(p.entered)+' · 從業 '+span(t-p.entered)},{label:'學歷與業務',value:p.education+' · '+p.field+'（原專業未載）'}]:
         [{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major}]),
-      {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field},
+      {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:inspectionPost(g,p.id)?.title??(p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field)},
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
-      ...hints,
+      ...(active?hints:[]),
       {label:'最近評語',value:g.appraisal}],
     governance:[{label:'經濟',value:String(q.economy)},{label:'地方財力',value:String(q.budget)},{label:'債務',value:String(q.debt)},{label:'就業',value:String(q.work)},
       {label:'公共服務',value:String(q.service)},{label:'穩定',value:String(q.stability)},{label:'生態安全',value:String(q.safety)},{label:'民意',value:String(q.support)}],

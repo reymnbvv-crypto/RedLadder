@@ -5,8 +5,8 @@ import {money,salary} from './family.ts'
 import {inspectionMission,inspectionPost} from './inspectionCareer.ts'
 import {note,type Game} from './life.ts'
 import {leave,placeName,provincial,retireTick,title,type Person} from './officials.ts'
-import {detained} from './officials/model.ts'
-import {me,personPost,town,type Society} from './society.ts'
+import {detained,mayServe} from './officials/model.ts'
+import {home,me,personPost,town,type Society} from './society.ts'
 import {age,date,dayLabel,firstDay,span,year,ym} from './time.ts'
 import {incapacitated} from './vitality.ts'
 
@@ -17,7 +17,7 @@ export const exitSchema=z.strictObject({type:z.literal('exit'),mode:z.enum(modes
 export type ExitAction=z.infer<typeof exitSchema>
 type Stage='呈請'|'復核'|'申訴'|'再申訴'|'交接'|'駁回'
 type Paper={mode:Petition;stage:Stage;from:number;seat:number;term:number;source:string;at:number
-  deadline?:number;reviewed?:Stage;handover?:number;why?:string;retire?:number;medical?:'病退'|'退職'}
+  deadline?:number;reviewed?:Stage;handover?:number;why?:string;retire?:number;medical?:'病退'|'退職';heldAt?:number}
 type Entry={at:number;source:string;text:string}
 export type ExitFile={
   entries:Entry[];request?:Paper;last?:string;service?:number;contribution?:number;registration?:number;raised?:boolean
@@ -60,10 +60,22 @@ function filed(s:Society,p:Person,t:number,retirement=false){
 // 到齡只交接一次。未能辦理的半月保留原到齡日期，次期在原日曆繼續核對。
 export function checkRetirements(g:Game,t:number){
   const w=g.w
+  // 人事日程會先交職，家庭月結才會辦隨遷。不能到月結才檢查是否有權交職。
+  if(w.resignation?.at===t&&w.player!==null){
+    const q=w.people[w.resignation.person],f=home(g),s=f.spouse
+    if(!q||!s||s.officer!==q.id||q.seat===null||!mayServe(q,t)||q.pendingRelease||filed(g,q,t)){
+      if(s?.stage==='交接'){
+        delete s.stage
+        delete s.application
+        f.changes.push([t,'配偶已無原職或交接資格有變，終止辭職及隨遷安排。'])
+      }
+      delete w.resignation
+    }
+  }
   for(const id of w.departures[t]??[]){
     const p=w.people[id]
     if(!p||p.retire!==t||p.death||p.resigned!==undefined||p.departure?.reason==='開除')continue
-    if(!filed(g,p,t,true))continue
+    if(!detained(p,t)&&!filed(g,p,t,true))continue
     p.retirementHeld??=p.retire
     p.retire=t+1
     ;(w.departures[t+1]??=[]).push(id)
@@ -96,10 +108,11 @@ function rules(g:Game){
     (elected?'另交本級人大或閉會期間常委會決定。':seat.party?'循黨組織及任免權限審議。':'由任免機關審批。')
   return {iso,scope,seat,years,early,normal,requested,flexible,min,authority,head,elected,modern,temporary}
 }
-function block(g:Game,mode:Petition){
+function block(g:Game,mode:Petition,approved=false){
   const p=me(g),t=g.w.t,rule=rules(g),q=g.exit
   const resign=mode==='辭去公職',office=mode==='卸任',medical=mode==='病退鑑定'
-  if(p.seat===null||p.death||detained(p,t)||p.retire<=t||p.pendingRelease)return '目前已無可交接的現職。'
+  if(detained(p,t))return '人身拘束期間暫不能辦理退離交接。'
+  if(p.seat===null||p.death||p.retire<=t||p.pendingRelease)return '目前已無可交接的現職。'
   if(filed(g,p,t,!resign&&!office))return '立案調查或相關程序未結，須先核對處理結果。'
   if(q.auditUntil&&t<q.auditUntil)return '本人仍在接受審計。'
   if(q.essentialUntil&&t<q.essentialUntil||inspectionMission(g,p.id)||
@@ -115,7 +128,7 @@ function block(g:Game,mode:Petition){
     if(!p.vital?.disability||t-p.vital.disability.from<24)return '現為暫時失能，尚待持續觀察與複查。'
   }else if(mode==='提前退休'&&!rule.early)
     return !rule.modern&&!rule.temporary?'當期身分的提前退休依據待核。':'工作年限或距到齡時間未達條件。'
-  else if(mode==='彈性提前退休'&&!rule.flexible)return '請核對原齡下限、書面告知時間及最低繳費年限。'
+  else if(mode==='彈性提前退休'&&!approved&&!rule.flexible)return '請核對原齡下限、書面告知時間及最低繳費年限。'
   return ''
 }
 function rights(g:Game,q:Paper){
@@ -231,16 +244,23 @@ function examine(g:Game,q:Paper){
     return
   }
   if(q.at>=t||q.stage==='駁回')return
-  const why=q.stage==='交接'&&q.mode==='彈性提前退休'?
-    (filed(g,p,t,true)?'交接前已立案，按當期制度另核。':''):block(g,q.mode)
+  if(detained(p,t)){
+    if(q.heldAt===undefined){
+      q.heldAt=t
+      q.source=recordExit(g,'退離暫緩','人身拘束期間暫緩'+q.mode+'，解除後由機關重核原職及交接資格。',q.source)
+    }
+    return
+  }
+  delete q.heldAt
+  // 已批准的彈性提前退休不重算三個月告知期，其餘交接限制仍須重新核對。
+  const why=block(g,q.mode,q.stage==='交接')
   if(why){refusal(g,q,why);return}
   if(q.stage==='交接'){
     if(q.handover!<=t)handover(g,q)
     return
   }
   if(q.mode==='病退鑑定'){
-    const certified=incapacitated(g,p.id)&&!!p.vital?.disability&&p.vital.disability.rehab<3
-    if(!certified)return refusal(g,q,'複查尚無完全喪失工作能力的醫療認定，繼續治療。')
+    // 以持續失能及複查結果為準。復健次數只影響醫療恢復機會，不能當成已復能。
     const illness=a.modern||a.temporary||a.years>=10&&age(p.birth,t)>=(p.sex==='女'?45:50)||
       !!g.exit.onDutyInjury&&!!g.book.facts[g.exit.onDutyInjury]
     q.medical=illness?'病退':'退職'
@@ -258,13 +278,14 @@ export function exitTick(g:Game){
   if(x.request)examine(g,x.request)
   if(!x.raised&&p.retirementHeld!==undefined){
     x.raised=true
-    recordExit(g,'退休暫緩','原定 '+ym(p.retirementHeld)+' 到齡，調查程序未結，須待機關再核。')
+    recordExit(g,'退休暫緩','原定 '+ym(p.retirementHeld)+' 到齡，'+(detained(p,t)?'人身拘束尚未解除':'調查程序未結')+'，須待機關再核。')
   }
   if(p.seat!==null&&!p.pendingRelease){
     if(x.last){
       recordExit(g,'重新任職','按現有資格及新職缺重新任職，原職及原卷權限不自動恢復。')
       delete x.last
     }
+    if(detained(p,t))return
     if(x.service!==undefined)x.service++
     if(x.contribution!==undefined&&t%2===1)x.contribution++
     if(p.vital?.disability&&t-p.vital.disability.from>=24&&!x.request&&!x.registration){

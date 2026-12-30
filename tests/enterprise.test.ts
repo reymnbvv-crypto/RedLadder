@@ -110,6 +110,22 @@ test('親屬自有資金合夥可以拒絕，拒絕後舊邀請失效。本人�
   expect(()=>step(g,{type:'business',mode:'協議退資',id:c.statements.at(-1)!.id})).toThrow()
 })
 
+test('追加分紅按當期週轉需求留底，分出可分配部分，沒有餘款不能再提',()=>{
+  const g=joint(),c=g.enterprise.firms[0],f=home(g)
+  for(let t=24;t<=24*10;t+=24)tick(g,t)
+  const [base]=rates(g.w.t)
+  const before=f.cash,amount=c.cash-base,retained=c.retained
+  expect(c.cash-retained).toBe(9000)
+  expect(base).toBe(11900)
+  expect(amount).toBeGreaterThan(0)
+  const o=choice(g,'商議分紅')
+  expect(o.detail).toContain(money(amount))
+  businessAction(g,o.action)
+  expect([c.cash,c.retained,f.cash-before]).toEqual([base,retained-amount,Math.floor(amount/3)])
+  expect(choice(g,'商議分紅')).toBeUndefined()
+  expect(()=>businessAction(g,o.action)).toThrow()
+})
+
 test('年度盈虧、分紅與退資對帳。重讀與重複結算不改變餘額，重大決策以外由委託程度控制',()=>{
   const g=joint(),c=g.enterprise.firms[0],f=home(g),k=kin(g,'父親')
   const detailed=structuredClone(g)

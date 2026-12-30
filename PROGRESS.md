@@ -14,7 +14,7 @@
 - `packages/career/{defense,justice,adjudication,sanctions,remedies,judiciary,sentencing,mortality,trial}.ts` — 申辯、處分、司法、執行與重案試玩。[刑事與救濟轉錄](JUSTICE_SOURCES.md)及[量刑窗口](data/scenarios/sentencing.json)。
 - `packages/career/{inspectionCareer,taskforce,oversight,visit,mirror}.ts`、`data/scenarios/inspectionCareer.json` — 紀檢分工與專業生涯、逐案委派、會商、巡視及同一案卷的多角色試玩。
 - `packages/career/{separation,vitality,legacy,ventures,mortality,estate,aftercare,biography}.ts` — 退離、健康、故舊、下海、死亡、繼承、關聯案件續核與傳記。參數見 `data/scenarios/{vitality,ventures}.json`。
-- `packages/career/{orders,interests,proceeds,finality}.ts` — 七領域委託、知情與關聯、按款對帳、同款跨卷核對。驗收工具與指令見[1C 整合驗收](CAREER_1C_VALIDATION.md)。
+- `packages/career/{orders,orderScope,interests,proceeds,finality}.ts` — 七領域委託、知情與關聯、按款對帳、同款跨卷核對。驗收工具與指令見[1C 整合驗收](CAREER_1C_VALIDATION.md)。
 - `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**1C.8 已發布。1C.8.1 已核定。A1 修正待辦與復原。A2 修正知情、補查、巡視與派駐，傳記改按完整版本驗證。A3 核對申辯、改判、款項、拘束及交接，兩個起點重算十五年基準。接續 A4 任職、生活與手機。A1～A4 只推 main 驗證，B4 才集中發布。以下為 1C.8 基準。** [四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [發布提交 a9fd30c](HANDOFF.md#1c8-候選與發布)。[266 局同版重跑](CAREER_1C_SAMPLES.md)與[正式效能驗收](CAREER_1C_PERFORMANCE.md)通過。一般推進 P95 為 0.790 秒，長推進與集中事件為 3.000 秒。額外測試手動十年最慢 10.923 秒，沿用逐年存檔與暫停。依[人工回饋格式](CAREER_1C_VALIDATION.md#人工試玩紀錄)審查。
+**1C.8 已發布。1C.8.1 已核定。A1 修正待辦與復原。A2 修正知情、補查、巡視與派駐，傳記改按完整版本驗證。A3 核對申辯、改判、款項、拘束及交接，兩個起點重算十五年基準。A4 完成任職、家庭分帳、退離、知情複核與手機操作，見[逐項修正](REVIEW_1C.md#六1c81-第一階段修正對照)。下一批 B1 待啟動。A1～A4 只推 main 驗證，B4 才集中發布。以下為 1C.8 基準。** [四組情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [建立生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [發布提交 a9fd30c](HANDOFF.md#1c8-候選與發布)。[266 局同版重跑](CAREER_1C_SAMPLES.md)與[正式效能驗收](CAREER_1C_PERFORMANCE.md)通過。一般推進 P95 為 0.790 秒，長推進與集中事件為 3.000 秒。額外測試手動十年最慢 10.923 秒，沿用逐年存檔與暫停。依[人工回饋格式](CAREER_1C_VALIDATION.md#人工試玩紀錄)審查。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。

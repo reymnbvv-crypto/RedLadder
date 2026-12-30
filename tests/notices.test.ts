@@ -5,7 +5,7 @@ import {propose,progressDeals} from '../packages/career/deals.ts'
 import {enterpriseTick} from '../packages/career/enterprise.ts'
 import {officer,relative} from '../packages/career/events.ts'
 import {medicalCost,reimburse} from '../packages/career/finance.ts'
-import {pending,start,step} from '../packages/career/game.ts'
+import {pending,preflight,start,step} from '../packages/career/game.ts'
 import {holdingsTick} from '../packages/career/holdings.ts'
 import {targets} from '../packages/career/influence.ts'
 import type {Game} from '../packages/career/life.ts'
@@ -51,6 +51,8 @@ test('同批估值只撤回遭追繳的一件，讀回過時來文也可續行',
     expect(pending(x)?.options.at(-1)?.id).toBe('asset-保留-'+other.id)
     step(x,{type:'choose',id:'asset-保留-'+other.id})
     expect(pending(x)).toBeNull()
+    expect(()=>preflight(x,{type:'asset',mode:'出售',id:item.id})).toThrow('資產')
+    expect(()=>preflight(x,{type:'asset',mode:'出售',id:other.id})).not.toThrow()
     expect(x.holdings.items.at(-1)?.closed).toBeUndefined()
   }
   expect(collectPayment(g,charge)).toBe(0)
@@ -65,6 +67,7 @@ test('收付已退代付款，原來文不可再答應，仍可報告迴避',()=
   step(g,{type:'choose',id:key+'report'})
   expect(d.agreed).toBeUndefined()
   expect(d.stage).toBe('迴避')
+  expect(()=>preflight(g,{type:'deal',mode:'接受',id:d.id,version:d.revision})).toThrow('往來')
   expect(home(g).cash).toBe(d.cents)
 })
 test('在押時舊接洽僅能結束待辦，不會代簽承諾或婉拒',()=>{

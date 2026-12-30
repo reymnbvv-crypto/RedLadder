@@ -135,7 +135,7 @@ export function criminalInput(s:Society,c:FileCase,id:number,rows:Finding[],day:
   const proven=acts.length>0&&!doubts
   const input:SentenceInput={acts,day,suspension:set.suspension,birthDay:firstDay(p.birth),proven,pregnant:set.pregnant,
     surrender:set.surrender,merit:set.merit||set.majorMerit,confessed:ctx.confession!==undefined,
-    remorse:set.remorse||ctx.confession!==undefined&&!!ctx.repaid,repaid:ctx.repaid,reducedHarm:set.reducedHarm,
+    remorse:set.remorse??(ctx.confession!==undefined&&!!ctx.repaid),repaid:ctx.repaid,reducedHarm:set.reducedHarm,
     minor:set.minor??ctx.minor,beforeCharge:ctx.charged===undefined||
       ctx.restitution!==undefined&&ctx.restitution<ctx.charged&&ctx.confession!==undefined&&ctx.confession<ctx.charged,
     extreme:set.extreme,immediateNecessary:set.immediateNecessary,lifelongNecessary:set.lifelongNecessary,

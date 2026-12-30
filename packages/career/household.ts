@@ -2,7 +2,7 @@ import {detained,mayServe} from './officials/model.ts'
 import type {Decision,Fact,Option} from './api.ts'
 import {
   affordable,carePolicy,credit,estimate,familyActions,introduction,maintenance,marriageAge,marriageType,
-  marry,money,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,willing,
+  marry,money,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,settleFormer,willing,
   type Household,type PreviousHome
 } from './family.ts'
 import {type Game,enqueue,note} from './life.ts'
@@ -128,14 +128,26 @@ export function syncHousehold(s:Society){
   const f=home(s)
   if(w.spouse!==undefined)syncPartner(s)
   if(t%2===0||f.last>=t)return
-  for(const ex of plan(s).previous){
-    if((ex.deceased??Infinity)<=t)continue
+  const previous=plan(s).previous
+  if(!previous.length)return
+  // 扶養依分戶順序先撥。額度用盡時，帳面未付仍由本戶月結統一記帳，
+  // 分戶只註明其中的扶養部分，補繳入帳後才把同額撥給對方。
+  const m=estimate(me(s),f,t,town(s))
+  let available=f.cash+m.income+credit(f,t),repayment=m.arrears
+  for(const ex of previous){
+    if((ex.deceased??Infinity)<=t||ex.settled===t)continue
     const amount=maintenance(ex,t)
     const tuition=ex.guardian==='對方'?schooling(ex.children,t):0
-    if(!amount&&!tuition&&(ex.partner.officer===undefined||w.people[ex.partner.officer].seat!==null))continue
-    const incoming=ex.guardian==='本人'?0:amount,outgoing=amount-incoming
+    if(!amount&&!tuition&&!ex.unreceived&&(ex.partner.officer===undefined||w.people[ex.partner.officer].seat!==null))continue
+    const outgoing=ex.guardian==='本人'?amount:0
+    const paid=Math.min(amount-outgoing,available),repaid=Math.min(ex.unreceived??0,repayment)
+    const incoming=paid+repaid
+    available-=paid
+    repayment-=repaid
+    if(ex.unreceived||paid<amount-outgoing)ex.unreceived=(ex.unreceived??0)+amount-outgoing-incoming
     ex.paid+=outgoing;ex.received+=incoming
     if(ex.partner.officer!==undefined){
+      ex.settled=t
       const id=ex.partner.officer,other=s.families[id],q=w.people[id]
       // 在職者的教育費由常規月結扣除，退休者只走退休金帳，須在此列支。
       post(other,t,incoming,outgoing+(q.seat===null?tuition:0))
@@ -144,11 +156,7 @@ export function syncHousehold(s:Society){
         settle(q,other,t,other.home,w.seed,true)
         delete other.contributions
       }
-    }else{
-      const [base,living]=rates(t)
-      const pay=ex.partner.resume>t?0:Math.round(base*ex.partner.rate/100)
-      ex.balance+=pay+incoming-outgoing-living-tuition
-    }
+    }else settleFormer(ex,t,incoming,outgoing,tuition)
   }
 }
 
@@ -156,7 +164,8 @@ function allocation(f:Household,guardian:PreviousHome['guardian'],t:number){
   const children=f.children.filter(b=>b>=f.spouse!.from&&age(b,t)<18)
   const percent=children.length?(guardian==='本人'?40:60):50
   const portion=(amount:number)=>Math.floor(amount*percent/100)
-  return {children,guardian,cash:portion(f.cash),assets:portion(f.assets),debt:portion(f.debt),unpaid:portion(f.unpaid??0)}
+  const own=f.arrangement!.previous.reduce((sum,e)=>sum+(e.unreceived??0),0)
+  return {children,guardian,cash:portion(f.cash),assets:portion(f.assets),debt:portion(f.debt),unpaid:portion(Math.max(0,(f.unpaid??0)-own))}
 }
 function separation(g:Game,requested=false){
   const t=g.w.t,f=home(g),s=f.spouse!,options:Option[]=[{id:'house-repair',title:'先給彼此半年',detail:careText}]

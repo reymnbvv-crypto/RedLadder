@@ -13,7 +13,7 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8 已集中發布，首輪審查已複核。** [1C.8.1 兩階段更新計畫](#1c81-兩階段更新計畫)已獲同意，先做第一階段。已核對[金額及重案](#1c81-金額與重案對照)、[大案與操作負擔](#1c81-大案與操作負擔)及[手機操作](#1c81-手機操作複核)。[四輪十八項均選 C](DECISIONS.md#1c81-修正範圍)，經商操作從簡，敘事先看[十局複核與試點提案](#敘事與重玩試點)。從[四組試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。網頁對應 [a9fd30c](#1c8-候選與發布)。與[前版 1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)分開紀錄，保留[第四輪審查與修正](REVIEW_1AB_4.md)。舊生涯可單獨匯出，新版請重開。
+- **1C.8 已集中發布，首輪審查已複核。** [1C.8.1 兩階段更新計畫](#1c81-兩階段更新計畫)已獲同意，第一階段修正見[逐項對照](REVIEW_1C.md#六1c81-第一階段修正對照)。已核對[金額及重案](#1c81-金額與重案對照)、[大案與操作負擔](#1c81-大案與操作負擔)及[手機操作](#1c81-手機操作複核)。[四輪十八項均選 C](DECISIONS.md#1c81-修正範圍)，經商操作從簡，敘事先看[十局複核與試點提案](#敘事與重玩試點)。從[四組試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。網頁對應 [a9fd30c](#1c8-候選與發布)。與[前版 1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)分開紀錄，保留[第四輪審查與修正](REVIEW_1AB_4.md)。舊生涯可單獨匯出，新版請重開。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
@@ -28,9 +28,9 @@
 | 執行順序 | 本批完成時應能做到 | 對應共識 | 狀態 |
 | --- | --- | --- | --- |
 | [A1](#階段一-修復現有生涯) | 待辦失效時能繼續，錯誤可復原 | 1、13、18 | `e08b1c5`，傳記檔名驗證併 A2 修正 |
-| A2 | 同一原件按人物、日期與職責查閱，合法補查 | 1、3、8、12 | `f085b54`、[十五年對照 357d90e](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52703915863) |
-| A3 | 退補、改判和救濟後，人、錢、待遇和拘束一致 | 1、3、7、11 | 已實作，見下方紀錄 |
-| A4 | 轉任、退離、家庭帳及手機常用操作走通 | 1、12～18 | 未開始 |
+| A2 | 同一原件按人物、日期與職責查閱，合法補查 | 1、3、8、12 | `f085b54`、[十五年對照 357d90e](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52703915863)，644 項 Vitest、54 項 Playwright |
+| A3 | 退補、改判和救濟後，人、錢、待遇和拘束一致 | 1、3、7、11 | [f30693a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52704698688)，669 項 Vitest、54 項 Playwright |
+| A4 | 轉任、退離、家庭帳及手機常用操作走通 | 1、12～18 | `1C.8.1-A4`，[逐項對照](REVIEW_1C.md#六1c81-第一階段修正對照) |
 | [B1](#階段二-深化官場生涯) | 家族與企業有自己的利益，調職和離任改變往來 | 2、4、5、14～16 | 未開始 |
 | B2 | 工程、事故、歷年往來與各任責任可以分開追溯 | 2～7、11 | 未開始 |
 | B3 | 從不同職位親歷同一專案，走完處置與政治後果 | 3、5、7～13 | 未開始 |
@@ -46,8 +46,12 @@
 
   - [A2 首輪](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52703317056)通過 643/644 項，1991／1991 已婚黨員的同版快轉與逐期狀態摘要相同，但舊版固定任期清單不符。按相同策略另跑至第 660 期，兩次提拔為第 488、575 期（原第 474、598 期），落選 3 次（原 5 次），終點 2 級不變。新局獨立違規收受 10 件收件、9 件立案，不能據單一局推論升遷難度。更新[固定數值](tests/career.test.ts)並保留同版逐期核對及所有升任、議事斷言。
 
-- **A3**　[司法依據](JUSTICE_SOURCES.md)及[程序測試](tests/prosecutor.test.ts)區分程序待核和核准後的執行待核，後者留核准文書、續核日和申請核對入口。死緩期滿教育複查、另案犯罪與抗拒改造分開取證。分案解除拘束不影響另案。自行上訴逐項比對入監、緩刑及附加刑。[申辯與更正](tests/justice.test.ts)按本人與原款保留繳回及供述，停執重審後重核處分、待遇、收據及退回。[自治戶及任職](tests/sanctions.test.ts)區分本人的可執行款與共同戶，復級與落位依序交接。專項九檔 148 項通過，含同期原件與結案送達。普通緩刑正面鑑定的自然入口另作終輪複核。
+- **A3**　[司法依據](JUSTICE_SOURCES.md)及[程序測試](tests/prosecutor.test.ts)區分程序待核和核准後的執行待核，後者留核准文書、續核日和申請核對入口。死緩期滿教育複查、另案犯罪與抗拒改造分開取證。分案解除拘束不影響另案。自行上訴逐項比對入監、緩刑及附加刑。[申辯與更正](tests/justice.test.ts)按本人與原款保留繳回及供述，停執重審後重核處分、待遇、收據及退回。[自治戶及任職](tests/sanctions.test.ts)區分本人的可執行款與共同戶，復級與落位依序交接。專項九檔 148 項通過，含同期原件與結案送達。A4 另補一般案件[緩刑審查及反例](REVIEW_1C.md#普通案件的緩刑審查)。
   - 1979／1979 已婚黨員同策略至第 360 期，三次提拔改為第 75、203、349 期，落選 7 次，終點仍為 3 級。1991 兩次提拔和落選次數同 A2。兩局都維持固定任期斷言與逐半月對照。只核對這兩局，未做平衡調參。
+
+- **A4**　[轉任](tests/inspection-career.test.ts)保留同一職缺名單，交接前重驗資格，區分徵詢與同意掛職。[退離](tests/separation.test.ts)核對拘束、重大失能、待遇和照護。[分戶](tests/family-corrections.test.ts)分列教育支出及欠款。[經營](tests/ventures.test.ts)保留簡單的年度結算，按季核投標、交貨成本、申報、還本與退出。核對知情來源、家庭代付、同一企業付款及死亡交接。另見[26 組問題與一組留待 B2](REVIEW_1C.md#六1c81-第一階段修正對照)。
+  - 生涯手機端改為辦公桌、政務、關係、家庭、個人五個入口。保留原連結及桌面導覽，區分本人須答、承辦期限和未讀送達。六種視窗的[短測](REVIEW_1C.md#手機首屏短測)為同一局的 36 個操作。開局與首屏、返回、辦理回執、未讀與撤權另由 [Playwright](tests/browser/career-notices.spec.ts) 驗證。
+  - A1～A4 只在 main 驗證。手機簡報詳略及讀取標記只留在當前介面，另讀存檔即清除已讀標記，不列入生涯重播。下批 B1 從家族與長期利益關係開始，B2 核對工程事故與跨任期責任，B3 串接大案與多角色操作，B4 重跑長局、效能和發布驗收。此輪未開發 B1～B4，未啟動發布。
 
 ### 階段一 修復現有生涯
 

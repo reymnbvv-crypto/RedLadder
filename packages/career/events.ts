@@ -98,6 +98,18 @@ export function inform(s:Realm,id:string,who:Actor,how:Knowledge['how'],text:str
 export function known(s:Realm,who:Actor,id:string,through=s.w.t){
   return (s.book.heard[who]?.[id]??[]).filter(k=>k.at<=Math.min(through,s.w.t)).map(k=>({...k}))
 }
+// 局部通知只能按來文閱覽。要憑原件辦理時，須拿到原文，或當事人具名轉告的完整原文。
+// 同日先有傳聞、後有收據時，保留第一份完整憑證的取得時間。
+export function knownOriginal(s:Realm,who:Actor,id:string){
+  const fact=s.book.facts[id]
+  if(!fact?.text||fact.at>s.w.t)return
+  return known(s,who,id).find(k=>{
+    if(k.how==='傳聞')return false
+    if(k.how!=='告知')return k.text===fact.text
+    return k.by&&fact.actors.includes(k.by)&&k.text.endsWith(fact.text)&&
+      known(s,k.by,id,k.at).some(r=>r.how==='親歷'&&r.text===fact.text)
+  })
+}
 
 export function openFile(s:Realm,id:string){
   if(!validKey(id)||s.book.files[id])throw invalid()

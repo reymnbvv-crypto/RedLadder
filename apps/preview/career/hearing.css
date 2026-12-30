@@ -7,3 +7,4 @@
 .st-hearing .st-answer{border-top:3px solid #b78849}
 .st-hearing details>summary{cursor:pointer;font-weight:600}
 .st-hearing .st-sheet p,.st-hearing details{line-height:1.8}
+.st-hearing>.st-receipt{grid-column:1/-1;margin:0}

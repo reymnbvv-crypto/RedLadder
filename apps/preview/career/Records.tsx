@@ -1,7 +1,7 @@
 import {useState} from 'react'
-import {Banknote,BookOpen,CalendarDays,ContactRound,Landmark,MessageSquare,Receipt,Search,Users,Wallet} from 'lucide-react'
+import {Banknote,BookOpen,CalendarDays,ContactRound,Landmark,MessageSquare,Receipt as LedgerIcon,Search,Users,Wallet} from 'lucide-react'
 import {budgets,type Intent,type Dossier,type Officer,type RecordLine} from '../../../packages/career/api.ts'
-import {amount,Contact,Facts,Modal,Options,Timeline,type Play} from './ui.tsx'
+import {amount,Contact,Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {Relations} from './Relations.tsx'
 import type {Group} from '../../../packages/career/directory.ts'
 import {Later} from './Later.tsx'
@@ -11,7 +11,7 @@ import {HoldingsPanel} from './Holdings.tsx'
 import {KinPanel} from './Kin.tsx'
 import {EnterprisePanel} from './Enterprise.tsx'
 import {meetingModes,type Domain} from '../../../packages/career/api.ts'
-import {Select} from './ui.tsx'
+import {orderScope} from '../../../packages/career/orderScope.ts'
 
 export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;close:()=>void}){
   const [visited,mark]=useState(false)
@@ -47,7 +47,8 @@ export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;clo
 export function Team(props:Play){
   const {view,busy,run,inspect}=props
   const {directory,promises,perception}=view.relations
-  const [area,select]=useState<Group|'名冊'|'關係圖與消息'>('升遷關係人')
+  const route=location.hash.split('/')[2]
+  const [area,select]=useState<Group|'名冊'|'關係圖與消息'>(route==='network'?'關係圖與消息':route==='contacts'?'名冊':'升遷關係人')
   const tabs=[...directory.groups.map(g=>g.label),'名冊','關係圖與消息'] as const
   const group=directory.groups.find(g=>g.label===area)
   const [scope,filter]=useState('全部')
@@ -116,7 +117,7 @@ export function Team(props:Play){
           <h2><Users/>{results?'搜尋結果':'班子與往來'}<small>{list.length} 人</small></h2>
           {results&&<button className="st-text" onClick={()=>change(area)}>回到{area}</button>}
         </div>
-        {results&&<p className="st-muted">符合「{query}」{!list.length?'的名冊暫無人選。':''}</p>}
+        {results&&<p className="st-muted">符合「{query}」的名冊{list.length?'共 '+list.length+' 人。':'暫無人選。'}</p>}
         <div className="st-roll">{list.slice(0,count).map(p=><Contact key={p.id} person={contacts.get(p.id)??p} inspect={inspect} disabled={busy}/>)}</div>
         {list.length>count&&<button className="st-quiet" onClick={()=>more(c=>c+24)}>顯示更多 · 尚有 {list.length-count} 人</button>}
         </>}
@@ -195,8 +196,9 @@ export function Family(props:Play){
         onChange={mode=>void act({type:'order',area:domain,mode},'已更新'+domain+'安排')}/>
       {view.orders[domain]!=='重點親議'&&<small>{view.orders[domain]==='逐案親議'?
         domain==='家事'?'年末另議下一年的日常開銷。':domain==='企業'?'每年親自核對參股企業的經營安排。':'估值明顯變動時另議是否轉售。':
-        domain==='家事'?'若年末預估入不敷出，自動改採節儉預算。':domain==='企業'?'經營人自行處理例行收支，重大損益及利益衝突仍須親議。':'只辦已逐筆授權的保養，資產交易仍須本人決定。'}</small>}
+        orderScope[domain]}</small>}
     </div>}
+    <Receipt play={props} match={a=>part==='資產'&&a.type==='asset'||part==='企業'&&a.type==='business'}/>
     {part==='收付'?<FinancePanel {...props}/>:part==='親屬'?<KinPanel {...props}/>:part==='資產'?<HoldingsPanel {...props}/>:
       part==='企業'?<EnterprisePanel {...props}/>:<>
     <div className="st-grid">
@@ -245,7 +247,7 @@ export function Family(props:Play){
       </section>
     </div>
     <section className="st-sheet st-ledger">
-      <h2><Receipt/>歷年帳目</h2>
+      <h2><LedgerIcon/>歷年帳目</h2>
       <Records lines={f.ledger}/>
     </section>
     </>}

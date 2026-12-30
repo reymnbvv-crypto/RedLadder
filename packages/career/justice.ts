@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {collectPayment,procedureDay,recoverable,recovery,reports,weigh} from './adjudication.ts'
 import type {Decision,Option} from './api.ts'
-import {closeInquiry,denied,discloseTo,journal,notice,receiptOf,receivedFile,type FileCase} from './cases.ts'
+import {closeInquiry,denied,discloseTo,journal,notice,receiptOf,receivedFile,servedOriginal,type FileCase} from './cases.ts'
 import {autonomousReply,defend,disputes,supplement,type Reply,type Submission} from './defense.ts'
 import {findings,type Finding} from './evidence.ts'
 import {officer,record,schedule,unit,unschedule} from './events.ts'
@@ -160,7 +160,7 @@ function executable(s:Society,c:FileCase,h:Hearing,set:SanctionSet,prior?:Sancti
   h.effect=effect
   h.decisionDay=day(s,c,h)
   h.keys=recovery(s,h.person,h.rows,h.keys,set.recovery,false,h.file,set)
-  notice(s,c,person,prior?'更正決定':'處理決定',text+effect.changes.join(' '),set.day)
+  notice(s,c,person,prior?'更正決定':'處理決定',text+effect.changes.join(' '),set.day,true,set.source)
   if(set.removal||set.dismissal)journal(s,c,'職務交接','依個人決定執行。其他職務及在任後任分開核對。',person,set.source)
   return effect
 }
@@ -334,8 +334,13 @@ export function justiceStep(s:Society,c:FileCase){
     }else if(people.some(judicialOpen))c.stage='司法'
   }
 }
+function delivered(s:Society,h:Hearing){
+  const file=s.cases.files[h.file],order=h.effect?.decision,judgment=h.court?.judgments.at(-1)
+  return (!order||servedOriginal(s,file,h.person,order.source))&&
+    (!judgment||servedOriginal(s,file,h.person,judgment.source))
+}
 function ask(s:Society,h:Hearing){
-  if(!own(s,h.person)||h.closed!==undefined)return
+  if(!own(s,h.person)||h.closed!==undefined||!delivered(s,h))return
   const q=h.court
   if(h.answered===undefined)return '申辯'
   if(q?.stage==='不起訴申訴期'&&q.complaint&&!q.complaint.answer)return '檢察申訴'
@@ -484,7 +489,7 @@ export function rightAction(g:Game,a:RightAction){
   const c=receivedFile(g,a.file),p=me(g),id=p.id
   if(p.death||g.ended)throw denied()
   const h=hearings(g,c).find(r=>r.person===id&&r.round===a.round)
-  if(!h||version(g,c,h)!==a.revision)throw denied()
+  if(!h||!delivered(g,h)||version(g,c,h)!==a.revision)throw denied()
   if(a.mode==='陳述'){
     if(a.topic===undefined||a.index===undefined)throw denied()
     const row=optionsFor(g,c,h)[a.topic]?.options[a.index]
@@ -521,7 +526,7 @@ export function justiceView(g:Game){
   return (g.cases.notified[id]??[]).toReversed().flatMap(file=>{
     const c=g.cases.files[file]
     const h=hearings(g,c).find(a=>a.person===id)
-    if(!h)return []
+    if(!h||!delivered(g,h))return []
     const effect=h.effect?.decision
     const enabled=!g.ended&&!me(g).death
     const allowPay=enabled&&!!g.families[id].arrangement?.own
@@ -534,7 +539,7 @@ export function justiceView(g:Game){
         r.asked!==undefined?'已提出'+(r.due===undefined?'':'，應於 '+dayLabel(r.due)+' 前答覆'):'待決定'
     }))
     const receipts=outstanding(g,h).map(({charge,limit})=>({label:charge.kind+'未清 '+money(limit-charge.taken),allow:allowPay}))
-    const rulings=rounds(g,h).reverse().flatMap(v=>v.court?.judgments.map(j=>({
+    const rulings=rounds(g,h).reverse().flatMap(v=>v.court?.judgments.filter(j=>servedOriginal(g,c,id,j.source)).map(j=>({
       date:dayLabel(j.day),kind:describeJudgment(j),text:j.reason}))??[])
     return [{file:receiptOf(g,id,file),round:h.round,revision:version(g,c,h),topics,remedies,receipts,offer:offer?money(offer):'',rulings,
       decision:effect?summary(effect):'',reasons:[...(effect?.reasons??[]),

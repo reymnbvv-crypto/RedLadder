@@ -1,7 +1,7 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {assess} from '../packages/career/adjudication.ts'
-import {lodge,newCases} from '../packages/career/cases.ts'
+import {caseAction,lodge,newCases} from '../packages/career/cases.ts'
 import {newDeals} from '../packages/career/deals.ts'
 import {disputes} from '../packages/career/defense.ts'
 import {beforeAdvance,newBook,officer,record,tenure,unit} from '../packages/career/events.ts'
@@ -18,7 +18,8 @@ import {auditStay} from '../tools/career/justice-audit.ts'
 // 僅取職務及分帳底本，不推演長年世界。每案分開收件、調取原件、申辯及審查起訴。
 let base:Game
 beforeAll(()=>{base=start({...defaults,year:1979,party:false})},25000)
-function file(date:string,option:{partial?:boolean;refuse?:boolean;exclude?:boolean;success?:boolean;admitOther?:boolean;whole?:boolean}={}){
+function file(date:string,option:{partial?:boolean;refuse?:boolean;exclude?:boolean;success?:boolean;admitOther?:boolean;whole?:boolean;
+  selfReport?:boolean;cents?:number}={}){
   const at=periodOf(civilDay(date)),p=structuredClone(me(base)),subject=p.id
   p.birth=at-32*24;p.retire=at+28*24
   const g:Game={...base,book:newBook(),cases:newCases(),deals:newDeals(),finance:newFinance(),log:[],
@@ -28,7 +29,7 @@ function file(date:string,option:{partial?:boolean;refuse?:boolean;exclude?:bool
   g.families[subject]=structuredClone(home(base))
   const place=town(g),other=g.w.people.find(x=>x.id!==subject&&x.seat!==null&&tenure(g.w,x))!
   const deal='gift',mine=officer(subject),actors=[mine,officer(other.id)],payer=contractor(g)
-  const cents=date<'1997-10-01'?250000:date<'2015-11-01'?600000:3500000
+  const cents=option.cents??(date<'1997-10-01'?250000:date<'2015-11-01'?600000:3500000)
   payer.cash=cents
   home(g).arrangement!.own=0
   expect(transfer(g,{id:'paid',from:payer.id,to:mine,benefit:mine,subject,deal,cents,kind:'利益款項',text:'交付財物。'})).toBe(true)
@@ -40,7 +41,9 @@ function file(date:string,option:{partial?:boolean;refuse?:boolean;exclude?:bool
     target:{kind:'資源分配',place,label:'設備'},started:'對方接洽',form:'現金',cents,demand:'先付款',
     links:['paid','promise','contact','reply','result'],paid:'paid',agreed:'promise',outcome:'result',
     success:!!option.success,revision:1,talks:1,next:at+1})
-  const c=lodge(g,{at,subject,place,deal,cause:'舉報',issue:'利益交換',mandatory:true,fact:'paid'})
+  if(option.selfReport)caseAction(g,{type:'case',mode:'自行說明',id:'paper-1'})
+  const c=lodge(g,{at,subject,place,deal,cause:option.selfReport?'自報':'舉報',issue:'利益交換',mandatory:true,
+    fact:option.selfReport?'explain-'+subject+'-paid':'paid'})
   c.stage='初核'
   for(const channel of ['查帳','談話','職權','現場','反證'] as const)investigate(g,c,channel)
   openHearing(g,c)
@@ -125,6 +128,41 @@ test('僅部分繳回、只承認約定、請託已成、明確不酌免，均�
     expect(q.complaint).toBeUndefined()
   }
 })
+test('普通卷由自報、供述和足額自繳接到法院緩刑審查，核對原件，無須注入緩刑鑑定',()=>{
+  const {g,c,h,p,q}=file('1994-01-01',{selfReport:true,cents:600000,whole:true})
+  expect(c.reports??[]).toHaveLength(0)
+  expect(q.stage).toBe('一審')
+  const item=pending(g)!.options.find(o=>o.id.endsWith('-admit'))!
+  step(g,{type:'choose',id:item.id})
+  g.w.t++;justiceStep(g,c)
+  expect(q.judgments[0]).toMatchObject({kind:'有期徒刑',months:12,probationMonths:18})
+  const report=g.book.facts[q.suspensionReview!]
+  expect(report).toMatchObject({kind:'緩刑審查',subject:p.id})
+  expect(report.actors).toContain(unit('人民法院'))
+  expect(report.links).toEqual(expect.arrayContaining(['paid','reply','result','explain-'+p.id+'-paid',h.effect!.decision.source]))
+  expect(report.links?.some(k=>g.book.facts[k].kind==='主動繳回')).toBe(true)
+  expect(g.book.facts[q.judgments[0].source].links).toContain(report.id)
+  expect(g.book.files[c.id].pieces[report.id]?.fact).toBe(report.id)
+  answerAppeal(g,c,h,'服判')
+  g.w.t++;justiceStep(g,c)
+  expect(p.probation?.source).toBe(h.id)
+  expect(p.custody).toBeUndefined()
+})
+test.each(['未自報','未全繳','僅承認約定','未當庭核對','已有不利鑑定','明示欠缺悔改','社區影響未核'] as const)(
+  '普通緩刑逐項驗證，不以無人反對或部分資料推定符合。%s',why=>{
+    const modern=why==='社區影響未核',date=modern?'2024-02-01':'1994-01-01'
+    const {g,c,h,p,q}=file(date,{selfReport:why!=='未自報',cents:modern?3500000:600000,partial:why==='未全繳',
+      admitOther:why==='僅承認約定',whole:true,refuse:modern})
+    expect(q.stage).toBe('一審')
+    if(why==='已有不利鑑定')assess(g,c,p.id,'paid','核有再犯風險。',{suspension:{lessSerious:true,noRepeatRisk:false}})
+    if(why==='明示欠缺悔改')assess(g,c,p.id,'paid','不具真實悔改表現。',{remorse:false})
+    if(modern)assess(g,c,p.id,'paid','撤回調整損害的認定。',{reducedHarm:false},c.reports![0].source)
+    courtDefense(g,c,h,why==='未當庭核對'?'委託辯護人':'如實供述')
+    g.w.t++;justiceStep(g,c)
+    expect(['有期徒刑','拘役']).toContain(q.judgments[0].kind)
+    expect(q.judgments[0].probationMonths).toBeUndefined()
+    expect(q.suspensionReview).toBeUndefined()
+  })
 test('自行上訴跨刑種不能撤緩改收監，原已執行的本案羈押解除',()=>{
   const {g,c,h,q,p}=file('2024-01-01',{partial:true,refuse:true})
   expect(q.stage).toBe('一審')

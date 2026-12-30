@@ -7,6 +7,7 @@ import {parseAction,pending,start,step} from '../packages/career/game.ts'
 import {holdingsView} from '../packages/career/holdings.ts'
 import {authority,isRecused,targets} from '../packages/career/influence.ts'
 import type {Game} from '../packages/career/life.ts'
+import {orderScope,personalReason} from '../packages/career/orderScope.ts'
 import {home,me} from '../packages/career/society.ts'
 
 let base:string
@@ -60,6 +61,33 @@ test('同一筆先行代付與工程，知情前看不到請託；婉拒、報�
       expect(()=>answer(x,a,'履行')).toThrow()
     }else expect(()=>answer(x,a,'履行')).toThrow()
   }
+})
+test('親屬自行接受醫療代付，委託日常不替本人承諾，知情後說明受益人、來由和退款帳戶',()=>{
+  const g=fresh(),p=me(g),f=home(g),before=f.cash
+  g.orders.人際='委託日常'
+  const prior=JSON.stringify(financeView(g))
+  const d=incoming(g)
+  expect(JSON.stringify(financeView(g))).toBe(prior)
+  expect(known(g,officer(p.id),d.paid!)).toHaveLength(0)
+  disclose(g,d)
+  const q=pending(g)!,b=financeView(g).bills[0]
+  expect(q.kind).toBe('利益往來')
+  expect(q.body).toContain('共同帳')
+  expect(b.text).toContain('父親')
+  expect(b.text).toContain('自行同意')
+  expect(personalReason(q,g.orders)).toContain('已受益')
+  expect(orderScope.人際).toContain('婉拒')
+  step(g,{type:'choose',id:'contact-'+d.id+'-report'})
+  expect(f.cash).toBe(before)
+  expect(dealsView(g).rows.find(q=>q.id===d.id)?.advance).toContain('本人已報告迴避')
+  expect(dealsView(g).rows.find(q=>q.id===d.id)?.advance).toContain('尚未退款')
+  expect(d.agreed??d.refunded).toBeUndefined()
+  f.cash=d.cents*2
+  step(g,{type:'finance',mode:'退還代付',id:d.paid})
+  expect(f.cash).toBe(d.cents)
+  expect(g.book.facts[d.refunded!].text).toContain('共同帳')
+  expect(dealsView(g).rows.find(q=>q.id===d.id)?.advance).toContain('已由共同帳退還')
+  expect(g.book.facts[d.refunded!].payment).toMatchObject({from:family(p.id),to:d.partner,cents:d.cents})
 })
 test('退還原件在收付與往來簿同步，兩條操作路徑不得重複退款',()=>{
   const g=fresh(),d=incoming(g)

@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
+import {biography} from '../packages/career/biography.ts'
 import {lodge} from '../packages/career/cases.ts'
 import {progressDeals} from '../packages/career/deals.ts'
 import {businessAction,enterpriseTick,enterpriseValue} from '../packages/career/enterprise.ts'
@@ -464,6 +465,92 @@ test('尚在世時合夥人的持份轉到家譜旁支，年報實際分紅只�
   expect(k.cash).toBe(old)
 })
 
+test.each(['同日交接','另案拘束','前期受限'] as const)('年底沒有申報機會先暫緩，補報只交對應年度 · %s',mode=>{
+  const g=fresh(),p=me(g)
+  funded(g,mode==='同日交接'?'2021-12-16':'2021-12-01')
+  leaveOffice(g)
+  const t=period('2021-12-16')
+  if(mode!=='同日交接')p.additionalCustody=[{kind:'在押',from:t-1,until:mode==='前期受限'?t:t+1,source:'拘束'}]
+  tick(g,t-g.w.t)
+  expect(g.ventures.records.some(r=>g.book.facts[r.source!].kind==='利益衝突')).toBe(false)
+  if(mode==='另案拘束'){
+    expect(choice(g,'申報')).toBeUndefined()
+    expect(ventureDecision(g)).toBeNull()
+    tick(g,1)
+  }
+  const decision=ventureDecision(g)!
+  expect(decision.title).toContain('2021')
+  const id=decision.options.find(o=>o.title.includes('申報')&&!o.title.includes('不'))!.id
+  answerVenture(g,id)
+  expect(g.ventures.reports).toEqual([2021])
+  expect(()=>answerVenture(g,id)).toThrow()
+  if(g.w.t===t)tick(g,1)
+  expect(choice(g,'申報')).toBeDefined()
+})
+test('年底主動提醒給一次選擇，已見而未申報才在到期列待核',()=>{
+  const g=fresh()
+  funded(g,'2021-03-01');leaveOffice(g)
+  tick(g,period('2021-12-01')-g.w.t)
+  const q=ventureDecision(g)!
+  expect(q.title).toContain('2021')
+  answerVenture(g,q.options.find(o=>o.title.includes('不'))!.id)
+  expect(ventureDecision(g)).toBeNull()
+  tick(g,1)
+  const row=g.book.facts[g.ventures.records.at(-1)!.source!]
+  expect(row.kind).toBe('利益衝突')
+  expect(row.conduct).toBeUndefined()
+})
+
+test('交棒後獨資股東能補虧、還本和退出，不能代經理改方向或爭取訂單',()=>{
+  const g=fresh(),base=funded(g),k=parent(g)
+  leaveOffice(g)
+  act(g,'創業','異地');act(g,'借款');act(g,'交棒',k.name)
+  const c=firm(g),own=belonging(g),family=home(g).cash
+  wallet(g).cash=base
+  expect(choice(g,'競標')??choice(g,'擴張')??choice(g,'借款')??choice(g,'退出')).toBeUndefined()
+  act(g,'增資')
+  expect([c.manager,belonging(g),home(g).cash]).toEqual([k.id,own-base,family])
+  act(g,'還本')
+  expect([c.debt,wallet(g).cash]).toEqual([0,0])
+  act(g,'退出')
+  expect(c.closed).toBe(g.w.t)
+})
+test('投標按季和週轉能力限量，按約交貨只核一次履約成本，投標費不重扣',()=>{
+  const g=fresh(),base=funded(g)
+  leaveOffice(g)
+  act(g,'創業','異地');act(g,'借款')
+  const c=firm(g),acct=wallet(g),begin=acct.cash
+  acct.trust=100
+  let bids=0
+  for(let i=0;i<24;i++){
+    if(choice(g,'競標')){act(g,'競標');bids++}
+    if(i<23)tick(g,1)
+  }
+  expect(bids).toBeLessThanOrEqual(4)
+  expect(c.order).toBeGreaterThan(0)
+  expect(acct.cash).toBe(begin-bids*Math.ceil(base/4))
+  const copy=structuredClone(g),pending=c.order
+  firm(copy).order=0
+  tick(g,1);tick(copy,1)
+  const cost=(s:Game)=>Object.values(s.book.facts).find(r=>r.kind==='年度經營成本')!.payment!.cents
+  expect(cost(g)-cost(copy)).toBeGreaterThan(0)
+  expect(cost(g)-cost(copy)).toBeLessThan(pending)
+  expect(c.order).toBe(0)
+  const once=state(g)
+  tick(g,0)
+  expect(state(g)).toBe(once)
+})
+test('身故當期企業交接在傳記引用遺產管理原件，未把本人列為親歷',()=>{
+  const g=fresh()
+  funded(g);leaveOffice(g);act(g,'創業','異地')
+  death(g);settleEstate(g)
+  const source=firm(g).continuation!.source,original=g.book.facts[source]
+  expect(known(g,person(g),source)).toEqual([])
+  expect(biography(g).sources.filter(s=>s.original.includes(original.text))).toHaveLength(1)
+  estateAfter(g,1)
+  expect(biography(g).sources.filter(s=>s.original.includes(original.text))).toHaveLength(1)
+  expect(known(g,person(g),source)).toEqual([])
+})
 test('獨資虧空可自願增資補足，先還本再退出，不挪用其他帳戶',()=>{
   const g=fresh(),base=funded(g)
   leaveOffice(g)

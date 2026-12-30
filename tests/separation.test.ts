@@ -1,4 +1,7 @@
 import {beforeAll,expect,test} from 'vitest'
+import {approved,rebuild} from '../tools/history/library.ts'
+import {release} from '../tools/history/release.ts'
+import {display} from '../packages/career/view.ts'
 import {defaults} from '../packages/career/api.ts'
 import {lodge} from '../packages/career/cases.ts'
 import {officer,record,tenure,unit} from '../packages/career/events.ts'
@@ -214,6 +217,74 @@ test('暫時住院不等於病退。持續失能滿一年再行鑑定',()=>{
   expect(p.seat).toBeNull()
 })
 
+test.each(['本案','另案','未拘束'] as const)('核准彈性提前退休後再次審查交接資格及待遇 · %s',mode=>{
+  const g=fresh(),p=me(g)
+  g.w.t=period('2029-10-01')
+  p.birth=period('1970-01-01');p.sex='男'
+  p.retire=retireTick(p.birth,p.sex,p.grade)
+  g.exit.contribution=183
+  exitAction(g,option(g,'彈性提前退休')!)
+  g.w.t++;exitTick(g)
+  expect(g.exit.request?.stage).toBe('交接')
+  const from=g.w.t=period('2030-01-01')
+  const order={kind:'在押' as const,source:'拘束',from,until:from+2}
+  if(mode==='本案')p.custody=order
+  if(mode==='另案'){
+    p.custody={...order,source:'已解除',from:from-2,until:from}
+    p.additionalCustody=[order]
+  }
+  exitTick(g)
+  if(mode==='未拘束'){
+    expect(p.departure?.reason).toBe('提前退休')
+    expect(p.pension).toBeDefined()
+    return
+  }
+  expect(p.departure??p.pension).toBeUndefined()
+  expect(p.seat).not.toBeNull()
+  expect(salary(p,from,town(g))).toBe(0)
+  expect(g.exit.entries.at(-1)?.text).toContain('拘束')
+  expect(option(g,'提前退休')).toBeUndefined()
+  g.w.t=from+2
+  exitTick(g)
+  expect(p.departure?.reason).toBe('提前退休')
+  expect(p.departure?.at).toBe(from+2)
+})
+test('到齡時另案仍在押，保留原到齡時點，解除後不重排；有效考驗不領原職全薪',()=>{
+  const g=fresh(),p=me(g),t=g.w.t
+  p.retire=t
+  g.w.departures[t]=[p.id]
+  p.additionalCustody=[{kind:'在押',source:'另案',from:t,until:t+1}]
+  checkRetirements(g,t)
+  expect([p.retirementHeld,p.retire]).toEqual([t,t+1])
+  checkRetirements(g,t+1)
+  expect(p.retire).toBe(t+1)
+  const pay=salary(p,t+1,town(g))
+  expect(pay).toBeGreaterThan(0)
+  p.additionalProbation=[{source:'考驗',from:t+1,until:t+3,months:1}]
+  expect(salary(p,t+1,town(g))).toBe(0)
+  expect(salary(p,t+3,town(g))).toBe(pay)
+})
+test.each([2,3,5])('病退鑑定看複查後持續失能，復健 %i 次不構成單獨否決事由',n=>{
+  const g=fresh(),p=me(g)
+  diagnose(g,p.id,{condition:'腦血管疾病',severity:95})
+  const d=p.vital!.disability!
+  d.from-=24;d.rehab=n
+  exitAction(g,option(g,'病退鑑定')!)
+  g.w.t++;exitTick(g)
+  expect(g.exit.request?.medical).toBe('病退')
+})
+test('治療後已解除失能，不能沿用原核准辦理病退',()=>{
+  const g=fresh(),p=me(g)
+  diagnose(g,p.id,{condition:'腦血管疾病',severity:95})
+  p.vital!.disability!.from-=24
+  exitAction(g,option(g,'病退鑑定')!)
+  g.w.t++;exitTick(g)
+  delete p.vital!.disability
+  g.w.t++;exitTick(g)
+  expect(p.departure).toBeUndefined()
+  expect(g.exit.request?.stage).toBe('駁回')
+})
+
 test('配偶未同意、家庭負債或餘額不足，均不得動共同積蓄出資，半年內不反覆請求',()=>{
   for(const reason of ['關係','欠款','餘額']){
     const g=fresh(),f=home(g),p=me(g)
@@ -369,4 +440,38 @@ test('幹部夫妻中一人離任，終止舊團聚調動，配偶的任期不�
   expect(q.seat).toBe(seat)
   expect(g.w.reunion).toBeUndefined()
   expect(home(g).changes.some(([,text])=>text.includes('結束原團聚'))).toBe(true)
+})
+
+test('1991／323 提前退休後重病，一次推進一年在首次失能停下，下一次不因同病反覆中斷',()=>{
+  const g=fresh()
+  file(g,'提前退休')
+  advance(g)
+  advance(g)
+  expect(me(g).departure?.reason).toBe('提前退休')
+  diagnose(g,me(g).id,{condition:'腦血管疾病',severity:84})
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-basic'))!.id})
+  const slow=freshCopy(g)
+  for(let i=0;i<24&&!me(slow).vital?.disability&&!slow.ended&&!pending(slow);i++)advance(slow,1)
+  expect(me(slow).vital?.disability?.from).toBe(slow.w.t)
+  advance(g,24)
+  expect(g.w.t).toBe(slow.w.t)
+  expect(me(g).vital).toEqual(me(slow).vital)
+  expect(g.ended).toBe(false)
+  advance(g,24)
+  expect(g.w.t).toBeGreaterThan(slow.w.t+1)
+  function freshCopy(state:Game):Game{return JSON.parse(JSON.stringify(state))}
+})
+
+test('提前退休完成交接後保留難度，撤去履職意向及考察提示',()=>{
+  const g=fresh(),book=release(rebuild(approved()))
+  const before=display(g,book)
+  expect(before.bio.find(f=>f.label==='難度與去向')?.value).toContain(g.w.preference)
+  expect(before.me.bio.some(f=>f.label==='目前意向')).toBe(true)
+  step(g,before.exit.options.find(o=>o.action.mode==='提前退休')!.action)
+  advance(g)
+  advance(g)
+  const after=display(g,book)
+  expect(after.active).toBe(false)
+  expect(after.bio.find(f=>f.label==='難度')?.value).toBe(g.w.difficulty)
+  expect([...after.bio,...after.me.bio].filter(f=>/去向|意願|意向|培養動向|暫緩安排/.test(f.label))).toEqual([])
 })

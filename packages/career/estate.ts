@@ -1,10 +1,13 @@
 import {z} from 'zod'
+import type {Collection} from './adjudication.ts'
 import {followFiles,type AfterReview} from './aftercare.ts'
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
 import names from '../../data/scenarios/officials.json' with {type:'json'}
+import {servedOriginal} from './cases.ts'
 import {family,inform,officer,record,relative,unit,type Actor,type Fact} from './events.ts'
 import {money,post,rates} from './family.ts'
-import {canShare,changeKin,kinCash,partnerId,syncKin,type Kin} from './kin.ts'
+import {rounds} from './finality.ts'
+import {canShare,changeKin,kinCash,partnerId,syncElders,syncKin,type Kin} from './kin.ts'
 import type {Game} from './life.ts'
 import {home,me,town} from './society.ts'
 import {age,civilDay,dayLabel,firstDay,roll,year} from './time.ts'
@@ -275,6 +278,22 @@ export function beforeDeath(g:Game,rows:Part[]){
   }
   return combine(rows.flatMap(r=>resolve(r,new Set())))
 }
+// 生前只估算本人已收到的追繳決定。原收款、立案通知、另一人的決定都不授予查閱權。
+// 正本與送達件各有編號。同款多卷只取已知最高額。
+function notifiedRecovery(g:Game,a:Collection){
+  let cap=0
+  for(const [file,amount] of Object.entries(a.orders??{})){
+    if(amount<=cap||!g.cases.notified[a.person]?.includes(file))continue
+    const c=g.cases.files[file]
+    const current=c?.current?.map(id=>g.cases.hearings[id]).find(h=>h.person===a.person)
+    if(!current)continue
+    const order=rounds(g,current).find(h=>h.effect&&h.keys.includes(a.id))?.effect?.decision
+    if(!order?.recovery)continue
+    if(servedOriginal(g,c,a.person,order.source))
+      cap=Math.max(cap,Math.min(amount,order.recovery))
+  }
+  return cap
+}
 function inventory(g:Game,estimate=false){
   const f=home(g),mine=root(g),spouse=current(g)
   const together=spouse!==undefined&&estateLiving(g,spouse,g.w.t)
@@ -311,7 +330,7 @@ function inventory(g:Game,estimate=false){
     const origin=g.book.facts[a.original]
     if(!origin?.payment||origin.at>g.w.t)continue
     priorRecovery+=a.taken
-    const balance=Math.min(a.charged,origin.payment.cents)-a.taken
+    const balance=Math.min(a.charged,origin.payment.cents,estimate?notifiedRecovery(g,a):Infinity)-a.taken
     if(balance>0)charges.push({kind:'追繳',source:a.id,due:balance,paid:0})
   }
   for(const [kind,due] of [['未付帳款',(f.unpaid??0)-other.unpaid],['家庭借款',f.debt-other.debt],
@@ -695,7 +714,10 @@ function relativeDeath(g:Game,b:Branch,at:number){
   if(e.successions[b.id])return
   b.deceased=at
   const k=kin(g,b.id)
-  if(k&&!e.settlement)k.dead=at
+  if(k&&!e.settlement){
+    k.dead=at
+    if(k.role==='父親'||k.role==='母親')syncElders(g)
+  }
   const death=write(g,'親屬死亡',b.name+'去世，按本人權屬清理遺產。',[b.id,registry],{show:true})
   closeRelativeProperty(g,b)
   const moneyLeft=Math.max(0,cash(g,b))
@@ -741,25 +763,29 @@ function relativeDeath(g:Game,b:Branch,at:number){
   }
 }
 // 民事登記完成當期就在本人家計關閉舊分工。空缺、退休、在押或調任均不構成死亡。
-// 只處理可對回真實人物的幹部配偶及前配偶。一般親屬沿用原有人口演進。
+// 幹部須有本人的死亡原件。一般配偶沿用親屬年度人口演進，另立親屬登記，不假借幹部身分。
 export function settlePartnerDeath(g:Game,id:number){
-  const {w,estate:e}=g,t=w.t
-  if(w.player===null||id===w.player||me(g).death||e.settlement)return false
-  const f=home(g),a=f.arrangement!,now=f.spouse?.officer===id
-  const ex=now?undefined:a.previous.find(x=>x.partner.officer===id)
-  if(!now&&!ex)return false
-  const q=w.people[id],death=q?.death,who=officer(id),other=g.families[id]
-  if(!death||death.at!==t||e.successions[who])return false
+  const {w}=g,t=w.t,death=w.people[id]?.death
+  if(w.player===null||id===w.player||me(g).death||g.estate.settlement||death?.at!==t)return false
   const original=g.book.facts[death.source]
   if(original?.kind!=='死亡'||original.subject!==id||original.at!==t)return false
+  return closePartner(g,officer(id),original,id)
+}
+function closePartner(g:Game,who:Actor,original:Fact,id?:number){
+  const {w,estate:e}=g,t=w.t
+  const f=home(g),a=f.arrangement!,now=current(g)===who
+  const ex=now?undefined:a.previous.find(x=>partnerId(f.id,x.partner)===who)
+  if(!now&&!ex||e.successions[who])return false
+  const other=id===undefined?undefined:g.families[id]
+  const profile=other??ex
   // 先記下子女與婚姻關係，析產後才解除兩邊的配偶指向。
   syncKin(g)
   sync(g)
   const k=kin(g,who)!,b=relation(g,who)!
   b.deceased=k.dead=t
-  const text=(now?'配偶':'前配偶')+q.name+'去世。'+(now?'結束配偶分工與共同收支。':
+  const text=(now?'配偶':'前配偶')+k.name+'去世。'+(now?'結束配偶分工與共同收支。':
     '停止扶養費往來。'+(ex!.guardian==='對方'&&ex!.children.length?'原隨對方生活的子女轉回本戶。':''))
-  const notice=write(g,'親屬死亡',text,[root(g),who,registry],{links:[death.source],show:true})
+  const notice=write(g,'親屬死亡',text,[root(g),who,registry],{links:[original.id],show:true})
   k.letters.push(notice)
   f.changes.push([t,text])
   delete k.agreement
@@ -773,7 +799,8 @@ export function settlePartnerDeath(g:Game,id:number){
   const title=g.book.facts[g.holdings.housing.at(-1)??'']
   const common=half(f.cash),debt=half(f.debt),arrears=half(f.unpaid??0)
   const dwelling=now&&title&&title.at<f.spouse!.from?0:half(f.assets)
-  const cash=other.cash,housing=other.assets+dwelling
+  if(!other&&ex&&ex.balance<0){ex.unpaid-=ex.balance;ex.balance=0}
+  const cash=kinCash(g,k),housing=(profile?.assets??0)+dwelling
   const charges:Debt[]=[]
   for(const c of Object.values(g.cases.treasury.charges)){
     if(!c.active||c.kind!=='追繳'||c.person!==id)continue
@@ -782,17 +809,17 @@ export function settlePartnerDeath(g:Game,id:number){
     const due=Math.min(c.charged,payment.cents)-c.taken
     if(due>0)charges.push({kind:'追繳',source:c.id,due,paid:0})
   }
-  const unpaid=(other.unpaid??0)+arrears,loans=other.debt+debt
+  const unpaid=(profile?.unpaid??0)+arrears,loans=(profile?.debt??0)+debt
   if(unpaid)charges.push({kind:'未付帳款',due:unpaid,paid:0})
   if(loans)charges.push({kind:'家庭借款',due:loans,paid:0})
   const due=sum(charges.map(c=>c.due))
   // 若離婚後另組家庭，新的配偶或子女未列入本戶家譜，不能代為分割原戶。
-  const pending=!!ex&&(!!other.spouse||other.children.some(child=>!ex.children.includes(child)))
+  const pending=!!ex&&!!other&&(!!other.spouse||other.children.some(child=>!ex.children.includes(child)))
   const owners=e.successions[who]=pending?[one(unclaimed)]:heirs(g,who,t)
-  const source=write(g,'親屬遺產清冊',pending?q.name+'於分戶後另組家庭，原戶財產保留待核。':
-    q.name+'的遺產依'+basis(original.day??firstDay(t))+'核對。現金 '+money(cash)+'，共同存款應分 '+money(common)+
+  const source=write(g,'親屬遺產清冊',pending?k.name+'於分戶後另組家庭，原戶財產保留待核。':
+    k.name+'的遺產依'+basis(original.day??firstDay(t))+'核對。現金 '+money(cash)+'，共同存款應分 '+money(common)+
     '，住房權益 '+money(housing)+'，應清償 '+money(due)+'。另登的持分依原件處理。',
-    [who,registry],{links:[notice,death.source],show:now})
+    [who,registry],{links:[notice,original.id],show:now})
   if(!pending){
     if(now){
       if(arrears)f.unpaid!-=arrears
@@ -802,10 +829,13 @@ export function settlePartnerDeath(g:Game,id:number){
     }
     // 清算僅動死者的個人帳和已析出份額，遺產不足時停止，不新借款。
     closeRelativeProperty(g,b)
-    const personal=other.cash
-    other.assets=0
-    other.unpaid=0
-    post(other,t,0,personal,0,0,0,-other.debt)
+    const personal=kinCash(g,k)
+    if(other){
+      other.assets=0
+      other.unpaid=0
+      post(other,t,0,personal,0,0,0,-other.debt)
+    }else if(ex)ex.balance=ex.unpaid=ex.debt=ex.assets=0
+    else f.spouse!.reserve=0
     k.cash=0
     payment(g,who,registry,personal,'親屬遺產入帳',[source])
     const available=personal+common,sold=Math.min(housing,Math.max(0,due-available))
@@ -822,7 +852,7 @@ export function settlePartnerDeath(g:Game,id:number){
       else if(next)next.home+=part.units
       else e.trust[part.owner]=(e.trust[part.owner]??0)+part.units
     }
-    write(g,'親屬遺產結算',q.name+'的遺產清償 '+money(paid)+'，餘下現金及住房權益 '+money(available+housing-paid)+
+    write(g,'親屬遺產結算',k.name+'的遺產清償 '+money(paid)+'，餘下現金及住房權益 '+money(available+housing-paid)+
       '，依本局可核實的繼承人分配。'+(b.debt?'不足 '+money(b.debt)+'，不轉扣家人私帳。':''),
       [who,registry],{links:[source],show:now})
   }
@@ -851,11 +881,10 @@ export function settlePartnerDeath(g:Game,id:number){
     f.apart=0
     f.home=town(g)
     f.nextMarriage=f.childDue=-1
-    other.spouse=null
-    delete other.contributions
+    if(other){other.spouse=null;delete other.contributions}
     delete w.spouse
     delete w.reunion
-    if(w.resignation?.person===id)delete w.resignation
+    if(id!==undefined&&w.resignation?.person===id)delete w.resignation
     a.visits=false
     a.review=-1
     if(a.task!=='陪伴孩子就學'){a.repair=-1;a.careAt=0;delete a.task}
@@ -883,12 +912,17 @@ export function settlePartnerDeath(g:Game,id:number){
 function familyYear(g:Game,at:number){
   for(const b of all(g)){
     if(!living(b,at))continue
-    if(!g.estate.settlement&&['配偶','前配偶'].includes(b.role))continue
+    const partner=!g.estate.settlement&&['配偶','前配偶'].includes(b.role)
+    if(partner&&b.id.startsWith('officer:'))continue
     const years=age(b.birth,at)
     if(years>=65&&draw(g,b.id,at,1742)<Math.min(100,1+Math.floor((years-65)**2/18))){
-      relativeDeath(g,b,at)
+      if(partner){
+        const source=write(g,'親屬死亡登記',b.name+'病故，按登記時點核對婚姻、扶養與本人帳戶。',[b.id,registry])
+        closePartner(g,b.id,g.book.facts[source])
+      }else relativeDeath(g,b,at)
       continue
     }
+    if(partner)continue
     career(g,b,at)
     familyStep(g,b,at)
     annual(g,b,at)

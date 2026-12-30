@@ -301,3 +301,44 @@ test('原人事考察和投票決定正式新任期，獲選前不生效，交�
   expect(inspectionPost(g,p.id)).toBeUndefined()
   expect(g.inspectionCareer!.profiles[p.id].terms.at(-1)).toMatchObject({seat:prior,until:w.t})
 },30000)
+
+test('原任調離，保留同缺合格名單至交接。尚未答覆的一般掛職不會取消已核准分工',()=>{
+  const g=fresh(),p=competent(g)
+  initInspectionCareer(g,'紀檢')
+  tick(g,2)
+  act(g,'培訓')
+  tick(g,22)
+  act(g,'競聘',{role:'調查'})
+  const c=g.inspectionCareer!.choices[0]
+  const former=inspectors(g,c.place,c.role).find(post=>post.id===c.incumbent)!
+  expect(c.pool.length).toBeGreaterThanOrEqual(3)
+  leave(g.w,g.w.people[former.person])
+  tick(g)
+  expect(c.winner).toBe(p.id)
+  expect(inspectors(g,c.place,c.role).some(post=>post.track===c.track)).toBe(false)
+  const w=g.w
+  w.offer={seat:p.seat!,kind:'掛職',reason:'另徵詢',start:c.start+2,decision:c.start+1,until:c.start+26,candidates:[p.id]}
+  tick(g)
+  expect(inspectionPost(g,p.id)?.role).toBe('調查')
+  expect(w.offer?.kind).toBe('掛職')
+  answerOffer(w,w.t,'defer',hooks(g,()=>{}))
+  expect(inspectionPost(g,p.id)?.role).toBe('調查')
+  expect(w.offer).toBeNull()
+})
+test('申請人本人答應先去交流或不再具備資格，原分工不強制交接',()=>{
+  const g=fresh(),p=competent(g)
+  initInspectionCareer(g,'紀檢')
+  tick(g,2)
+  act(g,'培訓')
+  tick(g,22)
+  act(g,'競聘',{role:'調查'})
+  const c=g.inspectionCareer!.choices[0],w=g.w
+  w.offer={seat:p.seat!,kind:'借調',reason:'另徵詢',start:c.start+2,decision:c.start+1,until:c.start+14,candidates:[p.id]}
+  tick(g)
+  expect(c.winner).toBe(p.id)
+  answerOffer(w,w.t,'accept',hooks(g,()=>{}))
+  tick(g)
+  expect(w.pendingTour?.kind).toBe('借調')
+  expect(inspectionPost(g,p.id)?.role).toBe('承辦')
+  expect(g.inspectionCareer!.choices).toHaveLength(0)
+})

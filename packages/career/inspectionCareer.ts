@@ -270,6 +270,8 @@ export function assignInspectionSample(s:Society,id:number,track:InspectionTrack
 }
 function staff(s:Society,place:number,occupied:Set<string>){
   const w=career(s)
+  // 競逐期間原任若升遷，該缺仍由本輪合格名單複核，不能先行例補。
+  for(const c of w.choices)if(c.place===place&&c.mode!=='調出')occupied.add(c.track+c.role)
   if(w.travel?.origin.place===place)occupied.add(w.travel.origin.track+w.travel.origin.role)
   for(const track of tracks){
     const {kind,stationed}=office(s,place,track)
@@ -381,10 +383,11 @@ export function inspectionCareerTick(s:Society){
   w.last=t
 }
 
-function free(s:Society,p:Person){
+function free(s:Society,p:Person,contender=false){
   const {w}=s
+  const offer=w.offer,exchange=offer?.kind==='借調'||offer?.kind==='掛職'
   if(!employed(s,p)||!mayHold(p,w.t,p.grade)||p.assignment||p.holdUntil>w.t||w.resignation?.person===p.id||
-    p.id===w.player&&(w.offer||w.pendingTour)||inspectionMission(s,p.id)||personFile(s,p.id)?.course)return false
+    p.id===w.player&&(offer&&!(contender&&exchange)||w.pendingTour)||inspectionMission(s,p.id)||personFile(s,p.id)?.course)return false
   return !w.pending.some(id=>w.seats[id].opening?.contest?.candidates.some(a=>a.id===p.id))
 }
 function nomination(s:Society,p:Person){
@@ -409,7 +412,7 @@ function nominate(s:Society,p:Person,mode:Contest['mode'],track:InspectionTrack,
 }
 function eligible(s:Society,c:Contest,row:Nomination){
   const p=s.w.people[row.person]
-  return free(s,p)&&p.seat===row.seat&&term(p).from===row.term&&inspectionPost(s,p.id)?.id===row.post&&
+  return free(s,p,true)&&p.seat===row.seat&&term(p).from===row.term&&inspectionPost(s,p.id)?.id===row.post&&
     (c.mode==='調出'||canStaff(s,p,c.track,c.role,c.place)&&(practice(s,p,c.role)||row.post!==undefined&&
       inspectionPost(s,p.id)?.role===c.role))
 }
@@ -418,17 +421,20 @@ function contestStep(s:Society,c:Contest,changes:Set<number>){
   if(t<c.decision)return true
   const fail=(text:string)=>{
     file.next=t+4
+    changes.add(c.place)
     log(s,id,text)
     return false
   }
   const prior=incumbent(s,c.place,c.track,c.role)
-  if(!eligible(s,c,c.pool[0])||c.mode!=='調出'&&(prior?.id!==c.incumbent||prior&&inspectionMission(s,prior.person)))
+  if(w.pendingTour&&id===w.player)return fail('本人已接受交流，撤回本次分工申請，保留交接紀錄。')
+  if(!eligible(s,c,c.pool[0])||c.mode!=='調出'&&prior&&(prior.id!==c.incumbent||inspectionMission(s,prior.person)))
     return fail('分工、任期或資格已變，本次申請截止。')
   if(t===c.decision){
     const rows=c.pool.filter(row=>eligible(s,c,row)).sort((a,b)=>b.score-a.score||a.person-b.person)
     if(c.mode!=='調出'&&rows.length<2)return fail('符合職務條件的同級人選不足，另期補徵。')
     const best=rows[0]
     if(c.mode!=='調出'&&best.score<58)return fail('本輪考察尚未達到任用要求，繼續培訓與歷練。')
+    if(!prior&&c.incumbent)log(s,id,'原任已調離，保留同一職缺及本輪合格名單，重新核對人選。')
     c.winner=best.person
     log(s,id,best.person===id?'審議通過，待下半月正式交接。':'本次同級比較未獲選，原分工保留。')
     return true

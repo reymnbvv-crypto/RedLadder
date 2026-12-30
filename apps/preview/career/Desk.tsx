@@ -4,6 +4,8 @@ import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
 import {Policy} from './Policy.tsx'
 import {domains,focuses,meetingModes,preferences,type Domain,type View} from '../../../packages/career/api.ts'
+import {orderScope,personalReason} from '../../../packages/career/orderScope.ts'
+import {detailsCount,ReadingLevel,useDisplay,Worklist} from './Worklist.tsx'
 import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
 
@@ -35,15 +37,6 @@ function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;clos
     }}>確認安排 <ArrowRight/></button>
   </Modal>
 }
-const subjects:Record<Domain,string>={
-  人事:'班子照常討論一般任免。要職、分歧與原有承諾仍送本人表態。',
-  施政:'同組承辦人可依原議辦理日常查驗。重大選擇、追加預算及風險仍須親議。',
-  家事:'年末預算估計不足時可改採節儉支出。婚姻和離職須由當事人決定。',
-  財產:'按逐件授權與上限辦理保養。買賣、贈與和分割需另作決定。',
-  企業:'經營人日常結算。重大盈虧、分戶或利益衝突另議。',
-  辦案:'同案且有權的同事可協助例行核閱。本人核簽、迴避和私下施壓另行處理。',
-  人際:'代為婉拒小額設備請託，普通來信留在往來簿。重要條件自行答覆。'
-}
 function Orders({view,act,busy,close}:Play&{close:()=>void}){
   const [area,select]=useState<Domain|'全部'>('全部')
   const recent=view.log.filter(r=>r.kind==='委託'?(area==='全部'||r.text.startsWith(area)):
@@ -56,7 +49,7 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
       return <div key={area}>
         <Select label={area+'委託'} value={view.orders[area]} options={meetingModes} disabled={busy||stopped}
           onChange={mode=>void act({type:'order',area,mode})}/>
-        <small>{stopped?'已離開職務或暫停履職，原委託不授予職權。':subjects[area]}</small>
+        <small>{stopped?'已離開職務或暫停履職，原委託不授予職權。':orderScope[area]}</small>
       </div>
     })}</div>
     <h3>交代與回執</h3>
@@ -65,6 +58,24 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
     <Timeline key={area} lines={recent} take={5} empty="本局尚無這類委託紀錄。"/>
   </Modal>
 }
+// 已送達的時限、條件及風險留在決定前。詳略只控制附表展開與紀事筆數。
+function Papers({view}:Pick<Play,'view'>){
+  const {level}=useDisplay(),d=view.decision!
+  const facts=d.facts.filter(f=>f.label!=='親答原因')
+  const urgent=(f:typeof facts[number])=>/期限|截止|到期|風險|警告|救濟|時限|授權|尚餘|答覆日|送達日|最遲|權限/.test(f.label)||
+    /最遲|屆滿|截止|期限|到期/.test(f.value)
+  const visible=facts.filter(urgent),more=facts.filter(f=>!urgent(f))
+  return <>
+    <Facts facts={visible}/>
+    {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
+    <details className="st-papers" key={level} open={level==='完整卷宗'}>
+      <summary>{more.length?'隨文資料 '+more.length+' 項 · ':''}為何須本人答覆</summary>
+      <p>{personalReason(d,view.orders)}</p>
+      <Facts facts={more}/>
+    </details>
+  </>
+}
+
 function Clock({view,forward,busy}:Play){
   const next=view.t+1
   const [y,setYear]=useState(year(next))
@@ -118,7 +129,9 @@ export function Desk(props:Play){
   const [edit,show]=useState(false)
   const [orders,arrange]=useState(false)
   const net=family.income-family.expenses
-  const recent=view.log.slice(0,4).filter(l=>d||l.text!==view.briefing).slice(0,3)
+  const {level}=useDisplay()
+  const take=detailsCount(level)
+  const recent=view.log.slice(0,take+1).filter(l=>d||l.text!==view.briefing).slice(0,take)
   const adjust=view.active&&<button className="st-text st-adjust" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
   return <>
     <header className="st-clockhead">
@@ -130,26 +143,31 @@ export function Desk(props:Play){
     <div className="st-grid">
       <section className="st-sheet st-dispatch">
         <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:view.active?'辦公桌':'生活紀事'}</span>
-          <small>{d?'待辦':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small></header>
+          <small>{d?'本人須答':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small></header>
         <article key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
           {d?<>
             <h1 className={d.kind.startsWith('人事議事')?'st-appointment':undefined}>{d.title}</h1><p>{d.body}</p>
-            <Facts facts={d.facts}/>
-            {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
+            <Papers view={view}/>
+            {(d.kind==='辦案'||d.kind==='紀律')&&<div className="st-review-link">
+              {d.kind==='辦案'?<a className="st-text" href="#career/discipline/work"><NotebookPen/>查閱承辦卷宗</a>:
+                <a className="st-text" href="#career/discipline/personal"><NotebookPen/>閱卷與申辯</a>}
+            </div>}
+            <Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
             {d.people?.length?<div className="st-brief-names" aria-label="查閱相關履歷">
               {d.people.map(p=><button className="st-text" type="button" key={p.id} disabled={busy} onClick={()=>inspect(p.id)}><NotebookPen/>{p.name}</button>)}
             </div>:null}
             <div className="st-quick">
-              {d.kind==='辦案'&&<a className="st-text" href="#career/discipline"><NotebookPen/>查閱承辦卷宗</a>}
-              {d.kind==='紀律'&&<a className="st-text" href="#career/discipline"><NotebookPen/>閱卷與申辯</a>}
               <a className="st-text" href="#career/team"><Users/>查人事</a>
               <a className="st-text" href="#career/family"><Banknote/>查家計</a>
               <a className="st-text" href="#career/life"><NotebookPen/>查履歷</a>
             </div>
-            <Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
           </>:<>
             <h1>{ended?me.name+'的一生':!view.active?me.post:view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
             <p>{ended?view.exit.detail[0]:view.briefing}</p>
+            {view.active&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
+            {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
+              <Clock key={view.t} {...props}/>}
+            {!view.active&&!ended&&<Lifetime {...props}/>}
             {!view.active&&!ended&&<div className="st-quick">
               <a className="st-text" href="#career/life/vitality">健康與醫療</a>
               {!view.confined&&<><a className="st-text" href="#career/life/ventures">下海經商</a>
@@ -158,16 +176,14 @@ export function Desk(props:Play){
             </div>}
             {view.active&&<WorkNotice {...props}/>}
             {view.objective&&<div className="st-note">{view.objective}</div>}
-            {view.active&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
-            {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
-              <Clock key={view.t} {...props}/>}
           </>}
         </article>
-        {!view.active&&!ended&&!d&&<Lifetime {...props}/>}
+        {!ended&&<Worklist view={view}/>}
         {recent.length>0&&<section className="st-digest">
           <div className="st-between"><h3>近期紀事</h3><a className="st-text" href="#career/journal">全部紀事<ChevronRight/></a></div>
-          <Timeline lines={recent} inspect={inspect}/>
+          <Timeline key={level} lines={recent} inspect={inspect}/>
         </section>}
+        <ReadingLevel/>
       </section>
       <div className="st-sheet st-summary">
         <section>
@@ -199,7 +215,7 @@ export function Desk(props:Play){
           <div className="st-between"><h2><House/>家計</h2><a className="st-text" href="#career/family">家庭帳<ChevronRight/></a></div>
           <dl className="st-money">
             <div><dt>可用存款</dt><dd>{amount(family.cash)}</dd></div>
-            <div><dt>{ended?'離任前月結餘預估':'月結餘預估'}</dt><dd className={net<0?'st-alert':''}>{amount(net)}</dd></div>
+            <div><dt>{ended?'身故當期月結餘預估':'月結餘預估'}</dt><dd className={net<0?'st-alert':''}>{amount(net)}</dd></div>
           </dl>
         </section>
       </div>

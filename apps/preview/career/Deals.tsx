@@ -2,13 +2,15 @@ import {useState} from 'react'
 import {ArrowRight,FileText,Handshake,Mail,Scale} from 'lucide-react'
 import {meetingModes} from '../../../packages/career/api.ts'
 import type {DealAction} from '../../../packages/career/deals.ts'
-import {amount,Facts,Options,Select,Timeline,type Play} from './ui.tsx'
+import {orderScope} from '../../../packages/career/orderScope.ts'
+import {amount,Facts,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {BlocsPanel} from './Blocs.tsx'
 import './deals.css'
 
 type Data=Play['view']['deals']
 type Row=Data['rows'][number]
 type Benefits=Data['forms'][number]['people'][number]['id']
+
 const tabs=['接洽','往來簿','利益集團'] as const
 const answers={
   婉拒:['婉拒請託','不作承諾。已經交付的利益另行處理。'],
@@ -102,6 +104,7 @@ function Log({play}:{play:Play}){
         {label:'條件',value:row.offer},{label:'受益人',value:row.recipient},
         {label:'目前狀況',value:row.stage+' · '+row.paid},
         ...(row.open?[{label:'約定期限',value:row.until+'，原案結束即無法介入'}]:[])]}/>
+      {row.advance&&<p className="st-note"><strong>代付與處理</strong>　{row.advance}</p>}
       {row.route&&<p className="st-note">{row.route}</p>}
       {edit&&row.actions.includes('還價')?<Terms play={play} row={row} done={()=>change(false)} back={()=>change(false)}/>:
         <Options busy={held} items={row.actions.map(id=>({id,title:answers[id][0],detail:answers[id][1]}))}
@@ -109,7 +112,7 @@ function Log({play}:{play:Play}){
     </section>
     <section className="st-sheet">
       <h2><FileText/>本人經手與得知的記錄</h2>
-      <Timeline lines={row.history.toReversed()}/>
+      <Timeline key={row.id} lines={row.history.toReversed()}/>
     </section>
   </div>
 }
@@ -133,8 +136,9 @@ export function Deals(play:Play){
       <Select label="人際委託" options={meetingModes} value={view.orders.人際} disabled={busy}
         onChange={mode=>void act({type:'order',area:'人際',mode},'已更新往來安排')}/>
       <small>{view.orders.人際==='逐案親議'?'每次接到企業請託都先停下。':view.orders.人際==='重點親議'?
-        '一般接洽記入往來簿，重要請託停下來親議。':'代為婉拒小額設備請託，重要條件仍由本人決定。'}</small>
+        '一般接洽記入往來簿，重要請託停下來親議。':orderScope.人際}</small>
     </div>}
+    <Receipt play={play} match={a=>a.type==='deal'}/>
     {tab==='利益集團'?<BlocsPanel {...play}/>:tab==='往來簿'?<Log play={play}/>:<div className="st-grid">
       <section className="st-sheet"><h2><Mail/>主動接洽</h2><Terms play={play} done={()=>go('往來簿')}/></section>
       <section className="st-sheet"><h2><Scale/>公務與家計</h2>

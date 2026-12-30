@@ -2,7 +2,7 @@
 .rail-label.separated{margin-top:16px;padding-top:16px}
 @media(max-height:900px){
   .brand{margin-top:22px;margin-bottom:28px}
-  nav a{height:44px}
+  :where(aside) nav a{height:44px}
   .rail-label.separated{margin-top:12px;padding-top:13px}
   .mountains{min-height:25px}
 }

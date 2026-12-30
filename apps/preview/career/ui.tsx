@@ -14,6 +14,7 @@ export type Session={
   run:(request:Request,panel?:Page,success?:string)=>Promise<Result|undefined>
 }
 export type Play=Session & {
+  receipt?:{action:Action;text:string;cost:string}
   view:View
   act:(action:Action,success?:string)=>Promise<boolean>
   inspect:(id:number)=>void
@@ -23,6 +24,37 @@ export const url=(page:Page)=>page==='start'?'#career':'#career/'+page
 export const base=import.meta.env.BASE_URL
 export const amount=(v:number)=>v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元'
 export const numbers=(first:number,last:number)=>Array.from({length:last-first+1},(_,i)=>i+first)
+// 只讀執行後仍有權看到的回執。主動支出以同一次指令實際消耗的差額為準。
+export function outcome(before:View,next:View,action:Action,confirmation?:string){
+  if(before.t!==next.t||!['finance','case','right','oversight','inspectionCareer','patrol','deal','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
+  const used=next.visits-before.visits
+  const spent=before.energy-next.energy
+  const cost=(used>0?'用去 '+used+' 個時段':'不占時段')+' · '+(spent>0?'用去 '+spent+' 點精力':spent<0?'回復 '+(-spent)+' 點精力':'不耗精力')+
+    ' · 尚餘 '+(3-next.visits)+' 個時段'
+  let text=next.log.length>before.log.length||next.briefing!==before.briefing?next.briefing:confirmation
+  if(action.type==='oversight'&&action.mode==='申請迴避'&&!next.duty.files.some(f=>f.id===action.file))
+    text='已登記迴避，交回本案閱卷和處理權。'
+  if(action.type==='ventures'||action.type==='exit'||action.type==='vitality'||action.type==='estate'||action.type==='legacy'){
+    const rows=next[action.type].records
+    if(rows.length>before[action.type].records.length)text=rows.at(-1)?.text??text
+  }
+  if(!text)return
+  return {action,text,cost}
+}
+export function Receipt({play,match,follow}:{play:Play;match:(action:Action)=>boolean;follow?:string}){
+  const {receipt}=play
+  const ref=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(ref.current&&!play.busy)ref.current.scrollIntoView({block:'nearest'})
+  },[receipt])
+  if(!receipt||!match(receipt.action))return null
+  return <div className="st-receipt" ref={ref} role="status">
+    <strong>{receipt.text}</strong>
+    <small>{receipt.cost}</small>
+    {follow&&<small>{follow}</small>}
+  </div>
+}
+
 export function Back({active}:{active?:boolean}){
   return <a className="st-text" href={active?url('desk'):url('start')}><ArrowLeft/>{active?'返回本局':'回到封面'}</a>
 }

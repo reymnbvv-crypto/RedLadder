@@ -1,7 +1,8 @@
 import {useState} from 'react'
 import {BookMarked,Gavel,Landmark,MessageSquareText,Signature} from 'lucide-react'
 import type {RightAction} from '../../../packages/career/justice.ts'
-import {Modal,Options,Select,Timeline,type Play} from './ui.tsx'
+import {Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import {pendingReply} from './Worklist.tsx'
 import './hearing.css'
 
 type Entry=Play['view']['justice'][number]
@@ -89,9 +90,9 @@ function Answer({row,view,busy,act}:{row:Entry}&Pick<Play,'view'|'busy'|'act'>){
 export function Hearing({file,...props}:Play&{file:string}){
   const {view,busy,act}=props
   const row=view.justice.find(r=>r.file===file)
-  const decision=view.decision?.kind==='紀律'&&view.decision.options.some(o=>
-    row&&o.id.startsWith('right-'+file+'-r'+row.round+'-')||o.id==='inquiry-ok-'+file)?view.decision:null
+  const decision=pendingReply(view,file)
   return <div className="st-grid st-hearing">
+    <Receipt play={props} match={a=>a.type==='right'&&a.file===file}/>
     {row&&<Answer key={file+'-'+row.round} row={row} {...props}/>}
     {decision&&<section className="st-sheet st-answer">
       <h2><BookMarked/>辦公桌待答覆</h2>

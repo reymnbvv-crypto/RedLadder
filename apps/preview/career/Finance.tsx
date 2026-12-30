@@ -1,11 +1,12 @@
 import {useState} from 'react'
-import {BookOpenCheck,Coins,HandCoins,Landmark,Receipt} from 'lucide-react'
+import {BookOpenCheck,Coins,HandCoins,Landmark,Receipt as LedgerIcon} from 'lucide-react'
 import type {FinanceAction} from '../../../packages/career/finance.ts'
-import {amount,Facts,Select,Timeline,type Play} from './ui.tsx'
+import {amount,Facts,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import './finance.css'
 
 const modes=['借款','還款','轉入家計','定存','贈與','請求資助'] as const
-export function FinancePanel({view,busy,act}:Play){
+export function FinancePanel(play:Play){
+  const {view,busy,act}=play
   const v=view.finance
   const [mode,choose]=useState<typeof modes[number]>('借款')
   const [recipient,setRecipient]=useState('')
@@ -14,7 +15,7 @@ export function FinancePanel({view,busy,act}:Play){
   const k=v.people.find(k=>k.id===recipient)??v.people[0]
   const relative=mode==='贈與'||mode==='請求資助'
   const personal=mode==='贈與'&&source==='個人積蓄'
-  const cap=mode==='借款'?v.credit:mode==='還款'?Math.min(v.debt,v.joint):mode==='請求資助'?null:
+  const cap=mode==='借款'?v.credit:mode==='還款'?v.repayable:mode==='請求資助'?null:
     (mode==='贈與'&&!personal?v.joint:v.personal)
   const cents=/^\d+(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0
   const invalid=cents<1||cents>1_000_000_000||(cap!==null&&cents>Math.round(cap*100))
@@ -25,7 +26,7 @@ export function FinancePanel({view,busy,act}:Play){
   }
   const terms={
     借款:'信用社先行撥款。與既有借款合併，按月以餘款還本。劇本按本金估算，未另計息。',
-    還款:'沖減共同帳負債，保留本期基本生活所需。',
+    還款:'先留足本月「日常生活」預算，再用共同帳餘款償還未清本金。',
     轉入家計:'從本人積蓄撥入共同帳，配偶可查到這筆錢。',
     定存:'動用本人積蓄，存期一年，年利率 '+v.interest+'%。到期自動轉回。提前解約不付息。',
     贈與:'款項歸親屬自行安排。每人一年可洽談一次贈與或資助。',
@@ -61,6 +62,7 @@ export function FinancePanel({view,busy,act}:Play){
             <button type="submit" className="st-primary" disabled={blocked}>確認{mode}{!invalid?' '+amount(cents/100):''}</button>
           </>}
         </form>}
+        <Receipt play={play} match={a=>a.type==='finance'&&modes.some(m=>a.mode===m)}/>
         <h3><Landmark/>一年期存單</h3>
         {v.deposits.map(d=><div className="st-note" key={d.id}>
           <div>{d.end} 到期 · {amount(d.principal)} · 年利率 {d.rate}%</div>
@@ -70,6 +72,7 @@ export function FinancePanel({view,busy,act}:Play){
       </section>
       <section className="st-sheet">
         <h2><Coins/>大額開支</h2>
+        <Receipt play={play} match={a=>a.type==='finance'&&!modes.some(m=>a.mode===m)}/>
         {v.care&&<>
           <h3>{v.care.name}的住院療養</h3>
           <p className="st-muted">本年可安排一次。家屬陪護另議，借款會加入每月還本。</p>
@@ -93,6 +96,6 @@ export function FinancePanel({view,busy,act}:Play){
         </div>)}</>}
       </section>
     </div>
-    <section className="st-sheet st-ledger"><h2><Receipt/>收付憑據</h2><Timeline lines={v.history} empty="大額交易成立後，可以在這裡核對支付及告知時間。"/></section>
+    <section className="st-sheet st-ledger"><h2><LedgerIcon/>收付憑據</h2><Timeline lines={v.history} empty="大額交易成立後，可以在這裡核對支付及告知時間。"/></section>
   </>
 }

@@ -113,7 +113,8 @@ test('主動監督核對轄區和對象，無法用相同半月反覆探查或�
   expect(g.visits).toHaveLength(0)
   step(g,action)
   expect(g.log.at(-1)?.kind).toBe('主動監督')
-  expect(()=>step(g,action)).toThrow()
+  expect(deskView(g).places.some(p=>p.place===target.place)).toBe(false)
+  expect(()=>step(g,action)).toThrow('本期已核閱')
   expect(g.visits).toHaveLength(1)
 })
 

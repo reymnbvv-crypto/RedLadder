@@ -1,7 +1,7 @@
 import {edition} from './api.ts'
 import {casesView} from './cases.ts'
 import {estateTime,estateView} from './estate.ts'
-import {known,officer} from './events.ts'
+import {known,officer,unit} from './events.ts'
 import {money} from './family.ts'
 import {justiceView} from './justice.ts'
 import {legacyView} from './legacy.ts'
@@ -140,6 +140,14 @@ export function biography(g:Game):Biography{
     if(s.shortfall)original.push('遺產不足 '+money(s.shortfall)+'，未向其他家人收取。')
     family=add('家庭與財富',dayLabel(receipt.day??firstDay(s.at)),'遺產清冊',
       '遺產清冊 '+money(s.gross)+'，清償和變現後可分配 '+money(s.net)+'。','遺產管理人報表',original.join(' ')+' '+household)
+    // 死亡當日的交接出自遺產管理人，後續年報有自己的日期，兩者都不是死者親歷。
+    for(const row of g.ventures.records){
+      if(!p.death||row.at!==s.at||!row.source)continue
+      const fact=g.book.facts[row.source]
+      if(fact?.kind!=='企業承接'||fact.at!==s.at||!fact.actors.includes(unit('遺產管理'))||
+        !fact.links?.includes(p.death.source)||!g.ventures.firms.some(c=>fact.actors.includes(c.id)&&fact.links?.includes(c.source)))continue
+      add('家庭與財富',dayLabel(fact.day??firstDay(s.at)),'企業承接',fact.text,'遺產管理人交接簿')
+    }
   }else{
     const property=estateView(g)
     family=add('家庭與財富',date(t),'資產及家計',property.summary,'當期資產清單',property.detail.join(' ')+' '+household)

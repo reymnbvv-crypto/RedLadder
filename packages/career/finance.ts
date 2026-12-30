@@ -1,13 +1,13 @@
 import {z} from 'zod'
 import {orderLinks} from './orders.ts'
-import {family,firm,known,newBook,officer,record,relative,tenure,unit,type Actor,type Fact} from './events.ts'
+import {family,firm,knownOriginal,newBook,officer,record,relative,tenure,unit,type Actor,type Fact} from './events.ts'
 import {refundBlock,refundSource,trackRefund,type Adjustment} from './proceeds.ts'
-import {credit,estimate,money,post,rates} from './family.ts'
+import {credit,estimate,money,post,rates,repayable} from './family.ts'
 import {kinCash,changeKin,partnerId} from './kin.ts'
 import {enqueue,type Game,note} from './life.ts'
 import {regionKey,placeName} from './officials/regions.ts'
 import {atWork,home,me,town,type Society} from './society.ts'
-import {firstDay,limit,roll,ym} from './time.ts'
+import {date,firstDay,limit,roll,ym} from './time.ts'
 
 type Deposit={id:string;at:number;end:number;principal:number;rate:number;owner:Actor;closed?:number}
 export type Trader={id:Actor;name:string;cash:number;place:number;trust:number;leverage:number}
@@ -109,8 +109,9 @@ export function transferBatch(g:Society,txs:Transfer[]){
 export const transfer=(g:Society,tx:Transfer)=>transferBatch(g,[tx])
 
 // 本局虛構的外部企業與自家企業分帳，不借用任何史料人物。
+export const contractorId=(place:number,merchant=false)=>firm((merchant?'商貿-':'工程-')+regionKey(place))
 export function contractor(g:Society,place=town(g),merchant=false){
-  const id=firm((merchant?'商貿-':'工程-')+regionKey(place))
+  const id=contractorId(place,merchant)
   let trader=g.finance.traders.find(c=>c.id===id)
   if(!trader){
     const channel=merchant?895:731
@@ -142,7 +143,8 @@ export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'�
   }
   const advance=method==='借款'?[financing(g,id+'-loan',cents)]:[]
   const kind=outside?'第三方代付':'醫療支出'
-  const text=(outside?method.name+'代付':method==='自費'?'共同帳自付':'信用社借款支付')+' · '+kin.role+'住院費 '+money(cents)
+  const text=(outside?method.name+'代付':method==='自費'?'共同帳自付':'信用社借款支付')+' · '+kin.role+'住院費 '+money(cents)+
+    (silent&&outside?'。'+kin.role+kin.name+'為先結清住院費，自行同意由對方直接向醫院付款。共同帳沒有扣款，本人尚未參與。':'')
   if(!transferBatch(g,[...advance,{...source,id,from:payer,to:unit('醫院'),benefit:patient,cents,kind,text,
     links:[...links,...advance.map(x=>x.id)],witnesses:[patient,...(silent?[]:[officer(p.id)])]}]))return false
   g.finance.bills.push({id,patient,payer,at:g.w.t,cents})
@@ -151,10 +153,10 @@ export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'�
 }
 export function reimburse(g:Game,id:string){
   const p=me(g),bill=g.finance.bills.find(b=>b.id===id)
-  if(!bill||!g.kin.people.some(k=>k.id===bill.patient)||bill.refund||!bill.payer.startsWith('firm:')||!known(g,officer(p.id),id).some(k=>k.how!=='傳聞'))throw Error('沒有可核對的代付憑據。')
+  if(!bill||!g.kin.people.some(k=>k.id===bill.patient)||bill.refund||!bill.payer.startsWith('firm:')||!knownOriginal(g,officer(p.id),id))throw Error('沒有可核對的代付憑據。')
   const blocked=refundBlock(g,id,p.id)
   if(blocked)throw Error(blocked)
-  const text='已將住院代付款 '+money(bill.cents)+' 退還原付款人。原件與退還日分列。'
+  const text='已從共同帳將住院代付款 '+money(bill.cents)+' 退還原付款人。原件與退還日分列。'
   const refund=id+'-return'
   if(!transfer(g,{id:refund,from:family(p.id),to:bill.payer,benefit:bill.patient,cents:bill.cents,
     kind:'退還代付',links:[id],text,witnesses:[bill.patient]}))throw Error('已退還。')
@@ -234,6 +236,7 @@ export function financeAction(g:Game,a:FinanceAction){
     case '還款':{
       const cents=amount()
       if(cents>f.debt)throw Error('還款金額超過未清本金。')
+      if(cents>repayable(f,t,town(g)))throw Error('須保留本月日常生活費，最多可還 '+money(repayable(f,t,town(g)))+'。')
       pay({id,from:wallet,to:bank,cents,kind:'償還本金',text:'從共同帳償還本金 '+money(cents)+'。'})
       break
     }
@@ -306,20 +309,20 @@ export function financeAction(g:Game,a:FinanceAction){
 export function financeView(g:Game){
   const p=me(g),mine=officer(p.id),f=home(g),t=g.w.t,s=g.finance
   const [base,living]=rates(t),patient=myPatient(g)
-  const history=Object.entries(g.book.heard[mine]??{}).flatMap(([id,list])=>{
-    const tx=g.book.facts[id],k=list.find(x=>x.at<=t&&x.how!=='傳聞')
-    return !tx?.payment||!k?[]:[{date:ym(tx.at),kind:tx.kind,text:k.text+(k.at>tx.at?' · '+ym(k.at)+' 得知':'')}]
+  const history=Object.keys(g.book.heard[mine]??{}).flatMap(id=>{
+    const tx=g.book.facts[id],k=tx?.payment&&knownOriginal(g,mine,id)
+    return !k?[]:[{date:ym(tx.at),kind:tx.kind,text:k.text+(k.at>tx.at?' · '+ym(k.at)+' 得知':'')}]
   })
   return {
-    joint:f.cash/100,personal:f.arrangement!.own/100,debt:f.debt/100,credit:credit(f,t)/100,
+    joint:f.cash/100,personal:f.arrangement!.own/100,debt:f.debt/100,credit:credit(f,t)/100,repayable:repayable(f,t,town(g))/100,
     course:yearly(s.lastStudy,t)&&p.training<36?2*base/100:null,repair:yearly(s.lastRepair,t)?3*living/100:null,
     care:yearly(s.lastCare,t)&&patient?{name:patient.role,price:medicalCost(g)/100}:null,
     interest:((200+roll(g.w.seed,0,Math.floor(t/24),736,201))/100).toFixed(2),
     people:g.kin.people.filter(k=>k.dead===undefined&&yearly(s.support[k.id],t)).map(k=>({id:k.id,label:k.role+' '+k.name,adult:t-k.birth>=18*24})),
     deposits:s.deposits.filter(d=>d.closed===undefined&&d.owner===mine).map(d=>({id:d.id,end:ym(d.end),principal:d.principal/100,rate:(d.rate/100).toFixed(2)})),
     bills:s.bills.flatMap(b=>{
-      const k=known(g,mine,b.id).find(x=>x.how!=='傳聞')
-      return k&&g.kin.people.some(kin=>kin.id===b.patient)&&b.payer.startsWith('firm:')?[{id:b.id,text:k.text,date:ym(b.at),heard:ym(k.at),price:b.cents/100,returned:!!b.refund,blocked:b.refund?undefined:refundBlock(g,b.id,p.id)}]:[]
+      const k=knownOriginal(g,mine,b.id)
+      return k&&g.kin.people.some(kin=>kin.id===b.patient)&&b.payer.startsWith('firm:')?[{id:b.id,text:k.text,date:date(b.at),heard:date(k.at),price:b.cents/100,returned:!!b.refund,blocked:b.refund?undefined:refundBlock(g,b.id,p.id)}]:[]
     }),
     history:history.toReversed()
   }

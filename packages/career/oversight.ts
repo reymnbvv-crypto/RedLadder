@@ -243,10 +243,12 @@ export function supervisionTick(s:Society){
     }
   }
 }
+const inspectionMark=(g:Game,id:number,place:number)=>'inspect-'+id+'-'+place+'-'+g.w.t
 function scopePlaces(g:Game,post?:InspectionPost){
   if(!post?.qualified||!['調查','承辦','主管'].includes(post.role)||inspectionMission(g,post.person))return []
   return regions.flatMap(place=>{
     if(place.id!==post.place&&parentOf(place.id)!==post.place)return []
+    if(g.book.facts[inspectionMark(g,post.person,place.id)])return []
     return [{place:place.id,name:placeName(place.id,g.w.t)}]
   })
 }
@@ -263,10 +265,10 @@ function directory(g:Game,post:InspectionPost){
 function inspect(g:Game,id:number,a:DeskAction){
   const p=inspectionPost(g,id),place=a.place
   if(!p||place===undefined||g.w.t!==a.at||inspectionMission(g,id))throw denied()
+  const marker=inspectionMark(g,id,place)
+  if(g.book.facts[marker])throw Error('本期已核閱當地資料。再次核查請等候下一期。')
   const list=directory(g,p).find(v=>v.place===place)
   if(!list||a.person!==undefined&&!list.people.some(v=>v.id===a.person))throw denied()
-  const marker='inspect-'+id+'-'+place+'-'+g.w.t
-  if(g.book.facts[marker])throw Error('本期已核閱當地資料。再次核查請等候下一期。')
   const available=inspectOrigins(g,place,'主動監督',a.person,o=>{
     if(!list.people.some(q=>q.id===o.subject)||originConflict(g,id,o))return false
     const day=Math.max(firstDay(g.w.t),g.book.facts[o.fact].day??0)

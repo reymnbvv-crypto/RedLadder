@@ -4,13 +4,14 @@ import data from '../../data/scenarios/ventures.json' with {type:'json'}
 import type {Decision} from './api.ts'
 import {propose} from './deals.ts'
 import {beforeDeath,estateBusinessRecord,estateCredit,estateKin,estateLiving,estateSuccessors} from './estate.ts'
-import {family,firm,known,officer,record,tenure,unit,type Actor} from './events.ts'
+import {family,firm,knownOriginal,officer,record,tenure,unit,type Actor} from './events.ts'
 import {money,rates} from './family.ts'
 import {cashOf,contractor,transfer,transferBatch,type Trader,type Transfer} from './finance.ts'
 import {targets,type RequestTarget} from './influence.ts'
 import type {Kin} from './kin.ts'
 import type {Game} from './life.ts'
 import {holder,placeName,places,prefecture,province,regionKey,type Seat} from './officials.ts'
+import {detained} from './officials/model.ts'
 import {home,me} from './society.ts'
 import {age,dayLabel,firstDay,limit,roll,year,ym} from './time.ts'
 import {topicOf} from './works.ts'
@@ -31,6 +32,7 @@ export type Ventures={
   serial:number;firms:Company[];jobs:Employment[];records:Entry[];pending:Review[];through?:number
   division?:{partner:Actor;at:number;accepted:boolean;source:string}
   reports:number[];approval?:{seat:number;due:number;source:string;granted?:boolean};succession?:number;after?:number
+  deferredReports?:number[];reminded?:number
 }
 export const newVentures=():Ventures=>({serial:0,firms:[],jobs:[],records:[],pending:[],reports:[]})
 const modes=['分帳','創業','合夥','投資','受聘','家業','變相經營','辭任','申報','請准','守成','技改','擴張','競標','借款','還本',
@@ -148,7 +150,7 @@ function entry(g:Game,kind:string,text:string,place:number,others:Actor[]=[],lin
 }
 function knownFamilies(g:Game){
   return g.enterprise.firms.filter(c=>c.paused===undefined&&worker(g,c.manager)?.dead===undefined&&
-    c.statements.some(st=>known(g,mine(g),st.id).some(k=>k.how!=='傳聞'&&k.text.endsWith(g.book.facts[st.id].text))))
+    c.statements.some(st=>knownOriginal(g,mine(g),st.id)))
 }
 function offers(g:Game){
   const p=me(g),t=g.w.t,day=currentDay(t),rows:Offer[]=[],prior=posts(g).findLast(a=>!a.tour)?.seat
@@ -201,14 +203,31 @@ function capital(g:Game,o:Offer){
   return o.mode==='創業'||o.mode==='合夥'||o.mode==='投資'||o.mode==='變相經營'&&!o.company?unit*(o.mode==='創業'?2:1):0
 }
 function able(g:Game){
-  const p=me(g),c=p.custody,t=g.w.t
-  return !p.death&&!(c&&c.from<=t&&t<(c.until??Infinity))&&book(g)?.succession===undefined
+  const p=me(g)
+  return !p.death&&!detained(p,g.w.t)&&book(g)?.succession===undefined
 }
 function reportDue(g:Game){
   const left=exit(g)
   if(!left||left.reason!=='辭職'||!applied('resignation',left.at))return false
   const leader=posts(g).some(a=>!a.tour&&leading(a.seat,left.at))
   return g.w.t<left.at+(leader?72:48)&&!book(g).reports.includes(year(g.w.t))
+}
+// 12 月上半月提醒。若到期才完成交接，或拘束使最後申報時段不可用，按年度留待能收件時補報。
+function reportNotice(g:Game){
+  const b=book(g),t=g.w.t
+  if(!b||!able(g))return
+  if(b.deferredReports?.length)return b.deferredReports[0]
+  if(t%24===22&&b.reminded!==year(t)&&reportDue(g))return year(t)
+}
+function report(g:Game,y:number,submitted:boolean){
+  const b=book(g)
+  const refs=[...b.jobs,...b.firms].filter(x=>year(x.from)<=y).map(x=>x.source)
+  if(submitted){
+    entry(g,'從業報告',y+' 年度從業情況已送原機關，另待核實。',me(g).home,[unit('原機關')],refs)
+    b.reports.push(y)
+  }else entry(g,'逾期報告',y+' 年度從業報告在可申報期限內未送交，交由原機關核查。',
+    me(g).home,[unit('原機關')],refs,'待核')
+  if(b.deferredReports?.[0]===y)b.deferredReports.shift()
 }
 // 離職者不得把配偶的共同積蓄直接記成個人出資。雙方議定各自支配等額款項才改帳。
 function division(g:Game){
@@ -255,8 +274,10 @@ function plans(g:Game){
   if(position){
     add('辭任',position.id,'辭去「'+position.name+'」職務','結束受聘或家族委任，保留既有收付和從業原件。')
     const c=position.family&&g.enterprise.firms.find(f=>f.id===position.id)
-    if(c&&c.paused===undefined&&worker(g,c.manager)?.dead===undefined&&position.lastBid!==t&&c.cash>=base)
-      add('競標',c.id,'代「'+c.name+'」爭取訂單','經營人同意才投標，從企業支付 '+money(Math.ceil(base/4))+' 費用。競得後按約交貨，盈虧歸原出資人。')
+    if(c&&c.paused===undefined&&worker(g,c.manager)?.dead===undefined&&bidReady(t,c.lastBid??position.lastBid,c.cash)){
+      const risk=ventureRestriction(g,{mode:'競標',place:c.place,field:c.field})
+      add('競標',c.id,'代「'+c.name+'」爭取訂單','經營人同意才投標。'+bidTerms(base)+'委任訂單本期依約交貨，盈虧歸原出資人。'+risk.reason)
+    }
   }
   for(const c of active(g)){
     const self=mine(g),cash=wallet(g,c).cash
@@ -267,11 +288,9 @@ function plans(g:Game){
         '須由接班人同意，只移交經營權，本人的出資與債務仍按約保留。',{company:c,next})
       for(const next of ['守成','技改','擴張'] as const)if(c.direction!==next&&cash>=(next==='守成'?0:base))
         one(next,next==='守成'?'減少風險，保留週轉。':'動用 '+money(base)+' 改變營運方向，年度成本和競爭結果可能變動。')
-      if(c.lastBid!==t&&cash>=base)one('競標','付投標費，與當地企業比較報價和履約能力。落選仍有成本。')
+      if(bidReady(t,c.lastBid,cash,c.order))one('競標',bidTerms(base)+'交貨收入和成本列入下期年報。'+
+        ventureRestriction(g,{mode:'競標',place:c.place,field:c.field}).reason)
       if(!c.debt)one('借款','借入 '+money(base*2)+' 供營業週轉，按年計息，退出時先清償。')
-      if(c.kind==='獨資'&&cashOf(g,spendFrom(g,base))>=base)
-        one('增資','自資投入 '+money(base)+' 補足週轉金，企業負債仍按原帳清償。')
-      if(c.debt&&cash)one('還本','以企業現金優先清償借款，不動用家屬的帳戶。')
       if(c.lastContact!==t&&cash>=base){
         one('公開接洽','付費參加當地產銷對接會，不附帶交換公務決定的條件。')
         const request=!c.request&&counterpart(g,c)
@@ -282,7 +301,13 @@ function plans(g:Game){
         }
       }
     }
-    if(!c.request&&value(g,c)>=0)one('退出','按淨資產結算本人持份。獨資先清償公司債務，合夥由其餘股東接續。')
+    // 交棒只移交經營職權。獨資人仍可補虧、清償；合夥及有限責任股東不能擅用其他出資人的錢。
+    if(c.kind==='獨資'&&cashOf(g,spendFrom(g,base))>=base)
+      one('增資','自資投入 '+money(base)+' 補足週轉金，企業負債仍按原帳清償。')
+    if(c.debt&&cash&&(c.manager===self||c.kind==='獨資'))
+      one('還本','以企業現金優先清償借款，不動用家屬的帳戶。')
+    if(!c.request&&value(g,c)>=0&&(!c.order||c.owners.length>1))
+      one('退出','按淨資產結算本人持份。獨資先清償公司債務，合夥由其餘股東接續。')
   }
   return options
 }
@@ -365,9 +390,17 @@ function solicitation(g:Game,c:Company,{id,target}:Contact){
     me(g).party&&applied('party',g.w.t)?'衝突':'待核')
 }
 
+// 劇本以一季為一輪備標與生產週期，履約成本按成交額六成估列。投標費在報名時另付一次。
+const fulfilment=(order:number)=>Math.round(order*.6)
+function bidReady(t:number,last:number|undefined,cash:number,orders=0){
+  const [base]=rates(t)
+  return (last===undefined||t-last>=6)&&cash>=base&&cash>=Math.ceil(base/4)+fulfilment(orders+base)
+}
+const bidTerms=(base:number)=>'每季最多投一次，投標費 '+money(Math.ceil(base/4))+'，落選不退。中標貨款 '+
+  money(base)+'，履約成本 '+money(fulfilment(base))+'，須有足夠週轉。'
 function bid(g:Game,place:number,trust:number,since:number){
   const rival=contractor(g,place),t=g.w.t
-  const won=roll(g.w.seed,me(g).id,t,1861+since,100)<limit(45+trust-rival.trust)
+  const won=roll(g.w.seed,me(g).id,t,1861+since,100)<Math.min(90,limit(45+trust-rival.trust))
   return {won,text:'與'+rival.name+'同場報價，'+(won?'中標。':'未獲訂單，標費照付。')}
 }
 function familyOrder(g:Game,j:Employment){
@@ -378,18 +411,25 @@ function familyOrder(g:Game,j:Employment){
     entry(g,'委任商議',k.name+'不同意動用企業資金參加競標。',c.place,[k.id,c.id],[j.source])
     return
   }
-  const {won,text}=bid(g,c.place,k.trust,c.since),profit=won?base:0
+  const {won,text}=bid(g,c.place,k.trust,c.since),price=won?base:0,cost=fulfilment(price),profit=price-cost
   const witnesses=[mine(g),k.id],rows:Transfer[]=[
     {id:source+'/fee',from:c.id,to:market,cents:fee,kind:'投標費',text:'「'+c.name+'」投標。',links:[st.id],witnesses}]
-  if(won)rows.push({id:source+'/sale',from:market,to:c.id,cents:profit,kind:'營業收付',
-    text:'按約交貨，收到扣除成本後的貨款。',links:[rows[0].id],witnesses})
+  if(won)rows.push({id:source+'/cost',from:c.id,to:market,cents:cost,kind:'履約成本',
+    text:'支付備料與交貨成本。',links:[rows[0].id],witnesses},
+    {id:source+'/sale',from:market,to:c.id,cents:price,kind:'營業收付',
+      text:'按約交貨，收取貨款。',links:[source+'/cost'],witnesses})
   if(!transferBatch(g,rows))throw invalid()
-  j.lastBid=t
+  c.lastBid=j.lastBid=t
   c.retained+=profit-fee
-  const report='「'+c.name+'」'+text+'標費 '+money(fee)+'，收到淨貨款 '+money(profit)+'，帳餘 '+money(c.cash)+'。'
+  const report='「'+c.name+'」'+text+'標費 '+money(fee)+'，交貨收入 '+money(price)+'，履約成本 '+money(cost)+'，帳餘 '+money(c.cash)+'。'
   const people=c.shares.flatMap(s=>s.via?[s.owner,s.via]:[s.owner]).filter(a=>worker(g,a)?.dead===undefined)
   const id=entry(g,'受託經營',report,c.place,[c.id,k.id,...people],[j.source,...rows.map(r=>r.id)])
   c.statements.push({id,at:t,cash:c.cash,rights:st.rights,shares:c.shares.map(a=>({...a}))})
+  checkBid(g,c,id)
+}
+function checkBid(g:Game,c:Industry&{id:Actor;name:string},source:string){
+  const result=ventureRestriction(g,{mode:'競標',place:c.place,field:c.field})
+  if(result.risk!=='一般')entry(g,'從業核對','「'+c.name+'」投標。'+result.reason,c.place,[c.id],[source],result.risk)
 }
 function operate(g:Game,c:Company,q:Plan){
   const mode=q.action.mode,[base]=rates(g.w.t),account=wallet(g,c),t=g.w.t
@@ -421,7 +461,7 @@ function operate(g:Game,c:Company,q:Plan){
     const result=bid(g,c.place,account.trust+(c.direction==='技改'?15:0),c.from)
     cents=Math.ceil(base/4)
     order=result.won?base:0
-    text+=result.text+(order?'交貨收入列入下期年報。':'')
+    text+=result.text+(order?'交貨收入 '+money(order)+' 及履約成本 '+money(fulfilment(order))+' 列入下期年報。':'')
   }else if(mode==='技改'||mode==='擴張'||mode==='守成'){
     cents=mode==='守成'?0:base
     text+='改採'+mode+'，下期按新規模和成本結算。'
@@ -438,7 +478,8 @@ function operate(g:Game,c:Company,q:Plan){
     account.trust=limit(account.trust+4)
   }else if(mode==='競標'){c.lastBid=t;c.order+=order}
   else if(mode==='技改'||mode==='擴張'||mode==='守成')c.direction=mode
-  entry(g,'經營決議',text,c.place,[c.id],cents?[c.source,id]:[c.source])
+  const source=entry(g,'經營決議',text,c.place,[c.id],cents?[c.source,id]:[c.source])
+  if(mode==='競標')checkBid(g,c,source)
 }
 export function venturesAction(g:Game,input:VenturesAction){
   const a=venturesSchema.parse(input),b=book(g),t=g.w.t
@@ -447,11 +488,8 @@ export function venturesAction(g:Game,input:VenturesAction){
   if(!q)throw invalid()
   const j=job(g)
   if(a.mode==='分帳')divideSavings(g)
-  else if(a.mode==='申報'){
-    const refs=[...b.firms.map(c=>c.source),...b.jobs.map(j=>j.source)]
-    entry(g,'從業報告',year(t)+' 年度從業情況已送原機關，另待核實。',me(g).home,[unit('原機關')],refs)
-    b.reports.push(year(t))
-  }else if(a.mode==='請准'){
+  else if(a.mode==='申報')report(g,year(t),true)
+  else if(a.mode==='請准'){
     const seat=q.offer!.affiliate!
     const source=entry(g,'受聘請准','請原任免機關核准到所屬企業任職。',q.offer!.place,[unit('原任免機關')])
     b.approval={seat,source,due:t+2}
@@ -487,12 +525,13 @@ function results(g:Game,c:Company,cash:number,t:number){
   const draw=roll(g.w.seed,c.from,t,1865+c.place,expand?131:75)
   const margin=draw-(expand?54:c.direction==='技改'?21:30)+demand+trust
   const revenue=Math.round(scale*(expand?1.8:1.3))+c.order
-  const cost=Math.round(scale*(expand?1.8:1.3))-Math.round(scale*margin/100)
+  const cost=Math.round(scale*(expand?1.8:1.3))-Math.round(scale*margin/100)+fulfilment(c.order)
   const interest=Math.ceil(c.debt*0.06)
   const paid=Math.min(interest,cash+revenue-cost)
   const profit=revenue-cost-interest,earned=c.retained+profit
   const dividend=Math.floor(Math.max(0,Math.min(profit,earned,cash-c.debt+profit))/2)
   const text='「'+c.name+'」年營收 '+money(revenue)+'，成本 '+money(cost)+'，利息 '+money(interest)+'。'+
+    (c.order?'其中訂單收入 '+money(c.order)+'、履約成本 '+money(fulfilment(c.order))+'，已付標費不重扣。':'')+
     (profit<0?'虧損 ':'獲利 ')+money(Math.abs(profit))+'，分紅 '+money(dividend)+'。'
   return {revenue,cost,paid,interest,profit,dividend,text}
 }
@@ -696,7 +735,7 @@ export function businessAfter(g:Game,at:number){
 function payroll(g:Game,j:Employment){
   const p=me(g),t=g.w.t
   const c=g.enterprise.firms.find(c=>c.id===j.id)
-  if(p.custody&&t>=p.custody.from&&t<(p.custody.until??Infinity)||
+  if(detained(p,t)||
     j.family&&(!c||c.paused!==undefined||worker(g,c.manager)?.dead!==undefined)){
     j.until=t
     entry(g,'企業離任','「'+j.name+'」的任職已中止。',j.place,[j.id],[j.source])
@@ -731,8 +770,12 @@ export function venturesTick(g:Game){
     if(c.request)progressRequest(g,c)
     if(t>=c.last+24)annual(g,c)
   }
-  if(t%24===23&&reportDue(g))entry(g,'逾期報告',year(t)+' 年底仍未見從業報告，交由原機關核查。',
-    p.home,[unit('原機關')],b.jobs.map(j=>j.source).concat(b.firms.map(c=>c.source)),'待核')
+  if(t%24===23&&reportDue(g)){
+    if(exit(g)!.at===t||detained(p,t)||detained(p,t-1)){
+      ;(b.deferredReports??=[]).push(year(t))
+      entry(g,'申報暫緩',year(t)+' 年度申報時段不足，待能收件時補報。',p.home,[unit('原機關')])
+    }else report(g,year(t),false)
+  }
   b.through=t
 }
 function currentReview(g:Game){
@@ -743,6 +786,14 @@ function currentReview(g:Game){
   return {q,c,options}
 }
 export function ventureDecision(g:Game):Decision|null{
+  const y=reportNotice(g)
+  if(y!==undefined){
+    const deferred=book(g).deferredReports?.[0]===y
+    return {kind:'企業',title:y+' 年度從業申報',body:deferred?'交接或拘束期間暫緩，現可補報該年度的從業情況。':
+      '原機關請你在本年度結束前申報任職、出資與經營情況。',facts:[{label:'親答原因',value:'從業資料由本人確認，經營人不能代為申報。'}],
+      options:[{id:'venture-report-'+y,title:'據實申報',detail:'將本年度紀錄送原機關，是否合規另行核實。'},
+        {id:'venture-skip-'+y,title:'先不申報',detail:deferred?'補報期限屆滿，交由原機關核查。':'本期仍可從企業頁自行申報，到期未報將留待核查。'}]}
+  }
   const item=currentReview(g)
   if(!item)return null
   const {q,c,options}=item
@@ -752,6 +803,15 @@ export function ventureDecision(g:Game):Decision|null{
       ...options.map(p=>({id:q.id+'/'+p.action.mode,title:p.label,detail:p.description}))]}
 }
 export function answerVenture(g:Game,id:string){
+  const y=reportNotice(g)
+  if(y!==undefined){
+    if(id==='venture-report-'+y)report(g,y,true)
+    else if(id==='venture-skip-'+y){
+      if(book(g).deferredReports?.[0]===y)report(g,y,false)
+      else book(g).reminded=y
+    }else throw invalid()
+    return
+  }
   const item=currentReview(g)
   if(!item)throw invalid()
   const {q,c,options}=item
@@ -770,6 +830,7 @@ export function venturesView(g:Game):VenturesView{
   else if(left){
     summary.push(ym(left.at)+' '+left.reason)
     if(reportDue(g))detail.push('限制期內，應在本年年底前向原機關報告從業情況。')
+    if(b.deferredReports?.length)detail.push('暫緩申報年度 '+b.deferredReports.join('、')+'，待可收件時逐年核對。')
     if(b.approval&&b.approval.granted===undefined)detail.push('已請原機關批准任職，預計 '+ym(b.approval.due)+' 答覆。')
     const n=rates(g.w.t)[0]*2
     if(!j&&!active(g).some(c=>units(c,mine(g)))){
@@ -787,6 +848,7 @@ export function venturesView(g:Game):VenturesView{
     summary.push(c.name+' · '+c.kind)
     detail.push(c.name+' · '+placeName(c.place,g.w.t)+c.field+'，由'+manager+'經營，方向為'+c.direction+
       '。本人持有 '+n+'／'+total(c.owners)+' 份，企業現金 '+money(wallet(g,c).cash)+'，負債 '+money(c.debt)+'。'+
+      (c.order?'待交訂單 '+money(c.order)+'，下期年報核算履約成本 '+money(fulfilment(c.order))+'。獨資結清訂單後可辦理退出。':'')+
       (c.request?'先前請託尚未辦結。':''))
   }
   const {equity,unlimitedDebt}=ventureAssets(g)

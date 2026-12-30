@@ -255,6 +255,25 @@ test('在押者的醫療選擇不帶出自費住院或擅自外出、解除羈�
   expect(home(g).cash).toBe(cash)
 })
 
+test('原案解除、另案仍在押，既有治療決定即時改為院內選項，體檢不扣家庭帳',()=>{
+  const g=fresh(),p=me(g),t=g.w.t
+  const held={kind:'在押' as const,from:t,until:t+3,source:'另案'}
+  p.custody={...held,from:t-3,until:t,source:'已解除'}
+  const cash=home(g).cash
+  diagnose(g,p.id,{condition:'腦血管疾病',severity:90})
+  const external=choice(g,'rest').id
+  p.additionalCustody=[held]
+  expect(choice(g,'hospital')).toBeUndefined()
+  expect(()=>answerVitality(g,external)).toThrow()
+  answerVitality(g,choice(g,'consult').id)
+  expect(p.vital!.episode?.treatment).toBe('院內會診')
+  expect(home(g).cash).toBe(cash)
+  const h=fresh(),before=home(h).cash
+  me(h).additionalCustody=[held]
+  vitalityAction(h,{type:'vitality',mode:'安排體檢'})
+  expect(home(h).cash).toBe(before)
+})
+
 test('無玩家時及雙職家庭試玩前史不為其他人物產生病歷，到期才開始健康推演',()=>{
   const g=fresh(),p=me(g)
   g.w.player=null

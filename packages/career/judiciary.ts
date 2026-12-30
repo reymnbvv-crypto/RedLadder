@@ -1,6 +1,6 @@
 import {criminalInput,collectPayment,obligation,procedureDay,reports,type Assessment,type CriminalContext} from './adjudication.ts'
 import {journal,notice,type FileCase} from './cases.ts'
-import {officer,record,schedule,unschedule,unit} from './events.ts'
+import {disclose,officer,receive,record,schedule,unschedule,unit} from './events.ts'
 import {appealReport} from './trial.ts'
 import {findings} from './evidence.ts'
 import {cashOf} from './finance.ts'
@@ -32,6 +32,7 @@ export type Court={
   approvedBy?:'高級人民法院'|'最高人民法院';pronounced?:number;order?:number;stopped?:number;executed?:number
   recommenced?:number;probationEnd?:number;fine?:string;confiscation?:string;barred?:boolean;progress?:string;checked?:number
   executionReview?:ExecutionReview;approvalSource?:string;separateSource?:string;orderSource?:string;education?:string
+  defenseSource?:string;suspensionReview?:string
 }
 const now=(s:Society,c:FileCase,h:Hearing)=>Math.max(procedureDay(s,c,h.person),h.court?.judgments.at(-1)?.day??-Infinity)
 const courtName='人民法院'
@@ -44,7 +45,7 @@ export function describeJudgment(r:Judgment){
     (r.probationMonths?'，緩刑 '+span(r.probationMonths*2):'')+
     (r.fine?'，罰金 '+money(r.fine):'')+(r.confiscate?'，併處沒收個人財產':'')
 }
-function event(s:Society,c:FileCase,h:Hearing,kind:string,text:string,day=now(s,c,h),tell=true,by?:string,authorization?:string){
+function event(s:Society,c:FileCase,h:Hearing,kind:string,text:string,day=now(s,c,h),tell=true,by?:string,authorization?:string|string[]){
   const id=h.id+'/judicial/'+c.entries.length,party=officer(h.person)
   const prosecution=['移送','起訴','補充偵查','不起訴','免予起訴','酌定不起訴','受案','補充移送',
     '申訴權告知','提出申訴','不提出申訴','申訴復查','檢察審查'].includes(kind)
@@ -52,11 +53,11 @@ function event(s:Society,c:FileCase,h:Hearing,kind:string,text:string,day=now(s,
   const links=[c.origins.find(o=>o.subject===h.person)!.fact]
   const latest=h.court?.judgments.at(-1)
   if(latest)links.push(latest.source)
-  if(authorization)links.push(authorization)
+  if(authorization)for(const item of Array.isArray(authorization)?authorization:[authorization])if(!links.includes(item))links.push(item)
   day=Math.max(day,...links.map(k=>s.book.facts[k]?.day??-Infinity))
   record(s,{id,at:s.w.t,day,kind,text,actors:[who,party],subject:h.person,links},[who])
   journal(s,c,kind,text,undefined,id,day)
-  if(tell)notice(s,c,h.person,kind,text,day)
+  if(tell)notice(s,c,h.person,kind,text,day,true,id)
   return id
 }
 function referral(c:FileCase,h:Hearing,day:number):Court['referral']{
@@ -110,7 +111,7 @@ function announce(s:Society,c:FileCase,h:Hearing,kind:Judgment['kind'],reason:st
     q.stage==='發回'||q.stage==='停止執行'?'重新裁判':'一審判決'
   const reduction=label==='減刑裁定'
   row.source=event(s,c,h,label,describeJudgment(row)+'。'+reason,day,true,reduction?'高級人民法院':undefined,
-    prosecutor?q.approval:reduction?q.education??q.approvalSource:undefined)
+    prosecutor?q.approval:reduction?q.education??q.approvalSource:row.probationMonths?q.suspensionReview:undefined)
   q.judgments.push(row)
   return row
 }
@@ -229,7 +230,7 @@ function finish(s:Society,c:FileCase,h:Hearing){
 function finalDecision(s:Society,c:FileCase,h:Hearing){
   const q=h.court!
   if(c.trial&&q.stage==='二審')appealReport(s,c,h.person)
-  const {input,set}=context(s,c,h)
+  const ctx=context(s,c,h),{input,set}=ctx
   const change=q.stage==='發回'||q.stage==='停止執行'
   if(change){
     // 覆核要求再審時重新判斷證據及量刑必要性。禁止直接沿用舊簽令。
@@ -240,6 +241,7 @@ function finalDecision(s:Society,c:FileCase,h:Hearing){
   }
   let r:Recommendation|undefined
   if(input.acts.length)r=recommendSentence(input)
+  if(r&&!change)r=reviewSuspension(s,c,h,ctx,r)
   if(r?.kind==='待核')return stay(s,c,h,r.reasons.join(' '))
   if(r?.kind==='不追訴'){
     announce(s,c,h,'停止追訴',r.reasons.join(' '),r.basis)
@@ -299,7 +301,7 @@ export function courtDefense(s:Society,c:FileCase,h:Hearing,method:NonNullable<C
   if(q.stage!=='一審'||q.defense)throw Error('本案已處理辯護選擇。')
   q.defense=method
   if(method==='如實供述')h.confession??=now(s,c,h)
-  event(s,c,h,method,method==='如實供述'?'已當庭陳述本人經手情況。仍須審查證據。':
+  q.defenseSource=event(s,c,h,method,method==='如實供述'?'已當庭陳述本人經手情況。仍須審查證據。':
     method==='委託辯護人'?'已委請辯護人核對取證與量刑事由。':'本人提出在卷材料和職權說明。')
 }
 function checkCapital(s:Society,c:FileCase,h:Hearing){
@@ -421,12 +423,8 @@ function checkCapital(s:Society,c:FileCase,h:Hearing){
   }
   stay(s,c,h,v.reasons.join(' '),v.basis)
 }
-// 檢察機關另作裁量。免刑建議只供核對法定空間，不會自行成為不起訴決定。
-// 普通生涯採窄例。僅限單筆、未索求、未辦成、無已知損失，且在申辯時如實供述並主動足額繳回。
-function discretion(s:Society,h:Hearing,ctx:ReturnType<typeof context>,rec:Recommendation){
-  const {input,set,rows}=ctx
-  if(!rec.band.exempt||rec.kind!=='免予刑事處罰'||set.noProsecution===false||set.minor===false)return
-  if(set.noProsecution&&set.minor)return '檢察機關審查專項核實材料，認定情節輕微且依法可以免刑。'
+// 檢察酌免及緩刑審查分開決定，先各自核同一筆原款、本人供述與處分前自繳單。
+function voluntaryProof(s:Society,h:Hearing,{input,rows}:ReturnType<typeof context>){
   const [a]=input.acts,[r]=rows
   if(input.acts.length!==1||rows.length!==1||a.offense!=='受賄'||a.solicited||a.aggravations?.length||
     a.serious||a.majorLoss||a.extraordinaryLoss||a.particularlyBadImpact||a.exceptional||
@@ -445,7 +443,47 @@ function discretion(s:Society,h:Hearing,ctx:ReturnType<typeof context>,rec:Recom
     return f.kind==='主動繳回'&&p.from===officer(h.person)&&f.links?.includes(a.id)&&
       (f.day??firstDay(f.at))<=answered?n+p.cents:n
   },0)
-  if(sum===r.proceeds)return '檢察機關核實單筆收受、請託未成、本人如實供述及主動繳回全額，酌認情節輕微且依法可以免刑。'
+  if(sum===r.proceeds)return {a,r,receipts:order.items}
+}
+// 1979 刑法第 67～70 條的窄例。查有自報、履行、審查等正面原件才由法院判斷。
+// 不能由無前案、家庭條件或地方支持度推定無再犯危險，更不能代替後期的社區影響評估。
+function reviewSuspension(s:Society,c:FileCase,h:Hearing,ctx:ReturnType<typeof context>,rec:Recommendation){
+  const {input,set}=ctx,q=h.court!,day=input.day,who=officer(h.person)
+  if(day>=civilDay('1996-06-26')||!input.proven||input.suspension||!input.remorse||!input.repaid||
+    rec.kind!=='拘役'&&(rec.kind!=='有期徒刑'||rec.months>36)||q.defense!=='如實供述'||!q.defenseSource||
+    set.minor===false||set.remorse===false||set.doubt||set.detention||set.severity||set.extreme||set.error||
+    c.pressure||h.linkedCourts?.length||!h.effect||h.effect.decision.conclusion!=='處理')return rec
+  const proof=voluntaryProof(s,h,ctx)
+  if(!proof)return rec
+  const {a,r,receipts}=proof,book=s.book.facts,p=s.w.people[h.person]
+  if(a.day<civilDay('1989-11-06')||!a.mediated||!r.intervention||!r.disposition||r.disputed.length||
+    r.excluded.length||p.sanctionEffects?.some(e=>e.corrected===undefined&&e.source!==h.effect!.decision.source)||
+    s.cases.judicialByPerson?.[p.id]?.some(k=>k!==h.id))return rec
+  const paid=book[a.id],declined=book[r.disposition],order=book[h.effect.decision.source],admit=book[q.defenseSource]
+  const report=c.origins.find(o=>o.subject===p.id&&o.cause==='自報'&&o.at<=(c.filed??c.at)&&
+    book[o.fact]?.kind==='自報'&&book[o.fact].subject===p.id&&book[o.fact].actors.includes(who)&&
+    book[o.fact].actors.includes(unit('受理機關'))&&book[o.fact].links?.includes(a.id))
+  const outcome=r.facts.find(k=>book[k].kind==='資源分配結果'&&book[k].links?.includes(r.disposition!))
+  if(!report||!outcome||paid?.payment?.to!==who||declined?.kind!=='婉拒關說'||!declined.office||
+    declined.office.holder===who||!declined.links?.includes(r.intervention)||order?.subject!==p.id||
+    admit?.kind!=='如實供述'||admit.subject!==p.id||!admit.actors.includes(unit(courtName)))return rec
+  const result=recommendSentence({...input,suspension:{lessSerious:true,noRepeatRisk:true,completeRepayment:true}})
+  if(!result.probationMonths)return rec
+  const text='法院依一九七九年刑法第 67～70 條核對。本人先行說明，申辯時承認並主動全額繳回，庭上再次供述。'+
+    '單筆關說經受託人拒絕，分配結果證實未辦成。核對前案及已執行處理後，法院認定有悔罪表現，適用緩刑確實不致再危害社會。'
+  const links=[report.fact,a.id,r.intervention,r.disposition,outcome,order.id,admit.id,...receipts]
+  const id=event(s,c,h,'緩刑審查',text,day,true,courtName,links)
+  receive(s,c.id,{id,at:s.w.t,fact:id,kind:'核實',source:id,text,audience:['審理','批准']})
+  disclose(s,c.id,id,who)
+  q.suspensionReview=id
+  return result
+}
+// 檢察機關另作裁量。免刑建議只供核對法定空間，不會自行成為不起訴決定。
+function discretion(s:Society,h:Hearing,ctx:ReturnType<typeof context>,rec:Recommendation){
+  const {set}=ctx
+  if(!rec.band.exempt||rec.kind!=='免予刑事處罰'||set.noProsecution===false||set.minor===false)return
+  if(set.noProsecution&&set.minor)return '檢察機關審查專項核實材料，認定情節輕微且依法可以免刑。'
+  if(voluntaryProof(s,h,ctx))return '檢察機關核實單筆收受、請託未成、本人如實供述及主動繳回全額，酌認情節輕微且依法可以免刑。'
 }
 // 移送時鎖定實際條線。監委移送後擬作不起訴，先報上一級人民檢察院批准，再按適用程序送達本人。
 function approved(s:Society,c:FileCase,h:Hearing){

@@ -10,7 +10,6 @@ export function EnterprisePanel({view,busy,act}:Play){
   const [who,select]=useState('')
   const [focus,setFocus]=useState('')
   const [pending,confirm]=useState<Choice>()
-  const [replied,show]=useState(false)
   const person=v.contacts.find(k=>k.id===who)??v.contacts.find(k=>!k.disabled)??v.contacts[0]
   const company=v.firms.find(c=>c.manager===focus)??v.firms.find(c=>c.amount!==undefined)??v.firms[0]
   const paused=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
@@ -19,12 +18,11 @@ export function EnterprisePanel({view,busy,act}:Play){
     if(!person||person.disabled||paused)return
     if(await act({type:'business',mode:'商議創業',id:person.id})){
       setFocus(person.id)
-      show(true)
     }
   }
   async function submit(){
     if(!pending||paused)return
-    if(await act(pending.action)){show(true);confirm(undefined)}
+    if(await act(pending.action))confirm(undefined)
   }
   return <div className="st-grid st-enterprise">
     <section className="st-sheet">
@@ -33,12 +31,11 @@ export function EnterprisePanel({view,busy,act}:Play){
       {!view.ended&&!view.confined&&person&&<>
         <div className="st-enterprise-talk">
           <Select label="選擇親屬" options={v.contacts.map(k=>k.id)} value={person.id} disabled={busy}
-            format={id=>v.contacts.find(k=>k.id===id)!.label} onChange={id=>{select(id);show(false)}}/>
+            format={id=>v.contacts.find(k=>k.id===id)!.label} onChange={select}/>
           <button type="button" className="st-primary" disabled={paused||!!person.disabled} onClick={()=>void discuss()}>商議創業與出資</button>
         </div>
         {person.disabled&&<p className="st-muted">{person.disabled}</p>}
       </>}
-      {replied&&<p className="st-note" role="status">{view.briefing}</p>}
       <h2><Store/>{v.year} <small>已知 {v.firms.length} 家</small></h2>
       {company?<div>
         <div className="st-filters" role="group" aria-label="已知企業">

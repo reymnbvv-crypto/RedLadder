@@ -18,11 +18,11 @@ import {newVentures,venturesSchema,venturesTick,venturesAction,ventureDecision,a
 import {newExit,exitSchema,exitDecision,exitAction,answerExit,exitTick,checkRetirements} from './separation.ts'
 import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,rememberDeparture,legacyTick} from './legacy.ts'
 import {lifeRoutes,mortalities,mirrors,trials,domains,type Domain,type Orders} from './api.ts'
-import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,assetResolve,assetReply} from './holdings.ts'
+import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,checkAsset,assetResolve,assetReply} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
 import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
-import {dealSchema,dealAction,dealResolve,contactReply,incoming} from './deals.ts'
+import {dealSchema,dealAction,currentDeal,dealResolve,contactReply,incoming} from './deals.ts'
 import {blocSchema,blocAction} from './blocs.ts'
 import {rightSchema,rightsDecision,answerRight,rightAction} from './justice.ts'
 import {caseSchema,caseAction,caseResolve} from './cases.ts'
@@ -276,6 +276,9 @@ export function pending(g:Game):Decision|null{
     {label:'現職月餘',value:money(stay.delta)},
     {label:'赴任月餘',value:money(go.delta)},
     {label:'預定交接',value:date(o.start)}]
+  const contest=tour&&g.inspectionCareer?.choices.find(c=>c.person===p.id)
+  if(contest)facts.push({label:'紀檢監察分工',value:'接受交流將撤回本輪申請，暫緩或婉拒則繼續複核。'})
+  else if(tour&&inspectionPost(g,p.id))facts.push({label:'紀檢監察分工',value:'已核定的分工仍有效。接受後至交流到任日才交回現有授權。'})
   facts.push(...briefingAt(g,s.place))
   offerFacts(g,s.place,grade,facts)
   return {
@@ -300,7 +303,7 @@ export function gathering(g:Game){
 }
 export function visiting(g:Game,id:number){
   const p=g.w.people[id],t=g.w.t
-  if(!p||id===g.w.player||g.ended||me(g).seat===null||!mayServe(me(g),t)||p.death||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
+  if(!p||id===g.w.player||g.ended||me(g).seat===null||!mayServe(me(g),t)||p.death||detained(p,t)||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
   if(g.visits.includes(id)||g.visits.length>=3)return '本半月已接洽或時段已滿'
   if(g.energy<5)return '先安排休養'
   if(g.agenda.some(d=>d.original)&&g.energy-5<submissionCost(g))return '需為重大卷宗送議保留 '+submissionCost(g)+' 點精力'
@@ -512,6 +515,7 @@ function receipts(g:Game,from:number){
 // 一段恰好走滿 24 期時，介面也要停在當期本人期限及巡視提醒，不可接著再走一年。
 export function stopForNotice(g:Game){
   const latest=g.log.at(-1)
+  if(me(g).vital?.disability?.from===g.w.t)return true
   return latest?.kind==='任務提醒'&&latest.date===date(g.w.t)||!!beforeAdvance(g,me(g).id)
 }
 export function step(g:Game,a:Action){
@@ -563,6 +567,8 @@ export function preflight(g:Game,a:Action){
     if(pending(g))throw Error('請先答覆當前來文。')
     if(g.visits.length>=3||g.energy<2)throw Error('本期時段或精力不足。')
   }
+  if(a.type==='asset')checkAsset(g,a)
+  if(a.type==='deal'&&a.mode!=='提議')currentDeal(g,a)
 }
 function execute(g:Game,a:Exclude<Action,{type:'after'}>){
   const choice=preflight(g,a)
@@ -616,6 +622,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
     case 'advance':{
       for(let i=0;i<a.ticks&&!g.ended;i++){
         const n=home(g).major.length
+        const incapacity=p.vital?.disability?.source
         const seated=p.seat!==null,active=seated&&mayServe(p,w.t),confined=detained(p,w.t),lastPaper=g.exit.entries.length
         tick(g)
         receipts(g,n)
@@ -627,7 +634,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
             fileRoutine(g)
         }
         const duty=patrolReminders(g)
-        if(g.ended||duty||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
+        if(g.ended||duty||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
           reviewOptions(w).length||beforeAdvance(g,p.id))break

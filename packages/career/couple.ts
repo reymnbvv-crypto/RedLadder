@@ -3,7 +3,7 @@ import {affordable,carePolicy,estimate,money,payFor,rates,relocate,salary,type P
 import {enqueue,type Game} from './life.ts'
 import {conflictsInPost,eligibility,index,placeName,province,regions,title,type Person,type Seat} from './officials.ts'
 import {reunionWait} from './officials/appointments.ts'
-import {mayServe} from './officials/model.ts'
+import {detained,mayServe} from './officials/model.ts'
 import {home,me,town,type Society} from './society.ts'
 import {date,limit,roll,ym} from './time.ts'
 
@@ -112,6 +112,7 @@ function transferOptions(g:Game):Option[]{
 export function resignReason(g:Game){
   const {w}=g,t=w.t,q=partner(g),f=home(g),a=plan(g)
   if(q.seat===null||w.resignation)return '已離任或正在交接。'
+  if(!mayServe(q,t)||q.pendingRelease)return '配偶暫無交接資格。'
   if(me(g).retire<=t+2)return '你即將退休，先等自己辦完交接。'
   if(q.assignment)return '交流中，'+date(q.assignment.until)+' 回任後再談。'
   if(q.retire<=t+24)return '配偶希望保留退休收入，'+ym(q.retire)+' 再商量搬家。'
@@ -130,6 +131,8 @@ export function resignReason(g:Game){
 export function coupleOptions(g:Game):Option[]{
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,away=f.home!==town(g)
   if(!s||s.officer===undefined||(w.people[s.officer].death?.at??Infinity)<=t||s.stage==='退休'||s.stage==='交接')return []
+  const q=w.people[s.officer]
+  if(detained(q,t)||q.awaitingPost||q.pendingRelease||q.seat===null&&!s.stage)return []
   if(!s.stage){
     const options=away&&me(g).seat!==null?transferOptions(g):[]
     options.push({id:'resign-talk',title:'商量辭去公職'+(away?'並隨遷':''),detail:'先對照家計。確認後一個月辦交接，離崗後失去公職薪資與該職退休收入。',disabled:resignReason(g)})
@@ -190,8 +193,10 @@ export function careerChoice(g:Game,id:string):string|undefined{
 
 // 退休基數跟最後任地，不跟著住處改變。辭職後的薪資只來自後來找到的工作。
 export function partnerIncome(q:Person,s:Partner,t:number,place:number){
-  if((q.death?.at??Infinity)<=t)return 0
+  if((q.death?.at??Infinity)<=t||detained(q,t)||q.departure?.reason==='開除')return 0
   if(q.seat!==null)return salary(q,t,place)
+  if(q.awaitingPost||q.pendingRelease)return salary(q,t,place)
+  if(q.pension)return salary(q,t,place)
   if(q.resigned===undefined)return Math.round(salary(q,t,place)*.65)
   if(s.stage!=='再就業'&&s.pension!=='再就業')return 0
   const wage=Math.round(rates(t)[0]*s.rate/100)
@@ -216,7 +221,8 @@ export function careerStep(g:Society){
     delete w.resignation
   }
   // 辭職後沿用人物的到齡日期，先結束工作或求職，再處理同日來文和收入。
-  if(q.seat===null&&s.stage!=='退休'&&(q.resigned===undefined||t>=q.retire)){
+  if(q.seat===null&&!q.awaitingPost&&!q.pendingRelease&&!detained(q,t)&&q.departure?.reason!=='開除'&&
+    s.stage!=='退休'&&(q.resigned===undefined||t>=q.retire)){
     s.pension=q.resigned===undefined?'公職':s.stage==='再就業'?'再就業':'無'
     s.stage='退休';s.job='已退休';delete s.application;delete s.jobReview
     const detail=s.pension==='公職'?'收入仍按原任地試算。':s.pension==='再就業'?
@@ -243,7 +249,7 @@ export function careerStep(g:Society){
       else if(f.home!==here)a.review=t
     }else s.application=status(g)
   }
-  if(s.stage==='求職'&&s.jobReview!==undefined&&s.jobReview<=t){
+  if(s.stage==='求職'&&s.jobReview!==undefined&&s.jobReview<=t&&!detained(q,t)){
     const demand=g.locals[f.home].work
     const chance=limit(32+.45*q.skill+.35*demand)
     if(roll(w.seed,q.id,t,178,100)<chance){
@@ -261,7 +267,7 @@ export function careerStep(g:Society){
 }
 export function careerProposal(g:Game){
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,q=partner(g),a=plan(g)
-  if(!q||!s||(q.death?.at??Infinity)<=t)return false
+  if(!q||!s||(q.death?.at??Infinity)<=t||detained(q,t))return false
   if((s.stage==='待業'||s.stage==='顧家')&&s.jobReview!==undefined&&s.jobReview<=t){
     const options=coupleOptions(g)
     delete s.jobReview;delete s.application

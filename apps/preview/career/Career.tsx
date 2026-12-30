@@ -1,8 +1,9 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Archive,BookOpen,Check,ChevronLeft,Download,FolderOpen,LoaderCircle,Save,X} from 'lucide-react'
 import {edition,type Action,type Dossier,type Request,type Result} from '../../../packages/career/api.ts'
 import {send} from '../careerClient.ts'
-import {base,ModalError,tabs,url,type Page,type Play} from './ui.tsx'
+import {base,ModalError,outcome,tabs,url,type Page,type Play} from './ui.tsx'
+import {AllPages,LocalNavigation,Navigation,Reading,useReading} from './Worklist.tsx'
 import {Deals} from './Deals.tsx'
 import {Discipline} from './Discipline.tsx'
 import {Register,Samples,Start} from './Start.tsx'
@@ -31,6 +32,8 @@ const inGame=(page:Page)=>tabs.some(([key])=>page===key)
 const blank:Result={version:'',slots:[],places:[],usage:{bytes:0}}
 export function Career(){
   const page=screen()
+  const route=location.hash
+  const display=useReading()
   const [data,update]=useState<Result>(blank)
   const [busy,working]=useState(false)
   const [offline,ready]=useState<'連線版'|'離線就緒'|'版本不同'>('連線版')
@@ -75,6 +78,7 @@ export function Career(){
   const [failure,setFailure]=useState<{message:string}>()
   const alert=failure?.message??''
   function warn(message:string){setFailure(message?{message}:undefined)}
+  const [receipt,setReceipt]=useState<Play['receipt']>()
   const [notice,tell]=useState('')
   const [person,show]=useState<Dossier>()
   const state=useRef<Result>(blank)
@@ -85,8 +89,10 @@ export function Career(){
   function replay(done:number,total:number){progress({done,total})}
   const pause=useRef(false)
   useEffect(()=>()=>{pause.current=true},[page])
-  const positions=useRef<Partial<Record<Page,number>>>({})
+  const positions=useRef<Record<string,number>>({})
   const {view,dirty}=data
+  const modalError=useMemo(()=>failure&&dirty?
+    {message:failure.message+' 請關閉視窗，再將尚未保存的進度另存或匯出。'}:failure,[failure,dirty])
   const active=inGame(page)&&view
   const year=location.hash.split('/')[2]==='1991'?1991:1979
   function inspect(id:number){
@@ -95,12 +101,14 @@ export function Career(){
   }
   function publish(next:Result){
     if(next.key&&!next.dirty&&(next.view||next.viewUnavailable))remember(next.key)
+    if(!next.view){show(undefined);setReceipt(undefined)}
     state.current=next
     update(next)
   }
   // 整段期間維持同一把操作鎖。每年各自保存，在通知、交職、拘束改變及存檔失敗時交回玩家。
   async function forward(span:number|'餘生'){
     if(!view||lock.current||dirty||view.ended||view.decision||span==='餘生'&&view.active)return
+    setReceipt(undefined)
     let previous=view
     const until=span==='餘生'?Infinity:view.t+span
     pause.current=false
@@ -153,9 +161,13 @@ export function Career(){
         panel??=resumePanel.current??(inGame(screen())?undefined:'desk')
         resumePanel.current=undefined
       }
+      if(!next.error&&next.view&&(['load','import','create','sample'].includes(request.type)||before.key!==next.key))display.clear()
       publish(next)
       if(next.error)throw Error(next.error)
       if(request.type==='act'){
+        const record=before.view&&next.view?outcome(before.view,next.view,request.action,success):undefined
+        setReceipt(record)
+        if(record)success=undefined
         if(request.action.type==='advance'||request.action.type==='choose'||request.action.type==='policy'){
           positions.current={};window.scrollTo(0,0)
         }else if(request.action.type==='spend'&&next.view?.decision&&!view?.decision){
@@ -178,12 +190,13 @@ export function Career(){
   }
   useLayoutEffect(()=>{
     show(undefined)
-    window.scrollTo(0,positions.current[page]??0)
+    setReceipt(undefined)
+    window.scrollTo(0,positions.current[route]??0)
     if(page==='files'||!state.current.version||(inGame(page)&&!state.current.view))void run({type:'list'})
-    const record=()=>{positions.current[page]=window.scrollY}
+    const record=()=>{positions.current[route]=window.scrollY}
     window.addEventListener('scroll',record)
     return ()=>window.removeEventListener('scroll',record)
-  },[page])
+  },[route])
   useEffect(()=>{
     if(!notice)return
     const timeout=setTimeout(()=>tell(''),notice.length>30?5000:3100)
@@ -200,7 +213,7 @@ export function Career(){
     return !!result
   }
   const session={data,busy,run}
-  const play:Play={...session,view:view!,busy:busy||!!dirty,act,inspect,forward}
+  const play:Play={...session,receipt,view:view!,busy:busy||!!dirty,act,inspect,forward}
   const save=()=>void run({type:'manual'},undefined,'已另存手動檔。')
   const warning=<div className="st-toast" role={alert||dirty?'alert':'status'}>
     {dirty||alert?<><span>{alert} {dirty&&'尚未保存，請先手動另存或匯出。'}</span>
@@ -209,20 +222,21 @@ export function Career(){
       {!dirty&&!!data.version&&<button onClick={()=>warn('')} aria-label="關閉提示"><X/></button>}</>:<>
       <Check/><span>{notice}</span><button onClick={()=>tell('')} aria-label="關閉提示"><X/></button></>}
   </div>
-  return <ModalError.Provider value={failure}><div className={'st'+(page==='start'?' st-front':'')+(active?' st-active':'')} onClickCapture={e=>{
+  return <Reading.Provider value={display}><ModalError.Provider value={modalError}><div className={'st'+(page==='start'?' st-front':'')+(active?' st-active':'')} onClickCapture={e=>{
     const link=(e.target as Element).closest?.('a')
     if(!link)return
-    if((busy&&data.version)||dirty&&!link.hash.startsWith('#career')&&!confirm(lost))e.preventDefault()
+    if((busy&&data.version)||dirty&&!link.hash.startsWith('#career')&&!confirm(lost)){e.preventDefault();return}
+    if(link.hash===url('desk')){
+      positions.current[link.hash]=0
+      if(page==='desk')window.scrollTo(0,0)
+    }
   }}>
     <header className="st-top"><div className="st-shell">
       <a className="st-brand" href="#career" title="封面">
         <img src={base+'seal.svg'} width="32" height="32" alt=""/>
         <span>{page==='start'?'生涯劇本':'仕途'}</span>
       </a>
-      {active&&<div className="st-tabs" role="navigation" aria-label="生涯選單">{tabs.map(([id,name,Icon])=>
-        <a key={id} href={url(id)} aria-current={id===page?'page':undefined} title={id==='desk'&&view.decision?'有待辦事項':undefined}><Icon/>{name}
-          {id==='desk'&&view.decision&&<span aria-hidden="true"/>}</a>)}
-      </div>}
+      {active&&<Navigation page={page} view={view}/>}
       <div className="st-nav">
         {active?<><small aria-live="polite">{busy?'處理中…':dirty?'尚未保存':'已自動保存'}</small>
           <button title="手動存檔" aria-label="手動存檔" disabled={busy} onClick={save}><Save/><span>手動存檔</span></button></>:
@@ -266,8 +280,10 @@ export function Career(){
             <span>{view.date}　{view.me.name} · {view.me.grade}</span>
             {view.decision&&<a href="#career/desk" className="st-tag">待辦 · {view.decision.kind}</a>}
           </div>}
-          {page==='team'?<Team {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
-            page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
+          <LocalNavigation page={page}/>
+          {page==='team'?<Team key={route} {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
+            page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline key={route} {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
+          <AllPages/>
           {person&&<Person {...play} person={person} close={()=>show(undefined)}/>}
         </main>:<main className="st-wrap"><div className="st-empty">
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}
@@ -277,5 +293,5 @@ export function Career(){
       {active?<div><a href="#career">回到封面</a><a href="#home">歷史資料庫</a><button disabled={busy} onClick={()=>void run({type:'export'})}>匯出本局</button></div>:
         <span>劇情人物均為虛構　·　進度儲存在本機</span>}
     </div></div>
-  </div></ModalError.Provider>
+  </div></ModalError.Provider></Reading.Provider>
 }

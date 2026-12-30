@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {type Actor,type Exhibit,disclose,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
+import {type Actor,type Exhibit,disclose,duty,inform,known,knownOriginal,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
 import {type WatchWorld,newWatch,discover,follow} from './detection.ts'
 import {admitOrigin,evidenceOptions,findings,investigate,originChecks,originGroup,originConductAt,submitProof,type Channel,type Finding} from './evidence.ts'
 import {jurisdiction,regime,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
@@ -322,14 +322,26 @@ export function receivedFile(g:Game,receipt:string){
 }
 
 // 送達的是可向該人揭露的摘要。案件進度與名冊本身不傳給前端。
-export function notice(s:Society,c:FileCase,person:number,kind:string,text:string,day=receivedDay(s,c),alert=true){
+export function notice(s:Society,c:FileCase,person:number,kind:string,text:string,day=receivedDay(s,c),alert=true,source?:string){
   const actor=officer(person),issuer=unit(c.primary),at=s.w.t,id=c.id+'/notice/'+c.entries.length
   if(!c.subjects.includes(person)||!s.w.people[person]||s.w.people[person].death)return
-  record(s,{id,at,day,kind,text,subject:person,actors:[issuer,actor],links:[ref(c)]},[issuer])
+  record(s,{id,at,day,kind,text,subject:person,actors:[issuer,actor],links:source?[ref(c),source]:[ref(c)]},[issuer])
   inform(s,id,actor,'通知',text,issuer)
   add(s.cases.notified[person]??=[],c.id)
   journal(s,c,kind,text,undefined,id,day)
   if(playing(s)&&s.w.player===person&&alert)note(s,kind,c.primary+' · '+text)
+}
+// 同人同日亦可收到多份文書。送達件直接引正本，避免憑案名、日期或相似的摘要誤開權限。
+export function servedOriginal(s:Society,c:FileCase,person:number,source:string){
+  const original=s.book.facts[source],who=officer(person)
+  if(!original||original.subject!==person||original.at>s.w.t)return false
+  if(knownOriginal(s,who,source))return true
+  return c.entries.some(e=>{
+    if(!e.source||e.kind!==original.kind||e.day!==original.day)return false
+    const letter=s.book.facts[e.source]
+    return letter?.subject===person&&letter.links?.includes(source)&&
+      known(s,who,letter.id).some(k=>k.how==='通知'&&k.text===letter.text)
+  })
 }
 export function discloseTo(s:Society,c:FileCase,id:number){
   if(!c.subjects.includes(id))throw denied()
@@ -614,9 +626,11 @@ function availableProofs(g:Game,c:FileCase,id:number){
 function ownReceipts(g:Game){
   const subject=me(g).id,who=officer(subject)
   const eligible=['第三方代付','利益款項','收受財物','銀行借款','親屬贈與','醫療支出','政治引薦']
-  return Object.entries(g.book.heard[who]??{}).flatMap(([id,list],i)=>{
-    const f=g.book.facts[id],k=list.find(r=>r.at<=g.w.t&&r.how!=='傳聞')
-    if(!k||!eligible.includes(f.kind)||f.subject!==undefined&&f.subject!==subject||g.book.facts['explain-'+subject+'-'+id])return []
+  return Object.keys(g.book.heard[who]??{}).flatMap((id,i)=>{
+    const f=g.book.facts[id]
+    if(!f||!eligible.includes(f.kind)||f.subject!==undefined&&f.subject!==subject||g.book.facts['explain-'+subject+'-'+id])return []
+    const k=knownOriginal(g,who,id)
+    if(!k)return []
     return [{id:'paper-'+(i+1),source:id,label:k.text,when:date(k.at)}]
   }).reverse()
 }
@@ -671,7 +685,9 @@ function personalFile(g:Game,c:FileCase,id:number){
     if(e.actor===id&&['補查申請','本人送件'].includes(e.kind))
       return [{date:dayLabel(e.day),kind:e.kind,text:e.text}]
     if(!e.source)return []
-    return known(g,who,e.source).filter(k=>k.how==='通知').map(k=>({date:dayLabel(e.day),kind:e.kind,text:k.text}))
+    const original=g.book.facts[e.source]
+    return known(g,who,e.source).filter(k=>k.how==='通知').map(k=>k.text===original?.text?
+      {date:dayLabel(e.day),kind:e.kind,text:k.text}:{date:date(k.at),kind:'通知',text:k.text})
   })
   const current=log.at(-1)
   const eligible=!g.ended&&!me(g).death&&c.subjects.includes(id)&&receiving(g,c,id)
@@ -695,8 +711,8 @@ export function casesView(g:Game){
   const routine=g.start.difficulty==='寬鬆',detailed=g.start.difficulty!=='寫實'
   const warnings=g.deals.rows.flatMap(d=>{
     if(!detailed||d.actor!==subject||d.recused||d.finished!==undefined||!d.proposed||
-      !known(g,who,d.proposed).some(k=>k.how!=='傳聞'))return []
-    const paid=d.paid&&known(g,who,d.paid).some(k=>k.how!=='傳聞')
+      !knownOriginal(g,who,d.proposed))return []
+    const paid=d.paid&&knownOriginal(g,who,d.paid)
     const text=paid?'有已知受益，請核對職務衝突。':'已接到請託，先核對自身分工。'
     return [{date:ym(d.at),kind:d.target.kind,text:d.target.label+'。'+text+
       (routine?'可在往來簿選擇申報、迴避或另行退還。拒絕接洽不會自動退款。':'')}]

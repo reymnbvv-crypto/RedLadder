@@ -38,13 +38,13 @@ aside{
 .brand:hover{color:white}
 .rail-label{color:#a0b1a8;font-size:12px;letter-spacing:.2em;margin:0 29px 14px}
 .rail-label.separated{border-top:1px solid #ffffff20;margin:25px 24px 12px;padding:25px 5px 0}
-nav{padding:0 14px}
-nav .separated{margin-left:10px;margin-right:10px}
-nav a{font-size:16px;letter-spacing:.055em;display:flex;gap:15px;align-items:center;height:49px;padding:0 17px;border-radius:6px;position:relative;margin:4px 0}
-nav a svg{opacity:.87}
-nav a[aria-current=page]{color:#f6daa4;background:#d8c39524}
-nav a[aria-current=page]:before{position:absolute;content:"";width:3px;height:24px;border-radius:2px;background:#e0b778;left:0}
-nav a:hover{color:white;background:#ffffff13}
+:where(aside) nav{padding:0 14px}
+:where(aside) nav .separated{margin-left:10px;margin-right:10px}
+:where(aside) nav a{font-size:16px;letter-spacing:.055em;display:flex;gap:15px;align-items:center;height:49px;padding:0 17px;border-radius:6px;position:relative;margin:4px 0}
+:where(aside) nav a svg{opacity:.87}
+:where(aside) nav a[aria-current=page]{color:#f6daa4;background:#d8c39524}
+:where(aside) nav a[aria-current=page]:before{position:absolute;content:"";width:3px;height:24px;border-radius:2px;background:#e0b778;left:0}
+:where(aside) nav a:hover{color:white;background:#ffffff13}
 .mountains{min-height:80px;flex:1 1 auto;background:url('/ridges.svg') no-repeat center bottom/100% auto;opacity:.44;mask-image:linear-gradient(transparent,#000 42%,#000 75%,transparent)}
 .release{margin:8px 23px 24px;border-top:1px solid #ffffff20;padding:20px 6px 0;display:flex;align-items:center;gap:12px;color:#ebdfc6;font-size:14px;line-height:1.8;white-space:nowrap}
 .release svg{color:#cdb280}

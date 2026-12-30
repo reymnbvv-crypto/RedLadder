@@ -2,8 +2,8 @@ import {z} from 'zod'
 import life from '../../data/scenarios/livelihood.json' with {type:'json'}
 import names from '../../data/scenarios/officials.json' with {type:'json'}
 import type {Option,RecordLine} from './api.ts'
-import {inform,known,officer,record,relative,type Actor} from './events.ts'
-import {maintenance,money,post,rates,schooling,type Partner} from './family.ts'
+import {inform,known,knownOriginal,officer,record,relative,type Actor} from './events.ts'
+import {maintenance,money,post,rates,schooling,settleFormer,type Partner} from './family.ts'
 import {note,type Game} from './life.ts'
 import {home,me,personPost,town} from './society.ts'
 import {age,date,limit,roll,year,ym} from './time.ts'
@@ -139,6 +139,7 @@ export function syncKin(g:Game){
       kinship(g,relative(p.id,role),p.birth-years*24,{from:p.birth,role})
     }
   }
+  syncElders(g)
   function partner(s:Partner,until?:number){
     const birth=s.officer===undefined?Math.min(s.from-20*24,p.birth+(roll(g.w.seed,p.id,s.from,760,5)-2)*24):
       g.w.people[s.officer].birth
@@ -167,6 +168,15 @@ export function syncKin(g:Game){
   }
 }
 
+// 家計估算只收 Household，保留最後一名長輩的去世時點供月結與預算共用。
+export function syncElders(g:Game){
+  const a=home(g).arrangement!
+  if(a.parentsLostAt!==undefined)return
+  const parents=g.kin.people.filter(k=>k.role==='父親'||k.role==='母親')
+  if(parents.length===2&&parents.every(k=>(k.dead??Infinity)<=g.w.t))
+    a.parentsLostAt=Math.max(...parents.map(k=>k.dead!))
+}
+
 const deceased=(k:Kin,t:number)=>k.dead!==undefined&&k.dead<=t
 const agreed=(k:Kin,t:number)=>!!k.agreement&&k.agreement.from<=t&&t<k.agreement.until
 const together=(g:Game,k:Kin)=>home(g).home===town(g)&&(k.role==='配偶'||
@@ -182,8 +192,11 @@ const topics=new Set(['第三方代付','親屬置產','創業','經營'])
 const report=(k:Kin,t:number,mode:string)=>'kin-report:'+k.id+':'+t+':'+mode
 function share(g:Game,k:Kin,mode:KinAction['mode']|'quarter'|'news'){
   const {t}=g.w,player=officer(me(g).id),cash=kinCash(g,k),id=report(k,t,mode)
-  const latest=k.monthly.at(-1)
-  const details=mode!=='ask'&&latest?ym(latest[0])+' 的個人帳收入 '+money(latest[1])+'，支出 '+money(latest[2])+'。':''
+  const latest=k.monthly.at(-1),ex=source(g,k)?.ex,month=ex?.expenses
+  const details=mode==='ask'?'':month&&ex?ym(month.at)+' 分戶生活費 '+money(month.living)+'、教育費 '+money(month.tuition)+
+    '，實付 '+money(month.paid)+'。另補繳 '+money(month.arrears)+'、還本 '+money(month.principal)+
+    '，期末未付 '+money(ex.unpaid)+'、借款 '+money(ex.debt)+'。':
+    latest?ym(latest[0])+' 的個人帳收入 '+money(latest[1])+'，支出 '+money(latest[2])+'。':''
   const text=k.name+'說明近況（'+k.job+'），個人帳結存 '+money(cash)+'。'+details
   if(!record(g,{id,at:t,kind:'家產說明',actors:[k.id],text},[k.id]))return
   inform(g,id,player,'告知',text,k.id)
@@ -197,7 +210,7 @@ function share(g:Game,k:Kin,mode:KinAction['mode']|'quarter'|'news'){
     const entry=g.book.facts[key]
     if(!entry||entry.at>t||!topics.has(entry.kind)||!entry.actors.includes(k.id))continue
     const direct=known(g,k.id,key).find(r=>r.how==='親歷')
-    if(!direct||known(g,player,key).some(r=>r.how!=='傳聞'))continue
+    if(!direct||knownOriginal(g,player,key))continue
     inform(g,key,player,'告知',k.name+'說，'+(entry.at<t?date(entry.at)+' · ':'')+direct.text,k.id)
   }
 }
@@ -207,13 +220,19 @@ function settleKin(g:Game,k:Kin){
   const t=g.w.t,years=age(k.birth,t)
   const s=source(g,k)
   if(!independent(s,t))return
+  if(s?.ex){
+    if(s.ex.settled===t)return
+    const {pay,out}=settleFormer(s.ex,t,0,0,0)
+    k.cash=s.ex.balance
+    postPersonal(k,t,pay,out)
+    return
+  }
   if(years<22&&!s)return
   const [base,living]=rates(t)
   const rate=s?s.partner.resume>t?0:s.partner.rate:k.job==='退休'?65:78+roll(g.w.seed,me(g).id,k.birth,761,38)
   const income=Math.round(base*rate/100),amount=kinCash(g,k)+income
   const out=Math.min(Math.max(0,amount),living)
   k.cash=amount-out
-  if(s?.ex)s.ex.balance=k.cash
   postPersonal(k,t,income,out)
 }
 function employment(g:Game,k:Kin){
@@ -293,8 +312,12 @@ export function kinView(g:Game){
   for(const id of Object.keys(g.book.heard[player]??{})){
     const entry=g.book.facts[id]
     if(!entry||!topics.has(entry.kind))continue
-    for(const r of known(g,player,id)){
+    const messagesForFact=known(g,player,id)
+    for(const r of messagesForFact){
       if(r.how!=='告知'||!r.by||!entry.actors.includes(r.by))continue
+      // 同期同一親屬補送原件時合併顯示，知情簿仍保留先前的片段來信。
+      if(messagesForFact.some(m=>m!==r&&m.at===r.at&&m.by===r.by&&m.how==='告知'&&
+        m.text.endsWith(entry.text)&&!r.text.endsWith(entry.text)))continue
       const list=messages.get(r.by)??[]
       list.push({at:r.at,line:{date:date(r.at),kind:'家人告知',text:r.text}})
       messages.set(r.by,list)

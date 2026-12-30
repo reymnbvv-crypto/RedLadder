@@ -1,12 +1,14 @@
-import {useState} from 'react'
+import {useLayoutEffect,useState} from 'react'
 import {Archive,BookOpenCheck,FileCheck2,Files,Landmark,MailOpen,Scale} from 'lucide-react'
-import {Facts,Select,Timeline,type Play} from './ui.tsx'
+import {ownPending,pendingReply,useDisplay} from './Worklist.tsx'
+import {Facts,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {Assignments,Posting,Patrol} from './Supervision.tsx'
 import {Hearing} from './Hearing.tsx'
 import './discipline.css'
 
 const tabs=['本人卷宗','主動說明','當期制度','紀檢仕途','承辦卷宗','巡視巡察'] as const
-function Source({view,act,busy}:Play){
+function Source(play:Play){
+  const {view,act,busy}=play
   const {warnings,receipts}=view.cases
   const [choose,pick]=useState('')
   const item=receipts.find(o=>o.id===choose)??receipts[0]
@@ -15,6 +17,7 @@ function Source({view,act,busy}:Play){
     <section className="st-sheet">
       <h2><FileCheck2/>向組織說明</h2>
       <p>可就已知收付款或引薦主動提出說明，附上該筆材料。主管機關按當時制度核對來源和個人責任。</p>
+      <Receipt play={play} match={a=>a.type==='case'&&a.mode==='自行說明'}/>
       {!item?<p className="st-note">尚無可提交的已知憑據。</p>:<>
         <Select label="本人經手或取得的憑據" value={item.id} options={receipts.map(r=>r.id)}
           onChange={pick} format={id=>receipts.find(o=>o.id===id)!.label}/>
@@ -62,21 +65,27 @@ function Procedure({view}:Play){
 function Personal(play:Play){
   const {view,busy,act}=play
   const {files,help}=view.cases
-  const [selected,pick]=useState('')
+  const {unread,read,level}=useDisplay()
+  const [selected,pick]=useState(()=>location.hash.endsWith('/unread')?files.find(unread)?.id??'':'')
   const [local,choose]=useState('')
-  const f=files.find(row=>row.id===selected)??files[0]
+  const f=files.find(row=>row.id===selected)??files.find(row=>pendingReply(view,row.id))??
+    files.find(row=>ownPending(view,row))??files.find(unread)??files[0]
   if(!f)return <section className="st-sheet">
     <h2><Archive/>本人收到的材料</h2>
     <p className="st-note">目前沒有送達本人的卷宗。接獲正式通知後，可在這裡查看獲准閱讀的材料、提交本人憑據及申請補查。</p>
   </section>
   const proof=f.options.find(o=>o.id===local)??f.options[0]
-  return <><Hearing file={f.id} {...play}/><div className="st-grid">
+  const hearing=<Hearing key={f.id} file={f.id} {...play}/>
+  const decision=pendingReply(view,f.id)
+  const prioritizeDefense=!!view.justice.find(r=>r.file===f.id)&&!!decision
+  const take=level==='日常簡報'?3:level==='完整卷宗'?24:8
+  const filing=<div className="st-grid st-filing">
     <section className="st-sheet">
       <h2><MailOpen/>送達與回應</h2>
-      <Select label="本人收到的卷宗" options={files.map(o=>o.id)} value={f.id} onChange={pick}
+      <Select label="本人收到的卷宗" options={files.map(o=>o.id)} value={f.id} onChange={id=>{pick(id);choose('')}}
         format={id=>{const c=files.find(x=>x.id===id)!;return c.when+' · '+c.name+' · '+c.status}}/>
-      <h3>{f.name}</h3>
-      <Timeline lines={f.log}/>
+      <Receipt play={play} match={a=>a.type==='case'&&a.mode!=='自行說明'&&a.id===f.id}/>
+      {decision&&<small>本人須答 · {decision.title}</small>}
       {proof&&<>
         <h3>提交本人材料</h3>
         <Select label="可用材料" options={f.options.map(o=>o.id)} value={proof.id}
@@ -87,6 +96,8 @@ function Personal(play:Play){
       </>}
       {f.more&&<button type="button" disabled={busy} className="st-quiet"
         onClick={()=>void act({type:'case',mode:'補查',id:f.id},'已請求補查')}>申請補充核實</button>}
+      <h3>{f.name}</h3>
+      <Timeline key={f.id} lines={f.log} take={take}/>
     </section>
     <section className="st-sheet">
       <h2><Files/>准予查閱</h2>
@@ -99,14 +110,32 @@ function Personal(play:Play){
         })}
         {!!f.options.length&&<p>另有 {f.options.length} 件本人材料可選擇送核。</p>}
       </div>}
-      <Timeline lines={f.documents} empty="目前尚無另行送達的材料。"/>
+      <div className="st-between st-read-marker">
+        <small>{unread(f)?'本頁尚有未讀送達':'已標記本卷現有送達'}</small>
+        {unread(f)&&<button type="button" className="st-text" onClick={()=>{pick(f.id);read(f)}}>本卷標為已讀</button>}
+      </div>
+      <Timeline key={f.id} lines={f.documents} take={take} empty="目前尚無另行送達的材料。"/>
     </section>
-  </div></>
+  </div>
+  return <>{prioritizeDefense?hearing:filing}{prioritizeDefense?filing:hearing}</>
 }
 export function Discipline(play:Play){
   const {view}=play
-  const [tab,go]=useState<typeof tabs[number]>(view.decision?.kind==='辦案'||(view.duty.files.length||view.duty.dispatch.length)&&
-    !view.cases.files.length?'承辦卷宗':view.duty.career.post&&!view.cases.files.length?'紀檢仕途':'本人卷宗')
+  const {unread,showPersonal}=useDisplay()
+  const route=location.hash.split('/')[2]
+  const start=():typeof tabs[number]=>{
+    if(route==='personal'||route==='unread')return '本人卷宗'
+    if(route==='work')return '承辦卷宗'
+    if(route==='patrol')return '巡視巡察'
+    if(route==='career')return '紀檢仕途'
+    if(view.cases.files.some(f=>pendingReply(view,f.id)))return '本人卷宗'
+    if(view.decision?.kind==='辦案'||view.duty.files.length||view.duty.dispatch.length)return '承辦卷宗'
+    if(view.duty.visits.tasks.some(t=>t.due))return '巡視巡察'
+    if(view.cases.files.some(f=>ownPending(view,f)||unread(f)))return '本人卷宗'
+    return view.duty.career.post?'紀檢仕途':'本人卷宗'
+  }
+  const [tab,go]=useState(start)
+  useLayoutEffect(()=>showPersonal(tab==='本人卷宗'||tab==='主動說明'),[tab,showPersonal])
   return <div className="st-discipline">
     <div className="st-heading"><h1>紀律與監督</h1><p>{view.cases.when}　·　{view.cases.agency}</p></div>
     <nav className="st-family-nav" aria-label="紀律分頁">
