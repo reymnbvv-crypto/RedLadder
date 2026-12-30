@@ -12,8 +12,8 @@
 
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
-- **[1C 正式開發計畫](DECISIONS.md#1c-正式開發計畫)已整理六輪 30 項選擇，已啟動完整 1C 開發。** 第六輪依序 C、C、B、B、B、C、C。先讀[開工前核對](#1c-開工前核對)及[難度與貪腐風險](DECISIONS.md#難度與貪腐風險)。以持續模式推進完整 1C，依[里程碑與分工](#1c-里程碑與並行分工)逐批推送、驗證，1C.8 部署後集中人工試玩一次。1A、1B 及深化修正先告一段落。1D 另整合省部級、中央交流、高層仕途及六系統平衡。大規模史料採集與持續採集安排留到首個完整可玩版本後再議。
-- **可玩基準為 1AB.4.1**，程式提交 `f524cba` 的 [Actions 驗證、部署與線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)已通過。只更新交接與決策文件時，main 可比 Pages 的程式提交更新。讀[第四輪審查、複核與驗證](REVIEW_1AB_4.md)、[修正規則](DECISIONS.md#皖閩篇第四輪複核後)及[原版驗證](CAREER_LOCAL_VALIDATION.md)。生涯請另開新局，1AB.4 舊局可匯出。從[調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)選「接過前任的帳本」，先簽收後手動存檔。幹部配偶調動與辭職從「雙職家庭」的任職通知比較。
+- **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
+- **1C.8 集中發布準備中。** 候選版 9c8b8aa 已通過兩項 Actions。確認可玩版本時核對網站頁尾及發布紀錄。上次發布為[1AB.4.1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52548744081)，保留[第四輪審查與修正](REVIEW_1AB_4.md)。新生涯另開，舊存檔可單獨匯出。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。
@@ -23,7 +23,7 @@
 
 ## 1C 里程碑與並行分工
 
-**已收到「開始」，授權持續至 1C.8 交付。** 依[持續開發安排](DECISIONS.md#1c-持續開發與里程碑)執行完整 1C。主對話負責共用介面、整合、驗證及推送。下表列出可並行的工作與各批最能辨別實作是否符合設計的情境，完整條件見[八個開發批次](DECISIONS.md#八個開發批次)。
+**本次授權至 1C.8 交付。** 主對話維護共用介面並負責整合、驗證及推送。子代理分別負責資料分包與存讀、制度與司法、地區與人事，交叉複核後回到同一世界驗證。下表按[八批計畫](DECISIONS.md#八個開發批次)記錄各批測例及結果。
 
 | 里程碑 | 可分派給子代理的工作 | 主對話整合時核對 | 驗證紀錄 |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@
 | 1C.5 司法 | 申辯與救濟、刑事制度查證、期限及改判測試 | 固定證據和裁量條件核對三檔一致。快轉保留上訴機會，死緩與執行分開。 | 本機交接、型別、352 項 Vitest、建置、35 項 Playwright 及發布核對程式通過。 `f2f4c6a` [主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52601651447)及[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52601651476)成功，未發布。 |
 | 1C.6 紀檢 | 地方職位與授權、團隊與巡視、迴避及內部追責測試 | 同案換角色仍遵守調查、審理、批准的分工。干預可另案追責。 | 本機交接、型別、406 項 Vitest、建置、36 項 Playwright 及發布核對程式通過。 `f423692` [主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52606609224)及[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52606609431)成功，未發布。 |
 | 1C.7 人生 | 離職與健康、家族接班、傳記及身後紀錄 | 只卸一職不結束人生，死亡與繼承只結算一次，評語有出處。 | 本機交接、型別、489 項 Vitest、建置、38 項 Playwright 及發布核對程式通過。 `d9fb770` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52613056128)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52613056338)成功，未發布。 |
-| 1C.8 整合 | 兩起點長局、手機與離線測試、獨立複核 | 對照三十項選擇、補充決議及跨批條件。核對已驗證提交、線上版本與四組試玩。 | 候選版通過本機交接、型別、599 項 Vitest、建置、48 項 Playwright 及發布核對程式。 `415cc48` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756710)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756765)成功，未發布。 補核代理、交接與司法移送，交接、型別、604 項 Vitest、建置、48 項 Playwright 及本機發布核對通過。 |
+| 1C.8 整合 | 兩起點長局、手機與離線測試、獨立複核 | 對照三十項選擇、補充決議及跨批條件。核對已驗證提交、線上版本與四組試玩。 | 候選版通過本機交接、型別、599 項 Vitest、建置、48 項 Playwright 及發布核對程式。 `415cc48` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756710)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52632756765)成功，未發布。 補核代理、交接與司法移送，交接、型別、604 項 Vitest、建置、48 項 Playwright 及本機發布核對通過。 `9c8b8aa` [交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52641229027)及[主程式驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52641229065)成功，未發布。 |
 
 **1C.1 開批檢核**
 
