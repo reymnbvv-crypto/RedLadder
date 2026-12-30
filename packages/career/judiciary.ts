@@ -1,5 +1,5 @@
 import {criminalInput,collectPayment,obligation,procedureDay,reports,type Assessment,type CriminalContext} from './adjudication.ts'
-import {journal,notice,type FileCase} from './cases.ts'
+import {journal,notice,servedOriginal,type FileCase} from './cases.ts'
 import {disclose,officer,receive,record,schedule,unschedule,unit} from './events.ts'
 import {appealReport} from './trial.ts'
 import {findings} from './evidence.ts'
@@ -269,9 +269,13 @@ function finalDecision(s:Society,c:FileCase,h:Hearing){
 export function serveJudgment(s:Society,c:FileCase,h:Hearing,remorse=false){
   const q=h.court,actual=q?.judgments.at(-1),origin=actual&&s.book.facts[actual.source]
   if(!q||q.stage!=='一審'||!actual||!origin||origin.subject!==h.person||origin.kind!=='一審判決'||
+    !origin.actors.includes(unit(courtName))||!origin.actors.includes(officer(h.person))||
     s.cases.files[c.id]!==c||s.cases.hearings[h.id]!==h||
     periodOf(actual.day)!==s.w.t||origin.day!==actual.day||h.file!==c.id||!c.current?.includes(h.id))
     throw Error('未找到本期應送達的一審判決。')
+  // 同日接入已有正本時，須先送達原判，再獨立告知上訴期限。當庭宣判已送達者不重複。
+  if(!servedOriginal(s,c,h.person,actual.source))
+    notice(s,c,h.person,origin.kind,origin.text,actual.day,true,actual.source)
   const days=criminalProcedure(actual.day).judgmentDays
   if(!days)return stay(s,c,h,'當期上訴期限尚待查明。')
   q.stage='上訴期'

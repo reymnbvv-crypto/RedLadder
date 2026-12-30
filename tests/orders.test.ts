@@ -244,6 +244,9 @@ function serve(g:Game,iso:string){
     kind:'有期徒刑',day,source,reason:'一審判決。',basis:[],months:12,fine:0,confiscate:false,lifelong:false
   }]}
   serveJudgment(g,c,h)
+  const receipts=c.entries.filter(e=>e.kind==='一審判決'&&e.source&&g.book.facts[e.source].links?.includes(source))
+  expect(receipts).toHaveLength(1)
+  expect(known(g,officer(subject),receipts[0].source!)).toMatchObject([{at,how:'通知',text:'一審判決。'}])
   return h
 }
 test.each([['1991-11-27','1991-12-07'],['1991-12-27','1992-01-06']])('十日上訴跨期，%s 送達至 %s，不因委託、快轉或存讀跨過本人選擇',(iso,end)=>{

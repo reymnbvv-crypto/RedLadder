@@ -5,6 +5,7 @@ import {pending,start,step} from '../packages/career/game.ts'
 import {familyTick,offerFacts,syncHousehold} from '../packages/career/household.ts'
 import type {Game} from '../packages/career/life.ts'
 import {eligibility,index,leave} from '../packages/career/officials.ts'
+import {checkRetirements} from '../packages/career/separation.ts'
 import {home,me,personPost,societyStep,town} from '../packages/career/society.ts'
 
 const ask=(g:Game)=>step(g,{type:'spend',id:'arrange'})
@@ -268,21 +269,45 @@ test('進修期間談離婚也不能改寫家務承諾，未履約不得認列�
   w.t=37;familyTick(g,town(g))
   expect([q.training,f.spouse!.courseAt,a.repair,a.misses]).toEqual([initial,undefined,-1,1])
 })
-test('退休配偶在押時不能共同輪班，本人仍可自行照護或請看護',()=>{
-  for(const queued of [false,true]){
+test('配偶到齡前後在押都不能共同輪班，交接與照護分別核對',()=>{
+  for(const at of ['退休前','退休後來文前','收到來文後']){
     const {g,w,q,f}=apart()
     q.retire=1;f.nextCare=1
     w.departures[1]??=[];w.departures[1].push(q.id)
     const confine=()=>{q.custody={kind:'在押',source:'配偶在押',from:1}}
-    if(!queued)confine()
-    tick(g)
-    expect(f.spouse!.stage).toBe('退休')
-    if(queued)confine()
+    if(at==='退休前')confine()
+    const last=town(g)
+    // 和正式推進相同，先複核交接權限，再結算人事和家庭。
+    checkRetirements(g,1)
+    societyStep(g,1,undefined,{evidence:()=>0,sync:()=>syncHousehold(g)})
+    if(at==='退休前'){
+      expect(q.retirementHeld).toBe(1)
+      expect(q.retire).toBe(2)
+      expect(q.seat).not.toBeNull()
+      expect(f.spouse!.stage).toBeUndefined()
+      expect(q.pension).toBeUndefined()
+    }else{
+      expect(q.seat).toBeNull()
+      expect(f.spouse!.stage).toBe('退休')
+    }
+    if(at==='退休後來文前')confine()
+    familyTick(g,last)
+    if(at==='收到來文後'){
+      expect(option(g,'care-pair').disabled).toBeUndefined()
+      confine()
+    }
     blocked(g,'care-pair')
-    if(queued)choose(g,'nurse')
+    if(at==='收到來文後')choose(g,'nurse')
     else{
       choose(g,'care')
       expect(f.arrangement!.careNeed).toBe(5)
+    }
+    if(at==='退休前'){
+      delete q.custody
+      checkRetirements(g,2)
+      tick(g)
+      expect(q.seat).toBeNull()
+      expect(f.spouse!.stage).toBe('退休')
     }
   }
 })

@@ -80,7 +80,9 @@ test('一般生涯由接洽、自報、主動繳回到法院審查普通緩刑�
   expect(c.reports?.length??0).toBe(0)
   expect(q.judgments[0]).toMatchObject({kind:'有期徒刑',months:12,probationMonths:18})
   expect(g.book.facts[q.suspensionReview!].kind).toBe('緩刑審查')
-  expect(g.book.facts[q.judgments[0].source].links).toContain(q.suspensionReview!)
+  const source=q.judgments[0].source
+  expect(g.book.facts[source].links).toContain(q.suspensionReview!)
+  expect(c.entries.filter(e=>e.kind==='一審判決'&&e.source&&g.book.facts[e.source].links?.includes(source))).toHaveLength(1)
 },45000)
 test('特別劇本不混入正常起局，鑑定、他人爭點、期限與刑度不可由指令偽造',()=>{
   expect(()=>parseSetup({...defaults,trial:'死刑覆核'})).toThrow()
