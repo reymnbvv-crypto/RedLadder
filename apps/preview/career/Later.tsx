@@ -1,4 +1,4 @@
-import {useState,type ReactNode} from 'react'
+import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowRight,BookOpen,ClipboardCheck,Download,FileText,MapPin} from 'lucide-react'
 import type {Biography} from '../../../packages/career/biography.ts'
 import {date} from '../../../packages/career/time.ts'
@@ -128,8 +128,23 @@ export function Later({play,children}:{play:Play;children:ReactNode}){
   const route=location.hash.split('/')[2]
   const tab=Object.keys(labels).find(x=>x===route) as Tab|undefined??
     (view.ended?'estate':view.start.route&&view.active?'exit':view.start.route==='辭職下海'&&!view.active?'ventures':'resume')
+  const tabs=useRef<HTMLElement>(null)
+  useLayoutEffect(()=>{
+    const bar=tabs.current!,current=bar.querySelector('a[aria-current=page]')!
+    // 只調整分頁列的橫向位置，勿將傳記或存檔前的閱讀位置捲回頁首。
+    function reveal(){
+      const strip=bar.getBoundingClientRect(),item=current.getBoundingClientRect()
+      if(item.left<strip.left||item.right>strip.right)
+        bar.scrollLeft+=item.left-strip.left-(strip.width-item.width)/2
+    }
+    reveal()
+    const observer=new ResizeObserver(reveal)
+    observer.observe(bar)
+    observer.observe(current)
+    return ()=>observer.disconnect()
+  },[tab])
   return <>
-    <nav aria-label="履歷與人生" className="st-life-tabs">{(Object.keys(labels) as Tab[]).map(key=>
+    <nav ref={tabs} aria-label="履歷與人生" className="st-life-tabs">{(Object.keys(labels) as Tab[]).map(key=>
       <a key={key} aria-current={key===tab?'page':undefined} href={'#career/life/'+key}>{labels[key]}</a>)}</nav>
     {tab==='resume'?children:tab==='story'?<Story play={play}/>:<File key={tab} play={play} tab={tab}/>}
   </>

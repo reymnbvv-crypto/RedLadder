@@ -15,9 +15,9 @@ function signature(f:Received){
 }
 export function useReading(){
   const [level,change]=useState<Level>('重點親議')
-  const [personal,showPersonal]=useState(false)
+  const [discipline,showDiscipline]=useState('personal')
   const [seen,mark]=useState<Record<string,string>>({})
-  return {level,change,personal,showPersonal,clear:()=>mark({}),
+  return {level,change,discipline,showDiscipline,clear:()=>mark({}),
     unread:(f:Received)=>f.log.length+f.documents.length>0&&seen[f.id]!==signature(f),
     read:(f:Received)=>mark(prev=>({...prev,[f.id]:signature(f)}))}
 }
@@ -56,14 +56,15 @@ const mobile=[
   ['desk','辦公桌',BriefcaseBusiness],['team','政務',Landmark],['ties','關係',Network],
   ['family','家庭',House],['life','個人',UserRound]
 ] as const
-function area(page:Page){
+function area(page:Page,discipline:string){
   const detail=location.hash.split('/')[2]
+  if(page==='discipline')return discipline==='personal'||discipline==='statement'?'life':'team'
   if(page==='team'&&(detail==='contacts'||detail==='network'))return 'ties'
   return page==='journal'?'life':page
 }
 export function Navigation({page,view}:{page:Page;view:View}){
-  const {unread,personal}=useDisplay()
-  const current=page==='discipline'?personal?'life':'team':area(page)
+  const {unread,discipline}=useDisplay()
+  const current=area(page,discipline)
   const waiting=view.cases.files.some(unread)
   const assigned=view.duty.files.some(f=>f.mandatory)||view.decision?.kind==='辦案'
   return <nav className="st-tabs" aria-label="生涯選單">
@@ -71,7 +72,7 @@ export function Navigation({page,view}:{page:Page;view:View}){
       title={id==='desk'&&view.decision?'有待辦事項':undefined}><Icon/>{name}
       {(id==='desk'&&view.decision||id==='discipline'&&(waiting||assigned))&&<span aria-hidden="true"/>}</a>)}
     {mobile.map(([id,name,Icon])=><a key={'m-'+id} className="st-small-link"
-      href={id==='team'&&assigned?'#career/discipline/work':url(id)} aria-current={id===current?'page':undefined}
+      href={id==='team'&&assigned&&page!=='discipline'?'#career/discipline/work':url(id)} aria-current={id===current?'page':undefined}
       title={id==='desk'&&view.decision?'有待辦事項':id==='team'&&assigned?'有待處理的承辦卷宗':id==='life'&&waiting?'有未讀送達':undefined}>
       <Icon/>{name}{(id==='desk'&&view.decision||id==='team'&&assigned||id==='life'&&waiting)&&<span aria-hidden="true"/>}</a>)}
   </nav>
@@ -83,11 +84,13 @@ const sections={
   life:[['life','履歷與人生'],['discipline/personal','本人案件'],['journal','紀事簿'],['files','存檔管理']]
 } as const
 export function LocalNavigation({page}:{page:Page}){
-  const key=area(page)
+  const {discipline}=useDisplay()
+  const key=area(page,discipline)
   if(key!=='team'&&key!=='ties'&&key!=='life')return null
+  const current=page==='discipline'?'discipline/'+discipline:page==='life'?'life':location.hash.slice('#career/'.length)
   return <nav className="st-section-links" aria-label="本區入口">
     {sections[key].map(([route,name])=><a key={route} href={'#career/'+route}
-      aria-current={(route==='life'?page==='life':location.hash==='#career/'+route)?'page':undefined}>{name}</a>)}
+      aria-current={route===current?'page':undefined}>{name}</a>)}
   </nav>
 }
 export function AllPages(){

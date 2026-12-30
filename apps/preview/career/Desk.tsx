@@ -58,23 +58,26 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
     <Timeline key={area} lines={recent} take={5} empty="本局尚無這類委託紀錄。"/>
   </Modal>
 }
-// 已送達的時限、條件及風險留在決定前。詳略只控制附表展開與紀事筆數。
+// 只取本次來文。足以改變選擇的已知事實留在選項前，不從家庭帳或卷宗另補資料。
+const essentials=new Set(['擬任業務重疊','協商結果','家計負擔','紀檢監察分工','照護承諾',
+  '利益條件','受益人','職責','案由','送議代價','更正前決定','查核筆錄','查核'])
 function Papers({view}:Pick<Play,'view'>){
   const {level}=useDisplay(),d=view.decision!
   const facts=d.facts.filter(f=>f.label!=='親答原因')
-  const urgent=(f:typeof facts[number])=>/紀檢監察分工|期限|截止|到期|風險|警告|警報|搶修|救濟|時限|授權|尚餘|答覆日|送達|續核|最遲|權限/.test(f.label)||
+  const urgent=(f:typeof facts[number])=>essentials.has(f.label)||
+    /期限|截止|到期|風險|警告|警報|搶修|救濟|時限|授權|尚餘|答覆日|送達|續核|最遲|權限/.test(f.label)||
     /最遲|屆滿|截止|期限|到期/.test(f.value)
   const visible=facts.filter(urgent),more=facts.filter(f=>!urgent(f))
   const quote=d.voice&&<blockquote className="st-voice">
     <small>{d.voice.channel} · {d.voice.source}</small>{d.voice.line}
   </blockquote>
   return <>
-    {level!=='日常簡報'&&<div className="st-wide-voice">{quote}</div>}
+    {level!=='日常簡報'&&quote}
     <Facts facts={visible}/>
     {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
     <details className="st-papers" key={level} open={level==='完整卷宗'}>
       <summary>{more.length?'隨文資料 '+more.length+' 項 · ':''}為何須本人答覆</summary>
-      {level==='日常簡報'?quote:<div className="st-small-voice">{quote}</div>}
+      {level==='日常簡報'&&quote}
       <p>{personalReason(d,view.orders)}</p>
       <Facts facts={more}/>
     </details>

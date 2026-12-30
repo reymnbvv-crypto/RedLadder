@@ -391,11 +391,28 @@
 
 .st-voice{font:500 16px/1.7 var(--serif);color:var(--jade);border-left:2px solid var(--sand);margin:8px 0 14px;padding:0 12px}
 .st-voice small{display:block;color:var(--leaf);font:500 13px/1.8 "Noto Sans TC",sans-serif}
-.st-small-voice,.st-dispatch .st-locate{display:none}
+.st-dispatch .st-locate{display:none}
 @media(max-width:840px){
-  .st-main-stamp,.st-wide-voice{display:none}
-  .st-small-voice{display:block}
+  .st-main-stamp{display:none}
+  .st-memo .st-voice{font-size:15px;line-height:1.6;margin:8px 0;padding:0 0 0 10px}
+  .st-memo .st-voice small{display:inline;margin-right:8px;white-space:nowrap}
   .st-dispatch .st-locate{display:inline-flex;flex-shrink:0;align-items:center;color:inherit;min-height:44px;
     gap:3px;margin:-7px 0;padding:6px 0 6px 10px;font-size:14px;letter-spacing:0}
   .st-locate svg{width:16px;height:16px}
+}
+@media(max-width:365px){
+  .st-clockhead{margin-bottom:8px;gap:1px;padding:7px 8px}
+  .st-clockhead>div{flex-flow:row wrap;align-items:center;justify-content:space-between}
+  .st-clockhead>div strong{font-size:17px;letter-spacing:0;order:-1}
+  .st-clockhead a small{display:inline-block}
+  .st-clockhead>div span{letter-spacing:0;gap:3px}
+  .st .st-sheet.st-dispatch{padding:8px 11px 12px}
+  .st .st-memo h1{font-size:20px;line-height:1.35;margin:9px auto 6px}
+  .st .st-memo>p{font-size:15px;line-height:1.6;letter-spacing:.01em}
+  .st .st-memo .st-voice{font-size:14px;line-height:1.55;margin:6px 0}
+  .st .st-memo>.st-facts{padding:7px 9px;margin:7px 0;line-height:1.6}
+  .st .st-memo>.st-facts>div{display:block}
+  .st .st-memo>.st-facts :is(dt,dd){display:inline}
+  .st .st-memo>.st-facts dt{margin-right:7px;font-weight:600}
+  .st .st-memo .st-papers{margin:6px 0}
 }

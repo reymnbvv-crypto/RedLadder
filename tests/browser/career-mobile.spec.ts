@@ -118,6 +118,37 @@ test.describe('窄螢幕生涯操作',()=>{
     await expect(p.locator('.st-toast')).toContainText('已另存')
   })
 
+  test('承辦有待辦仍能直達人事與本人卷，切換卷宗同步更新本區入口',async({page:p})=>{
+    await sample(p,'代付批准')
+    const nav=p.getByRole('navigation',{name:'本區入口'}),files=p.locator('.st-discipline')
+    const active=nav.locator('a[aria-current=page]')
+    await expect(files).toContainText('案件呈請核簽')
+    for(const width of [390,320]){
+      await fit(p,width)
+      await expect(nav.getByRole('link')).toHaveText(['人事名冊','承辦卷宗','巡視巡察','紀檢仕途'])
+      await expect(active).toHaveText('承辦卷宗')
+      for(const x of await nav.getByRole('link').all())await direct(x)
+    }
+    await link(p,'政務').click()
+    await expect(active).toHaveText('人事名冊')
+    for(const name of ['巡視巡察','紀檢仕途','承辦卷宗']){
+      await nav.getByRole('link',{name}).click()
+      await expect(active).toHaveText(name)
+    }
+    await expect(files).toContainText('案件呈請核簽')
+    await button(p,'本人卷宗').click()
+    await expect(link(p,'個人')).toHaveAttribute('aria-current','page')
+    await expect(nav.getByRole('link')).toHaveText(['履歷與人生','本人案件','紀事簿','存檔管理'])
+    await expect(active).toHaveText('本人案件')
+    await expect(files).not.toContainText('7,200.00')
+    await nav.getByRole('link',{name:'履歷與人生'}).click()
+    await expect(active).toHaveText('履歷與人生')
+    await link(p,'政務').click()
+    await expect(files).toContainText('案件呈請核簽')
+    await nav.getByRole('link',{name:'人事名冊'}).click()
+    await expect(active).toHaveText('人事名冊')
+  })
+
   test('退離、長推進和創業後的按鈕不被底欄蓋住，所有寬度均能讀完整選項',async({page:p})=>{
     await sample(p,'辭職下海')
     await direct(button(p,'呈請辭去公職'))
@@ -130,6 +161,13 @@ test.describe('窄螢幕生涯操作',()=>{
     await direct(button(p,'推進十年'))
     await direct(button(p,'推演餘生'))
     await link(p,'下海經商').click()
+    const tabs=p.getByRole('navigation',{name:'履歷與人生'})
+    for(const width of [1366,390,320]){
+      await fit(p,width)
+      await expect(tabs.getByRole('link')).toHaveCount(7)
+      expect(await tabs.getByRole('link').evaluateAll(items=>new Set(items.map(el=>el.getBoundingClientRect().top)).size)).toBe(1)
+      if(width<=390)await direct(tabs.locator('a[aria-current=page]'))
+    }
     for(const action of ['商量創業資金','異地創業']){
       await confirm(p,action)
       if(action==='異地創業'){

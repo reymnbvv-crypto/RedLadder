@@ -124,6 +124,31 @@ test('逐項申辯與迴避獨立留痕，送出後不得續改。自願繳回�
   expect(receipt.items).toHaveLength(1)
   expect(h.confession).toBeUndefined()
 })
+test('首次處分與救濟結果分開送達，逐線列出上次答覆和下一級機關',()=>{
+  const g=fresh(),c=file(g),h=hearing(g)
+  walk(g,()=>!!h.effect)
+  const first=pending(g)!
+  expect(first.title).toBe('收到處理決定')
+  expect(first.facts.some(f=>f.label==='前次救濟')).toBe(false)
+  expect(first.options[0].title).toBe('提出所有可用救濟')
+  const source=h.effect!.decision.source
+  next(g)
+  g.w.t++;justiceStep(g,c)
+  const follow=pending(g)!
+  expect(follow.title).toBe('救濟結果已送達')
+  expect(follow.body).toContain('可提出黨紀再申訴、行政複核')
+  expect(follow.facts.filter(f=>f.label==='前次救濟').map(f=>f.value)).toEqual([
+    expect.stringMatching(/^黨紀申訴 .*維持/),expect.stringMatching(/^行政申訴 .*維持/)])
+  expect(follow.facts.map(f=>f.value)).toEqual(expect.arrayContaining([
+    expect.stringContaining('黨紀 · 再申訴 · 上級黨組織'),expect.stringContaining('行政 · 複核 · 上級行政監察機關')]))
+  expect(follow.options[0].title).toBe('提出所有後續救濟')
+  expect(h.effect!.decision.source).toBe(source)
+  expect(h.history).toHaveLength(0)
+  const one=justiceView(g)[0].remedies.find(r=>r.canApply)!
+  step(g,{...command(g),mode:'不申請',index:one.number})
+  expect(pending(g)!.body).not.toContain('黨紀再申訴')
+  expect(pending(g)!.facts.filter(f=>f.label==='前次救濟').map(f=>f.value)).toEqual([expect.stringMatching(/^行政申訴 /)])
+})
 test('多線救濟有各自時限，單獨提出與明示放棄分開，新增排除鑑定時追繳返還',()=>{
   const g=fresh(),c=file(g),h=hearing(g)
   walk(g,()=>!!h.effect)
@@ -200,6 +225,18 @@ test.each(['自首','全額退還','澄清'] as const)('處分後收到新證據
   if(why==='澄清'){
     expect(justiceView(g)[0].remedies.some(r=>r.canApply)).toBe(false)
     expect(g.book.calendar.some(t=>t.subject===h.id)).toBe(false)
+  }else{
+    const follow=pending(g)!
+    expect(follow.title).toBe('救濟結果已送達')
+    expect(follow.body).toMatch(/更正後的處理.*行政處分 記大過/)
+    expect(follow.facts.find(f=>f.label==='更正前決定')?.value).toContain('行政處分 降級')
+    expect(follow.facts.filter(f=>f.label==='前次救濟').map(f=>f.value)).toEqual([
+      expect.stringMatching(/^黨紀申訴 .*更正/),expect.stringMatching(/^行政申訴 .*維持更正後的處理/)])
+    // 僅存本次更正的送達件，不能藉此讀出未送達的原處分。
+    const prior=h.history.at(-1)!.decision.source,heard=g.book.heard[officer(p.id)]!
+    delete heard[prior]
+    for(const e of c.entries)if(e.source&&e.kind==='處理決定'&&g.book.facts[e.source].links?.includes(prior))delete heard[e.source]
+    expect(pending(g)!.facts.some(f=>f.label==='更正前決定')).toBe(false)
   }
 })
 
@@ -209,7 +246,7 @@ test('已核准死刑停止執行，無平行救濟仍依重新裁判更正處�
   walk(g,()=>h.court?.stage==='停止執行')
   const q=court(g),first=q.finalDay,key=h.keys[0]
   expect(detained(p,g.w.t)).toBe(true)
-  while(pending(g)?.title==='收到處理決定')step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-decline'))!.id})
+  while(pending(g)?.options.some(o=>o.id.endsWith('-challenge')))step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-decline'))!.id})
   assess(g,c,p.id,paid,'新證據排除原受查人。',{excluded:true},original.source)
   walk(g,()=>c.stage==='結案')
   expect(q.judgments.at(-1)?.kind).toBe('無罪')
@@ -242,7 +279,7 @@ test('刑事證據不足改判無罪，僅憑刑罰加重的處分須撤改，�
   const original=assess(g,c,p.id,paid,'執行前發現疑點。',{majorLoss:true,extreme:true,immediateNecessary:true,stop:true},c.trial!.original)
   walk(g,()=>h.court?.stage==='停止執行')
   expect(h.effect?.decision.administration).toBe('撤職')
-  while(pending(g)?.title==='收到處理決定')step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-decline'))!.id})
+  while(pending(g)?.options.some(o=>o.id.endsWith('-challenge')))step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-decline'))!.id})
   const charge=g.cases.treasury.charges[h.keys[0]],before=charge.items.slice()
   assess(g,c,p.id,paid,'刑事認定仍有合理疑問，收據及簽辦經核無誤。',{doubt:true},original.source)
   walk(g,()=>c.stage==='結案')

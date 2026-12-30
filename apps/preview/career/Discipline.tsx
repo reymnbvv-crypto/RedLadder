@@ -6,7 +6,8 @@ import {Assignments,Posting,Patrol} from './Supervision.tsx'
 import {Hearing} from './Hearing.tsx'
 import './discipline.css'
 
-const tabs=['本人卷宗','主動說明','當期制度','紀檢仕途','承辦卷宗','巡視巡察'] as const
+const routes={本人卷宗:'personal',主動說明:'statement',當期制度:'procedure',紀檢仕途:'career',承辦卷宗:'work',巡視巡察:'patrol'} as const
+const tabs=Object.keys(routes) as (keyof typeof routes)[]
 function Source(play:Play){
   const {view,act,busy}=play
   const {warnings,receipts}=view.cases
@@ -149,13 +150,12 @@ function Personal(play:Play){
 }
 export function Discipline(play:Play){
   const {view}=play
-  const {unread,showPersonal}=useDisplay()
+  const {unread,showDiscipline}=useDisplay()
   const route=location.hash.split('/')[2]
   const start=():typeof tabs[number]=>{
-    if(route==='personal'||route==='unread')return '本人卷宗'
-    if(route==='work')return '承辦卷宗'
-    if(route==='patrol')return '巡視巡察'
-    if(route==='career')return '紀檢仕途'
+    if(route==='unread')return '本人卷宗'
+    const target=tabs.find(t=>routes[t]===route)
+    if(target)return target
     if(view.cases.files.some(f=>pendingReply(view,f.id)))return '本人卷宗'
     if(view.decision?.kind==='辦案'||view.duty.files.length||view.duty.dispatch.length)return '承辦卷宗'
     if(view.duty.visits.tasks.some(t=>t.due))return '巡視巡察'
@@ -163,11 +163,21 @@ export function Discipline(play:Play){
     return view.duty.career.post?'紀檢仕途':'本人卷宗'
   }
   const [tab,go]=useState(start)
-  useLayoutEffect(()=>showPersonal(tab==='本人卷宗'||tab==='主動說明'),[tab,showPersonal])
+  useLayoutEffect(()=>showDiscipline(routes[tab]),[tab,showDiscipline])
+  // 從專頁直達時，切換後讓網址與卷宗一致。「紀律」總入口仍依當期來文選卷。
+  const select=(t:keyof typeof routes)=>{
+    if(route)location.hash='#career/discipline/'+routes[t]
+    else go(t)
+  }
+  const personal=tab==='本人卷宗'||tab==='主動說明'
   return <div className="st-discipline">
     <div className="st-heading"><h1>紀律與監督</h1><p>{view.cases.when}　·　{view.cases.agency}</p></div>
     <nav className="st-family-nav" aria-label="紀律分頁">
-      {tabs.map(t=><button key={t} className="st-quiet" aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
+      {tabs.map(t=>{
+        const other=t==='主動說明'||t==='當期制度'||t===(personal?'承辦卷宗':'本人卷宗')
+        return <button key={t} className={other?'st-quiet':'st-quiet st-wide-tab'} aria-pressed={tab===t}
+          onClick={()=>select(t)}>{t}</button>
+      })}
     </nav>
     {tab==='紀檢仕途'?<Posting {...play}/>:tab==='承辦卷宗'?<Assignments {...play}/>:tab==='巡視巡察'?<Patrol {...play}/>:
      tab==='主動說明'?<Source {...play}/>:tab==='當期制度'?<Procedure {...play}/>:<Personal {...play}/>}

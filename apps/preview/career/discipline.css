@@ -5,6 +5,9 @@
 .st-discipline .st-input select{width:100%;text-overflow:ellipsis}
 .st-discipline .st-sheet>.st-primary,.st-discipline .st-sheet>.st-quiet{margin:10px 8px 0 0}
 @media(max-width:840px){
+  /* 手機本區入口已列出同組卷宗。下排只保留跨組切換、主動說明及制度。 */
+  .st-discipline .st-wide-tab{display:none}
+  .st .st-discipline .st-family-nav button{padding:6px}
   .st-discipline .st-filing .st-input{margin:10px 0}
   .st-discipline .st-filing h3{margin:12px 0 5px}
   .st-discipline .st-filing .st-note{margin:8px 0}

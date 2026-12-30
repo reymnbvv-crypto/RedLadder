@@ -264,7 +264,8 @@ function reconsider(s:Society,c:FileCase,h:Hearing){
     if(changed)executable(s,c,h,next,old)
     else h.rows=before
     a.answered=day(s,c,h)
-    a.result=changed?'採納新材料，已更正。':'複核原始資料，維持本次處理。'
+    a.result=changed?'採納新材料，已更正。':s.book.facts[old.decision.source]?.kind==='更正決定'?
+      '複核原始資料，維持更正後的處理。':'複核原始資料，維持本次處理。'
     notice(s,c,p.id,item.kind+'結果',item.agency+' · '+a.result,a.answered)
     if(changed)retireRemedies(s,c,h)
     offerRemedies(s,c,h,a)
@@ -415,13 +416,35 @@ function question(g:Game,h:Hearing):Decision|null{
       option('recheck','申請核對執行依據','向人民法院提出本人意見，併同已核實的材料續核。')
       option('await','等待法院續核','保留現有裁判，待審查結果另行通知。')
       break
-    case '救濟':
-      title='收到處理決定'
-      body=summary(h.effect!.decision)+'。各條線救濟程序分開，在「紀律」可分項提出申請或答覆。'
-      for(const a of awaiting(h))facts.push({label:'救濟 '+(a.number+1),value:applicationLabel(h,a)})
-      option('challenge','提出所有可用救濟','就列出的各項分別提出申請。')
-      option('decline','不申請所列救濟','本人決定不申請本次救濟，不影響其他程序。','所列各項將逐一登記為不申請。如只放棄部分救濟，請先至本人案件分項答覆。')
+    case '救濟':{
+      const order=h.effect!.decision,items=awaiting(h)
+      const retained=!!h.prior&&priorOrder(g,h)?.decision.source===order.source
+      const corrected=!retained&&g.book.facts[order.source]?.kind==='更正決定'
+      const follow=items.map(a=>h.remedies[a.number]).filter(r=>r.after!==undefined)
+      const continuing=follow.length===items.length
+      title=follow.length?'救濟結果已送達':retained?'重查答覆已送達':corrected?'收到更正決定':'收到處理決定'
+      body=(retained?'重查維持原決定，執行期間不重新起算。':corrected?'更正後的處理為':follow.length?'目前的處理為':'')+summary(order)+'。'
+      if(follow.length)body+='如仍有異議，可提出'+follow.map(r=>r.line+r.kind).join('、')+'。'
+      body+='各項可到「本人案件」分別答覆。'
+      const previous=h.history.at(-1)?.decision
+      if(corrected&&previous&&servedOriginal(g,c,h.person,previous.source))
+        facts.push({label:'更正前決定',value:dayLabel(previous.day)+' · '+summary(previous)})
+      for(const a of items){
+        // 依各項實際前一級找答覆。黨紀、行政或政務可能同時送達，答覆結果也可能不同。
+        const prior=h.remedies[a.number].after
+        if(prior!==undefined){
+          const answer=h.applications.find(row=>row.number===prior)
+          if(answer?.answered!==undefined&&answer.result){
+            const r=h.remedies[prior]
+            facts.push({label:'前次救濟',value:r.line+r.kind+' · '+dayLabel(answer.answered)+' · '+answer.result})
+          }
+        }
+        facts.push({label:'救濟 '+(a.number+1),value:applicationLabel(h,a)})
+      }
+      option('challenge',continuing?'提出所有後續救濟':'提出所有可用救濟','就列出的各項分別提出申請。')
+      option('decline',continuing?'不續提所列救濟':'不申請所列救濟','本人決定不申請本次救濟，不影響其他程序。','所列各項將逐一登記為不申請。如只放棄部分救濟，請先至本人案件分項答覆。')
       break
+    }
   }
   return {kind:'紀律',title,body,facts,options}
 }
