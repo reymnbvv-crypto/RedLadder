@@ -1,7 +1,7 @@
-import {detained} from './officials/model.ts'
+import {detained,mayServe} from './officials/model.ts'
 import type {Decision,Fact,Option} from './api.ts'
 import {
-  affordable,credit,estimate,familyActions,introduction,maintenance,marriageAge,marriageType,
+  affordable,carePolicy,credit,estimate,familyActions,introduction,maintenance,marriageAge,marriageType,
   marry,money,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,willing,
   type Household,type PreviousHome
 } from './family.ts'
@@ -17,7 +17,16 @@ import {careerChoice,careerProposal,careerStep,coupleOptions,householdComparison
 const plan=(s:Society)=>home(s).arrangement!
 const cancel:Option={id:'house-cancel',title:'維持現況',detail:'保留目前的安排。'}
 const shareText='按比例分攤，本人留一成、配偶留兩成八作個人積蓄。'
-const careText=(g:Game)=>'半年內安排六個照顧家庭時段。'+(g.w.difficulty==='寫實'?'需自行排入日程。':'每月底預留一個空閒時段，已履約則停止。')
+const careText='半年內安排 '+carePolicy.companionship+' 個照顧家庭時段。'
+const accompaniment=new Set(['house-repair','school-care','course-care','distance-care'])
+const hasSchedule=(g:Game)=>me(g).seat!==null&&mayServe(me(g),g.w.t)
+function careAdvice(g:Game,elder:boolean){
+  if(!hasSchedule(g))return '沒有在職日程時，每月底為每份約定各留一個空閒時段，履約後停止。'+
+    (elder&&g.w.difficulty==='寬鬆'?'上半月若有空閒，也會安排長輩照護。':'')
+  if(elder&&g.w.difficulty==='寬鬆')return '會優先安排空閒時段。'
+  if(!elder&&g.w.difficulty!=='寫實')return '每月底預留一個空閒時段，已履約則停止。'
+  return '可採照顧家庭方針或自己排入日程。'
+}
 
 // 只從本局確有任職、未婚且雙方無職務衝突的人中介紹，不為婚姻憑空增加職缺。
 function match(g:Game){
@@ -150,7 +159,7 @@ function allocation(f:Household,guardian:PreviousHome['guardian'],t:number){
   return {children,guardian,cash:portion(f.cash),assets:portion(f.assets),debt:portion(f.debt),unpaid:portion(f.unpaid??0)}
 }
 function separation(g:Game,requested=false){
-  const t=g.w.t,f=home(g),s=f.spouse!,options:Option[]=[{id:'house-repair',title:'先給彼此半年',detail:careText(g)}]
+  const t=g.w.t,f=home(g),s=f.spouse!,options:Option[]=[{id:'house-repair',title:'先給彼此半年',detail:careText}]
   const students=f.children.filter(b=>age(b,t)>=18&&age(b,t)<22)
   for(const guardian of ['本人','對方'] as const){
     const share=allocation(f,guardian,t)
@@ -296,24 +305,29 @@ export function familySpend(g:Game,id:string){
   if(id==='split')householdBudget(g)
   if(id==='match')propose(g)
   if(id==='arrange')negotiate(g)
-  if(id==='together')enqueue(g,'家事','把時間留給家人','半年內安排六個時段照顧家庭，履行後再談去留與分帳。',[
-    {id:'house-repair',title:'答應陪伴',detail:careText(g)},cancel])
+  if(id==='together')enqueue(g,'家事','把時間留給家人','家人希望你能抽出時間，履行後再談去留與分帳。',[
+    {id:'house-repair',title:'答應陪伴',detail:careText},cancel])
   g.briefing='家庭協商已送到辦公桌，請先回覆。'
   return true
 }
 
-export function reservedCare(g:Game,t:number){
+// 有公務日程時保留原來的方針和自訂安排。暫無日程者每月底可為兩件承諾各留一格。
+export function careSlots(g:Game,t:number){
   const a=plan(g)
-  if(detained(me(g),t))return false
-  if(a.visits&&home(g).home!==town(g)&&t%6===5)return true
-  if(me(g).seat===null&&t%2===1&&(a.repair>=t&&a.careAt<6||g.promise>=t&&g.care<(a.careNeed??5)))return true
-  if(g.w.difficulty!=='寫實'&&t%2===1&&a.repair>=t&&a.careAt<6)return true
-  return g.w.difficulty==='寬鬆'&&g.promise>=t&&g.care<(a.careNeed??5)
+  if(detained(me(g),t))return 0
+  const elder=g.promise>=t&&g.care<(a.careNeed??carePolicy.elder)
+  const company=a.repair>=t&&a.careAt<carePolicy.companionship
+  const visit=a.visits&&t%6===5&&home(g).home!==town(g)
+  if(t%2===1&&(elder||company)&&!hasSchedule(g))return Number(elder)+Number(company)
+  return Number(visit||g.w.difficulty!=='寫實'&&t%2===1&&company||g.w.difficulty==='寬鬆'&&elder)
 }
+export const reservedCare=(g:Game,t:number)=>careSlots(g,t)>0
 export function careWarning(g:Game){
-  const t=g.w.t+1,a=plan(g)
-  if(g.ended||!reservedCare(g,t))return ''
+  const t=g.w.t+1,a=plan(g),needed=careSlots(g,t)
+  if(g.ended||!needed)return ''
   const visit=a.visits&&home(g).home!==town(g)&&t%6===5
+  if(needed>1)return '兩份照護承諾 · '+(g.visits.length>=3?'本半月時段已滿，無法自動安排照護。':
+    g.visits.length===2?'只剩一個時段，本月只能完成一項照護。':'月底需留兩個時段，分別照護長輩及陪伴家人。')
   return (visit?'季末探親':'家庭照護')+' · '+(g.visits.length===3?
     '本半月時段已滿，無法'+(visit?'依約探親。':'自動安排照護。'):
     '需保留一個時段，'+(g.visits.length===2?'再接洽一次或補件就會占用最後一個時段。':'推進時會優先安排。'))
@@ -341,8 +355,8 @@ function careDecision(g:Game){
   enqueue(g,'家事',older?'長輩身邊缺人照應':'家裡來了封急信',
     (older?'父母年事漸高，買菜、看診都得有人陪。':'老人出院後需要一段時間照護。')+
     (f.apart?'配偶和你住在兩地，回家輪班牽涉兩邊的日程。':'家裡希望你這半年多抽空回來。'),[
-    ...(!detained(me(g),t)?[{id:'care',title:'答應回家輪班',detail:'半年內安排五個照顧家庭時段。'+(g.w.difficulty==='寬鬆'?'會優先安排空閒時段。':me(g).seat===null?'每月留出一個空閒時段即可。':'可採照顧家庭方針或自己排入日程。')}]:[]),
-    ...(helper&&!detained(me(g),t)?[{id:'care-pair',title:'與配偶分擔照護',detail:'配偶願意接手日常照護，你需在半年內安排兩個時段陪診。'}]:[]),
+    ...(!detained(me(g),t)?[{id:'care',title:'答應回家輪班',detail:'半年內安排 '+carePolicy.elder+' 個照顧家庭時段。'}]:[]),
+    ...(helper&&!detained(me(g),t)?[{id:'care-pair',title:'與配偶分擔照護',detail:'配偶願意接手日常照護，你需在半年內安排 '+carePolicy.shared+' 個時段陪診。'}]:[]),
     {id:'nurse',title:'與家人合請看護',detail:'支付 '+money(cost)+'，超出存款及借款額度的部分列為未付。'}
   ],[{label:'可動用存款',value:money(f.cash)},{label:'可借額度',value:money(credit(f,t))}])
   f.nextCare=t+120+2*roll(g.w.seed,me(g).id,t,12,48)
@@ -360,7 +374,7 @@ function education(g:Game){
       '孩子想去外地讀書，希望家人幫忙選校、報名和安頓住宿。'
     enqueue(g,'家事','孩子的'+what,subject+(f.apart?'你在異地工作，家裡一直盼著能多回來幾趟。':'')+
       '每月教育費仍照常列支。',[
-      {id:'school-care',title:years===6?'親自輪班接送':'陪孩子準備升學',detail:careText(g),
+      {id:'school-care',title:years===6?'親自輪班接送':'陪孩子準備升學',detail:careText,
         disabled:a.repair!==-1?'已有陪伴約定，這半年不能再答應一份。':undefined},
       {id:'school-help-'+years,title:years===17?'補貼報名與安頓費':'請親友幫忙照顧',detail:'另外支付 '+money(cost)+'。',disabled:affordable(f,cost)},
       {id:'school-leave',title:'維持工作安排',detail:'不額外支出或調整日程。家人得自己設法，可能影響信任。'}
@@ -377,7 +391,7 @@ function distanceReview(g:Game){
   const text=milestone===24?'按季見面也很難一起照顧長輩。':milestone===60?'近五年兩地奔波，家裡想討論能否多留些日子。':
     '兩個住處維持了十年，工作以外很少有全家一起過的日子。'
   enqueue(g,'家事','分居已滿'+milestone/12+'年',text+'配偶希望談談接下來的安排。',[
-    {id:'distance-care',title:'約好半年多陪家人',detail:careText(g),disabled:a.repair!==-1?'已有陪伴約定。':undefined},
+    {id:'distance-care',title:'約好半年多陪家人',detail:careText,disabled:a.repair!==-1?'已有陪伴約定。':undefined},
     {id:'distance-plan',title:'重新商量住處',detail:'一起比較保留原職、調動與搬遷的代價。'},
     {id:'distance-wait',title:'先以兩邊的工作為重',detail:'沿用原本安排，家人難免有些失望。'}
   ],[{label:'每月兩地費用',value:money(rates(t)[2]+(a.visits?monthlyTravel(t):0))},
@@ -403,7 +417,23 @@ function financialReview(g:Game){
 export function familyDecision(g:Game,entry:Decision):Decision{
   if(!['家事','任免','回任','交流'].includes(entry.kind))return entry
   const f=home(g),t=g.w.t,p=me(g),here=town(g),current=estimate(p,f,t,here)
+  const held=detained(p,t),a=plan(g)
+  const spouse=f.spouse?.officer===undefined?undefined:g.w.people[f.spouse.officer]
   const options=entry.options.map(o=>{
+    if((o.id==='course-care'||o.id==='course-help')&&(!spouse||spouse.seat===null||!mayServe(spouse,t)))
+      return {...o,disabled:'配偶目前不能履職，無法參加在職進修。'}
+    if(o.id==='apart'||o.id.startsWith('reunion-')&&o.id!=='reunion-cancel'){
+      if(held)return {...o,disabled:'人身受限期間不能承諾定期探親。'}
+      if(o.id!=='apart'&&spouse&&detained(spouse,t))return {...o,disabled:'配偶人身受限，暫不能辦理團聚調動。'}
+    }
+    const elder=o.id==='care'||o.id==='care-pair'
+    if(elder||accompaniment.has(o.id)){
+      if(held)return {...o,disabled:'人身受限期間不能承諾親自照護。'}
+      if(o.id==='care-pair'&&(!f.spouse||!['顧家','退休'].includes(f.spouse.stage??'')||a.trust<45||spouse&&detained(spouse,t)))
+        return {...o,disabled:'配偶目前不能分擔照護。'}
+      if(!elder&&a.repair!==-1)return {...o,disabled:'已有陪伴約定，'+ym(a.repair)+' 回顧。'}
+      return {...o,detail:o.detail+careAdvice(g,elder)}
+    }
     if(o.id==='house-aid')return aidOption(g)
     if(o.id==='move')return {...o,disabled:moveReason(g)}
     if(o.id==='course-help')return {...o,disabled:affordable(f,2*rates(t)[1])}
@@ -412,6 +442,9 @@ export function familyDecision(g:Game,entry:Decision):Decision{
     if(o.id==='job-search')return {...o,disabled:affordable(f,Math.round(rates(t)[1]/2))}
     return o
   })
+  // 配偶提出分居時仍可暫緩答覆，無法親自陪伴不代表已同意分帳。
+  if(held&&options.some(o=>o.id.startsWith('divorce-'))&&!options.some(o=>o.id===cancel.id))
+    options.push({...cancel,title:'暫緩分帳',detail:'保留目前安排，未承諾親自陪伴。'})
   const facts=entry.facts.flatMap((fact):Fact[]=>{
     const {label}=fact
     switch(label){
@@ -432,7 +465,7 @@ export function familyDecision(g:Game,entry:Decision):Decision{
   })
   return {...entry,options,facts}
 }
-export function familyTick(g:Game,last:number){
+export function familyTick(g:Game,last:number,automaticCare=false){
   const {w}=g,t=w.t,f=home(g),a=plan(g)
   // 任免可能同時涉及兩人。等全體交接、退休和月結完成才把家庭比較附到任職通知，
   // 避免使用前一任的住址、薪資或已出缺的職位。第三地的候缺地點也以此刻為準。
@@ -452,23 +485,24 @@ export function familyTick(g:Game,last:number){
   const care=Math.max(0,g.care-a.lastCare)
   let available=care
   if(g.promise>=t&&a.repair>=t){
-    // 照顧長輩與其他承諾撞期，先滿足較早到期的一方。同一時段只抵一份約定。
-    if(a.repair<g.promise){
-      available=Math.min(available,Math.max(0,6-a.careAt))
-      g.care-=available
-    }else available-=Math.min(available,Math.max(0,(a.careNeed??5)-a.lastCare))
+    // 兩份承諾各有一格時分開記。只剩一格或自行排班時，先滿足較早到期的一方。
+    const company=Math.max(0,carePolicy.companionship-a.careAt)
+    const elder=Math.max(0,(a.careNeed??carePolicy.elder)-a.lastCare)
+    if(automaticCare&&care===2&&company&&elder)available=1
+    else available=Math.min(company,a.repair<g.promise?care:Math.max(0,care-elder))
+    g.care-=available
   }
   a.lastCare=g.care
   if(f.home===town(g)){
     a.visits=false;a.review=-1;f.apart=0
     delete a.awayReview
-  }else if(a.visits&&t%6===5&&care===0&&last===town(g)){
+  }else if(a.visits&&t%6===5&&!detained(me(g),t)&&care===0&&last===town(g)){
     promiseResult(g,false,'原定探親的時段被其他工作占用。')
   }
   if(a.repair!==-1){
-    a.careAt=Math.min(6,a.careAt+available)
+    a.careAt=Math.min(carePolicy.companionship,a.careAt+available)
     if(t>=a.repair){
-      const kept=a.careAt>=6
+      const kept=a.careAt>=carePolicy.companionship
       const task=a.task??'陪伴約定'
       promiseResult(g,kept,kept?'依約完成'+task+'，家人願意重新商量去向。':'沒有履行半年的'+task+'。')
       if(!kept&&a.task==='分擔進修期間的家務'&&f.spouse)delete f.spouse.courseAt
@@ -482,17 +516,17 @@ export function familyTick(g:Game,last:number){
     note(g,'家事','長輩已故，原照護約定結束。')
   }
   if(t===g.promise){
-    const kept=g.care>=(a.careNeed??5)
+    const kept=g.care>=(a.careNeed??carePolicy.elder)
     promiseResult(g,kept,kept?'依約完成長輩照護，家人總算能喘口氣。':'你答應過這半年多回家，最後仍然失約。')
     g.promise=-1
     delete a.careNeed
   }
   if(f.spouse?.courseAt===t&&w.spouse!==undefined){
     const q=w.people[w.spouse]
-    if(q.seat!==null){
+    if(q.seat!==null&&mayServe(q,t)){
       q.training=Math.min(36,q.training+6)
       f.changes.push([t,q.name+'完成在職進修，累計 '+q.training+' 個月培訓紀錄。'])
-    }else f.changes.push([t,q.name+'已離開機關，原定培訓不再列入考察。'])
+    }else f.changes.push([t,q.name+(q.seat===null?'已離開機關':'暫停履職')+'，原定培訓不再列入考察。'])
     delete f.spouse.courseAt
   }
   // 大事依期限逐一處理。通知與回任在同一半月時，不再追加相同的隨遷問題。
@@ -511,7 +545,7 @@ export function familyTick(g:Game,last:number){
     a.warning=t+(a.misses>=3?96:48)
     if(a.misses>=3||f.harmony<25)separation(g,true)
     else enqueue(g,'家事','家人希望重新商量','長期壓力或多次失約讓家人心有疑慮。可以安排陪伴，或先各自負擔必要支出。',[
-      {id:'house-repair',title:'半年內多留時間給家人',detail:careText(g)},
+      {id:'house-repair',title:'半年內多留時間給家人',detail:careText},
       {id:'share-need',title:'先分開管帳',detail:'配偶只分攤日常採買，其他開支由本人負擔。'}
     ])
   }else if(f.spouse&&f.apart>=24){
@@ -548,8 +582,8 @@ export function familyResolve(g:Game,id:string){
       a.visits=id==='apart';a.review=a.visits?-1:semesterEnd(t)
       text=a.visits?'保留兩地住處，按季探親，按月分攤交通與居住費。':'先分居到 '+ym(a.review)+'，學期結束再議。';break
     case 'care':case 'care-pair':
-      g.promise=t+12;g.care=0;a.lastCare=0
-      a.careNeed=id==='care'?5:2
+      g.promise=t+carePolicy.periods;g.care=0;a.lastCare=0
+      a.careNeed=id==='care'?carePolicy.elder:carePolicy.shared
       text='已答應家裡，半年內安排 '+a.careNeed+' 個照護時段。';break
     case 'nurse':
       payFor(f,t,3*rates(t)[1],'聘請看護',place,'父母')
@@ -559,14 +593,14 @@ export function familyResolve(g:Game,id:string){
       a.fixed=Math.round(rates(t)[0]*.6)
       text='家用改採'+a.contract+'方式分擔，下次月結生效。';break
     case 'house-repair':case 'school-care':case 'course-care':case 'distance-care':
-      a.repair=t+12;a.careAt=0;a.lastCare=g.care
+      a.repair=t+carePolicy.periods;a.careAt=0;a.lastCare=g.care
       a.task=id==='school-care'?'陪伴孩子就學':id==='course-care'?'分擔進修期間的家務':id==='distance-care'?'兩地陪伴':'陪伴約定'
       if(id==='course-care')f.spouse!.courseAt=a.repair
-      text='約好 '+ym(a.repair)+' 前留出六個時段，完成'+a.task+'。';break
+      text='約好 '+ym(a.repair)+' 前留出 '+carePolicy.companionship+' 個時段，完成'+a.task+'。';break
     case 'course-help':
       payFor(f,t,2*rates(t)[1],'進修期間家務協助',f.home,'配偶')
-      f.spouse!.courseAt=t+12
-      text='已請人幫忙，配偶預計 '+ym(t+12)+' 結業。';break
+      f.spouse!.courseAt=t+carePolicy.periods
+      text='已請人幫忙，配偶預計 '+ym(f.spouse!.courseAt)+' 結業。';break
     case 'school-help-6':case 'school-help-14':case 'school-help-17':
       payFor(f,t,schoolCost(t,Number(id.split('-')[2])),'就學協助',f.home,'子女')
       f.harmony=limit(f.harmony+4)

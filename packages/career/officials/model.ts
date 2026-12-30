@@ -94,7 +94,7 @@ export interface Person {
 }
 const applies=(r:Restriction,t:number)=>r.from<=t&&t<(r.until??Infinity)
 const serving=(c:Custody|Probation,t:number)=>c.from<=t&&t<(c.until??Infinity)
-export const detained=(p:Person,t:number)=>!!p.custody&&serving(p.custody,t)||!!p.additionalCustody?.some(c=>serving(c,t))
+export const detained=(p:Pick<Person,'custody'|'additionalCustody'>,t:number)=>!!p.custody&&serving(p.custody,t)||!!p.additionalCustody?.some(c=>serving(c,t))
 const free=(p:Person,t:number)=>(p.death?.at??Infinity)>t&&!detained(p,t)
 function permitted(p:Person,t:number,scope:'履職'|'任用',grade=Infinity){
   if(p.probation&&serving(p.probation,t)||p.additionalProbation?.some(c=>serving(c,t))||(p.discipline??-Infinity)>t||!free(p,t))return false

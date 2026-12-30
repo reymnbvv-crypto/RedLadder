@@ -35,7 +35,7 @@ import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview
 import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,fileRoutine} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
-import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,syncHousehold} from './household.ts'
+import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
 import {proposePolicy,policyDecision,policyEvidence,workOnPolicy} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
@@ -419,9 +419,10 @@ function tick(g:Game){
   if(g.start.audition&&!fixed&&!g.inspectionCareer)initInspectionCareer(g)
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
   g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
-  if(p.seat!==null&&mayServe(p,w.t))routine(g,t)
+  const personal=p.seat===null||!mayServe(p,w.t)
+  if(!personal)routine(g,t)
   else{
-    if(g.visits.length<3&&reservedCare(g,t))g.care++
+    g.care+=Math.min(Math.max(0,3-g.visits.length),careSlots(g,t))
     g.visits=[]
     g.exhaustion=Math.max(0,g.exhaustion-1)
     g.energy=Math.min(g.health,g.energy+6)
@@ -441,7 +442,7 @@ function tick(g:Game){
     w.offer=null
     delete g.course
     reviewProjects(g)
-    familyTick(g,last)
+    familyTick(g,last,personal)
     settleFamily(g)
     for(const [,text] of f.changes.slice(news))note(g,'家事',text)
     return
@@ -451,7 +452,7 @@ function tick(g:Game){
     delete g.course
   }
   closePledges(g,(text,id)=>note(g,'履約',text,id))
-  familyTick(g,last)
+  familyTick(g,last,personal)
   settleFamily(g)
   for(const [,text] of f.changes.slice(news))note(g,'家事',text)
   const current=boss(w,p.id)
@@ -496,6 +497,11 @@ function receipts(g:Game,from:number){
       ...(x.amount?{payment:{from:payer,to:payee,cents:x.amount}}:{})},parent?[actor,payee]:[actor],
       parent?()=>changeKin(g,parent,x.amount):undefined)
   }
+}
+// 一段恰好走滿 24 期時，介面也要停在當期本人期限及巡視提醒，不可接著再走一年。
+export function stopForNotice(g:Game){
+  const latest=g.log.at(-1)
+  return latest?.kind==='任務提醒'&&latest.date===date(g.w.t)||!!beforeAdvance(g,me(g).id)
 }
 export function step(g:Game,a:Action){
   if(a.type==='after'){
@@ -576,7 +582,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       if(pending(g)||beforeAdvance(g,me(g).id))throw Error('請先處理當前的決定。')
       for(let i=0;i<a.ticks&&!g.ended;i++){
         const n=home(g).major.length
-        const active=p.seat!==null,confined=detained(p,w.t),lastPaper=g.exit.entries.length
+        const seated=p.seat!==null,active=seated&&mayServe(p,w.t),confined=detained(p,w.t),lastPaper=g.exit.entries.length
         tick(g)
         receipts(g,n)
         if(!g.ended){
@@ -587,7 +593,8 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
             fileRoutine(g)
         }
         const duty=patrolReminders(g)
-        if(g.ended||duty||active!==(p.seat!==null)||confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
+        if(g.ended||duty||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
+          confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
           reviewOptions(w).length||beforeAdvance(g,p.id))break
       }

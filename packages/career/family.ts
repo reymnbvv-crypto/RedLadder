@@ -1,10 +1,11 @@
-import {payGrade,paySeniority,type Person} from './officials/model.ts'
+import {detained,payGrade,paySeniority,type Person} from './officials/model.ts'
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
 import {age,limit,roll,year,ym} from './time.ts'
 import {backgrounds,type Setup,type FamilyView,type Option} from './api.ts'
 import {local,placeName} from './officials/regions.ts'
 
-export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'|'inspectionPay'|'pension'|'sanctionEffects'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
+export const carePolicy=data.care
+export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'|'additionalCustody'|'inspectionPay'|'pension'|'sanctionEffects'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
 export type Expense={at:number;id:string;amount:number;reason:string;source:string;beneficiary:string;place:number}
 export type Partner={
   id:string;name:string;job:string;from:number;rate:number;reserve:number;resume:number;mobile:boolean
@@ -87,7 +88,7 @@ export function pressure(f:Household){
 }
 const localRate=(place:number)=>local(place)?1:1.12
 export function salary(p:Member,t:number,place:number,grade=p.grade){
-  if(p.death&&p.death.at<=t||p.custody&&t>=p.custody.from&&t<(p.custody.until??Infinity)||
+  if(p.death&&p.death.at<=t||detained(p,t)||
     p.departure&&p.departure.at<=t&&['開除','辭職','退職','死亡'].includes(p.departure.reason))return 0
   if(p.pension&&p.departure&&['提前退休','退休','病退'].includes(p.departure.reason)){
     const a=p.pension
@@ -135,7 +136,7 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   const tuition=schooling(f.children,t,living)
   const care=Math.round(living*(age(p.birth,t)>=33?.23:.1))
   const housing=away?rent:0
-  const travel=away&&a?.visits?monthlyTravel(t):0
+  const travel=away&&a?.visits&&!detained(p,t)?monthlyTravel(t):0
   let incoming=0,outgoing=0
   if(a)for(const ex of a.previous){
     const amount=maintenance(ex,t)
@@ -320,7 +321,7 @@ export function familyActions(p:Member,f:Household,t:number,place:number):Option
     detail:'先了解雙方工作、居住地與意願，仍可婉拒。',disabled:t<a.matchAfter?'先安頓生活，'+ym(a.matchAfter)+' 後可再談':undefined}]:[]
   const options:Option[]=[
     {id:'split',title:'協商家用分攤',detail:'目前採'+a.contract+'分攤，可比較定額、比例或分項負擔。'},
-    {id:'together',title:'安排陪伴',detail:'約好半年內陪伴家人六個時段，履約可修復信任。',disabled:a.repair!==-1?'已有約定，'+ym(a.repair)+' 回顧':undefined}
+    {id:'together',title:'安排陪伴',detail:'約好半年內陪伴家人 '+carePolicy.companionship+' 個時段，履約可修復信任。',disabled:a.repair!==-1?'已有約定，'+ym(a.repair)+' 回顧':undefined}
   ]
   const s=f.spouse
   if(f.home!==place||s.officer!==undefined&&s.stage!=='退休')options.unshift({id:'arrange',
@@ -366,12 +367,12 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
     budget:f.budget,harmony:f.harmony,cash:f.cash/100,debt:f.debt/100,assets:f.assets/100,income:m.income/100,expenses:m.expenses/100,
     agreements:[
       ...(s?[{label:'家庭居地',value:placeName(f.home,t)+(m.housing?' · 兩地生活 '+f.apart+' 個月':' · 同住')}]:[]),
-      ...(m.housing?[{label:'兩地開支',value:'每月 '+money(m.housing+m.travel)+(a?.visits?'，季末探親占一個時段':'，未約定探親')}]:[]),
+      ...(m.housing?[{label:'兩地開支',value:'每月 '+money(m.housing+m.travel)+(m.travel?'，季末探親占一個時段':a?.visits?'，人身受限期間暫停探親':'，未約定探親')}]:[]),
       ...(s?.target?[{label:'配偶志向',value:s.target}]:[]),
       ...(s?.courseAt?[{label:'配偶進修',value:ym(s.courseAt)+' 預計結業'}]:[]),
       ...(s?.application?[{label:'辦理進度',value:s.application}]:[]),
       ...(a&&a.review>=t?[{label:'再議日期',value:ym(a.review)}]:[]),
-      ...(a&&a.repair>=t?[{label:a.task??'陪伴約定',value:ym(a.repair)+' 前已完成 '+a.careAt+'／6 個時段'}]:[]),
+      ...(a&&a.repair>=t?[{label:a.task??'陪伴約定',value:ym(a.repair)+' 前已完成 '+a.careAt+'／'+carePolicy.companionship+' 個時段'}]:[]),
       ...(s&&a?[{label:'相處',value:(a.trust<45?'心有疑慮':a.trust<65?'仍在觀望':'彼此信任')+(a.misses?' · 尚有 '+a.misses+' 次失約待彌補':'')}]:[]),
     ],
     breakdown:[

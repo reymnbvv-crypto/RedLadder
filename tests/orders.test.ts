@@ -8,7 +8,7 @@ import {enterpriseTick,enterpriseView} from '../packages/career/enterprise.ts'
 import {holdingsTick,holdingsView} from '../packages/career/holdings.ts'
 import {rates} from '../packages/career/family.ts'
 import {financeTick} from '../packages/career/finance.ts'
-import {pending,step,start} from '../packages/career/game.ts'
+import {pending,step,start,stopForNotice} from '../packages/career/game.ts'
 import {targets} from '../packages/career/influence.ts'
 import {initInspectionCareer,inspectors,type InspectionRole} from '../packages/career/inspectionCareer.ts'
 import {hearings,openHearing} from '../packages/career/justice.ts'
@@ -469,17 +469,33 @@ test('兩份整改同時送達均有可回查提醒，未送出前不花公帑�
     ;(g.patrol.byPlace[0]??=[]).push(id)
   }
   expect(patrolReminders(g)).toBe(2)
+  expect(stopForNotice(g)).toBe(true)
   const rows=g.log.filter(l=>l.kind==='任務提醒')
   expect(rows.map(r=>g.book.facts[r.source!].links)).toEqual([['patrol/1/notice'],['patrol/2/notice']])
   expect(rows.every(r=>known(g,actor,r.source!)[0]?.how==='通知')).toBe(true)
   const replay=copy(g)
   replay.w.t=t+1
   expect(patrolReminders(replay)).toBe(0)
+  expect(stopForNotice(replay)).toBe(false)
   replay.w.t=t+2
   expect(patrolReminders(replay)).toBe(2)
+  expect(stopForNotice(replay)).toBe(true)
   expect(patrolReminders(replay)).toBe(0)
   expect(replay.locals[0].budget).toBe(budget)
   expect(replay.patrol.active.every(k=>replay.patrol.rows[k].planDay===undefined)).toBe(true)
+})
+test('保留席位時，快轉仍停在暫停履職及恢復履職的當期',()=>{
+  const g=fresh(),p=me(g),t=g.w.t,seat=p.seat
+  expect(seat).not.toBeNull()
+  g.nextWork=t+24
+  p.restrictions=[{scope:'履職',source:'核定停職',from:t+1,until:t+3}]
+  step(g,{type:'advance',ticks:24})
+  expect([g.w.t,p.seat,pending(g)]).toEqual([t+1,seat,null])
+  const yearly=copy(g)
+  step(yearly,{type:'advance',ticks:24})
+  expect([yearly.w.t,me(yearly).seat]).toEqual([t+3,seat])
+  for(let i=0;i<2;i++)step(g,{type:'advance',ticks:1})
+  expect(JSON.stringify(yearly)===JSON.stringify(g)).toBe(true)
 })
 test('快轉跨過已授權的日常報告，下一次本人必決的時點、選項與逐期讀回一致',()=>{
   const direct=fresh()

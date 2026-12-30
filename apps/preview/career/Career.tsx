@@ -109,7 +109,7 @@ export function Career(){
         state.current=next
         update(next)
         if(next.error)throw Error(next.error)
-        if(!current||next.dirty||current.ended||current.decision||screen()!=='desk'||
+        if(!current||next.dirty||current.ended||current.decision||current.stopForNotice||screen()!=='desk'||
           current.t-previous.t!==ticks||current.active!==previous.active||current.confined!==previous.confined||
           current.exit.records.length!==previous.exit.records.length)return
         previous=current

@@ -93,7 +93,7 @@ export type View={
   estate:ReturnType<typeof import('./estate.ts').estateView>
   legacy:ReturnType<typeof import('./legacy.ts').legacySummary>
   exit:ReturnType<typeof import('./separation.ts').exitView>
-  active:boolean;confined:boolean;after:number
+  active:boolean;confined:boolean;stopForNotice:boolean;after:number
   duty:ReturnType<typeof import('./oversight.ts').deskView>
   justice:ReturnType<typeof import('./justice.ts').justiceView>
   cases:ReturnType<typeof import('./cases.ts').casesView>

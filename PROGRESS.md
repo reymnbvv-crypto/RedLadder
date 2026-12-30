@@ -103,11 +103,11 @@
 - 1C.5 完成[逐人申辯、處分、救濟及司法](tests/justice.test.ts)，可從七個程序節點試玩同一重案。交接、型別、352 項 Vitest、建置、35 項 Playwright 和本機發布核對通過。
 - 1C.6 完成[紀檢監察任職、辦案、巡視與同案分工](tests/oversight.test.ts)。交接、型別、406 項 Vitest、建置、36 項 Playwright 和本機發布核對通過。
 - 1C.7 完成[退離與晚年](LIFE_SOURCES.md)、經商、健康、家族及[人生傳記](tests/biography.test.ts)。交接、型別、489 項 Vitest、建置、38 項 Playwright 和本機發布核對通過。
-- 1C.8 完成[整合與試玩入口](CAREER_1C_VALIDATION.md)。七項委託、案件回溯及分工、分包與離線存讀接通。補核代理撤銷及司法管轄，生活紀事分開日常與長程快轉。交接、型別、604 項 Vitest、建置、49 項 Playwright 和本機發布核對通過。
+- 1C.8 完成[整合與試玩入口](CAREER_1C_VALIDATION.md)。七項委託、案件回溯及分工、分包與離線存讀接通。補核代理撤銷及司法管轄，生活紀事分開日常與長程快轉。另補拘束下的照護與分帳、配偶進修、停復職和年度通知。交接、型別、629 項 Vitest、建置、49 項 Playwright 和本機發布核對通過。
 
 ## 進行中與待辦事項
 
-**1C.8 集中驗收**　[八個開發批次](DECISIONS.md#八個開發批次)及[里程碑驗證](HANDOFF.md#1c-里程碑與並行分工)已完成。兩起點合計 200 局全部重跑一致，另驗 60 局十年委託配對、4 局無玩家長局及 2 局完整餘生。[晚年快轉追查](CAREER_1C_VALIDATION.md#晚年快轉追查)發現日常一次連走十年偶爾超過十秒。已調整生活紀事的預設跨度，保留十年及餘生選項，發布前須按同一提交重測並核對 Pages。
+**1C.8 集中驗收**　[八批程式](DECISIONS.md#八個開發批次)及[各批驗證](HANDOFF.md#1c-里程碑與並行分工)已完成。[快轉](CAREER_1C_VALIDATION.md#晚年快轉追查)和[家庭照護](CAREER_1C_VALIDATION.md#交職停職及受拘束後的家事)已修正。既有 200 局抽樣和 66 局長期對照採用上批候選規則。本次須重跑抽樣、同版重播及瀏覽器量測，集中發布後核對 Pages。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。

@@ -37,6 +37,19 @@ function tick(g:Game){
   societyStep(g,g.w.t+1,undefined,{evidence:()=>0,sync:()=>syncHousehold(g)})
   familyTick(g,last)
 }
+function blocked(g:Game,id:string){
+  const state=()=>JSON.stringify([g.agenda,g.w.reunion,home(g),g.promise,g.care])
+  const before=state()
+  expect(()=>choose(g,id),id).toThrow()
+  expect(pending(g)?.options.some(o=>o.id===id&&!o.disabled)??false,id).toBe(false)
+  expect(state(),id).toBe(before)
+}
+function courseWindow(){
+  const run=apart()
+  run.q.terms.at(-1)!.from=1
+  run.w.t=25
+  return run
+}
 test('配偶平調只登記同級候缺，通過考察才同住，舊席由正常季補接班',()=>{
   const {g,w,q,f}=apart(),old=q.seat!
   expect(q.grade).toBe(0)
@@ -240,6 +253,84 @@ test('按季探親仍要面對長期分居、升學和進修，陪伴承諾會�
   expect(failed.w.people[q.id].training).toBe(initial)
   expect(a.trust).toBeGreaterThan(home(failed).arrangement!.trust)
   expect(familyView(p,f,w.t,town(g)).ledger.some(o=>o.text.includes('進修'))).toBe(true)
+})
+
+test('進修期間談離婚也不能改寫家務承諾，未履約不得認列半年培訓',()=>{
+  const {g,w,q,f}=courseWindow(),a=f.arrangement!,initial=q.training
+  familyTick(g,town(g));choose(g,'course-care')
+  const task=a.task
+  expect(task).toBeTruthy()
+  expect([a.repair,f.spouse!.courseAt]).toEqual([37,37])
+  w.t=26;step(g,{type:'spend',id:'separate'})
+  blocked(g,'house-repair')
+  choose(g,'house-cancel')
+  expect([a.task,a.repair,f.spouse!.courseAt]).toEqual([task,37,37])
+  w.t=37;familyTick(g,town(g))
+  expect([q.training,f.spouse!.courseAt,a.repair,a.misses]).toEqual([initial,undefined,-1,1])
+})
+test('退休配偶在押時不能共同輪班，本人仍可自行照護或請看護',()=>{
+  for(const queued of [false,true]){
+    const {g,w,q,f}=apart()
+    q.retire=1;f.nextCare=1
+    w.departures[1]??=[];w.departures[1].push(q.id)
+    const confine=()=>{q.custody={kind:'在押',source:'配偶在押',from:1}}
+    if(!queued)confine()
+    tick(g)
+    expect(f.spouse!.stage).toBe('退休')
+    if(queued)confine()
+    blocked(g,'care-pair')
+    if(queued)choose(g,'nurse')
+    else{
+      choose(g,'care')
+      expect(f.arrangement!.careNeed).toBe(5)
+    }
+  }
+})
+for(const reason of ['在押','停職'] as const){
+  function restrict({q,w}:ReturnType<typeof apart>){
+    if(reason==='在押')q.custody={kind:'在押',source:reason,from:w.t}
+    else q.restrictions=[{scope:'履職',source:reason,from:w.t}]
+  }
+  test('幹部配偶'+reason+'時不能新派進修，已收到的來文仍可延後',()=>{
+    for(const queued of [false,true]){
+      const run=courseWindow(),{g,f}=run
+      if(!queued)restrict(run)
+      familyTick(g,town(g))
+      if(queued){
+        expect(pending(g)?.title).toContain('進修')
+        restrict(run)
+      }
+      blocked(g,'course-care')
+      blocked(g,'course-help')
+      if(queued||pending(g)?.title.includes('進修'))choose(g,'course-later')
+      expect(f.spouse!.courseAt).toBeUndefined()
+    }
+  })
+  test('家務已履約，幹部配偶結業時'+reason+'仍不得認列半年培訓',()=>{
+    const run=courseWindow(),{g,w,q,f}=run,initial=q.training
+    familyTick(g,town(g));choose(g,'course-care')
+    g.care+=6
+    w.t=37;restrict(run);familyTick(g,town(g))
+    expect([q.training,f.spouse!.courseAt,f.arrangement!.misses]).toEqual([initial,undefined,0])
+  })
+}
+test('本人在押時不得新申請團聚或按季探親，仍可保留兩地住所',()=>{
+  const {g,w,p,f}=apart()
+  f.arrangement!.visits=false
+  ask(g)
+  p.custody={kind:'在押',source:'本人在押',from:w.t}
+  for(const id of ['reunion-self','reunion-spouse','reunion-third','apart'])blocked(g,id)
+  choose(g,'semester')
+  expect([w.reunion,f.arrangement!.visits]).toEqual([undefined,false])
+})
+test('本人在押後仍可撤回原先提出的團聚申請',()=>{
+  const {g,w,p}=apart()
+  ask(g);choose(g,'reunion-self')
+  expect(w.reunion).toBeDefined()
+  ask(g)
+  p.custody={kind:'在押',source:'本人在押',from:w.t}
+  choose(g,'reunion-cancel')
+  expect(w.reunion).toBeUndefined()
 })
 
 test('辭職後待業、顧家和求職回覆當日到齡都停止求職，原公職待遇不恢復',()=>{

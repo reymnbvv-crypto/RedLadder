@@ -3,7 +3,7 @@ import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
 import type {Dossier,Fact,Officer,RecordLine,View} from './api.ts'
-import {gathering,pending,visiting} from './game.ts'
+import {gathering,pending,stopForNotice,visiting} from './game.ts'
 import {financeView} from './finance.ts'
 import {dealsView} from './deals.ts'
 import {blocsView} from './blocs.ts'
@@ -23,7 +23,7 @@ import {policyView} from './policy.ts'
 import {livingParent,careWarning} from './household.ts'
 import {councilView} from './council.ts'
 import {careerGuidance,requestedPlace} from './officials/appointments.ts'
-import {familyView} from './family.ts'
+import {carePolicy,familyView} from './family.ts'
 
 const inclinations:Record<string,string>={
   爭取主政:'對能主持全局的職缺更有興趣',返鄉安家:'優先留任或轉回家鄉',
@@ -102,11 +102,11 @@ export function display(g:Game,b:Bundle):View{
   const outstanding=g.projects.filter(v=>!v.result)
   const relations=visibleNetwork(g),request=requestedPlace(w)
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
-  const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??5)+' 個時段，已完成 '+g.care+' 個。':
+  const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??carePolicy.elder)+' 個時段，已完成 '+g.care+' 個。':
     !g.ended&&relations.promises.length?'承諾待辦 · '+relations.promises[0].value:g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
   return {start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
-    active:p.seat!==null&&mayServe(p,t),confined:detained(p,t),
+    active:p.seat!==null&&mayServe(p,t),confined:detained(p,t),stopForNotice:stopForNotice(g),
     exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[

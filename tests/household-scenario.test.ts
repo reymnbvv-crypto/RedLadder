@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {defaults,type Fact,type Option} from '../packages/career/api.ts'
-import {estimate,familyView,household,maintenance,payFor,rates,settle,spend,willing} from '../packages/career/family.ts'
+import {estimate,familyView,household,maintenance,monthlyTravel,payFor,rates,settle,spend,willing} from '../packages/career/family.ts'
 import {pending,start,step} from '../packages/career/game.ts'
 import {careWarning,familyTick,offerFacts,transferOptions} from '../packages/career/household.ts'
 import type {Game} from '../packages/career/life.ts'
@@ -45,6 +45,84 @@ test('季末前顯示剩餘時段與失約風險，非探親日不誤報',()=>{
   g.visits.push(3)
   expect(careWarning(g)).toContain('無法依約探親')
 })
+
+let marriedOpening:string
+function familyBranch():Game{
+  marriedOpening??=JSON.stringify(start({...defaults,married:true,spouseType:'一般'}))
+  return JSON.parse(marriedOpening)
+}
+// 以同一份家庭前史比對收件前後的拘束。直接送出原選項，不依賴畫面隱藏按鈕。
+for(const timing of ['收件前','收件後'])test.each([
+  {topic:'入學接送',blocked:['school-care'],alternative:'school-leave'},
+  {topic:'兩地陪伴',blocked:['distance-care'],alternative:'distance-wait'},
+  {topic:'家庭和解',blocked:['house-repair'],alternative:'share-need'},
+  {topic:'配偶提出分開生活',blocked:['house-repair'],alternative:''},
+  {topic:'季末探親',blocked:['apart'],alternative:'semester'},
+  {topic:'長輩照護',blocked:['care','care-pair'],alternative:'nurse'}
+])(timing+'受拘束，不能親自承諾「$topic」，現金不足仍可答覆',({topic,blocked,alternative})=>{
+  const g=familyBranch(),p=me(g),f=home(g),a=f.arrangement!,t=g.w.t
+  f.cash=0
+  if(topic==='入學接送')f.children=[t-6*24]
+  if(topic==='家庭和解')a.misses=2
+  if(topic==='配偶提出分開生活')a.misses=3
+  if(topic==='兩地陪伴'||topic==='季末探親'){
+    f.home=town(g)+1
+    if(topic==='兩地陪伴')f.apart=24
+    else a.review=t
+  }
+  if(topic==='長輩照護'){f.nextCare=t;f.spouse!.stage='顧家'}
+  const confine=()=>{p.custody={from:t,until:t+24,kind:'在押',source:'拘束通知'}}
+  if(timing==='收件前')confine()
+  familyTick(g,town(g))
+  const enabled=()=>pending(g)!.options.filter(o=>!o.disabled).map(o=>o.id)
+  expect(pending(g)?.kind).toBe('家事')
+  if(timing==='收件後'){
+    expect(enabled()).toEqual(expect.arrayContaining(blocked))
+    confine()
+  }
+  if(topic==='入學接送')expect(enabled()).not.toContain('school-help-6')
+  if(topic==='季末探親')expect(enabled()).not.toContain('move')
+  for(const id of blocked){
+    const before=JSON.stringify(g)
+    expect.soft(enabled()).not.toContain(id)
+    expect(()=>choose(g,id)).toThrow()
+    expect(JSON.stringify(g)===before).toBe(true)
+  }
+  const reply=alternative||enabled().find(id=>!id.startsWith('divorce-'))
+  expect(enabled()).toContain(reply)
+  choose(g,reply!)
+  expect(pending(g)).toBeNull()
+  expect(f.spouse).not.toBeNull()
+  expect([a.repair,g.promise,a.visits]).toEqual([-1,-1,false])
+  if(topic==='長輩照護')expect(f.major.at(-1)?.reason).toBe('聘請看護')
+})
+
+test('原有季末探親在拘束期間不收交通費、不記失約，解禁後按原約繼續',()=>{
+  const g=familyBranch(),p=me(g),f=home(g),a=f.arrangement!
+  g.nextWork=30
+  until(g,4)
+  f.home=town(g)+1
+  f.cash=20*rates(4)[0]
+  a.visits=true
+  const travel=(t:number)=>estimate(p,f,t,town(g)).travel
+  expect(travel(5)).toBe(monthlyTravel(5))
+  expect(careWarning(g)).toContain('季末探親')
+  p.custody={kind:'服刑',from:4,until:6,source:'執行通知'}
+  expect(careWarning(g)).toBe('')
+  expect.soft(travel(5)).toBe(0)
+  // 同筆收支改用未約定探親的家庭作對照，避免試算與月結同時多扣卻互相比對通過。
+  const {expenses}=estimate(p,{...f,arrangement:{...a,visits:false}},5,town(g))
+  const misses=a.misses,care=g.care
+  until(g,5)
+  expect.soft(f.monthly.at(-1)?.[2]).toBe(expenses)
+  expect.soft([g.care,a.misses]).toEqual([care,misses])
+  until(g,10)
+  expect(travel(11)).toBe(monthlyTravel(11))
+  expect(careWarning(g)).toContain('季末探親')
+  until(g,11)
+  expect([g.care,a.misses]).toEqual([care+1,misses])
+})
+
 test('分帳後兩戶的月結與年結含扶養費及債務移轉，已成年子女教育費另在協議揭露',()=>{
   const g=start({...defaults,married:true,spouseType:'幹部'}),id=g.w.spouse!
   const f=home(g),other=g.families[id]

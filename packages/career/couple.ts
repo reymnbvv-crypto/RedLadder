@@ -1,8 +1,9 @@
 import type {Fact,Option} from './api.ts'
-import {affordable,estimate,money,payFor,rates,relocate,salary,type Partner} from './family.ts'
+import {affordable,carePolicy,estimate,money,payFor,rates,relocate,salary,type Partner} from './family.ts'
 import {enqueue,type Game} from './life.ts'
 import {conflictsInPost,eligibility,index,placeName,province,regions,title,type Person,type Seat} from './officials.ts'
 import {reunionWait} from './officials/appointments.ts'
+import {mayServe} from './officials/model.ts'
 import {home,me,town,type Society} from './society.ts'
 import {date,limit,roll,ym} from './time.ts'
 
@@ -269,14 +270,14 @@ export function careerProposal(g:Game){
       [{label:'每月結餘',value:money(estimate(me(g),f,t,town(g)).delta)},{label:'共同存款',value:money(f.cash)}])
     return true
   }
-  if(q.seat===null||s.stage||a.repair!==-1||w.reunion||q.training>=36||q.retire<=t+12)return false
+  if(q.seat===null||!mayServe(q,t)||s.stage||a.repair!==-1||w.reunion||q.training>=36||q.retire<=t+carePolicy.periods)return false
   const term=q.terms.at(-1)!
   // 只在一個實際新任期屆滿一年時提出，漏過時間窗口就留待下一任，避免定期重複詢問。
   if(term.from>s.from&&term.from!==a.careerTerm&&t>=term.from+24&&t<term.from+30){
     a.careerTerm=term.from
     const cost=rates(t)[1]*2
     enqueue(g,'家事',q.name+'想進修',q.name+'在'+title(w.seats[q.seat],t)+'任上已滿一年，希望'+q.goal+'。這次進修需要有人分擔家務。結業認列半年培訓，累計最多 36 個月，仍須正常考察。',[
-      {id:'course-care',title:'接手半年的家務',detail:'半年內照顧家庭六個時段。履約後配偶才能完成進修。'+(w.difficulty==='寫實'?'須自行排入時段。':'每月底優先預留一個時段。')},
+      {id:'course-care',title:'接手半年的家務',detail:'半年內照顧家庭 '+carePolicy.companionship+' 個時段。履約後配偶才能完成進修。'},
       {id:'course-help',title:'出錢請人幫忙',detail:'支付 '+money(cost)+'，讓配偶專心進修。',disabled:affordable(f,cost)},
       {id:'course-later',title:'請對方先緩一緩',detail:'暫時維持家計。配偶對錯過這次進修會有些失望。'}
     ])

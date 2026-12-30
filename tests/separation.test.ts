@@ -5,6 +5,7 @@ import {officer,record,tenure,unit} from '../packages/career/events.ts'
 import {cashOf} from '../packages/career/finance.ts'
 import {rates,salary} from '../packages/career/family.ts'
 import {parseAction,parseSetup,pending,start,step} from '../packages/career/game.ts'
+import {careWarning} from '../packages/career/household.ts'
 import type {Game} from '../packages/career/life.ts'
 import {regionKey,retireTick} from '../packages/career/officials.ts'
 import {resumeOffice} from '../packages/career/sanctions.ts'
@@ -294,6 +295,66 @@ test('辭職後原工作仍回查，可以成家、實際照顧長輩，父母�
   expect(()=>step(g,{type:'spend',id:'parents'})).toThrow('已故')
   expect(f.cash).toBe(cash)
   expect(p.seat).toBeNull()
+},15000)
+
+function careAfterLeave(status:'停權'|'提前退休'){
+  const g=fresh(),p=me(g),f=home(g)
+  g.start.difficulty=g.w.difficulty='寫實'
+  if(status==='提前退休'){
+    file(g,'提前退休')
+    advance(g)
+    advance(g)
+    expect(p.departure?.reason).toBe('提前退休')
+    expect(p.seat).toBeNull()
+  }else{
+    p.restrictions=[{scope:'履職',from:g.w.t,until:g.w.t+24,source:'暫停履職'}]
+    expect(p.seat).not.toBeNull()
+  }
+  // 同住，排除季末探親；同一半月答應照護長輩和陪伴家人。
+  f.home=town(g)
+  f.arrangement!.visits=false
+  f.nextCare=g.w.t+2
+  to(g,f.nextCare)
+  const elder=pending(g)!.options.find(o=>o.id==='care')!
+  step(g,{type:'choose',id:elder.id})
+  step(g,{type:'spend',id:'together'})
+  const family=pending(g)!.options.find(o=>o.id==='house-repair')!
+  step(g,{type:'choose',id:family.id})
+  expect(g.promise).toBe(g.w.t+12)
+  expect(f.arrangement!.repair).toBe(g.promise)
+  expect(()=>step(g,{type:'plan',focus:'照顧家庭',schedule:[]})).toThrow('履職')
+  return {g,details:[elder.detail,family.detail]}
+}
+
+test.each(['停權','提前退休'] as const)('寫實檔%s後不能自行排班，月底各留一格給同日到期的兩份承諾',status=>{
+  const {g,details}=careAfterLeave(status),a=home(g).arrangement!,t=g.w.t
+  const credits:number[][]=[]
+  for(let month=1;month<=6;month++){
+    g.visits.push(-1)
+    to(g,t+month*2-1)
+    credits.push([g.care,a.careAt])
+    to(g,t+month*2)
+    expect([g.care,a.careAt]).toEqual(credits.at(-1))
+  }
+  expect.soft(details.join('')).not.toMatch(/自行排入|自己排入|照顧家庭方針/)
+  expect.soft(credits).toEqual([[1,1],[2,2],[3,3],[4,4],[5,5],[5,6]])
+  expect(g.log.some(line=>line.text.includes('依約完成長輩照護'))).toBe(true)
+  expect(g.log.some(line=>line.text.includes('依約完成陪伴約定'))).toBe(true)
+},15000)
+
+test('交職後兩份承諾只剩一個空格時不重算，時段全滿或其後在押均不補記',()=>{
+  const {g}=careAfterLeave('提前退休'),a=home(g).arrangement!,t=g.w.t
+  g.visits.push(-1,-1)
+  to(g,t+2)
+  expect([g.care,a.careAt]).toEqual([1,0])
+  g.visits.push(-1,-1,-1)
+  expect(careWarning(g)).toContain('時段已滿')
+  to(g,t+4)
+  expect([g.care,a.careAt]).toEqual([1,0])
+  me(g).custody={kind:'在押',from:g.w.t,until:t+10,source:'羈押決定'}
+  expect(careWarning(g)).toBe('')
+  to(g,t+9)
+  expect([g.care,a.careAt]).toEqual([1,0])
 },15000)
 
 test('幹部夫妻中一人離任，終止舊團聚調動，配偶的任期不變',()=>{
