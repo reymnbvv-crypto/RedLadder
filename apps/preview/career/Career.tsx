@@ -4,6 +4,7 @@ import {edition,type Action,type Dossier,type Request,type Result} from '../../.
 import {send} from '../careerClient.ts'
 import {base,ModalError,outcome,tabs,url,type Page,type Play} from './ui.tsx'
 import {AllPages,LocalNavigation,Navigation,Reading,useReading} from './Worklist.tsx'
+import {ProjectLink} from './Regional.tsx'
 import {Deals} from './Deals.tsx'
 import {Discipline} from './Discipline.tsx'
 import {Register,Samples,Start} from './Start.tsx'
@@ -167,7 +168,7 @@ export function Career(){
       if(request.type==='act'){
         const record=before.view&&next.view?outcome(before.view,next.view,request.action,success):undefined
         setReceipt(record)
-        if(record)success=undefined
+        if(record)success=request.action.type==='deal'&&page!=='ties'?record.text:undefined
         if(request.action.type==='advance'||request.action.type==='choose'||request.action.type==='policy'){
           positions.current={};window.scrollTo(0,0)
         }else if(request.action.type==='spend'&&next.view?.decision&&!view?.decision){
@@ -283,6 +284,7 @@ export function Career(){
           <LocalNavigation page={page}/>
           {page==='team'?<Team key={route} {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
             page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline key={route} {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
+          {route.startsWith('#career/desk/work/')&&<ProjectLink {...play}/>}
           <AllPages/>
           {person&&<Person {...play} person={person} close={()=>show(undefined)}/>}
         </main>:<main className="st-wrap"><div className="st-empty">

@@ -9,3 +9,8 @@
 .st-deals .st-actions{margin-top:16px;flex-wrap:wrap}
 .st-deals .st-terms .st-note{margin-bottom:0}
 .st-deals .st-house-order select{min-width:120px}
+.st-deals .st-ledger-filters{margin:0 0 14px}
+.st-deals .st-deal-next>p{margin:6px 0 0}
+.st-deals .st-deal-next strong{color:var(--jade)}
+.st-deals .st-deal-next .st-alert a{color:inherit;overflow-wrap:anywhere}
+.st-deals .st-facts,.st-deals .st-choices{margin-top:14px}

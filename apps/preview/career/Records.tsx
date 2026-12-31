@@ -5,6 +5,7 @@ import {amount,Contact,Facts,Modal,Options,Receipt,Select,Timeline,type Play} fr
 import {Relations} from './Relations.tsx'
 import type {Group} from '../../../packages/career/directory.ts'
 import {Later} from './Later.tsx'
+import {RelatedDeals} from './DealLinks.tsx'
 import {Scores} from './Desk.tsx'
 import {FinancePanel} from './Finance.tsx'
 import {HoldingsPanel} from './Holdings.tsx'
@@ -13,7 +14,8 @@ import {EnterprisePanel} from './Enterprise.tsx'
 import {meetingModes,type Domain} from '../../../packages/career/api.ts'
 import {orderScope} from '../../../packages/career/orderScope.ts'
 
-export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;close:()=>void}){
+export function Person(props:Play & {person:Dossier;close:()=>void}){
+  const {person:p,act,busy,close,view}=props
   const [visited,mark]=useState(false)
   const [confirming,confirm]=useState<string>()
   const current=p.actions.find(o=>o.id===confirming&&o.confirm&&!o.disabled)
@@ -28,11 +30,14 @@ export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;clo
     </div>
     {!!roles.size&&<div className="st-known-roles">{[...roles].map(role=><small key={role}>{role}</small>)}</div>}
     <p className="st-note">{p.relation}　{p.hint}</p>
+    <RelatedDeals play={props} person={p.id} close={close}/>
     {view.active&&!!p.actions.length&&<>
+      {view.relations.orders.some(o=>o.done<6)&&p.actions.some(o=>!o.disabled&&['承接要務','培養後進'].includes(o.id))&&
+        <p className="st-muted">目前另有 {view.relations.orders.filter(o=>o.done<6).length} 件差事，還需 {view.relations.orders.reduce((n,o)=>n+6-o.done,0)} 格。接下新差事要另排六格主持工作。</p>}
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
       {p.fulfillment&&!p.canVisit&&<p className="st-note">已約定的「{p.fulfillment}」可直接履行，其餘接洽仍須等候。</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
-        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||(!p.canVisit&&p.fulfillment!==o.id)||!!o.disabled}
+        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.id==='推薦'?'推薦後備培訓':o.title} disabled={busy||(!p.canVisit&&p.fulfillment!==o.id)||!!o.disabled}
           onClick={()=>o.confirm?confirm(o.id):void visit(o.id as Intent)}>{o.id==='推薦'?'推薦後備培訓':o.title}</button>)}
       </div>
       {current&&<Modal title="確認變更立場" close={()=>confirm(undefined)}>

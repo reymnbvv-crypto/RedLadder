@@ -51,6 +51,8 @@ test('實際介紹與約定連到人事考察及表決。往來簿和集團頁�
     broker:first.id,benefit:officer(p.id),form:'承諾',demand:'事成酬謝',cents:0}))
   const d=dealsView(g).rows[0]
   expect(d.stage).toBe('已約定')
+  expect(d.subject).toContain('地方財力')
+  expect(d.lobby).toContain(first.name)
   expect(blocsView(g).items[0].id).toBe(d.id)
   expect(backing()).toEqual([1,1])
   const fromBloc=parseAction({type:'bloc',mode:'具名反映',id:d.id})
@@ -168,7 +170,12 @@ test('同一企業跨區往來可改換聲援。只保留一份優先，不重�
   const cash=contractor(g).cash
   while(roll(w.seed,p.id,Math.floor(w.t/6),875,100)>=58)w.t+=6
   const action={type:'bloc',mode:'讓出聲援',id:a.id} as const
+  expect(blocsView(g).items[0].publicUntil).toBeUndefined()
   blocAction(g,action)
+  expect(blocsView(g).items[0]).toMatchObject({support:expect.stringContaining('讓出'),publicUntil:w.t+24})
+  const past:Game=JSON.parse(JSON.stringify(g))
+  past.w.t+=24
+  expect(blocsView(past).items[0].publicUntil).toBeUndefined()
   const target=g.blocs.groups[a.partner]!.favored!
   expect([first.id,second.id]).toContain(target)
   expect(blocSpeaker(g,p.id,target)).toBe(1)

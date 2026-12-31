@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {ArrowRight,ChevronRight,MapPinned} from 'lucide-react'
 import {Facts,Modal,Select,type Play} from './ui.tsx'
+import {RelatedDeals} from './DealLinks.tsx'
 import './regional.css'
 
 type Card=Play['view']['region']['cards'][number]
@@ -25,6 +26,7 @@ function File({card,play}:{card:Card;play:Play}){
     <p>{card.issue}</p>
     <div className="st-term-meter"><progress aria-label="專案進度" value={card.progress} max={100}/>{card.progress}%</div>
     <Facts facts={card.facts}/>
+    <RelatedDeals play={play} work={card.id}/>
     {!!card.site.length&&<section className="st-site">
       <h3>標段與安全紀錄</h3>
       <Facts facts={card.site}/>
@@ -45,6 +47,13 @@ function File({card,play}:{card:Card;play:Play}){
     <div role="status">{reply&&<p className="st-note">{reply} {view.briefing}</p>}</div>
     <h3>原議與歷次交接</h3><Facts facts={card.history}/>
   </article>
+}
+export function ProjectLink(play:Play){
+  const id=location.hash.split('/')[3]
+  const card=play.view.region.cards.find(v=>String(v.id)===id)
+  return <Modal title="地方專案 · 交接簿" close={()=>{location.hash='#career/desk'}}>
+    {card?<File key={card.id} card={card} play={play}/>:<p>這份工程卷宗目前未向你開放，請從往來簿查看已知案情。</p>}
+  </Modal>
 }
 export function WorkNotice(play:Play){
   const [selected,select]=useState<number>()

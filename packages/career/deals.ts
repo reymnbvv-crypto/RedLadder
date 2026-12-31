@@ -7,6 +7,8 @@ import {money,pressure,rates} from './family.ts'
 import {contractor,medicalCost,paymentCapacity,reimburse,settleBill,transfer,type Trader} from './finance.ts'
 import {refundBlock,trackRefund} from './proceeds.ts'
 import {authority,intervene,recuseNomination,recuseWork,resolveRequests,targets,type RequestTarget} from './influence.ts'
+import {dealProgress,requestWindow,witnessed} from './dealStatus.ts'
+import {story} from './works.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {holder,index,regionKey} from './officials/regions.ts'
 import {detained,mayServe} from './officials/model.ts'
@@ -47,7 +49,6 @@ export const dealSchema=z.strictObject({
 export type DealAction=z.infer<typeof dealSchema>
 const denied=()=>Error('這項往來的條件已變動或未取得授權，請重新核對。')
 const actor=(d:Deal)=>officer(d.actor)
-const witnessed=(g:Game,d:Deal)=>d.actor===me(g).id&&!!d.proposed&&!!knownOriginal(g,actor(d),d.proposed)
 const inGame=(s:Society):s is Game=>s.w.player!==null&&'kin' in s
 const player=(s:Society,d:Deal):s is Game=>inGame(s)&&s.w.player===d.actor
 const negotiating=(g:Game)=>!g.ended&&me(g).seat!==null&&mayServe(me(g),g.w.t)
@@ -189,7 +190,7 @@ function agree(s:Society,d:Deal){
   if(d.broker!==undefined&&player(s,d))meet(s,d.broker,'共同參與請託',2)
   p.integrity=limit(p.integrity-1)
   recruit(s,d)
-  announce(s,d,(d.paid?'已受益。':'尚未交付。')+'是否介入公務仍由你決定。')
+  announce(s,d,(d.paid?'已受益。':'尚未交付。')+'「'+d.target.label+'」尚未經手，可從辦公桌或「往來簿」辦理。')
 }
 function negotiate(s:Society,d:Deal){
   const response=willing(s,d)
@@ -260,6 +261,17 @@ function sameTarget(a:RequestTarget,b:RequestTarget){
 function excluded(s:Society,id:number,target:RequestTarget){
   return s.deals.exclusions?.[id]?.some(a=>s.w.t<a.until&&sameTarget(a.target,target))
 }
+// 只取公示案由，不從隱情、密件、其他官員的投票或實測結果推斷前景。
+function requestBrief(g:Game,r:RequestTarget,lobbyId?:number){
+  const work=r.work===undefined?undefined:g.works[r.work]
+  const name=r.person===undefined?'':g.w.people[r.person].name
+  const subject=work?story(work).issue+' 對方希望工程可以附條件通過驗收，仍須完工查驗。':
+    r.kind==='人事推薦'?'對方希望你在本輪選任中替'+name+'遞交任職推薦。提名、投票及推薦參加培訓都不能代替這份意見，到任後才算辦成。':
+    '對方希望優先使用'+r.field+'部門的公用設備。辦成將支出 4 點地方財力，增加用工，也會排擠公共服務。'
+  const direct=work?'簽具附條件驗收意見':r.kind==='人事推薦'?'提交'+name+'的任職推薦':'簽請優先調用'+r.field+'設備'
+  const lobby='請'+(lobbyId===undefined?'熟人':g.w.people[lobbyId].name)+'過問'+(work?'工程驗收':r.kind==='人事推薦'?name+'的任職推薦':'設備調度')
+  return {subject,direct,lobby}
+}
 function invitation(g:Game,d:Deal){
   const company=employer(g,d),a=authority(g,d)
   const notice=d.paid&&knownOriginal(g,actor(d),d.paid)
@@ -292,14 +304,18 @@ function invitation(g:Game,d:Deal){
     {id:key+'tacit',title:'默許家人保留利益',detail:'向家人表明可以留下這筆代付。你沒有承諾替對方辦事，表態仍有紀錄。',
       confirm:'本人將留下知情後同意保留代付款的紀錄，日後可另行查核。'}
   ]:[]
-  enqueue(g,'利益往來',company.name+'託人來談',d.target.label+'。'+explain+' '+a.reason,[
+  const {subject,direct,lobby}=requestBrief(g,d.target,a.lobbyId)
+  const timing=requestWindow(g,d.target,d.until)
+  const route=[a.direct&&direct,a.lobby&&lobby].filter(Boolean).join('或')
+  enqueue(g,'利益往來',company.name+'託人來談',d.target.label+'。'+subject+' '+explain+' '+a.reason,[
     {id:key+'no',title:'婉拒請託',detail:'不答應、不介入，留下對方接洽的紀錄。'},
     {id:key+'report',title:'報告並迴避',detail:'向主管說明本次接洽，退出這項公務。'},
     ...after,
     {id:key+'wait',title:'保留談話，稍後再議',detail:notice?'可從往來簿查明經過、反映線索或依權限退款。':'打開「往來」可還價、反映線索或拒絕。'},
-    {id:key+'yes',title:'答應條件',detail:'留下雙方約定，是否動用職權須再決定。'}
+    {id:key+'yes',title:'答應條件',detail:'留下雙方約定，未替你辦理。'+(route?'可在辦公桌或往來簿「'+route+'」，須 1 時段及 2 精力。':'暫無可行途徑。')}
   ],[{label:'利益條件',value:offer(d)},{label:'受益人',value:beneficiary(g,d)},
-    {label:'原案',value:a.label},{label:'親答原因',value:why}])
+    {label:'辦理權限',value:a.label},{label:'辦理期限',value:timing.due===undefined?timing.closed!:
+      '最晚於 '+date(timing.due)+' 經手 · '+timing.limit},{label:'親答原因',value:why}])
 }
 // 收款與來文可能分屬不同半月。再次核對目前知情、時效、已退款與受益人資格。
 function contact(g:Game,id:string){
@@ -544,7 +560,7 @@ function proposeHere(g:Game,a:DealAction){
 function refunded(g:Game,d:Deal){
   return d.refunded??(d.paid&&g.finance.bills.find(b=>b.id===d.paid)?.refund)
 }
-function allowed(g:Game,d:Deal){
+function allowed(g:Game,d:Deal,route?:ReturnType<typeof authority>){
   const rows:typeof answers[number][]=[]
   if(g.ended||me(g).death||detained(me(g),g.w.t))return rows
   if(negotiating(g)&&d.finished===undefined&&g.w.t<d.until&&!d.intervention){
@@ -554,10 +570,12 @@ function allowed(g:Game,d:Deal){
         if(!d.checked)rows.push('查明')
         if(!refunded(g,d)&&!refundBlock(g,d.paid!,d.actor))rows.push('默許')
       }
-      if(!refunded(g,d)&&eligibleBenefits(g,d.form).some(b=>b.id===d.benefit))rows.push('接受')
-      if(!d.paid&&d.talks<2)rows.push('還價')
+      if(!requestWindow(g,d.target,d.until).closed){
+        if(!refunded(g,d)&&eligibleBenefits(g,d.form).some(b=>b.id===d.benefit))rows.push('接受')
+        if(!d.paid&&d.talks<2)rows.push('還價')
+      }
     }else if(d.stage==='已約定'){
-      const a=authority(g,d)
+      const a=route??authority(g,d)
       if(a.direct)rows.push('履行')
       if(a.lobby)rows.push('關說')
       rows.push('報告迴避','撤回')
@@ -633,6 +651,20 @@ export function dealAction(g:Game,a:DealAction){
     }
   }
 }
+// 快轉僅掃描未結案且本人已答應的往來。暫停後仍須由本人決定，不能暗中簽辦。
+export function dealAlerts(g:Game){
+  const rows:{id:string;target:string;due:number}[]=[]
+  if(!negotiating(g)||detained(me(g),g.w.t))return rows
+  for(const i of g.deals.active){
+    const d=g.deals.rows[i]
+    if(d.stage!=='已約定'||d.finished!==undefined||d.intervention||!d.agreed||!witnessed(g,d))continue
+    const {due}=requestWindow(g,d.target,d.until)
+    if(due!==g.w.t)continue
+    const route=authority(g,d)
+    if(route.direct||route.lobby)rows.push({id:d.id,target:d.target.label,due})
+  }
+  return rows
+}
 export function dealsView(g:Game){
   const p=me(g),f=home(g),[base]=rates(g.w.t),active=negotiating(g)
   const rows=g.deals.rows.filter(d=>witnessed(g,d)).map(d=>{
@@ -648,28 +680,45 @@ export function dealsView(g:Game){
       d.denied?'請託已遭拒絕，未答應條件。':'本人尚未答應條件。'
     const advance=notice?date(notice.at)+' 得知，'+notice.text+' '+stance+
       (ref?'代付款已由共同帳退還原付款人。':adjusted??'尚未退款，須另由共同帳退還原付款人。'):undefined
-    const work=d.target.work===undefined?undefined:g.works[d.target.work]
+    const r=d.target,work=r.work===undefined?undefined:g.works[r.work]
+    const open=d.finished===undefined
+    const timing=open&&!d.intervention?requestWindow(g,r,d.until):undefined
+    const permission=timing&&!timing.closed&&active?authority(g,d):undefined
+    const brief=requestBrief(g,r,permission?.lobbyId)
+    const actions=allowed(g,d,permission)
+    const actionable=actions.includes('履行')||actions.includes('關說')
+    const route=timing?.closed??(d.outcome&&d.success&&d.demand==='離任後給付'&&!d.paid&&open?
+      '已經手，按約待離職交接後再核對是否收款。':d.intervention?'已經手，依實際辦理結果核對。':!open?'':permission?.label??'目前無權介入原公務。')
+    const progress=dealProgress(g,d,actionable,route,timing?.closed)
+    const people=new Set([r.person,d.broker,permission?.lobbyId].filter((id):id is number=>id!==undefined))
+    for(const fact of [d.intervention,d.form==='承諾'?d.paid:undefined]){
+      if(!fact||!knownOriginal(g,actor(d),fact))continue
+      for(const id of g.book.facts[fact].actors)if(id!==actor(d)&&id.startsWith('officer:'))people.add(Number(id.slice(8)))
+    }
+    const refund=actions.includes('退還')?(d.form==='實物'?'仍持有原物，可另行退還。':
+      '尚未退還，可從'+(d.benefit===actor(d)?'個人帳':'共同帳')+'退還 '+money(d.cents)+'。'):undefined
     const warning=work?.contract&&work.warned!==undefined&&work.warned<=g.w.t&&d.agreed&&!d.intervention&&
-      d.finished===undefined&&active&&authority(g,d).direct?
+      permission?.direct?
       '工程已有異常報告。親自簽辦將同時簽收警報，未複驗先行投用可能造成事故，經手人須另負責任。':undefined
     return {
-      warning,
+      ...progress,...brief,warning,refund,person:r.person,workId:r.work,seat:r.seat,since:r.since,kind:r.kind,
+      people:[...people],agreed:!!d.agreed,due:timing?.due,limit:timing?.limit,actionable,route,actions,history,
       id:d.id,version:d.revision,company:employer(g,d).name,at:ym(d.at),until:date(d.until-1),advance,
-      stage:d.stage,open:d.finished===undefined,target:d.target.label,offer:offer(d),started:d.started,
+      stage:d.stage,open,target:r.label,offer:offer(d),started:d.started,
       broker:d.broker===undefined?undefined:g.w.people[d.broker].name,recipient:beneficiary(g,d),
-      route:d.outcome&&d.success&&d.demand==='離任後給付'&&!d.paid&&d.finished===undefined?
-        '已經手，按約待離職交接後再核對是否收款。':d.intervention?'已經手，依實際辦理結果核對。':d.finished!==undefined?'':!active?'目前無權介入原公務。':authority(g,d).label,
-      received:receipt?date(g.book.facts[d.paid!].at)+' · '+(d.benefit===actor(d)?'本人取得':beneficiary(g,d)+'受益')+'，'+date(receipt.at)+' 本人得知':undefined,
-      paid:ref?'已退還':adjusted??(receipt?'已受益':'尚無給付憑證'),
-      form:d.form,benefit:d.benefit,demand:d.demand,cents:d.cents,
-      actions:g.ended?[]:allowed(g,d),history
+      received:receipt?date(g.book.facts[d.paid!].at)+' · '+(d.form==='承諾'?receipt.text:
+        (d.benefit===actor(d)?'本人取得':beneficiary(g,d)+'受益')+'，'+date(receipt.at)+' 本人得知'):undefined,
+      paid:ref?'已退還':d.form==='承諾'?(receipt?'已獲引薦':'尚未獲引薦'):adjusted??(receipt?'已受益':'尚無給付憑證'),
+      form:d.form,benefit:d.benefit,demand:d.demand,cents:d.cents
     }
   }).reverse()
   return {rows,negotiating:active,brokers:active?brokers(g):[],companies:active?companies(g):[],
     requests:available(g).map(({target,id,route})=>{
       const contract=target.work===undefined?undefined:g.works[target.work].contract
       const firm=contract&&authority(g,{actor:p.id,target} as Deal).direct&&g.finance.traders.find(c=>c.id===contract.firm)
+      const {due,limit}=requestWindow(g,target,g.w.t+36)
       return {id,label:target.label,route,kind:target.kind,person:target.person,
+        subject:requestBrief(g,target).subject,due,limit,
         contract:firm?{id:firm.id,text:firm.name+'承攬 '+money(contract!.cents)}:undefined}
     }),
     forms:forms.map(form=>({form,people:eligibleBenefits(g,form)})),base,medical:medicalCost(g),

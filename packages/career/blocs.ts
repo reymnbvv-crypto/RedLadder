@@ -30,6 +30,10 @@ const join=(d:Deal)=>'bloc:join:'+d.id
 const exit=(d:Deal)=>'bloc:exit:'+d.id
 const reportId=(d:Deal,who:Actor)=>'bloc:report:'+d.id+':'+who
 const quarter=(d:Deal,who:Actor,t:number)=>'bloc:talk:'+d.partner+':'+who+':'+Math.floor(t/6)
+const supportFor=(until:number)=>'企業來信，願意優先聲援你至 '+date(until)+'。個別成員仍可保留意見。'
+const lostSupport='企業來信，原先優先聲援你的安排已終止。'
+const suspendedSupport='因職缺競逐出現分歧，對你的聲援安排暫停一年。'
+const acceptedSupport='答應優先替你聲援一年。',sharedSupport='優先獲得一年聲援。'
 
 // 只替已建立的往來做索引。重讀後從既有順序重建，不在每次表決重掃全部人員及交易。
 const index=new WeakMap<Deal[],Map<string,Deal>>()
@@ -183,8 +187,8 @@ function shift(s:Society,c:Circle,next:number,voluntary:boolean){
     record(s,{id,at:t,kind:'改換支持',actors,links,text},[c.partner])
     c.serial++
     // 分別通知各人自己的安排。另一方沒有同意介紹時，信上不寫姓名及其所涉交易。
-    if(old!==undefined)inform(s,id,officer(old),'通知','企業來信，原先優先聲援你的安排已終止。',c.partner)
-    inform(s,id,officer(next),'通知','企業來信，願意優先聲援你至 '+date(t+24)+'。個別成員仍可保留意見。',c.partner)
+    if(old!==undefined)inform(s,id,officer(old),'通知',lostSupport,c.partner)
+    inform(s,id,officer(next),'通知',supportFor(t+24),c.partner)
     if(!voluntary)remind(s,id,old===s.w.player)
     if(voluntary||old===undefined)delete c.rift
     else c.rift={by:old,against:next,until:t+24}
@@ -285,7 +289,7 @@ export function blocsTick(s:Society){
     const text=people[rival].name+'與'+people[favored].name+'競逐職缺，雙方的聲援安排暫停一年。'
     record(s,{id,kind:'內部分歧',at:t,text,actors,links:[join(d)]},[c.partner])
     for(const who of [officer(rival),officer(favored)])
-      inform(s,id,who,'通知','因職缺競逐出現分歧，對你的聲援安排暫停一年。',c.partner)
+      inform(s,id,who,'通知',suspendedSupport,c.partner)
     remind(s,id,true)
     c.rift={by:rival,against:favored,until:t+24}
     if(rival!==player&&roll(s.w.seed,rival,t,874,100)<people[rival].integrity-30&&complaint(s,d,officer(rival))){
@@ -348,7 +352,7 @@ export function blocAction(g:Game,a:BlocAction){
     actors.push(officer(peer))
     if(asked||others){
       next=asked?p.id:peer
-      reply=asked?other.name+'答應優先替你聲援一年。':'雙方同意改由'+other.name+'優先獲得一年聲援。'
+      reply=asked?other.name+acceptedSupport:'雙方同意改由'+other.name+sharedSupport
     }else reply=other.name+'同意聯絡，願意在職權範圍內聽取意見，未承諾投票。'
   }
   const text='「'+d.target.label+'」'+a.mode+'。'+reply
@@ -361,18 +365,40 @@ export function blocAction(g:Game,a:BlocAction){
 }
 export function blocsView(g:Game){
   const who=officer(me(g).id)
-  const items=g.deals.rows.filter(d=>attended(g,d)).map(d=>{
+  // 只讀本人親歷的商議及收件原文。不可直接按企業實際優先人選和續約期限更新畫面。
+  const plans=new Map<Actor,{publicUntil:number;support:string}>()
+  const letters=Object.keys(g.book.heard[who]??{}).filter(id=>id.startsWith('bloc:'))
+    .flatMap(id=>known(g,who,id).map(k=>({k,source:g.book.facts[id]}))).sort((a,b)=>a.k.at-b.k.at)
+  for(const {k,source} of letters){
+    const publicUntil=source.at+24
+    const firm=k.how==='通知'?k.by:k.how==='親歷'&&source.kind==='互助商議'?
+      source.actors.find(a=>a.startsWith('firm:')):undefined
+    if(!firm)continue
+    if(k.text===lostSupport){
+      // 主動讓出和收到終止來信會在同一期發生，仍須列出本人答應讓出的期間。
+      const agreed=plans.get(firm)
+      if(agreed?.publicUntil!==publicUntil||!agreed.support.startsWith('你已同意讓出'))plans.delete(firm)
+      continue
+    }
+    const text=k.text===suspendedSupport?'職缺競逐中，聲援暫停':
+      k.text===supportFor(publicUntil)||k.text.endsWith(acceptedSupport)?'對方曾答應優先聲援你':
+      k.text.endsWith(sharedSupport)?'你已同意讓出優先聲援':''
+    if(text)plans.set(firm,{publicUntil,support:text+'，約定至 '+date(publicUntil)+'。不保證表決結果。'})
+  }
+  const items=g.deals.rows.filter(d=>attended(g,d)).reverse().map(d=>{
     const counterparty=g.finance.traders.find(x=>x.id===d.partner)??g.enterprise.firms.find(x=>x.id===d.partner)
     const entry=known(g,who,join(d)).find(k=>k.how==='親歷')!
     const stop=known(g,who,exit(d)).find(k=>k.how==='親歷')
+    const plan=plans.get(d.partner)
+    const show=!stop&&plan&&plan.publicUntil>g.w.t
+    if(show)plans.delete(d.partner)
     return {id:d.id,partner:counterparty?.name??'往來企業',title:d.target.label,date:date(entry.at),
+      active:!stop,publicUntil:show?plan.publicUntil:undefined,support:show?plan.support:undefined,
       text:stop?date(stop.at)+' · '+stop.text:entry.text,options:choices(g,d)}
-  }).reverse()
+  })
   // 知情文字是唯一畫面來源。集團成員、其他人的票向、真實支持額與未送達的舉報均不列出。
-  const history:RecordLine[]=Object.keys(g.book.heard[who]??{}).filter(id=>id.startsWith('bloc:'))
-    .flatMap(id=>known(g,who,id).map(k=>({at:k.at,date:date(k.at),text:k.text,
-      kind:k.how==='親歷'||k.how==='通知'&&g.book.facts[id].actors.includes(who)?g.book.facts[id].kind:k.how})))
-    .reverse().sort((a,b)=>b.at-a.at).map(({date,text,kind})=>({date,text,kind}))
+  const history:RecordLine[]=letters.reverse().map(({k,source})=>({date:date(k.at),text:k.text,
+    kind:k.how==='親歷'||k.how==='通知'&&source.actors.includes(who)?source.kind:k.how}))
   return {items,history}
 }
 export type BlocsView=ReturnType<typeof blocsView>

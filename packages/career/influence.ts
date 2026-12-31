@@ -105,7 +105,7 @@ export function authority(s:Society,d:Deal){
   const {direct,lobby,reason}=routes(s,d)
   const post=(p:Person)=>p.name+'（'+title(s.w.seats[p.seat!],s.w.t)+'）'
   const label=[direct?'本人署名':null,lobby?'請'+post(lobby)+'過問':null].filter(Boolean).join('或')
-  return {direct:!!direct,lobby:!!lobby,reason,label:label||reason}
+  return {direct:!!direct,lobby:!!lobby,lobbyId:lobby?.id,reason,label:label||reason}
 }
 function accepts(s:Society,d:Deal,p:Person){
   const ties=speaker(s,p.id,d.actor)

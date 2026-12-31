@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {ArrowRight,FileText,Handshake,Mail,Scale} from 'lucide-react'
 import {meetingModes} from '../../../packages/career/api.ts'
 import type {DealAction} from '../../../packages/career/deals.ts'
+import {date} from '../../../packages/career/time.ts'
 import {orderScope} from '../../../packages/career/orderScope.ts'
 import {amount,Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {BlocsPanel} from './Blocs.tsx'
@@ -70,6 +71,8 @@ function Terms({play,row,done,back}:{play:Play;row?:Row;done:()=>void;back?:()=>
       <Select label="涉及公務" options={v.requests.map(o=>o.id)} value={request.id} onChange={pick}
         format={id=>v.requests.find(o=>o.id===id)!.label}/>
       <p className="st-deal-target">{request.label}</p>
+      <p className="st-muted">{request.subject}</p>
+      {request.due!==undefined&&<p className={request.due===view.t?'st-alert':'st-muted'}>最晚於 {date(request.due)} 經手 · {request.limit}</p>}
       {request.contract&&<p className="st-note">契約記載由{request.contract.text}。能否付款還要核對企業週轉與當時職權。</p>}
       <p className="st-muted">{request.route}。{request.kind==='人事推薦'?'須在本輪表決前辦妥，調任或換屆後重核。':''}</p>
       <div className="st-finance-inputs">
@@ -108,43 +111,83 @@ function Terms({play,row,done,back}:{play:Play;row?:Row;done:()=>void;back?:()=>
     </Modal>}
   </form>
 }
-function Log({play}:{play:Play}){
-  const {view,busy,act}=play,rows=view.deals.rows
-  const [selected,pick]=useState('')
+const sections=['全部','待答覆','待我辦理','進行中','等待時機','已結束'] as const
+function Log({play,initial}:{play:Play;initial:string}){
+  const {view,busy,act,inspect}=play,all=view.deals.rows
+  const [selected,pick]=useState(initial)
+  const [section,filter]=useState<typeof sections[number]>('全部')
   const [edit,change]=useState(false)
-  const row=rows.find(o=>o.id===selected)??rows[0]
+  const rows=section==='全部'?all:all.filter(d=>d.status===section).sort((a,b)=>(a.due??Infinity)-(b.due??Infinity))
+  const row=selected?rows.find(o=>o.id===selected):rows[0]
   const held=busy||view.confined||view.ended||!!view.decision||view.visits>=3||view.energy<2
-  if(!row)return <div className="st-sheet"><h2><FileText/>往來簿</h2><p className="st-note">尚未收到請託，也沒有親自提出的條件。</p></div>
-  return <div className="st-grid">
+  // 送件後即使分類改變也停留在該筆。失效或別局的連結不可默認操作第一筆。
+  async function respond(id:DealAction['mode']){
+    if(!row)return
+    if(id==='還價')return change(true)
+    if(await act({type:'deal',mode:id,id:row.id,version:row.version},'往來簿已更新')){
+      pick(row.id);filter('全部')
+    }
+  }
+  return <>
+    <nav className="st-filters st-ledger-filters" aria-label="往來簿分類">
+      {sections.map(item=>{
+        const count=item==='全部'?all.length:all.filter(o=>o.status===item).length
+        return <button key={item} type="button" aria-pressed={section===item} disabled={busy||!count}
+          onClick={()=>{filter(item);pick('');change(false)}}>{item} {count}</button>
+      })}
+    </nav>
+    {!row?<section className="st-sheet"><h2><FileText/>往來簿</h2>
+      <p className="st-note">{selected?'本局沒有可查閱的這筆往來。請從上方分類重新選擇。':'尚未收到請託，也沒有親自提出的條件。'}</p>
+    </section>:<div className="st-grid">
     <section className="st-sheet">
       <h2><Handshake/>{row.company}</h2>
       <Select label="查閱往來" options={rows.map(d=>d.id)} value={row.id} onChange={id=>{pick(id);change(false)}}
-        format={id=>{const d=rows.find(r=>r.id===id)!;return d.at+'　'+d.stage+' · '+d.target}}/>
+        format={id=>{const d=rows.find(r=>r.id===id)!;return d.at+'　'+d.status+' · '+d.target}}/>
       <h3>{row.target}</h3>
+      <p>{row.subject}</p>
+      <div className="st-note st-deal-next">
+        <strong>{row.status}</strong>　{row.next}
+        {row.due!==undefined&&<p className={row.due<=view.t?'st-alert':''}>
+          最晚於 {date(row.due)} 經手{row.due===view.t?'（本期）':''} · {row.limit}</p>}
+        {row.status==='待答覆'&&row.route&&!row.agreed&&<p>辦理途徑　{row.route}</p>}
+        {row.refund&&!row.advance&&<p>{row.refund}</p>}
+        {held&&!busy&&row.actions.length>0&&<p className="st-alert">{view.decision?
+          <a href="#career/desk">先處理「{view.decision.title}」再回來辦理</a>:view.visits>=3?'本半月已無空閒時段。':'精力不足 2 點，暫不能辦理。'}</p>}
+      </div>
+      {(row.person!==undefined||view.active&&row.workId!==undefined&&view.region.cards.some(c=>c.id===row.workId))&&<div className="st-actions">
+        {row.person!==undefined?<button type="button" className="st-text" disabled={busy} onClick={()=>inspect(row.person!)}>查閱被推薦人履歷 <ArrowRight/></button>:
+          <a className="st-text" href={'#career/desk/work/'+row.workId}>查閱工程卷宗 <ArrowRight/></a>}
+      </div>}
       <Facts facts={[{label:'接洽經過',value:row.started+(row.broker?' · '+row.broker+'引介':'')},
         {label:'條件',value:row.offer},{label:'受益人',value:row.recipient},
         ...(row.received?[{label:'實際給付',value:row.received}]:[]),
-        {label:'目前狀況',value:row.stage+' · '+row.paid},
-        ...(row.open?[{label:'約定期限',value:row.until+'，原案結束即無法介入'}]:[])]}/>
+        {label:'約定與給付',value:row.stage+' · '+row.paid},
+        ...(row.open?[{label:'原約期限',value:row.until+'，已經手則按原案進度另行結算。'}]:[])]}/>
       {row.advance&&<p className="st-note"><strong>代付與處理</strong>　{row.advance}</p>}
-      {row.route&&<p className="st-note">{row.route}</p>}
       {row.warning&&<p className="st-alert">{row.warning}</p>}
-      {edit&&row.actions.includes('還價')?<Terms play={play} row={row} done={()=>change(false)} back={()=>change(false)}/>:
-        <Options busy={held} items={row.actions.map(id=>({id,title:answers[id][0],detail:answers[id][1],
-          confirm:id==='履行'?row.warning??'將以現職經手並留下簽辦原件。':id==='默許'?'向家人表示同意留下利益，保留本人知情的原件。':
+      {edit&&row.actions.includes('還價')?<Terms play={play} row={row} done={()=>{pick(row.id);filter('全部');change(false)}} back={()=>change(false)}/>:
+        <Options key={row.id} busy={held} items={row.actions.map(id=>({id,
+          title:id==='履行'?row.direct:id==='關說'?row.lobby:answers[id][0],detail:answers[id][1],
+          confirm:id==='履行'?row.warning??'將以現職經手並留下簽辦原件。':id==='關說'?'轉達後會留下關說紀錄。對方即使婉拒也不能再請。':
+            id==='默許'?'向家人表示同意留下利益，保留本人知情的原件。':
             id==='接受'?'立下約定後，即使事後撤回或退款，原約仍會保留。':undefined}))}
-          choose={id=>id==='還價'?change(true):void act({type:'deal',mode:id as DealAction['mode'],id:row.id,version:row.version},'往來簿已更新')}/>}
+          choose={id=>void respond(id as DealAction['mode'])}/>}
     </section>
     <section className="st-sheet">
       <h2><FileText/>本人經手與得知的記錄</h2>
       <Timeline key={row.id} lines={row.history.toReversed()}/>
     </section>
-  </div>
+  </div>}</>
 }
 export function Deals(play:Play){
+  const [,,tab,id]=location.hash.split('/')
+  return <Ledger key={location.hash} play={play} deal={tab==='deal'?id:''} bloc={tab==='bloc'?id:''}/>
+}
+function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
   const {view,busy,act}=play,v=view.deals
   const count=v.rows.filter(d=>d.open).length
-  const [current,go]=useState<typeof tabs[number]>(count||!view.active?'往來簿':'接洽')
+  const [current,go]=useState<typeof tabs[number]>(bloc?'利益集團':deal||count||!view.active?'往來簿':'接洽')
+  const [initial,setInitial]=useState(deal)
   const tab=!view.active&&current==='接洽'?'往來簿':current
   return <div className="st-deals">
     <div className="st-heading"><h1>利益往來</h1><p>{count?count+' 筆未結清':'目前沒有未結清的約定'}</p></div>
@@ -164,8 +207,8 @@ export function Deals(play:Play){
         '一般接洽記入往來簿，重要請託停下來親議。':orderScope.人際}</small>
     </div>}
     <Receipt play={play} match={a=>a.type==='deal'||a.type==='bloc'}/>
-    {tab==='利益集團'?<BlocsPanel {...play}/>:tab==='往來簿'?<Log play={play}/>:<div className="st-grid">
-      <section className="st-sheet"><h2><Mail/>主動接洽</h2><Terms play={play} done={()=>go('往來簿')}/></section>
+    {tab==='利益集團'?<BlocsPanel {...play} initial={bloc} openDeal={id=>{setInitial(id);go('往來簿')}}/>:tab==='往來簿'?<Log play={play} initial={initial}/>:<div className="st-grid">
+      <section className="st-sheet"><h2><Mail/>主動接洽</h2><Terms play={play} done={()=>{setInitial('');go('往來簿')}}/></section>
       <section className="st-sheet"><h2><Scale/>公務與家計</h2>
         <Facts facts={[{label:'共同帳',value:amount(view.finance.joint)},{label:'個人積蓄',value:amount(view.finance.personal)},
           {label:'住院費估算',value:amount(v.medical/100)},{label:'家庭負擔',value:v.pressure}]}/>

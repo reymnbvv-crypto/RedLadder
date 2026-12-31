@@ -1,6 +1,6 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {dealAction,dealsView,progressDeals,propose,type Deal,type DealAction} from '../packages/career/deals.ts'
+import {dealAction,dealAlerts,dealsView,progressDeals,propose,type Deal,type DealAction} from '../packages/career/deals.ts'
 import {family,known,officer,record,relative,unit} from '../packages/career/events.ts'
 import {contractor,financeView,medicalCost,reimburse} from '../packages/career/finance.ts'
 import {parseAction,pending,start,step} from '../packages/career/game.ts'
@@ -8,7 +8,9 @@ import {holdingsView} from '../packages/career/holdings.ts'
 import {authority,isRecused,targets} from '../packages/career/influence.ts'
 import type {Game} from '../packages/career/life.ts'
 import {orderScope,personalReason} from '../packages/career/orderScope.ts'
-import {home,me} from '../packages/career/society.ts'
+import {index} from '../packages/career/officials.ts'
+import {home,me,meet} from '../packages/career/society.ts'
+import {canDirect,localTeam,story} from '../packages/career/works.ts'
 
 let base:string
 beforeAll(()=>{
@@ -172,3 +174,66 @@ test('不作為直到約定過期，已有利益不會自動消失，快轉與�
   expect(d.intervention).toBeUndefined()
   expect(a.book.facts[d.paid!].payment?.cents).toBe(700)
 },30000)
+
+test('工程請託列出公示案由及最後可辦理的半月。只在尚能經手時提醒，簽辦後等待原案',()=>{
+  const g=fresh(),v=g.works[job(g).work!]
+  v.end=Math.ceil((g.w.t+1)/6)*6
+  const d=incoming(g,'現金')
+  expect(pending(g)?.body).toContain(story(v).issue)
+  expect(pending(g)?.facts.map(f=>f.label)).toContain('辦理期限')
+  expect(dealAlerts(g)).toEqual([])
+  step(g,{type:'choose',id:'contact-'+d.id+'-yes'})
+  const row=dealsView(g).rows[0]
+  expect(row).toMatchObject({status:'待我辦理',workId:v.id,due:v.end-1,direct:'簽具附條件驗收意見'})
+  expect(row.subject).not.toContain(story(v).find)
+  g.w.t=v.end-1
+  expect(dealAlerts(g)).toEqual([{id:d.id,target:d.target.label,due:g.w.t}])
+  const copy:Game=JSON.parse(JSON.stringify(g))
+  delete copy.book.heard[officer(d.actor)]![d.proposed!]
+  expect(dealAlerts(copy)).toEqual([])
+  answer(g,d,'履行')
+  expect(dealsView(g).rows[0]).toMatchObject({actionable:false,status:'進行中',due:undefined})
+  expect(dealAlerts(g)).toEqual([])
+})
+
+test('關說指明在任人選，婉拒後不可重抽，原給付可另退還',()=>{
+  const g=fresh(),v=g.works[job(g).work!],p=me(g),d=incoming(g,'現金')
+  step(g,{type:'choose',id:'contact-'+d.id+'-yes'})
+  const dest=(v.place+1)%18
+  p.assignment={place:dest,seat:index(g.w).byPlace[dest][0].id,from:g.w.t,until:g.w.t+24,kind:'掛職'}
+  const peer=localTeam(g,v.place).find(b=>b.id!==p.id&&b.id!==g.w.spouse&&canDirect(g,v,b))!
+  p.links=[];g.circle=[];delete g.network
+  expect(dealsView(g).rows[0].status).toBe('等待時機')
+  meet(g,peer.id,'曾經協辦',6)
+  peer.integrity=100;peer.ambition=0
+  const row=dealsView(g).rows[0]
+  expect(row.people).toContain(peer.id)
+  expect(row.lobby).toContain(peer.name)
+  expect(row.actions).not.toContain('履行')
+  answer(g,d,'關說')
+  const after=dealsView(g).rows[0]
+  expect(after.next).toContain('婉拒')
+  expect(after.people).toContain(peer.id)
+  expect(after.actions).not.toContain('關說')
+  expect(after.refund).toContain('退還')
+})
+
+test('表決早於原約期限。推薦履約與投票分開，逾期不再算待我辦理',()=>{
+  const g=start({...defaults,year:1991,scenario:'finance',seed:323}),actor=me(g).id
+  const seat=g.w.pending.find(i=>g.w.seats[i].opening?.contest?.consult)!
+  const target=targets(g,actor).find(r=>r.seat===seat)!
+  const d=propose(g,{actor,place:target.place,target,form:'承諾',cents:0,demand:'事成酬謝',started:'對方接洽',benefit:officer(actor)})!
+  step(g,{type:'choose',id:'contact-'+d.id+'-yes'})
+  step(g,{type:'choose',id:'meeting-auto'})
+  const before=dealsView(g).rows[0]
+  expect(before).toMatchObject({status:'待我辦理',due:g.w.t,person:target.person,seat})
+  expect(before.direct).toContain(g.w.people[target.person!].name)
+  expect(dealAlerts(g)[0]?.id).toBe(d.id)
+  expect(d.until).toBeGreaterThan(g.w.t+1)
+  step(g,{type:'advance',ticks:1})
+  const after=dealsView(g).rows[0]
+  expect(after).toMatchObject({status:'已結束',due:undefined,actionable:false,open:true})
+  expect(after.next).toContain('已失去辦理機會')
+  expect(after.paid).toBe('尚未獲引薦')
+  expect(dealAlerts(g)).toEqual([])
+},60000)
