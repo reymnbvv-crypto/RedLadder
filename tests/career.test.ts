@@ -167,7 +167,16 @@ test('方針、入黨、婚姻、宴客及照護承諾有後果，最後一任�
   step(g,{type:'plan',focus:'照顧家庭',schedule:[]})
   walk(g,g.promise)
   expect(g.log.some(r=>r.text.includes('依約完成長輩照護'))).toBe(true)
-  walk(g,me(g).retire)
+  // 任內升至省部級會重核到齡日。只在最新生效的日期辦退休，不可按舊排程提前退休。
+  for(let changed=0;changed<3&&me(g).seat!==null;changed++){
+    const due=me(g).retire
+    walk(g,due)
+    if(me(g).seat!==null){
+      expect(me(g).retire).toBeGreaterThan(due)
+      expect(me(g).grade).toBeGreaterThanOrEqual(7)
+      expect(g.w.departures[me(g).retire]).toContain(me(g).id)
+    }
+  }
   expect(home(g).spouse).toBeTruthy()
   expect(g.ended).toBe(false)
   expect(me(g).seat).toBeNull()

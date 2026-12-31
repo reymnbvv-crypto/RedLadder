@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Banknote,BookOpen,CalendarDays,ContactRound,Landmark,MessageSquare,Receipt as LedgerIcon,Search,Users,Wallet} from 'lucide-react'
-import {budgets,type Intent,type Dossier,type Officer,type RecordLine} from '../../../packages/career/api.ts'
-import {amount,Contact,Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import type {Intent,Dossier,Officer,RecordLine} from '../../../packages/career/api.ts'
+import {amount,Contact,Facts,Modal,Options,Receipt,Select,showIntent,Timeline,type Play} from './ui.tsx'
 import {Relations} from './Relations.tsx'
 import type {Group} from '../../../packages/career/directory.ts'
 import {Later} from './Later.tsx'
@@ -62,6 +62,34 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
   </Modal>
 }
 
+function Posting({view,act,busy}:Play){
+  const {options,current}=view.intent
+  const [key,pick]=useState('')
+  const byKey=new Map(options.map(o=>[o.key,o]))
+  const choice=byKey.get(key)??options.find(o=>!o.blocked)??options[0]
+  const locked=busy||!!view.decision
+  return <section className="st-aim" aria-label="任用去向">
+    <h3>任用去向</h3>
+    <p aria-live="polite">{current||'尚未提出具體意願'}</p>
+    <p className="st-muted">表達意願不占時段或精力。能否任用仍取決於實缺、資格、競爭與組織安排。</p>
+    <Select label="已知去向" value={choice.key} options={[...byKey.keys()]} onChange={pick} disabled={busy}
+      format={key=>{const o=byKey.get(key)!;return o.title+(o.blocked?'（暫不可選）':'')}}/>
+    <div aria-live="polite">
+      <strong>{choice.title}</strong>
+      <small>消息來源 · {choice.source}</small>
+      <p className="st-muted">{choice.detail}</p>
+      {choice.blocked&&<p className="st-alert">{choice.blocked}</p>}
+    </div>
+    {view.decision&&<a className="st-text" href="#career/desk">先處理「{view.decision.title}」</a>}
+    <div className="st-actions">
+      <button type="button" className="st-primary" disabled={locked||!!choice.blocked}
+        onClick={()=>void act({type:'aim',key:choice.key},'已提出任用意願。')}>{current?'更改意願':'提出意願'}</button>
+      {current&&<button type="button" className="st-quiet" disabled={locked}
+        onClick={()=>void act({type:'aim',key:''},'已撤回任用意願。')}>撤回意願</button>}
+    </div>
+  </section>
+}
+
 export function Team(props:Play){
   const {view,busy,run,inspect}=props
   const {directory,promises,perception}=view.relations
@@ -117,6 +145,7 @@ export function Team(props:Play){
           <h2><Users/>{group.label}<small>{rows.length} 筆</small></h2>
           {(area==='升遷關係人'||area==='競爭者')&&<strong className="st-role-target">{directory.target}</strong>}
           <p className="st-muted">{group.hint}</p>
+          {area==='升遷關係人'&&showIntent(view)&&<Posting {...props}/>}
           {area==='下屬'&&<div className="st-filters">{['全部','直屬下屬','委派人選'].map(key=>
             <button key={key} type="button" aria-pressed={scope===key} onClick={()=>{filter(key);more(24)}}>{key}</button>)}</div>}
           <div className="st-roll">
@@ -235,8 +264,15 @@ export function Family(props:Play){
         </>}
         {!view.ended&&!view.confined&&<>
           <h3>生活安排</h3>
-          <div className="st-filters">{budgets.map(budget=><button key={budget} disabled={busy} aria-pressed={budget===f.budget}
-            onClick={()=>{if(f.budget!==budget)void act({type:'budget',budget},'家計已改為'+budget+'。')}}>{budget}</button>)}</div>
+          <p className="st-muted">選定後每月從共同帳支付，隨時能調整。長期短缺會消耗積蓄。</p>
+          <div className="st-filters st-budgets" role="group" aria-label="生活水準">
+            {f.budgetOptions.map(({budget,costs,balance,effect})=><button type="button" key={budget} disabled={busy}
+              aria-label={budget} aria-pressed={budget===f.budget} aria-description={[costs,balance,effect].join('。')}
+              onClick={()=>{if(f.budget!==budget)void act({type:'budget',budget},'家計已改為'+budget+'。')}}>
+              <strong>{budget}</strong>
+              <span><span>{costs}</span><span>{balance}</span><small>{effect}</small></span>
+            </button>)}
+          </div>
           <h3>額外收支</h3>
           {guest&&dinner&&<div className="st-guests">
             <label className="st-input"><span>聚餐邀請對象</span>

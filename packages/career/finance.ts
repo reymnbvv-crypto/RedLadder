@@ -3,7 +3,7 @@ import {budgets,type Option} from './api.ts'
 import {orderLinks} from './orders.ts'
 import {family,firm,knownOriginal,newBook,officer,record,relative,tenure,unit,type Actor,type Fact} from './events.ts'
 import {refundBlock,refundSource,trackRefund,type Adjustment} from './proceeds.ts'
-import {credit,estimate,money,post,rates,repayable} from './family.ts'
+import {budgetOptions,credit,estimate,money,post,rates,repayable} from './family.ts'
 import {kinCash,changeKin,partnerId} from './kin.ts'
 import {enqueue,type Game,note} from './life.ts'
 import {regionKey,placeName} from './officials/regions.ts'
@@ -219,11 +219,11 @@ function redeem(g:Game,d:Deposit,early:boolean){
   note(g,'財產',text)
 }
 export function ledgerChoices(g:Game):Option[]{
-  const f=home(g),t=g.w.t,p=me(g),here=town(g)
+  const f=home(g),options=budgetOptions(me(g),f,g.w.t,town(g))
   return [f.budget,...budgets.filter(b=>b!==f.budget)].map(b=>{
-    const {costs,delta}=estimate(p,{...f,budget:b},t,here)
-    return {id:'ledger-'+b,title:(b===f.budget?'照舊，':'改為')+b,detail:'按'+b+'的家用預算安排日常生活，估計每月開支 '+money(costs)+'。',
-      forecast:'共同帳每月'+(delta<0?'短缺 ':'結餘 ')+money(Math.abs(delta)),next:'下次月結生效。'}
+    const {costs,balance,effect}=options.find(o=>o.budget===b)!
+    return {id:'ledger-'+b,title:(b===f.budget?'照舊，':'改為')+b,detail:effect,
+      cost:costs,forecast:'共同帳'+balance,next:'下次月結生效，每月照此安排，直至另行調整。'}
   })
 }
 export function financeTick(g:Game){

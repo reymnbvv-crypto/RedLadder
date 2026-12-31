@@ -7,7 +7,7 @@ import {domains,focuses,meetingModes,type Domain,type View} from '../../../packa
 import {orderScope} from '../../../packages/career/orderScope.ts'
 import {detailsCount,ReadingLevel,useDisplay,Worklist} from './Worklist.tsx'
 import {month,year} from '../../../packages/career/time.ts'
-import {amount,Contact,Facts,Modal,numbers,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import {amount,Contact,Facts,Modal,numbers,Receipt,Select,showIntent,Timeline,type Play} from './ui.tsx'
 
 import {DecisionSheet} from './Decision.tsx'
 import {commitmentAction,PromiseDigest} from './Commitments.tsx'
@@ -157,6 +157,10 @@ export function Desk(props:Play){
           <Scores view={view}/>
           <p className={view.energy<30?'st-alert':'st-muted'}>{view.stamina}</p>
           <p className="st-muted">{view.start.difficulty} · {view.active?view.preference:me.post}</p>
+          {showIntent(view)&&<div className="st-between">
+            {view.intent.current&&<small>{view.intent.current}</small>}
+            <a className="st-text" href="#career/team">查看任用去向<ChevronRight/></a>
+          </div>}
           <div className="st-between">
             <a className="st-text" href="#career/life/exit">{view.active?'退離公職與年資':'交接及待遇'} <ChevronRight/></a>
             {!view.confined&&!ended&&<button type="button" className="st-text" disabled={busy}

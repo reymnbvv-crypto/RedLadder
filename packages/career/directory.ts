@@ -1,13 +1,92 @@
-import type {Option} from './api.ts'
-import {meetingPlace} from './council.ts'
+import {mayServe} from './officials/model.ts'
+import type {Option,View} from './api.ts'
+import {appointmentBoard,meetingPlace} from './council.ts'
 import {supervisorLabel} from './inspectionCareer.ts'
 import type {Game} from './life.ts'
 import type {KnownNetwork,Network} from './network.ts'
-import {boss,committee,conflicts,dutySeat,gradeName,holder,index,local,parentOf,placeName,province,provincial,title,
+import {agencyName,activeRegions,isCentral,boss,committee,conflicts,dutySeat,gradeName,holder,index,local,parentOf,placeName,province,provincial,title,
   type OfficeWorld,type Person,type Seat} from './officials.ts'
-import {requestedPlace,sponsor} from './officials/appointments.ts'
+import {allowedDestination,fitsAim,postOpportunity,requestedPlace,sponsor} from './officials/appointments.ts'
 import {atWork,me,personPost,town} from './society.ts'
 import {date,ym} from './time.ts'
+
+type Intention=NonNullable<OfficeWorld['aim']>
+type Item=View['intent']['options'][number]
+function agenda(g:Game){
+  const {w}=g,p=me(g),t=w.t,items:{view:Item;aim:Intention}[]=[]
+  if(!w.national||g.ended||!mayServe(p,t)||p.seat===null||p.handover!==undefined)return items
+  const current=w.seats[p.seat],here=current.place
+  const known=new Map<number,string>([[here,'任職機關通報'],[parentOf(here),'直屬上級通報']])
+  for(const c of g.circle){
+    const contact=w.people[c.id]
+    if(!c.times||t-c.last>48||c.last>t||!contact||contact.seat===null||contact.assignment)continue
+    const term=contact.terms.at(-1)!
+    const place=w.seats[contact.seat].place
+    if(term.from<=c.last&&!known.has(place))known.set(place,contact.name+' · '+ym(c.last)+' 往來')
+  }
+  const add=(aim:Intention,text:string,source:string,detail:string,blocked?:string)=>{
+    const limits=!allowedDestination(w,aim.place,t)?'受本地或省內方針限制':undefined
+    items.push({aim,view:{key:aim.key,title:text,source,detail,blocked:blocked||limits}})
+  }
+  // 實缺只在已知範圍揭示，未開缺的機關可表達方向，無從得知其內部名單。
+  for(const id of w.pending){
+    const s=w.seats[id],o=s.opening,source=known.get(s.place)
+    if(!o||!source||o.contest||o.viaExchange||s.grade<p.grade||s.grade>p.grade+1||
+        isCentral(s.place)&&s.agency!==current.agency)continue
+    const until=t+12
+    const {early,blocked}=postOpportunity(w,p,s,until)
+    add({kind:'職位',key:'post/'+s.key+'/'+o.since,place:s.place,seat:s.id,since:o.since,from:t,until},
+      placeName(s.place,t)+' · '+title(s,t),source+' · '+ym(o.since)+' 出缺',
+      gradeName(s.grade,t)+(early?'。可申報破格，須上級核准。':'。')+'本輪提名前可提出，至多保留半年。仍須考察、議決與正式交接。',blocked)
+  }
+  for(const r of activeRegions(w)){
+    const place=r.id
+    if(isCentral(place)){
+      const agencies=new Set<string>()
+      for(const s of index(w).byPlace[place]){
+        if(!s.agency||agencies.has(s.agency)||s.grade>p.grade+1||s.grade<p.grade||
+          s.field!==p.field&&s.agency!==current.agency&&p.grade<5)continue
+        const name=agencyName(s.agency,t)
+        if(!name)continue
+        agencies.add(s.agency)
+        add({kind:'部門',key:'agency/'+s.agency,place,agency:s.agency,from:t,until:t+48},
+          name+' · 機關交流','對口部門交流通知 · '+ym(t),'兩年內就對口實缺爭取調入，須按職務另查資格。',s.party&&!p.party?'須有黨員資格':undefined)
+      }
+    }else if(r.level==='province'||known.has(place)){
+      const source=known.get(place)??'跨省交流登記'
+      add({kind:'地區',key:'area/'+r.key,place,from:t,until:t+48},
+        placeName(place,t)+(r.level==='province'?' · 含所轄地區':''),source+' · '+ym(t),
+        '兩年內就當地實缺表達意願，接受平調或逐級提拔。交流受留任期、家庭安排與職務迴避約束。')
+    }
+  }
+  return items
+}
+function targetLabel(w:OfficeWorld,a:Intention){
+  if(a.seat!==undefined)return placeName(a.place,w.t)+' '+title(w.seats[a.seat],w.t)
+  return a.agency?agencyName(a.agency,w.t)??'原機關':placeName(a.place,w.t)
+}
+export function intentView(g:Game):View['intent']{
+  const {w}=g,a=w.aim,items=agenda(g)
+  const alive=a&&a.from<=w.t&&w.t<a.until&&(a.seat===undefined||fitsAim(w,w.seats[a.seat],w.t))
+  return {current:alive&&items.length?targetLabel(w,a)+' · 至 '+ym(a.until)+' 前':'',options:items.map(x=>x.view)}
+}
+export function checkAim(g:Game,key:string){
+  const items=agenda(g)
+  if(!items.length)throw Error('目前無法提出任用意願。')
+  if(!key){
+    if(!g.w.aim||g.w.aim.until<=g.w.t)throw Error('沒有待撤回的任用意願。')
+    return
+  }
+  const row=items.find(i=>i.aim.key===key)
+  if(!row||row.view.blocked)throw Error(row?.view.blocked||'消息已失效，請重看本輪職缺。')
+  return row.aim
+}
+export function registerAim(g:Game,key:string){
+  const {w}=g,a=checkAim(g,key)
+  if(!a){delete w.aim;return '撤回任用意願，已在辦的考察與原有任命不變。'}
+  w.aim=a
+  return '登記爭取'+targetLabel(w,a)+'。意願有效至 '+ym(a.until)+' 前，組織仍須審查實缺與資格。'
+}
 
 export function access(g:Game,id:number){
   const p=g.w.people[id]
@@ -81,7 +160,7 @@ function source(t:number,event:Encounter){
 export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Game,id:number)=>Option[],mutual:(o:Person)=>boolean):Directory{
   const w=g.w,t=w.t,p=me(g),here=town(g),n=g.network,lead=boss(w,p.id),sponsorId=sponsor(w,p,t)
   const review=underReview(w),goal=review??forecast(g),places=index(w).byPlace
-  const group=committee(w,here,dutySeat(w,p)),board=goal?committee(w,meetingPlace(goal),goal):[]
+  const group=committee(w,here,dutySeat(w,p)),board=goal?appointmentBoard(w,goal):[]
   const target=goal?(review?'考察中':'參考職務')+' · '+placeName(goal.place,t)+' '+title(goal,t)+'（'+gradeName(goal.grade,t)+'）':
     p.seat===null?'已交接，回顧任內往來':p.grade>=(w.national?8:6)?'已達開放上限，仍可參與同級交流':'本地沒有下一級對應職務'
   const evidence=(id:number)=>n?.ties[id]?.events??[]

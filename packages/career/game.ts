@@ -1,7 +1,7 @@
 import {atRisk} from './commitmentTime.ts'
 import {oldWorkStep,workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
-import {access} from './directory.ts'
+import {access,checkAim,registerAim} from './directory.ts'
 import {stageScenario,takeRole,takeExitRole,sceneWorld} from './scenes.ts'
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
@@ -71,6 +71,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('meeting'),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('works'),id:z.int().nonnegative(),mode:z.enum(['inspect','direct','assign','release','appeal','refer']),person:z.int().nonnegative().optional()}),
   z.strictObject({type:z.literal('policy'),topic:z.string().min(1).max(32),lead:z.int().nonnegative(),fund:z.int().min(0).max(2)}),
+  z.strictObject({type:z.literal('aim'),key:z.string().max(240)}),
   z.strictObject({type:z.literal('preference'),value:z.enum(preferences)})
 ])
 export function parseSetup(raw:unknown):Setup{
@@ -287,6 +288,8 @@ export function pending(g:Game):Decision|null{
     {key:'hereBalance',label:'現職預估月餘',value:money(stay.delta)},
     {key:'thereBalance',label:'赴任預估月餘',value:money(go.delta)},
     {key:'handover',label:'預定交接',value:date(o.start)}]
+  if(g.w.national)facts.push({key:'offerPay',label:'赴任月薪試算',value:money(go.pay)+'，按交接後職務與個人待遇核計。'},
+    {key:'authorityStart',label:'職權生效',value:tour?'僅協助接收單位，原職保留。':'考察、議決與任命完成並交接後，方可按新職掌辦理。'})
   const contest=tour&&g.inspectionCareer?.choices.find(c=>c.person===p.id)
   const post=inspectionPost(g,p.id)
   if(contest||post){
@@ -649,7 +652,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
   if(detained(p,t)&&!['advance','choose','right','case','estate','vitality'].includes(a.type))throw Error('人身受限期間只能處理准許的家事、醫療與案件。')
-  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','preference','visit','plan','priority'].includes(a.type)||
+  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','preference','aim','visit','plan','priority'].includes(a.type)||
     a.type==='bloc'&&!personalBloc(a.mode)||
     a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
@@ -659,6 +662,10 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
     const choice=reply?.options.find(o=>o.id===a.id)
     if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
     return choice
+  }
+  if(a.type==='aim'){
+    if(pending(g))throw Error('請先處理當前的決定。')
+    checkAim(g,a.key)
   }
   if(a.type==='visit'){
     const reason=visiting(g,a.id,a.intent)
@@ -788,6 +795,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
       }
       return
     }
+    case 'aim':note(g,'任用意願',registerAim(g,a.key));return
     case 'preference':
       if(a.value!=='爭取交流')delete w.follow
       w.preference=a.value

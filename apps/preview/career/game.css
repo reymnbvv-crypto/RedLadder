@@ -285,6 +285,17 @@
 }
 
 .st-roster{margin-top:16px}
+.st-aim{margin:16px 0;padding:14px;background:#f3ead2;border-left:3px solid var(--sand)}
+.st-aim h3{margin:0 0 6px}
+.st-aim .st-input,.st-aim .st-alert{margin-bottom:12px}
+.st-aim select{max-width:100%}
+.st-aim small{display:block}
+.st-budgets{margin-top:12px;gap:6px}
+.st .st-budgets button{width:100%;min-height:44px;text-align:left;white-space:normal;gap:12px}
+.st-budgets strong{flex:none;font-size:16px}
+.st-budgets button>span{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 16px}
+.st-budgets small{flex-basis:100%}
+.st-budgets button[aria-pressed=true] small{color:inherit}
 .st-guests select{width:100%;min-width:0;padding:8px;background:var(--field);border:1px solid var(--guide);border-radius:4px}
 
 .st-sample-nav{display:flex;border-block:1px solid var(--guide);margin:18px 0 26px;padding:5px 0}

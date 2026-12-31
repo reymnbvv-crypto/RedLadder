@@ -1,8 +1,8 @@
 import {eventDay,type Finding} from './evidence.ts'
-import {leave,withdrawActing} from './officials.ts'
+import {leave,retireTick,withdrawActing} from './officials.ts'
 import {scheduleRetirement} from './officials/generation.ts'
-import {mayHold,mayLead,mayRecruit,mayServe,mayVote,type Departure,type Person,type Placement,type Restriction,type Seat} from './officials/model.ts'
-import {familyConflict,index} from './officials/regions.ts'
+import {mayHold,mayLead,mayRecruit,mayServe,mayVote,type Departure,type Person,type Placement,type Restriction,type SanctionEffect,type Seat} from './officials/model.ts'
+import {familyConflict,index,sameAgency} from './officials/regions.ts'
 import {jurisdiction,regime} from './regimes.ts'
 import {rights,type Issuer,type Line,type Remedy} from './remedies.ts'
 import type {Society} from './society.ts'
@@ -277,6 +277,18 @@ function queue(s:Society,p:Person){
 function restoreSchedule(s:Society,p:Person){
   if(p.retire>s.w.t&&!s.w.departures[p.retire]?.includes(p.id))scheduleRetirement(s.w,p)
 }
+// 撤職及復級可能跨過不同的到齡標準。已辦退休不倒轉，按新級已到齡者列入下期審查，
+// 仍由當期的立案、羈押等條件決定能否交接，不回填過去的退休日期。
+function retirementAfterGrade(s:Society,p:Person,from:number,to:number){
+  const {w}=s
+  if(from===to||p.retire<=w.t||p.death||p.resigned!==undefined)return
+  const due=retireTick(p.birth,p.sex,to,w.national)
+  if(due===retireTick(p.birth,p.sex,from,w.national))return
+  w.departures[p.retire]=(w.departures[p.retire]??[]).filter(id=>id!==p.id)
+  p.retire=Math.max(w.t+1,due)
+  if(due>w.t)delete p.retirementHeld
+  if(!p.sanctionEffects?.some(e=>e.dismissal&&e.corrected===undefined))restoreSchedule(s,p)
+}
 function vacate(s:Society,p:Person,set:SanctionSet,state:SanctionState){
   const {w}=s,t=w.t,former=p.seat??p.awaitingPost?.former
   if(former===undefined)return
@@ -323,11 +335,15 @@ function verify(s:Society,set:SanctionSet,replacing?:string){
       w.seats[p.seat].person!==p.id||w.seats[p.seat].opening))throw invalid()
   return p
 }
-function apply(s:Society,p:Person,set:SanctionSet):SanctionState{
+function apply(s:Society,p:Person,set:SanctionSet,prior?:SanctionEffect):SanctionState{
   const state:SanctionState={decision:structuredClone(set),before:snapshot(p),changes:[],executedAt:s.w.t}
   const t=s.w.t
+  // 同時有數案撤職，每案都留存原待遇。只在最後一案撤銷後恢復。
+  const withheldPay=set.administration==='撤職'?
+    p.payStep??prior?.withheldPay??p.sanctionEffects?.find(e=>e.corrected===undefined&&e.withheldPay)?.withheldPay:undefined
   ;(p.sanctionEffects??=[]).push({source:set.source,from:t,removal:set.removal,dismissal:set.dismissal,
-    expelled:set.expelled,gradeLoss:set.gradeLoss,...(set.benefits!=='無'?{adjustPension:true}:{})})
+    expelled:set.expelled,gradeLoss:set.gradeLoss,...(withheldPay?{withheldPay:{...withheldPay}}:{}),
+    ...(set.benefits!=='無'?{adjustPension:true}:{})})
   if(set.effects.length){
     ;(p.restrictions??=[]).push(...structuredClone(set.effects))
     state.changes.push('各線限制分別起算，重疊期間不累加。')
@@ -336,9 +352,15 @@ function apply(s:Society,p:Person,set:SanctionSet):SanctionState{
     p.party=false
     state.changes.push('已開除黨籍，原入黨日期留存供舊案核對。')
   }
-  if(set.gradeLoss){
+  if(withheldPay){
+    delete p.payStep
+    state.changes.push('撤職後不再沿用原職級待遇。')
+  }
+  if(set.gradeLoss&&!prior?.gradeLoss){
+    const from=p.grade
     p.grade=Math.max(0,p.grade-set.gradeLoss)
     p.inGrade=t
+    retirementAfterGrade(s,p,from,p.grade)
     state.changes.push('按撤職決定降低職級。')
   }
   if(set.removal)vacate(s,p,set,state)
@@ -354,7 +376,11 @@ function eligible(s:Society,p:Person,seat:Seat,q:Placement){
   if(seat.person!==null||!seat.opening||seat.opening.contest||seat.closedAt!==undefined||
     seat.grade!==q.grade||!w.pending.includes(seat.id)||!mayHold(p,t,seat.grade)||familyConflict(w,p.id,seat,t))return false
   if(seat.grade>0&&!mayLead(p,t)||seat.party&&!mayVote(p,t))return false
+  const plan=seat.opening.placement
+  if(plan&&plan.until>=t&&(plan.person!==p.id||!q.rotation))return false
+  if(q.rotation&&t===q.from+1&&plan?.person!==p.id)return false
   if(!q.restored&&seat.id===q.former)return false
+  if(q.rotation&&(p.retire<=t+12||seat.chief||seat.committee||!sameAgency(seat,w.seats[q.former])||t<=q.from))return false
   return true
 }
 // 原席已補、正在考察或已撤銷，均不撤換現任或取消考察。改由原地區同等空缺承接。
@@ -371,7 +397,7 @@ export function resumeOffice(s:Society,person:number,seat?:number){
   delete slot.opening
   slot.person=p.id
   p.seat=slot.id
-  p.terms.push({seat:slot.id,from:t,reason:q.restored?'更正處分後重新安排':'卸任後另行安排',predecessor:opening.previous})
+  p.terms.push({seat:slot.id,from:t,reason:q.rotation?'換屆後同級實缺安置':q.restored?'更正處分後重新安排':'卸任後另行安排',predecessor:opening.previous})
   p.grade=slot.grade
   p.holdUntil=t+24
   delete p.awaitingPost
@@ -404,7 +430,11 @@ export function sanctionTick(s:Society){
     }
     if(!p.awaitingPost||p.death||p.resigned!==undefined)return false
     if(p.retire<=t){
-      p.departure={at:p.retire,reason:'退休'}
+      // 待職時沒有原席供人事日程交接。當期仍有原席且已辦退者不能重複計入。
+      if(!p.departure||!['退休','提前退休','病退'].includes(p.departure.reason)){
+        w.totals.retired++
+        p.departure={at:p.retire,reason:'退休'}
+      }
       delete p.awaitingPost
       return false
     }
@@ -444,7 +474,7 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
     changes.push('按原核准日期恢復黨籍，另案的黨權限制照舊。')
   }
   const available=!p.death&&p.resigned===undefined&&p.retire>t
-  const arranged=p.terms.at(-1)
+  const arranged=p.terms.at(-1),priorGrade=p.grade
   if(stamp.gradeLoss&&!next.gradeLoss&&available&&p.seat!==null&&arranged?.reason==='卸任後另行安排'&&
     arranged.from>=stamp.from&&p.grade<before.grade){
     if(arranged.from<t)leave(s.w,p)
@@ -456,19 +486,32 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
       changes.push('已核復級，當期到任的職務在次期交接後按恢復職級另行安排。')
     }
   }
-  if(stamp.gradeLoss&&(p.seat===null||p.seat===before.seat)){
+  if(stamp.gradeLoss&&!next.gradeLoss&&(p.seat===null||p.seat===before.seat)){
     p.grade+=stamp.gradeLoss
+    if(p.awaitingPost)p.awaitingPost.grade=p.grade
     if(!other.some(e=>e.gradeLoss))p.inGrade=before.inGrade
   }
+  // 同期才到任的低一級職務要到下期才能離席，但本次更正已生效，須先撤回錯誤的到齡排程。
+  const restoredGrade=s.cases.restorations?.[p.id]?.grade??p.grade
+  if(stamp.gradeLoss&&!next.gradeLoss)retirementAfterGrade(s,p,priorGrade,restoredGrade)
+  if(stamp.withheldPay&&next.administration!=='撤職'&&!other.some(e=>e.withheldPay)&&
+    !p.payStep&&restoredGrade<stamp.withheldPay.grade){
+    p.payStep={...stamp.withheldPay}
+    changes.push('恢復原職級待遇，其他案件的薪級限制照舊。')
+  }
   if(stamp.removal&&!other.some(e=>e.removal)&&available){
-    p.departure=before.departure
+    // 較早的處分可能已先撤銷，不把當時的待安排名單重新啟用。
+    const waiting=before.awaitingPost
+    const obsolete=waiting&&p.sanctionEffects!.some(e=>e.source===waiting.source&&e.removal&&e.corrected!==undefined)
+    p.departure=obsolete?undefined:before.departure
     if(p.seat===null){
-      const former=before.seat??before.awaitingPost?.former
+      const former=before.seat??waiting?.former
       if(former!==undefined){
-        p.awaitingPost=before.awaitingPost??{source:next.source,from:t,former,grade:p.grade,restored:true}
+        p.awaitingPost=waiting&&!obsolete?{...waiting,grade:p.grade}:
+          {source:next.source,from:t,former,grade:p.grade,restored:true}
         queue(s,p)
       }
-    }
+    }else delete p.awaitingPost
     restoreSchedule(s,p)
   }else if(stamp.dismissal&&!p.death&&!other.some(e=>e.dismissal)&&p.retire<=t){
     p.departure={at:p.retire,reason:'退休'}
@@ -480,7 +523,7 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
     for(const r of updated.effects)if(r.until!==undefined)r.until-=t-old.executedAt
     updated.effects=updated.effects.filter(r=>r.until===undefined||r.until>t)
   }
-  const state=apply(s,p,updated)
+  const state=apply(s,p,updated,stamp)
   if(!judgment)state.executedAt=old.executedAt
   if(previous.removal&&next.removal)state.before=structuredClone(old.before)
   else if(previous.removal&&!next.removal&&s.cases.restorations?.[p.id])state.before=structuredClone(old.before)

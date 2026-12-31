@@ -1,6 +1,7 @@
 import {balance} from './api.ts'
+import {mayVote} from './officials/model.ts'
 import type {Candidate,Contest,Hooks,OfficeWorld,Person,Seat} from './officials/model.ts'
-import {committee,isCentral,conflicts,holder,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
+import {committee,isCentral,conflicts,holder,regionId,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
 import {shortlist} from './officials/review.ts'
 import {clamp,eligibility,pick,sponsor} from './officials/appointments.ts'
 import {date,ym} from './time.ts'
@@ -47,7 +48,22 @@ function ledger(w:OfficeWorld):CouncilState{
     counts:{heard:0,changed:0,delayed:0,swaps:0,kept:0,broken:0,deals:0}}
 }
 export function meetingPlace(s:Seat){
+  if(s.grade>=7)return regionId('central')
   return s.grade>=(local(s.place)?3:5)?parentOf(s.place):s.place
+}
+// 省部領導由上級組織會商，本機關不能自行補任主官。司局人事另請組織代表到會。
+export function appointmentBoard(w:OfficeWorld,s:Seat){
+  const place=meetingPlace(s)
+  if(!w.national||!isCentral(place))return committee(w,place,s)
+  const members=s.grade<7?committee(w,place,s):[]
+  for(const slot of index(w).byPlace[place]){
+    if(slot.grade<7||!slot.agency||!['organization','secretariat'].includes(slot.agency))continue
+    const officer=holder(w,slot,false)
+    if(!officer||!mayVote(officer,w.t)||members.includes(officer)||officer.supervision?.at===w.t)continue
+    members.push(officer)
+    if(s.grade<7&&members.length>=3)break
+  }
+  return members
 }
 // 只撤銷本輪參與權。原先表態和具名推薦仍有紀錄，議決時改按實際到會資格處理。
 export function recuseNomination(w:OfficeWorld,id:number,seat:number,since:number){
@@ -62,7 +78,7 @@ const seatOf=(w:OfficeWorld,p:Person)=>w.seats[p.seat!]
 const label=(w:OfficeWorld,s:Seat)=>placeName(s.place,w.t)+' '+title(s,w.t)
 function roles(w:OfficeWorld,s:Seat,c:Contest){
   const place=meetingPlace(s)
-  const all=committee(w,place,s),board=all.filter(p=>!conflictsInContest(w,c,p.id)&&
+  const all=appointmentBoard(w,s),board=all.filter(p=>!conflictsInContest(w,c,p.id)&&
     !businessExcluded({w},p.id,s.place,s.field)&&!businessExcluded({w},p.id,place,s.field))
   const secretary=board.find(p=>seatOf(w,p).chief&&seatOf(w,p).party)
   const mayor=board.find(p=>seatOf(w,p).chief&&!seatOf(w,p).party)
@@ -588,7 +604,7 @@ function adjust(w:OfficeWorld,place:number,r:Rivalry,h:Hooks,reserved:Set<number
     for(const next of index(w).byGrade[a.grade]){
       if(next.chief||next.place===place||province[place]!==province[next.place]||next.person===null||next.person===w.player||reserved.has(next.person))continue
       const b=holder(w,next,false)
-      if(!b||b.retire<=t+24||conflicts(w,a.id,b.id)||eligibility(w,a.id,next.id,t)||eligibility(w,b.id,old.id,t))continue
+      if(!b||b.retire<=t+24||conflicts(w,a.id,b.id)||eligibility(w,a.id,next.id,t,h)||eligibility(w,b.id,old.id,t,h))continue
       if(a.terms.at(-1)!.from>=t||b.terms.at(-1)!.from>=t)continue
       const state=ledger(w)
       for(const [who,to,prev] of [[a,next,b],[b,old,a]] as const){
@@ -625,7 +641,8 @@ export function councilStep(w:OfficeWorld,h:Hooks,reserved:Set<number>){
   }
   for(const item of state.promises){
     const origin=w.people[item.by],seat=w.seats[origin.seat??origin.terms.at(-1)!.seat]
-    const group=committee(w,item.place,seat)
+    const target=item.seat??item.pendingFrom
+    const group=target===undefined?committee(w,item.place,seat):appointmentBoard(w,w.seats[target])
     const source=item.pendingFrom===undefined?undefined:w.seats[item.pendingFrom].opening?.contest
     const post=item.seat===undefined?undefined:w.seats[item.seat].opening
     if(![item.by,item.peer].every(id=>group.some(p=>p.id===id))||

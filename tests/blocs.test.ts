@@ -83,8 +83,15 @@ test('相同防汛提案只改變願意聲援的與會者表態，會前看不�
     next.person=q.id
     q.terms.push({seat:next.id,from:w.t,reason:'接任'})
   }
-  const v=policyView(g),lead=v.leads.find(x=>x.field==='水利')!
-  const peer=v.members.find(x=>x.id!==p.id&&roll(w.seed,x.id,w.t,702,19)===5)!
+  // 表態只取當期有權的委員。先定位同一班子中實際可翻轉的一票，再分支比較。
+  const closeVote=()=>{
+    const v=policyView(g)
+    return v.members.find(x=>x.id!==p.id&&roll(w.seed,x.id,w.t,702,19)===5)
+  }
+  while(w.t<24&&!closeVote())w.t++
+  const peer=closeVote()!
+  expect(peer).toBeDefined()
+  const lead=policyView(g).leads.find(x=>x.field==='水利')!
   const voter=w.people[peer.id]
   voter.goal='安穩任滿'
   voter.integrity=65

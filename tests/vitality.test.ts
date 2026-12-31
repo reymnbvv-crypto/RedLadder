@@ -208,7 +208,10 @@ test('自治人物按詳度與時點入列，離開詳細圈仍治療。個人�
 })
 
 test('退休後仍能就醫，按相同資料讀檔與重播產生同一病程和死亡登記',()=>{
-  const g=fresh(),p=me(g)
+  // 原雙省角色的自然死亡對照固定同一名冊，避免全國官員增減改變病程種子。
+  const g=start({...defaults,married:true,party:true},undefined,'皖閩對照'),p=me(g)
+  g.detail=[]
+  g.circle=[]
   tick(g)
   leave(g.w,p)
   p.departure={reason:'退休',at:g.w.t}

@@ -5,8 +5,8 @@ import type {Finding} from '../packages/career/evidence.ts'
 import {family,newBook,officer,record,unit} from '../packages/career/events.ts'
 import {salary} from '../packages/career/family.ts'
 import {newFinance,transfer} from '../packages/career/finance.ts'
-import {holder,leave,type Seat} from '../packages/career/officials.ts'
-import {enroll} from '../packages/career/officials/generation.ts'
+import {holder,leave,retireTick,type Seat} from '../packages/career/officials.ts'
+import {enroll,initialize} from '../packages/career/officials/generation.ts'
 import {mayHold,mayJoin,mayLead,mayRecruit,mayServe,mayVote,payGrade,paySeniority} from '../packages/career/officials/model.ts'
 import {correct,impose,remedyDeadline,remedyResponse,resumeOffice,sanctions,sanctionTick} from '../packages/career/sanctions.ts'
 import {newSociety,type Society} from '../packages/career/society.ts'
@@ -15,10 +15,11 @@ import {checkPost,checkRelease} from '../tools/career/tenure-audit.ts'
 
 const base=newSociety(831)
 const when=(iso:string)=>periodOf(civilDay(iso))
-function sample(iso='2024-02-01',partyPost=false){
-  const t=when(iso),w={...base.w,t,seats:base.w.seats.map(a=>({...a})),people:base.w.people.slice(),pending:[] as number[],
-    departures:{} as Record<number,number[]>,totals:structuredClone(base.w.totals)}
-  const office=w.seats.find(a=>!!a.party===partyPost&&a.grade===2&&a.person!==null)!
+function sample(iso='2024-02-01',partyPost=false,grade=2){
+  const t=when(iso),initial=grade>=7?initialize(831,t,undefined,true):base.w
+  const w={...initial,t,seats:initial.seats.map(a=>({...a})),people:initial.people.slice(),pending:[] as number[],
+    departures:{} as Record<number,number[]>,totals:structuredClone(initial.totals)}
+  const office=w.seats.find(a=>!!a.party===partyPost&&a.grade===grade&&a.person!==null)!
   const p=w.people[office.person!]=structuredClone(w.people[office.person!])
   w.player=p.id
   p.terms=[{seat:office.id,from:-12,reason:'試點原職'}]
@@ -27,7 +28,7 @@ function sample(iso='2024-02-01',partyPost=false){
   p.inGrade=-12
   p.retire=t+360
   w.departures[p.retire]=[p.id]
-  const s:Society={...base,w}
+  const s:Society={...base,w,cases:newCases()}
   function fact(liability:Finding['liability'],extra:Partial<Finding>={}):Finding{
     const group=extra.group??'核實事項',source=group+'-原件'
     return {liability,group,issue:'利益交換',subject:p.id,conductAt:t,proceeds:0,loss:0,returned:0,grave:false,
@@ -278,11 +279,15 @@ test('公職處分、黨籍、申訴與生效刑事裁判各有獨立依據。�
 
 test('撤職降履歷職級，實際出缺後安排低一級職務。原席留給接班，未宣告退休',()=>{
   const {s,p,w,t,office,fact}=sample()
+  const pay=p.payStep={grade:3,from:t-24,name:'職級並行'},prior=salary(p,t,office.place)
   const set=sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'撤職',{lines:['政務']})
   expect(set).toMatchObject({administration:'撤職',removal:true,dismissal:false,gradeLoss:1})
   const initial=impose(s,set)
   expect(p.terms.at(-1)?.to).toBe(t)
   expect(p.grade).toBe(office.grade-1)
+  expect(p.payStep).toBeUndefined()
+  expect(payGrade(p,t)).toBe(office.grade-1)
+  expect(salary(p,t,office.place)).toBeLessThan(prior)
   expect(p.awaitingPost?.former).toBe(office.id)
   expect(mayHold(p,t)).toBe(false)
   expect(mayHold(p,t,p.grade)).toBe(true)
@@ -303,9 +308,103 @@ test('撤職降履歷職級，實際出缺後安排低一級職務。原席留�
   w.t++
   correct(s,initial,sanctions(s,p.id,[fact('澄清')],'復職',{review:initial}))
   expect(p.grade).toBe(office.grade)
+  expect(p.payStep).toEqual(pay)
+  expect(payGrade(p,w.t)).toBe(pay.grade)
   expect(p.seat).toBe(office.id)
   expect(alternate.person).toBeNull()
   expect(p.terms.map(r=>r.seat)).toEqual([office.id,alternate.id,office.id])
+})
+test('維持撤職不重扣。改判降級恢復原待遇後仍受本案薪級限制',()=>{
+  const {s,p,w,t,office,fact}=sample()
+  p.payStep={grade:3,from:t-24,name:'職級並行'}
+  const rows=[fact('利益交換',{outcome:true,proceeds:50000,conductAt:t-2})]
+  const first=impose(s,sanctions(s,p.id,rows,'原決定',{lines:['政務']}))
+  w.t++
+  const kept=correct(s,first,sanctions(s,p.id,rows,'維持撤職',{lines:['政務'],review:first}))
+  expect([p.grade,p.inGrade,payGrade(p,w.t)]).toEqual([1,t,1])
+  w.t++
+  const lighter=correct(s,kept,sanctions(s,p.id,[{...rows[0],outcome:false}],'改判降級',{lines:['政務'],review:kept}))
+  expect(lighter.decision.administration).toBe('降級')
+  expect(p.seat).toBe(office.id)
+  expect([p.grade,p.payStep?.grade,payGrade(p,w.t)]).toEqual([2,3,2])
+  w.t++
+  correct(s,lighter,sanctions(s,p.id,[fact('澄清')],'撤銷',{review:lighter}))
+  expect(payGrade(p,w.t)).toBe(3)
+})
+test.each([true,false])('另案撤職未撤銷前不復薪，兩案均撤銷才恢復原待遇。先撤原案 %s',first=>{
+  const {s,p,w,t,fact,office}=sample()
+  p.payStep={grade:3,from:t-24,name:'職級並行'}
+  const cases=['甲','乙'].map(name=>{
+    const set=sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000,conductAt:t-2,group:name})],name,{lines:['政務']})
+    const decision=impose(s,set)
+    w.t++
+    return decision
+  })
+  expect([p.grade,payGrade(p,w.t)]).toEqual([0,0])
+  for(const i of first?[0,1]:[1,0]){
+    correct(s,cases[i],sanctions(s,p.id,[fact('澄清')],'撤銷'+i,{review:cases[i]}))
+    if(i===(first?0:1))expect([p.grade,payGrade(p,w.t)]).toEqual([1,1])
+    w.t++
+  }
+  expect([p.grade,payGrade(p,w.t),p.seat,p.awaitingPost]).toEqual([2,3,office.id,undefined])
+})
+test('報到當期撤職又平反，原職及待遇留存，不執行已撤銷的交接',()=>{
+  const {s,p,w,t,fact,office}=sample()
+  p.terms[0].from=t
+  p.payStep={grade:3,from:t-24,name:'職級並行'}
+  const old=impose(s,sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'原決定',{lines:['政務']}))
+  expect(checkPost(w,office)?.person).toBe(p.id)
+  correct(s,old,sanctions(s,p.id,[fact('澄清')],'撤銷',{review:old}))
+  expect(checkPost(w,office)).toBeUndefined()
+  w.t++;sanctionTick(s)
+  expect([p.seat,p.grade,payGrade(p,w.t),w.reassignments]).toEqual([office.id,2,3,[]])
+})
+test('副省部撤職後按新級重排到齡。低一級到任當期平反，次期先前的到齡已失效',()=>{
+  const {s,p,w,t,office,fact}=sample('2024-02-01',false,7)
+  p.sex='男';p.birth=t-60*24+2
+  const original=p.retire=retireTick(p.birth,p.sex,p.grade,true)
+  w.departures={[original]:[p.id]}
+  const old=impose(s,sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'原決定',{lines:['政務']}))
+  expect([p.grade,p.retire,w.departures[original],w.departures[t+2]]).toEqual([6,t+2,[],[p.id]])
+  const lower=w.seats.find(a=>a.place===office.place&&a.grade===6&&!a.party&&a.person!==null)!
+  w.t++;leave(w,w.people[lower.person!]);sanctionTick(s)
+  expect(p.seat).toBe(lower.id)
+  correct(s,old,sanctions(s,p.id,[fact('澄清')],'復級',{review:old}))
+  expect([p.grade,p.retire,w.departures[t+2],w.departures[original]]).toEqual([6,original,[],[p.id]])
+  w.t++;sanctionTick(s)
+  expect([p.grade,p.seat,p.retire,w.departures[original]]).toEqual([7,office.id,original,[p.id]])
+})
+test('撤職後新級已過到齡日，次期才辦退休。退休後平反不再倒轉交接',()=>{
+  const {s,p,w,t,office,fact}=sample('2024-02-01',false,7)
+  p.sex='男';p.birth=t-61*24
+  const original=p.retire=retireTick(p.birth,p.sex,p.grade,true),retired=w.totals.retired
+  w.departures={[original]:[p.id]}
+  const old=impose(s,sanctions(s,p.id,[fact('利益交換',{outcome:true,proceeds:50000})],'原決定',{lines:['政務']}))
+  expect([p.retire,w.departures[t+1],w.departures[original]]).toEqual([t+1,[p.id],[]])
+  w.t++;sanctionTick(s)
+  expect(p.departure).toEqual({at:t+1,reason:'退休'})
+  expect(w.totals.retired).toBe(retired+1)
+  w.t++
+  correct(s,old,sanctions(s,p.id,[fact('澄清')],'復級',{review:old}))
+  expect([p.grade,p.retire,p.seat,office.person,w.departures[original]]).toEqual([7,t+1,null,null,[]])
+  expect(p.departure).toEqual({at:t+1,reason:'退休'})
+})
+test('換屆卸任半年內到齡不補缺，超過半年才可接指定的合適同級實缺',()=>{
+  const {s,p,w,t,office}=sample()
+  leave(w,p)
+  p.awaitingPost={source:'換屆',from:t,former:office.id,grade:p.grade,restored:false,rotation:true}
+  const slot=w.seats.find(a=>a.place===office.place&&a.grade===p.grade&&a.id!==office.id&&!a.party&&a.person!==null)!
+  const actor=w.people[slot.person!]=structuredClone(w.people[slot.person!])
+  leave(w,actor)
+  slot.opening!.placement={person:p.id,until:t+1}
+  w.t++
+  p.retire=w.t+12
+  expect(resumeOffice(s,p.id,slot.id)).toBe(false)
+  p.retire++
+  slot.opening!.placement.person=actor.id
+  expect(resumeOffice(s,p.id,slot.id)).toBe(false)
+  slot.opening!.placement.person=p.id
+  expect(resumeOffice(s,p.id,slot.id)).toBe(true)
 })
 test('落位當期平反先留復級依據，再次期交接，不改零長度任期或覆寫原席後任',()=>{
   for(const occupied of [false,true]){

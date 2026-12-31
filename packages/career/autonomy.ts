@@ -1,10 +1,10 @@
-import {meetingPlace} from './council.ts'
+import {appointmentBoard} from './council.ts'
 import {propose,requestedAmount,type Deal,type Proposal} from './deals.ts'
 import {drawEvent,family,officer,relative} from './events.ts'
 import {pressure,rates} from './family.ts'
 import {contractor,contractorId} from './finance.ts'
 import {targets,type RequestTarget} from './influence.ts'
-import {activeRegions,committee,conflicts,holder,index,local,regionKey,type Person} from './officials.ts'
+import {activeRegions,conflicts,holder,index,local,regionKey,type Person} from './officials.ts'
 import type {Society} from './society.ts'
 import {roll,year} from './time.ts'
 
@@ -165,7 +165,7 @@ function appointmentOpportunity(s:Society){
   if(!vacancies.length)return
   const seat=w.seats[vacancies[roll(w.seed,0,t,947,vacancies.length)]]
   const candidates=seat.opening!.contest!.candidates.map(c=>c.id)
-  const voters=committee(w,meetingPlace(seat),seat).filter(p=>p.id!==w.player&&
+  const voters=appointmentBoard(w,seat).filter(p=>p.id!==w.player&&
     !candidates.some(id=>id===p.id||conflicts(w,p.id,id)))
   if(voters.length)consider(s,voters[roll(w.seed,seat.id,t,948,voters.length)],seat.id)
 }

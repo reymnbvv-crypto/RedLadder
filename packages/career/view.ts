@@ -1,5 +1,5 @@
 import {voiced} from './voices.ts'
-import {detained,mayServe} from './officials/model.ts'
+import {detained,mayServe,payGrade} from './officials/model.ts'
 import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
@@ -18,7 +18,7 @@ import {holdingsView,sharesOverview} from './holdings.ts'
 import {enterpriseValue,enterpriseView} from './enterprise.ts'
 import type {Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
-import {boss,canRecommend,gradeName,officeStats,placeName,regions,type Person} from './officials.ts'
+import {boss,canRecommend,gradeName,officeStats,placeName,regions,termCalendar,type Person} from './officials.ts'
 import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
@@ -26,6 +26,7 @@ import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
+import {intentView} from './directory.ts'
 import {careerGuidance,requestedPlace,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
 
@@ -100,7 +101,7 @@ export function dossier(g:Game,id:number):Dossier{
     actions:self||g.ended||me(g).seat===null||!mayServe(me(g),t)?[]:contactActions(g,id),hint:hint||(p.seat===null?'卸任後仍可透過舊識探詢消息，無正式任免權。':'請益可增進業務能力，合作會留下共事紀錄。')}
 }
 import {vitalityView} from './vitality.ts'
-import {exitView} from './separation.ts'
+import {exitView,retirementForecast} from './separation.ts'
 import {estateView,estateTime} from './estate.ts'
 import {venturesView} from './ventures.ts'
 import {commitments} from './commitments.ts'
@@ -128,7 +129,15 @@ export function display(g:Game,b:Bundle):View{
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??carePolicy.elder)+' 個時段，已完成 '+g.care+' 個。':
     g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
-  const result:View={commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
+  const current=p.seat===null?undefined:w.seats[p.seat]
+  const cycle=current&&w.national?termCalendar(current,t+1):undefined
+  const profile:Fact[]=w.national&&active&&current?[
+    {label:'現職及到任',value:placeName(current.place,t)+' · '+personPost(w,p)+'，'+ym(p.terms.at(-1)!.from)+' 起'},
+    {label:'職務與待遇',value:gradeName(p.grade,t)+'職務，按'+gradeName(payGrade(p,t),t)+'標準試算。'+(p.payStep?ym(p.payStep.from)+' '+p.payStep.name+'，權限仍按現職。':'')},
+    ...(cycle?[{label:'下次'+cycle.name,value:ym(cycle.next)+(retirementForecast(p,t)<=cycle.next?'，需先辦到齡交接。':'，提前半年考察。')}]:[]),
+    {label:'預計到齡',value:ym(retirementForecast(p,t))+'，按現職及當期制度試算。'}
+  ]:[]
+  const result:View={intent:intentView(g),commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
     active,confined:detained(p,t),stopForNotice:stopForNotice(g),
     exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
@@ -139,6 +148,7 @@ export function display(g:Game,b:Bundle):View{
         [{label:'接任日期',value:date(g.joined)},{label:'入仕時間',value:ym(p.entered)+' · 從業 '+span(t-p.entered)},{label:'學歷與業務',value:p.education+' · '+p.field+'（原專業未載）'}]:
         [{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major}]),
       {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:inspectionPost(g,p.id)?.title??(p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field)},
+      ...profile,
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
       ...(active?hints:[]),

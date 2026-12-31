@@ -1,7 +1,8 @@
 import type {Candidate,Contest,Hooks,OfficeWorld,Person,Review,Seat} from './model.ts'
 import {dossier,eligibility,pick,priority,sponsor} from './appointments.ts'
 export {priority} from './appointments.ts'
-import {yearAt,title,local,provincial} from './regions.ts'
+import {boss,holder,yearAt,title,local,provincial} from './regions.ts'
+import {businessExcluded,inLawConflict} from '../interests.ts'
 
 /** 補件須查近三年原件，較早的主持成果只留年度摘要。 */
 export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean){
@@ -18,6 +19,18 @@ export function recordResult(p:Person,t:number,field:string,success:boolean,lead
 }
 
 export function procedure(s:Seat,t:number){
+  if(s.agency){
+    if(s.party)return '黨內推薦、中央組織考察及任命'
+    if(s.grade===8)return yearAt(t)>=1983?'總理提名、全國人大或常委會決定及國家主席任命':
+      '總理提名、全國人大或常委會決定'
+    if(s.grade===7)return '組織考察及國務院任命'
+    return '本機關推薦、考察及任命'
+  }
+  if(provincial(s.place)&&s.grade>=7){
+    if(s.party)return s.chief||s.field==='綜合'?'黨內考察、全委會選舉及報批':'黨內推薦、組織考察及任命'
+    if(yearAt(t)<1981)return '組織考察及地方革委會人事調整'
+    return s.chief?'組織考察、提名及省級人大選舉':'組織考察、提名及省級人大或常委會補任'
+  }
   if(s.party){
     if(s.chief&&!title(s,t).includes('地委')&&yearAt(t)>=1982)return '黨內考察、全委會選舉及報批'
     return '黨內推薦、組織考察及任命'
@@ -97,13 +110,25 @@ function verify(w:OfficeWorld,s:Seat,c:Contest,row:Candidate,h:Hooks){
   const proof=Math.max(passed,extra)
   const oldSupport=facts.support
   const support=h.support?Math.max(-3,Math.min(3,h.support(row.id,s.id))):oldSupport
-  row.verified=row.score+(proof+support-Math.min(3,facts.failed)+(referred?1:row.sponsor===null?0:-1))*100
+  // 另聽取原單位現任主管意見。個案迴避、同榜競逐和已具名推薦的人不能重複出面。
+  let opinion=0
+  if(w.national&&s.grade>=3&&h.speaker){
+    const manager=boss(w,p.id)
+    if(manager&&manager.seat!==null&&manager.id!==row.sponsor&&!c.recusals?.includes(manager.id)&&
+      !c.candidates.some(candidate=>candidate.id===manager.id)&&holder(w,w.seats[manager.seat],false)===manager&&
+      !inLawConflict(w,manager.id,p.id)&&!businessExcluded({w},manager.id,s.place,s.field)){
+      opinion=Math.max(-2,Math.min(2,h.speaker(manager.id,p.id)))
+    }
+  }
+  row.verified=row.score+(proof+support+opinion-Math.min(3,facts.failed)+(referred?1:row.sponsor===null?0:-1))*100
   if(!referred&&row.sponsor!==null){row.sponsor=null;row.reason='原推薦已失效，改按本人履歷比較'}
   row.proof=proof>passed&&method==='review-cross'?'相關單位核實對口歷練':proof>passed?'原卷確認工作分工':
     passed?'例行核實近期工作':'以已有任職經歷參評'
+  if(row.exception)row.proof+='，上級破格審批已複核'
+  if(opinion&&p.id===w.player)row.proof+=opinion>0?'，現任主管支持調任':'，現任主管有保留'
 }
 export function adjudicate(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
-  const rows=c.candidates.filter(row=>(row.id!==w.player||c.answer==='accept')&&!eligibility(w,row.id,s.id,c.start))
+  const rows=c.candidates.filter(row=>(row.id!==w.player||c.answer==='accept')&&!eligibility(w,row.id,s.id,c.start,h))
   for(const row of rows)verify(w,s,c,row,h)
   return rows.sort((a,b)=>b.verified!-a.verified!||a.id-b.id)
 }

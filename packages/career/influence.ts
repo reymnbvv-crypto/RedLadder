@@ -2,9 +2,9 @@ import {balance,civicLabels} from './api.ts'
 import type {Deal} from './deals.ts'
 import type {Society} from './society.ts'
 import {officer,record,tenure} from './events.ts'
-import {boss,committee,eligibility,holder,local,placeName,regionKey,title,type Person} from './officials.ts'
+import {boss,eligibility,holder,local,placeName,regionKey,title,type Person} from './officials.ts'
 import {mayServe} from './officials/model.ts'
-import {conflictsInContest,meetingPlace} from './council.ts'
+import {appointmentBoard,conflictsInContest,meetingPlace} from './council.ts'
 import {speaker} from './network.ts'
 import {businessExcluded,relatedOfficer} from './interests.ts'
 import {acknowledgeWarning} from './workRisk.ts'
@@ -40,7 +40,7 @@ function contacts(s:Society,id:number){
 }
 function canRecommend(s:Society,p:Person,r:RequestTarget){
   const {w}=s,a=w.seats[r.seat!],c=a.opening!.contest!
-  return !businessExcluded(s,p.id,a.place,a.field)&&!conflictsInContest(w,c,p.id)&&committee(w,meetingPlace(a),a).includes(p)
+  return !businessExcluded(s,p.id,a.place,a.field)&&!conflictsInContest(w,c,p.id)&&appointmentBoard(w,a).includes(p)
 }
 function equipment(s:Society,p:Person){
   const a=s.w.seats[p.seat!]

@@ -66,7 +66,7 @@ const samples:[string,string,string,string?][]=[
   ['family.divorce','家事','house-repair divorce-keep divorce-away house-cancel'],
   ['family.expenses','家事','share-rate share-fixed share-need house-cancel'],
   ['family.debt','家事','house-save share-rate house-aid house-continue'],
-  ['family.budget','家計','ledger-節儉 ledger-適中 ledger-寬裕'],
+  ['family.budget','家計','ledger-節儉 ledger-適中 ledger-寬裕 ledger-優渥 ledger-奢華'],
   ['asset.review','財產','保留-lot-1 出售-lot-1 折價承接-lot-1 變賣分帳-lot-1','asset-'],
   ['business.stake','企業','保留-firm:家業-1 提出迴避-firm:家業-1 商議分紅-firm:家業-1 協議退資-firm:家業-1','business-'],
   ['business.report','企業','report-1996 skip-1996','venture-'],

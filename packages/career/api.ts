@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1D.1'
+export const edition='1D.2'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -35,7 +35,7 @@ export const preferences=['服從安排','留在本地','爭取交流','爭取�
 export const spouseTypes=['一般','幹部','隨機'] as const
 export const intents=['請益','合作','推薦','探詢消息','爭取推薦','公開支持','承接要務','邀請協辦','跟隨調任','培養後進'] as const
 export type Intent=typeof intents[number]
-export const budgets=['節儉','適中','寬裕'] as const
+export const budgets=['節儉','適中','寬裕','優渥','奢華'] as const
 export type Setup={
   audition?:'雙職家庭'
   trial?:Trial
@@ -77,6 +77,7 @@ export type Action=
   |{type:'budget';budget:typeof budgets[number]}
   |{type:'visit';id:number;intent:Intent} // 消耗本半月一個時段
   |{type:'spend';id:string;guest?:number}
+  |{type:'aim';key:string}
   |{type:'preference';value:typeof preferences[number]}
   |{type:'meeting';mode:typeof meetingModes[number]}
   |{type:'works';id:number;mode:'inspect'|'direct'|'assign'|'release'|'appeal'|'refer';person?:number}
@@ -92,11 +93,13 @@ export type Officer={id:number;name:string;age:number;place:string;post:string;g
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;fulfillment?:Intent;canRecommend:boolean;hint:string;actions:Option[]}
 export type RecordLine={date:string;kind:string;text:string;person?:number;source?:string}
 export type FamilyView={
+  budgetOptions:{budget:typeof budgets[number];costs:string;balance:string;effect:string}[]
   spouse:string;spouseId?:number;children:string;note:string;budget:typeof budgets[number];harmony:number
   cash:number;debt:number;assets:number;income:number;expenses:number
   agreements:Fact[];breakdown:Fact[];ledger:RecordLine[];options:Option[]
 }
 export type View={
+  intent:{current:string;options:{key:string;title:string;source:string;detail:string;blocked?:string}[]}
   orders:Orders
   kin:ReturnType<typeof import('./kin.ts').kinView>
   holdings:ReturnType<typeof import('./holdings.ts').holdingsView>

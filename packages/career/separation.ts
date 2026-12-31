@@ -34,7 +34,8 @@ const effective=(t:number)=>dayLabel(firstDay(t))
 const yearOfService=(g:Game)=>Math.max(0,Math.floor((g.exit.service??g.w.t-me(g).entered)/24))
 const contribution=(g:Game)=>g.exit.contribution??Math.max(0,Math.floor(((me(g).departure?.at??g.w.t)-me(g).entered)/2))
 export const minimumMonths=(y:number)=>180+Math.max(0,Math.min(10,y-2029))*6
-function forecast(p:Person,t:number){
+export function retirementForecast(p:Person,t:number){
+  if(p.grade>=7)return retireTick(p.birth,p.sex,p.grade,true)
   const y=p.sex==='女'&&!(p.grade>=3&&effective(t)>='2015-03-01')?55:60
   const original=p.birth+24*y
   return effective(t)>='2024-09-13'?retireTick(p.birth,p.sex,p.grade):original
@@ -91,7 +92,7 @@ function recordExit(g:Game,kind:string,text:string,prior?:string){
 }
 function rules(g:Game){
   const w=g.w,p=me(g),seat=w.seats[p.seat??last(p).seat],t=w.t,iso=effective(t)
-  const years=yearOfService(g),normal=forecast(p,t),near=normal-t,administrative=!seat.party
+  const years=yearOfService(g),normal=retirementForecast(p,t),near=normal-t,administrative=!seat.party
   const modern=iso>='2006-01-01',temporary=!modern&&administrative&&iso>='1993-10-01'
   const deputy=/副縣長|副市長|副書記/.test(seat.title)
   const head=!!seat.chief||deputy,elected=head&&!seat.party,service=contribution(g)
@@ -341,7 +342,8 @@ export function exitView(g:Game){
     if(rule.iso>='2025-01-01')detail.push('彈性提前 · '+(block(g,'彈性提前退休')||'可申請 '+ym(rule.requested)+' 辦理。')+
       '機關公務員不採一般職工協商延遲退休。')
     if(rule.iso<'1993-10-01'||!rule.modern&&rule.seat.party)detail.push('此時期一般辭公職的地方程序待核，依呈請與批示推演。')
-    if(p.sex==='女'&&p.grade>=3&&rule.iso>='2015-03-01')detail.push('特殊女幹部暫按 60 歲估算，地方適用及後續調整待核。')
+    if(p.grade>=7)detail.push('省部級到齡按劇本職務試算，換屆卸任與退休分別辦理。')
+    if(p.sex==='女'&&p.grade>=3&&p.grade<7&&rule.iso>='2015-03-01')detail.push('特殊女幹部暫按 60 歲估算，地方適用及後續調整待核。')
     if(block(g,'辭去公職'))detail.push('辭去公職 · '+block(g,'辭去公職'))
     if(incapacitated(g,p.id))detail.push('健康調整 · '+(block(g,'病退鑑定')||'可呈請複查，按鑑定結果辦理。'))
     if(q)detail.push(q.mode+' · '+q.stage+'中。'+(q.handover?'預定於 '+date(q.handover)+' 交接。':

@@ -131,6 +131,11 @@ export function newSociety(seed:number,protectedCities?:readonly string[],nation
 }
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
+    underInquiry:(id)=>!!s.cases.byPerson[id]?.some(key=>{
+      const file=s.cases.files[key]
+      return file.filed!==undefined&&s.cases.active.includes(key)&&
+        ['立案','調查','核對','申辯','審理','批准','司法','執行'].includes(file.stage)
+    }),
     support:(id,seat)=>Math.min(3,Math.max(-3,backing(s,id,seat)+blocSupport(s,id,seat)+influenceSupport(s,id,seat))),
     speaker:(from,to)=>Math.min(3,Math.max(-3,speaker(s,from,to)+blocSpeaker(s,from,to))),
     political:(from,to,kind,detail)=>political(s,from,to,kind,detail),
@@ -205,8 +210,11 @@ export function postHistory(w:OfficeWorld,p:Person){
     const seat=w.seats[term.seat]
     const prev=term.predecessor===undefined?undefined:w.people[term.predecessor]
     return {at:term.from,label:ym(term.from)+' – '+(term.to===undefined||term.to>w.t?'至今':ym(term.to)),
-      value:placeName(seat.place,term.from)+' · '+title(seat,term.from)+'（'+term.reason+'）'+(prev?'，前任 '+prev.name:'')}
+      value:placeName(seat.place,term.from)+' · '+title(seat,term.from)+'（'+term.reason+'）'+(prev?'，前任 '+prev.name:'')+
+        (term.procedure?'。'+term.procedure:'')+(term.exception?'。破格核准於 '+ym(term.exception.at)+'，'+term.exception.reason:'')}
   })
+  if(p.id===w.player)for(const term of p.terms)for(const review of term.reviews??[])
+    rows.push({at:review.at,label:ym(review.at)+' 換屆',value:review.result+'，'+review.basis+'。'})
   for(const tour of p.assignment?[...p.tours,p.assignment]:p.tours){
     if(tour.from<=w.t)rows.push({at:tour.from,label:ym(tour.from)+' – '+(tour.until>w.t?'在任':ym(tour.until)),
       value:placeName(tour.place,tour.from)+' · '+tour.kind+'，保留人事關係'})

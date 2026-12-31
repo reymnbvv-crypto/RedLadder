@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {ArrowRight} from 'lucide-react'
 import {focuses,preferences,type View} from '../../../packages/career/api.ts'
 import {date} from '../../../packages/career/time.ts'
-import {Facts,Modal,Select,type Play} from './ui.tsx'
+import {Facts,Modal,Select,showIntent,type Play} from './ui.tsx'
 
 export const hints=['每個時段消耗 3 點精力，累積線索供查案。','每個時段消耗 5 點精力，督辦任期工作與承諾。','每個時段消耗 3 點精力，為下一次考察做準備。','每個時段消耗 4 點精力，爭取合作。','同住每個時段回復 1 點精力，兩地奔波消耗 2 點精力。','每個時段回復 7 點精力。過勞解除後逐步恢復健康。']
 export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照顧家庭';view:View;act:Play['act'];busy:boolean;close:()=>void}){
@@ -40,6 +40,11 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
     <p className="st-muted">{{服從安排:'依所在地和專業接受徵詢。',留在本地:'只考慮現職所在地的職缺。',
       爭取交流:'願意赴外地交流和接任，仍須組織安排。',爭取黨務:'優先表達黨委工作意願，須滿足相應黨齡。',
       主動爭取:'讓更多單位了解任職意願，仍按同一程序考察。'}[destination]} 已答應的暫緩期限仍有效。</p>
+    {showIntent(view)&&<div className="st-between">
+      <small>{view.intent.current||'也可向組織說明想去的地區、部門或職位。'}</small>
+      {changed||destination!==view.preference||busy?<small>確認安排後，可到人事名冊查看任用去向。</small>:
+        <a className="st-text" href="#career/team" onClick={close}>查看任用去向<ArrowRight/></a>}
+    </div>}
     <h3>半月日程</h3>
     <div className="st-filters"><button aria-pressed={!schedule.length} onClick={()=>edit([])}>沿用方針</button>
       <button aria-pressed={!!schedule.length} onClick={()=>edit(schedule.length?schedule:[focus,focus,focus])}>自行分配</button></div>

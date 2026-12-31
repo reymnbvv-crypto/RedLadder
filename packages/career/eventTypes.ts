@@ -111,7 +111,7 @@ register('family.expenses','家事','家屬','分攤家用',{rate:/^share-rate$/
 register('family.debt','家事','家屬','家計周轉',{
   save:/^house-save$/,rate:/^share-rate$/,aid:/^house-aid$/,continue:/^house-continue$/
 })
-register('family.budget','家計','本人','年度預算',{save:/^ledger-節儉$/,normal:/^ledger-適中$/,ample:/^ledger-寬裕$/})
+register('family.budget','家計','本人','年度預算',{save:/^ledger-節儉$/,normal:/^ledger-適中$/,ample:/^ledger-寬裕$/,comfort:/^ledger-優渥$/,luxury:/^ledger-奢華$/})
 
 const asset=(mode:string)=>new RegExp('^asset-'+mode+'-(?:lot-\\d+|kin-\\S+)$')
 register('asset.review','財產','持有人','資產處理',{

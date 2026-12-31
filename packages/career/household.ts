@@ -429,13 +429,14 @@ function distanceReview(g:Game){
   const milestone=[120,60,24].find(m=>m<=f.apart&&m>(a.awayReview??0))
   if(!milestone)return
   a.awayReview=milestone
+  const m=estimate(me(g),f,t,town(g))
   const text=milestone===24?'按季見面也很難一起照顧長輩。':milestone===60?'近五年兩地奔波，家裡想討論能否多留些日子。':
     '兩個住處維持了十年，工作以外很少有全家一起過的日子。'
   enqueue(g,'家事','分居已滿'+milestone/12+'年',text+'配偶希望談談接下來的安排。',[
     {id:'distance-care',title:'約好半年多陪家人',detail:careText,disabled:a.repair!==-1?'已有陪伴約定。':undefined},
     {id:'distance-plan',title:'重新商量住處',detail:'一起比較保留原職、調動與搬遷的代價。'},
     {id:'distance-wait',title:'先以兩邊的工作為重',detail:'沿用原本安排。',risk:'家人難免有些失望。'}
-  ],[{key:'apartCost',label:'每月兩地費用',value:money(rates(t)[2]+(a.visits?monthlyTravel(t):0))},
+  ],[{key:'apartCost',label:'每月兩地費用',value:money(m.housing+m.travel)},
     ...(f.spouse?.application?[{key:'reunionPlan',section:'position' as const,label:'現行協議',value:f.spouse.application}]:[])])
 }
 function aidOption(g:Game){

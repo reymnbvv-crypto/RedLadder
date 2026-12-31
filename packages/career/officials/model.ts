@@ -9,6 +9,9 @@ export interface Term {
   by?:number
   assessed?:number
   decided?:number
+  procedure?:string
+  reviews?:{at:number;result:string;basis:string}[]
+  exception?:{by:number;reason:string;at:number}
 }
 export interface Tour {
   place:number
@@ -25,10 +28,11 @@ export type Restriction={
   line?:'黨紀'|'組織'|'政務'|'行政';ceiling?:number
 }
 export type SanctionEffect={
+  withheldPay?:Person['payStep']
   source:string;from:number;corrected?:number
   removal:boolean;dismissal:boolean;expelled:boolean;gradeLoss:number;adjustPension?:boolean
 }
-export type Placement={source:string;from:number;former:number;grade:number;restored:boolean}
+export type Placement={rotation?:boolean;source:string;from:number;former:number;grade:number;restored:boolean}
 export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'退職'|'死亡'}
 export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
 export type Probation={source:string;from:number;until:number;months:number}
@@ -57,6 +61,8 @@ export interface Person {
   /** 辭職交接完成後仍保留人物、任期和個人帳，不再撥退休收入。 */
   resigned?:number
   grade:number
+  /** 待遇經單獨審核，既不改職務，也不增加表決權。 */
+  payStep?:{grade:number;from:number;name:string}
   merit:number
   skill:number
   trust:number
@@ -107,10 +113,11 @@ export const mayJoin=(p:Person,t:number)=>!p.party&&free(p,t)&&!restricted(p,t,'
 export const mayVote=(p:Person,t:number)=>p.party&&(p.partyFrom??-Infinity)<=t&&free(p,t)&&!restricted(p,t,'黨權')
 export const mayRecruit=(p:Person,t:number)=>(p.death?.at??Infinity)>t&&!restricted(p,t,'錄用')&&!restricted(p,t,'公職')
 export const mayLead=(p:Person,t:number)=>!restricted(p,t,'領導職')
-type Earner=Pick<Person,'grade'|'restrictions'>
-export const payGrade=(p:Earner,t:number)=>Math.max(0,p.grade-(p.restrictions?.filter(r=>r.scope==='降低薪級'&&applies(r,t)).length??0))
+type Earner=Pick<Person,'grade'|'restrictions'|'payStep'>
+export const payGrade=(p:Earner,t:number)=>Math.max(0,Math.max(p.grade,p.payStep&&p.payStep.from<=t?p.payStep.grade:0)-(p.restrictions?.filter(r=>r.scope==='降低薪級'&&applies(r,t)).length??0))
 export const paySeniority=(p:Earner,t:number)=>p.restrictions?.reduce((cut,r)=>r.scope==='晉薪'&&applies(r,t)?Math.min(cut,r.from):cut,t)??t
 export interface Candidate {
+  exception?:{by:number;reason:string;at:number}
   id:number
   score:number
   reason:string
@@ -141,6 +148,8 @@ export interface Contest {
   review?:Review
 }
 export interface Opening {
+  /** 換屆決定後只留到下半月複核，不會擠掉既有考察。 */
+  placement?:{person:number;until:number}
   since:number
   next:number
   /** 新設席位沒有前任，不從已撤銷的別席任選一人代填。 */
@@ -179,6 +188,7 @@ export interface Offer {
   candidates:number[]
 }
 export interface Hooks {
+  underInquiry?:(id:number)=>boolean
   political?:(from:number,to:number,kind:'提名'|'支持'|'分歧'|'履約'|'失約'|'提攜',detail:string)=>void
   speaker?:(from:number,to:number)=>number
   needs?:(place:number)=>{budget:number;service:number;work:number;safety:number;support:number}
@@ -198,6 +208,8 @@ export interface OfficeWorld {
   /** 兩個正常開局共用全國名冊。隔離試玩保留原分區與任職前史。 */
   national?:boolean
   protectedCities?:string[]
+  aim?:{key:string;kind:'地區'|'職位'|'部門';place:number;agency?:string;seat?:number;since?:number;from:number;until:number}
+  renewals?:Record<number,{seat:number;at:number;next:number;result:string;rotation?:boolean}>
   council?:import('../council.ts').CouncilState
   /** 只在當次任期及分工內生效。原件和企業持份仍各歸本帳。 */
   businessPlans?:import('../enterprise.ts').Arrangement[]

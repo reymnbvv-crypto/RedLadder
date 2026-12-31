@@ -206,11 +206,13 @@ function score(s:Society,p:Person){
   return Math.round(p.skill*.25+p.integrity*.2+p.merit*.2+p.trust*.15+rating*.08+
     Math.min(10,(file?.training??p.training)*2)+Math.min(8,(file?.service??0)/12)+inspectionMerit(s,p.id)*3)
 }
+// 待遇可高於本職，但專業津貼仍限已核定的薪檔。
+const bandCeiling=(p:Person,t:number)=>settings.localCeiling[Math.min(payGrade(p,t),settings.localCeiling.length-1)]
 function payroll(s:Society,p:Person){
   const post=career(s).active[p.id]
   if(post)p.supervision={at:s.w.t,title:post.title}
   if(!post?.qualified){delete p.inspectionPay;return}
-  const file=personFile(s,p.id),cap=settings.localCeiling[payGrade(p,s.w.t)]
+  const file=personFile(s,p.id),cap=bandCeiling(p,s.w.t)
   p.inspectionPay={at:s.w.t,permille:settings.permille[Math.min(file.band,cap)]}
 }
 function revoke(s:Society,id:number){
@@ -342,7 +344,7 @@ function assess(s:Society,p:Person,post:InspectionPost){
   let text='年度考評'+rating.grade+'，核對 '+work.length+' 項任務紀錄。'
   const quality=work.filter(q=>q.quality==='補正錯誤'||q.quality==='排除干預')
   if(quality.length||bad)text+='補正或排除干預 '+quality.length+' 項，失誤 '+bad+' 項。'
-  const cap=settings.localCeiling[payGrade(p,t)]
+  const cap=bandCeiling(p,t)
   if(score>=55&&mayHold(p,t,p.grade)&&paySeniority(p,t)===t&&file.band<cap&&
     file.service-file.lastRise>=(rating.grade==='優秀'?24:48)){
     file.band++;file.lastRise=file.service

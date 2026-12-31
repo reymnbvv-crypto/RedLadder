@@ -44,7 +44,7 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   const qualified=yearAt(entered)<1977?['中專','中專','大專']:age>=22?['大專','大學','大學']:['中專','大專']
   const education=entry?.education??qualified[draw(7,qualified.length)]
   const party=entry?.party??(!!s.party||s.grade>=3||draw(8,100)<40+10*s.grade)
-  const retire=retireTick(birth,sex,s.grade)
+  const retire=retireTick(birth,sex,s.grade,w.national)
   const field=entry?.field&&fields.includes(entry.field)?entry.field:s.field
   const p:Person={
     id,name:entry?.name??fullName(w,id,t,sex,birth),birth,entered,home,sex,education,party,
