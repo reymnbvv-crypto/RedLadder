@@ -4,10 +4,10 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-**1D 已確認[第一輪官場規模](DECISIONS.md#1d-第一輪-官場規模與開放範圍)與[第二輪完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷)，第三輪討論省級與中央施政，尚未開始開發。** 先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
+**1D 已確認[第一輪官場規模](DECISIONS.md#1d-第一輪-官場規模與開放範圍)、[第二輪完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷)及[第三輪省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政)，尚未開始開發。** 第四輪討論派系、政治鬥爭、自治官員與人事權力。先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
 
 - **首批方向。** [精簡的 1D.0](DECISIONS.md#1d0-納入首批)併入 1D 第一批，沿用既有事件與排程，按首批玩法補必要程式。與該批一起驗收，無須先做獨立版本。
-- **施政討論起點。** 第二輪選 B、C、B、B、B、B、B。施政實績要能回到具體職缺的政治任用，分清職務與待遇。先對照[任期重點](DECISIONS.md#深化版的黨政職權與任期目標)及[地方自治與交接](DECISIONS.md#1ab4-實作口徑)，再討論省級班子、中央部門、資源分配、地方執行與危機處置。
+- **第四輪討論起點。** 第三輪選 B、C、B、A、B、B、B。中央協調主要用事件呈現，簡化財力分配可強化人際關係，地方自主執行，多面向政績銜接政治任用。對照[政治班底與議事](DECISIONS.md#皖閩篇人事風雲)、[派系與站隊](DECISIONS.md#深化版的派系與婚姻)及[人物與自治](docs/specs/README.md#人物性格與自治官員)，區分日常合作、政治互援、利益集團與具體違規。
 - **討論重點。** 依[1D 範圍](DECISIONS.md#1c-與-1d-討論範圍)及[長局基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)，提出六大系統如何串起完整生涯、省部級、地方與中央交流及高層仕途，再安排平衡對照和集中驗收。區分正常生涯與受控測例，尤其是死刑可達性。
 - **1D 前的文件交接。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已寫入[正式規範](docs/specs/README.md)。普通事件以系統因果接續，人物取輕量設計。批量編稿先讀[工作單](docs/specs/EVENT_AUTHORING.md#交給作者的工作單)和[現版欄位](docs/specs/EVENT_DATABASE_SPEC.md)。通用觸發、延遲效果和人物傾向不能當作已可匯入的欄位。
 - **1C.8.6 已集中發布，待玩家驗收。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)與[試玩順序](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序)。
