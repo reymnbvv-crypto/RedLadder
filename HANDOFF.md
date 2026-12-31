@@ -4,7 +4,7 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-**下一步是討論 1D，尚未開始開發。** 先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
+**1D 已完成[第一輪官場規模討論](DECISIONS.md#1d-第一輪-官場規模與開放範圍)，第二輪討論完整仕途與升遷，尚未開始開發。** 先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
 
 - **首批方向。** [精簡的 1D.0](DECISIONS.md#1d0-納入首批)併入 1D 第一批，沿用既有事件與排程，按首批玩法補必要程式。與該批一起驗收，無須先做獨立版本。
 - **討論重點。** 依[1D 範圍](DECISIONS.md#1c-與-1d-討論範圍)及[長局基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)，提出六大系統如何串起完整生涯、省部級、地方與中央交流及高層仕途，再安排平衡對照和集中驗收。區分正常生涯與受控測例，尤其是死刑可達性。
