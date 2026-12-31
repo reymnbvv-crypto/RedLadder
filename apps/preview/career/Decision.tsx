@@ -21,7 +21,7 @@ export function DecisionSheet({play,embedded=false}:{play:Play;embedded?:boolean
   const interests=d.facts.filter(f=>f.section==='position')
   const more=d.facts.filter(f=>f.section==='attachment')
   const quote=d.voice&&<blockquote className="st-voice">
-    <small>{d.voice.channel} · {d.voice.source}</small>{d.voice.line}
+    <small>{d.voice.channel}</small>{d.voice.line} <small className="st-voice-source">{d.voice.source}</small>
   </blockquote>
   return <div className={embedded?'st-decision':'st-decision st-spread'}>
     <div className="st-brief">

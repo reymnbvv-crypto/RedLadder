@@ -566,3 +566,5 @@
   .st-wrap:has(.st-pending-layout) .st-clockhead em{display:inline-block;margin-right:0;padding:0 4px}
   .st-wrap:has(.st-pending-layout) .st-clockhead a small{display:block;line-height:1.35;padding-top:2px}
 }
+
+.st-decision .st-voice .st-voice-source{display:inline-block;margin:0 0 0 .3em;white-space:nowrap;color:var(--sub);font-weight:400}

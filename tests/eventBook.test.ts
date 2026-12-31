@@ -103,3 +103,15 @@ test('故事與質性預期分開傳遞，不能覆蓋即時費用、條件、�
     {condition:'取得職權'},{forecast:'勝出機率９０％'},{forecast:'{利益條件}'},{forecast:'精力↑'}])
     expect(()=>book({...row,options:{agree:copy}})).toThrow()
 })
+
+test('預期拒收寫死的指標、比例和口語金額，故事及自然用語仍可保留',()=>{
+  const read=(forecast:string)=>book({...row,options:{agree:{story:'來人提起當年的十塊錢。',forecast}}})
+  for(const forecast of ['耗費三點財力','四 點 地方財力','精力減少二點','民意支持上升三點','增加兩個百分點',
+    '民意支持可能上升三點','地方財力會減少兩點','精力預計會降低一點','補貼一塊。','一塊現金',
+    '支出減半','花費少一半','風險少了一半','機會翻倍','收入增至三倍','十塊','付十塊給他','拿到十塊錢。',
+    '組織評價降低了三點','預算預估下降三個點','收入增加一半','成本翻了一番'])
+    expect(()=>read(forecast),forecast).toThrow(/options\.agree\.forecast/)
+  for(const forecast of ['再三商議，方針不會一成不變。','同僚可能一塊下鄉。','坐到一塊，誤會有望解開。',
+    '民意會好一點。','地方財力吃緊，得再花一點時間。','另一半會有意見。','徵收一塊地可能引來爭議。'])
+    expect(()=>read(forecast),forecast).not.toThrow()
+})

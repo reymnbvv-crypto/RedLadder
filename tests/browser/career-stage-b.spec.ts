@@ -33,7 +33,8 @@ test.describe('利益、工程與專案承辦',()=>{
       await expect(level).toHaveValue(width>840?'完整卷宗':'重點親議')
       await expect(papers).toHaveJSProperty('open',width>840)
       await expect(quote).toBeVisible()
-      await expect(quote).toContainText('本局虛構')
+      await expect(quote.locator('.st-voice-source')).toBeVisible()
+      await expect(quote.locator('.st-voice-source')).toHaveText('本局虛構')
       await expect(facts).toBeVisible()
       for(const text of ['擬任業務重疊','江紅勁布品商行','商業','水利','20／100'])await expect(facts).toContainText(text)
       if(width===390){
@@ -56,6 +57,7 @@ test.describe('利益、工程與專案承辦',()=>{
     await expect(quote).toBeHidden()
     await papers.locator('summary').click()
     await expect(papers.locator('.st-voice')).toBeVisible()
+    await expect(papers.locator('.st-voice-source')).toHaveText('本局虛構')
     await level.selectOption('完整卷宗')
     await p.setViewportSize({width:320,height:720})
     await expect(papers).toHaveJSProperty('open',true)
@@ -88,6 +90,21 @@ test.describe('利益、工程與專案承辦',()=>{
     await ready(p)
     await expect(p.locator('.st-memo h1')).toContainText('任職通知')
     await expect(button(p,'辦理交接')).toBeEnabled()
+  })
+
+  test('家族企業退資外遷後落選，留任原職能讀到有效的分工與自家迴避',async({page:p})=>{
+    await sample(p,'任前的家族報表')
+    await button(p,'先與家人協商退出').click()
+    await button(p,'確認答覆').click()
+    await ready(p)
+    await button(p,'按已有材料參評').click()
+    await ready(p)
+    await button(p,'推進一個月').click()
+    await ready(p)
+    await p.getByRole('link',{name:'家庭',exact:true}).click()
+    await button(p,'企業').click()
+    await expect(p.locator('.st-enterprise')).toContainText('外地接單期間可辦一般政務，涉及自家企業仍須迴避')
+    await layouts(p)
   })
 
   test('工程警報可先回看報告，放棄帶險放行，改為應急處置',async({page:p})=>{

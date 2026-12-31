@@ -2,6 +2,7 @@
 import {z} from 'zod'
 import {civilDay,firstDay,periodOf} from './time.ts'
 import {eventTypes} from './eventTypes.ts'
+import {civicLabels} from './api.ts'
 import {regions} from './officials/regions.ts'
 import portfolios from '../../data/scenarios/portfolios.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
@@ -61,8 +62,17 @@ function fieldsFor(type:string){
   if(type==='policy.recall')fields.add('原任地')
   return fields
 }
-// 阻擋預期欄常見的機率、點數和金額寫法。只限制量化說法，保留「一起」「再三」等自然敘事。
-const quantified=/[0-9０-９%％↑↓→↗↘]|[百千萬]分之|[零〇一二兩三四五六七八九十百千萬億]+(?:成(?!不變)|點精力|個時段|元|票)/
+// 「點」只配指標，「塊」要有金額語境，保留「一點時間」「一塊下鄉」等自然敘事。
+const numeral='[零〇一二兩三四五六七八九十百千萬億]+'
+const metric='(?:'+[...Object.values(civicLabels),'財力','財政','預算','債務','民意','精力','實績','組織評價','能力','健康','信任'].join('|')+')'
+const amount=new RegExp(numeral+'(?:成(?!不變)|個?時段|個?百分點|元|票|倍|塊(?:錢|現金|補貼|報酬)|點'+metric+')')
+const points=new RegExp(metric+'(?:可能|預計|預估|有望)?[將會]?(?:(?:上升|下降|增加|減少|提升|降低|提高|增|減|升|降)了?)?'+numeral+'個?點')
+const cash=new RegExp('(?:收取|付|花|支出|補貼|現金)了?'+numeral+'塊|(?!一塊)'+numeral+'塊(?=左右|上下|[，。！？、,.!?]|$)')
+function quantified(text:string){
+  const s=text.replace(/\s/g,'')
+  return /[0-9０-９%％↑↓→↗↘]|[二三四五六七八九十百千萬]分之|減半|翻倍|翻了?一番|(?:增加|降低|提高|[增減多少])了?一半/.test(s)
+    ||amount.test(s)||points.test(s)||cash.test(s)
+}
 export function variables(s:string){
   return [...s.matchAll(/\{([^{}]+)\}/g)].map(m=>m[1])
 }
@@ -125,7 +135,7 @@ export function readEventBook(raw:unknown,locations?:string[]):EventBook{
       for(const [key,s] of Object.entries(o))check(name+'.'+key,s,['選項','說明',...(key==='result'?['結果']:[])])
       // 成本及量化結果只由規則提供，選文可補充事前可知的質性預期。
       if(o.story&&o.effect)fail(name+'.story','舊欄 effect 與 story 請擇一填寫')
-      if(o.forecast&&quantified.test(o.forecast.replace(/\s/g,'')))fail(name+'.forecast','數值、機率與方向符號由規則提供')
+      if(o.forecast&&quantified(o.forecast))fail(name+'.forecast','數值、機率與方向符號由規則提供')
       if(o.forecast&&variables(o.forecast).length)fail(name+'.forecast','預期使用獨立文字，不轉錄帳款或來文')
       if(o.title&&!o.title.includes('{選項}'))fail(name+'.title','須保留 {選項} 的人名、票態及標記')
       if(o.result&&variables(o.result).some(token=>token!=='結果'))fail(name+'.result','回執不可轉錄來文欄位')
