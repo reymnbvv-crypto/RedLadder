@@ -87,3 +87,17 @@ test('正式請託共用底稿與工程變體，已知代付或失效不能重�
   expect(ended.decision.options[0].action).toBe('close')
   expect(letter).toEqual(before)
 })
+
+test('故事與質性預期分開傳遞，不能覆蓋即時費用、條件、警示與實收',()=>{
+  const original={...letter.options[0],condition:'擔任原職',cost:'精力 7 → 5 點',forecast:'聯絡增加。',risk:'可能受查。'}
+  const read=(copy:Record<string,string>)=>presentEvent({...letter,options:[original]},reader,
+    book({...row,id:row.type,options:{agree:{story:'舊稿',next:'到往來簿辦理。'}}},
+      {...row,options:{agree:copy}})).decision.options[0]
+  const story='你把手上的材料逐頁看過。'.repeat(50)
+  expect(read({story:story+'{說明}',forecast:'對方可能再來催問。'})).toMatchObject({...original,
+    detail:story+original.detail,forecast:'聯絡增加。 對方可能再來催問。',next:'到往來簿辦理。'})
+  expect(read({effect:'改日再談。'}).detail).toBe(original.detail+' 改日再談。')
+  for(const copy of [{story:'{結果}'},{effect:'a',story:'b'},{cost:'免付費用'},{income:'立即到帳'},
+    {condition:'取得職權'},{forecast:'勝出機率９０％'},{forecast:'{利益條件}'},{forecast:'精力↑'}])
+    expect(()=>book({...row,options:{agree:copy}})).toThrow()
+})

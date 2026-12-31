@@ -20,7 +20,8 @@ export const references=new Map(history.events.map(({id,when})=>{
 const text=z.string().trim().min(1).max(500)
 const short=text.max(100)
 const copy=z.strictObject({
-  title:short.optional(),effect:text.optional(),risk:text.optional(),next:text.optional(),
+  title:short.optional(),story:z.string().trim().min(1).optional(),effect:text.optional(),
+  forecast:text.optional(),risk:text.optional(),next:text.optional(),
   confirm:text.optional(),result:text.optional()
 }).refine(c=>Object.keys(c).length>0,'不可為空')
 const grade=z.int().min(0).max(offices.grades.length-1)
@@ -120,6 +121,10 @@ export function readEventBook(raw:unknown,locations?:string[]):EventBook{
       const name='options.'+action
       if(!Object.hasOwn(def.actions,action))fail(name,'無此行動')
       for(const [key,s] of Object.entries(o))check(name+'.'+key,s,['選項','說明',...(key==='result'?['結果']:[])])
+      // 成本及量化結果只由規則提供，選文可補充事前可知的質性預期。
+      if(o.story&&o.effect)fail(name+'.story','舊欄 effect 與 story 請擇一填寫')
+      if(o.forecast&&/[0-9０-９%％↑↓→]/.test(o.forecast))fail(name+'.forecast','數值、機率與方向符號由規則提供')
+      if(o.forecast&&variables(o.forecast).length)fail(name+'.forecast','預期使用獨立文字，不轉錄帳款或來文')
       if(o.title&&!o.title.includes('{選項}'))fail(name+'.title','須保留 {選項} 的人名、票態及標記')
       if(o.result&&variables(o.result).some(token=>token!=='結果'))fail(name+'.result','回執不可轉錄來文欄位')
       if(o.result&&!o.result.includes('{結果}'))fail(name+'.result','須保留 {結果} 的實際回執')

@@ -1,5 +1,16 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.8.4'
+export const edition='1C.8.5'
+// 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
+export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
+const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
+export const yuan=(value:number)=>currency.format(value)+' 元'
+export function balance(label:string,before:number,after:number,unit:'元'|'點'|'個時段'|'條'='點'){
+  const print=unit==='元'?currency.format:String
+  return label+' '+print(before)+' → '+print(after)+' '+unit
+}
+export function effort(energy:number,slots=0){
+  return [slots?'時段 −'+slots:'',energy?'精力 −'+energy:''].filter(Boolean).join(' · ')
+}
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
@@ -72,7 +83,7 @@ export type Action=
   |{type:'policy';topic:string;lead:number;fund:number}
 export type Fact={label:string;value:string;key?:string;section?:'basis'|'position'|'attachment'|'reason'}
 export type Option={id:string;title:string;detail:string;disabled?:string;confirm?:string
-  action?:string;cost?:string;next?:string;risk?:string}
+  action?:string;condition?:string;cost?:string;income?:string;forecast?:string;next?:string;risk?:string}
 export type Decision={dealIds?:string[];people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
   topic?:string;notified?:boolean;values?:Partial<Record<'企業名稱'|'請託標的',string>>
   event?:{type:string;role:string;stage:string;variant?:string;question?:string;background?:string}

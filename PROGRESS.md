@@ -98,7 +98,6 @@
 - 1C.1 已分開角色知情、授權、事件、任期、任用和履職，串接家庭憑據、日曆期限及自治排程。支援擴區與分包重建，核定內容不變。本機交接、型別、188 項 Vitest、建置、31 項 Playwright 與發布核對程式通過。
 - 1C.2 親屬與分戶帳接上以分計價的收付、房車、投資、家族企業和退出分配。對照醫療支出三種來源，核對本人何時得知及另行退款。兩筆獨立財產依各自權屬顯示。本機交接、型別、212 項 Vitest、建置、32 項 Playwright 與發布核對程式通過。
 - 1C.3 已串接工程、資源與人事利益，區分家屬私下受益、本人知情、承諾、迴避與實際處置。調整試玩前史並驗證兩個正常起點。交接、型別、237 項 Vitest、建置、33 項 Playwright 及本機發布核對通過。
-
 - 1C.4 完成按年代轉辦、逐筆入卷、調查、揭露及補核。[同一事件的難度配對與來源限制](HANDOFF.md#1c-里程碑與並行分工)已記錄。交接、型別、287 項 Vitest、建置、34 項 Playwright 和本機發布核對通過。
 - 1C.5 完成[逐人申辯、處分、救濟及司法](tests/justice.test.ts)，可從七個程序節點試玩同一重案。交接、型別、352 項 Vitest、建置、35 項 Playwright 和本機發布核對通過。
 - 1C.6 完成[紀檢監察任職、辦案、巡視與同案分工](tests/oversight.test.ts)。交接、型別、406 項 Vitest、建置、36 項 Playwright 和本機發布核對通過。
@@ -106,6 +105,7 @@
 - 1C.8 完成[整合與試玩入口](CAREER_1C_VALIDATION.md)。七項委託、案件回溯及分工、分包與離線存讀接通。補核代理撤銷及司法管轄，生活紀事分開日常與長程快轉。另補拘束下的照護與分帳、配偶進修、停復職和年度通知。交接、型別、629 項 Vitest、建置、49 項 Playwright 和本機發布核對通過。
 
 ## 進行中與待辦事項
+**[1C.8.5 決策文字與方案比較](DECISIONS.md#1c85-決策文字與方案比較)**　A 已擴充[正式文稿與批量規格](EVENT_DATABASE_SPEC.md)、`api.ts`、`eventBook.ts`、`eventText.ts` 和選項呈現。B 施政工程、C 其他生涯事務、D 比較與整合驗收依序接入。前三批只驗證，D 才部署。
 **[1C.8.4 四批安排](DECISIONS.md#1c84-事件文稿與辦公桌)**　A 已建立[事件文稿規格與批量指令](EVENT_DATABASE_SPEC.md)、`eventBook.json`、`packages/career/{eventTypes,eventBook,eventText}.ts`，支援四種格式、59 類來文、角色及行動驗證。B 已接入 59 類來文、64 份文稿，45 份施政卷宗及 24 份專項工作保留原順序改用具名欄位。C 已共用決策版面，桌機雙欄展開、手機先看重點。一般提醒移至推進之後，無待辦隱藏。D 已補匯入選文、同案兩身分、存讀與跨裝置驗證，見[試玩順序](CAREER_1C_VALIDATION.md#1c84-試玩順序)及[四批紀錄](HANDOFF.md#1c84-開發與驗證)。[D 0b7ca5a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198) 已通過 827 項 Vitest、73 項 Playwright、建置及線上核對，集中發布至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)，待玩家驗收。請另開新局，舊檔可匯出。
 **[1C.8.3 承諾、請託與履約](DECISIONS.md#1c83-承諾請託與履約)**　第一批處理人情履約、時段分配與公務交接。見 `assignments.ts`、`data/scenarios/assignments.json`、`Schedule.tsx`。第二批串接往來簿、原案與人物，分列辦理窗口及收付。第三批整合議事交換、同案衝突與結算回執，建立跨系統索引及快轉停點。第四批接入辦公桌、手機與原件操作。見 [四條試玩路線](CAREER_1C_VALIDATION.md#1c83-試玩順序)及 [分批驗證](HANDOFF.md#1c83-開發與驗證)。單步推進保留原匯出格式。[aed14c2](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52917375611) 通過 792 項 Vitest、72 項 Playwright、建置與線上核對。已部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)。舊局可匯出，新版另開新局。
 **1C.8.2 四批已集中發布。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)、[四批安排](DECISIONS.md#1c82-四批安排)、[開發紀錄](HANDOFF.md#1c82-開發與驗證)、[外審複核](HANDOFF.md#1c81-外部審查複核)、[紀檢與自治長局](CAREER_1C_SAMPLES.md#1c82-專項核對)。任前迴避、退離往來、紀檢協查、手機卷宗及救濟已調整。舊檔可獨立匯出，新版另開新局。[跨三年容許十秒](DECISIONS.md#等待時間)。

@@ -49,7 +49,10 @@ function wording(o:Option,action:string,fields:Values,copy?:NonNullable<EventRow
   const add=(original:string,s?:string)=>s?[original,fill(s,v)].filter(Boolean).join(' '):original
   const next={...o,action}
   if(copy.title)next.title=fill(copy.title,v)
-  if(copy.effect)next.detail=copy.effect.includes('{說明}')?fill(copy.effect,v):add(o.detail,copy.effect)
+  // 敘事可包住本人原有的說明，但不能刪除、重複解析或換掉當前的成本及預警。
+  const narrative=copy.story??copy.effect
+  if(narrative)next.detail=narrative.includes('{說明}')?fill(narrative,v):add(o.detail,narrative)
+  if(copy.forecast)next.forecast=add(o.forecast??'',copy.forecast)
   if(copy.next)next.next=add(o.next??'',copy.next)
   if(copy.risk)next.risk=add(o.risk??'',copy.risk)
   if(copy.confirm)next.confirm=add(o.confirm??'',copy.confirm)
@@ -79,7 +82,8 @@ export function presentEvent(d:Decision,c:Reader,book=index){
       const action=eventAction(type,o.id)
       if(!action)return o
       const original=base?.options?.[action],extra=variant?.options?.[action]
-      return wording(o,action,v,extra?{...original,...extra}:original)
+      // 舊稿 effect 是 story 的別名。變體依同一個欄位覆寫底稿。
+      return wording(o,action,v,extra?{...original,...extra,story:extra.story??extra.effect??original?.story}:original)
     })}
   const talk=variant?.dialogue?variant:base
   if(talk?.dialogue)decision.voice={id:talk.id,source:talk.source,channel:talk.channel!,line:fill(talk.dialogue,v)}

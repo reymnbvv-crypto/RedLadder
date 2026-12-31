@@ -23,7 +23,7 @@ test('實體 JSONL 匯入 100 筆、JSON 更新後逐年選用，不改行動、
   const {book,file,run,current}=sandbox()
   const data=Array.from({length:100},(_,i)=>({...row,id:'deal.batch.'+i,summary:'來意之'+i+'。{事由}',
     from:1979+i,to:1979+i,region:'ah',office:'水利',minGrade:2,topic:'工程驗收',action:'agree',
-    question:'是否答應{企業名稱}的請託？',options:{agree:{title:'考慮{選項}',next:'本案{辦理權限}。',
+    question:'是否答應{企業名稱}的請託？',options:{agree:{title:'考慮{選項}',story:'你聽完來意。{說明}',forecast:'對方可能催問進度。',next:'本案{辦理權限}。',
       risk:'留存原卷。',confirm:'確認條件。',result:'答覆後附記。{結果}'}}}))
   const batch=file('batch.jsonl',data.map(r=>JSON.stringify(r)).join('\n'))
   expect(await run(batch)).toContain('未寫入')
@@ -56,7 +56,7 @@ test('實體 JSONL 匯入 100 筆、JSON 更新後逐年選用，不改行動、
   expect(decision.event?.question).toBe('是否答應福興工程行的請託？')
   expect(decision.facts).toEqual(original.facts)
   expect(decision.options).toEqual([
-    {...original.options[0],action:'agree',title:'考慮答應條件',next:'到往來簿處理。 本案僅可請現任過問。',
+    {...original.options[0],action:'agree',title:'考慮答應條件',detail:'你聽完來意。仍須另行辦理。',forecast:'對方可能催問進度。',next:'到往來簿處理。 本案僅可請現任過問。',
       risk:'可能受查。 留存原卷。',confirm:'確定留下約定？ 確認條件。'},
     {...original.options[1],action:'report'}])
   expect(JSON.stringify(decision)).not.toContain('答覆後附記')
@@ -73,7 +73,7 @@ test('實體 JSONL 匯入 100 筆、JSON 更新後逐年選用，不改行動、
 
 test('CSV 正確讀取 UTF-8、雙引號、換行、數字和選項，空欄位沿用預設',async()=>{
   const {file,run,current}=sandbox()
-  const options={agree:{risk:'留下約定紀錄。'}}
+  const options={agree:{story:'你聽完對方的打算。',forecast:'對方可能再來。',risk:'留下約定紀錄。'}}
   const data={...row,summary:'「來談, 見面」\n{事由}',title:'',tags:['工程'],options,from:1992,weight:10}
   const csv='\uFEFF'+Object.keys(data).join(',')+'\r\n'+Object.values(data).map(v=>'"'+
     (typeof v==='string'?v:JSON.stringify(v)).replaceAll('"','""')+'"').join(',')

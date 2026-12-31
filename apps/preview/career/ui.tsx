@@ -1,5 +1,6 @@
 import {createContext,useContext,useEffect,useId,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,Handshake,House,Newspaper,Scale,Users,X} from 'lucide-react'
+import {yuan} from '../../../packages/career/api.ts'
 import type {Action,Fact,Officer,Option,RecordLine,Request,Result,View} from '../../../packages/career/api.ts'
 
 export const tabs=[
@@ -22,7 +23,7 @@ export type Play=Session & {
 }
 export const url=(page:Page)=>page==='start'?'#career':'#career/'+page
 export const base=import.meta.env.BASE_URL
-export const amount=(v:number)=>v.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元'
+export const amount=yuan
 export const numbers=(first:number,last:number)=>Array.from({length:last-first+1},(_,i)=>i+first)
 // 只讀執行後仍有權看到的回執。主動支出以同一次指令實際消耗的差額為準。
 export function outcome(before:View,next:View,action:Action,confirmation?:string){
@@ -74,7 +75,10 @@ export function Facts({facts}:{facts:Fact[]}){
 function Consequences({o}:{o:Option}){
   return <>
     <small>{o.detail}</small>
-    {o.cost&&<small className="st-cost"><b>代價</b>　{o.cost}</small>}
+    {o.condition&&<small className="st-condition"><b>依據</b>　{o.condition}</small>}
+    {o.cost&&<small className="st-cost"><b>支出</b>　{o.cost}</small>}
+    {o.income&&<small className="st-income"><b>所得</b>　{o.income}</small>}
+    {o.forecast&&<small className="st-forecast"><b>預期</b>　{o.forecast}</small>}
     {o.next&&<small className="st-next"><b>後續</b>　{o.next}</small>}
     {o.risk&&<small className="st-risk"><b>風險</b>　{o.risk}</small>}
     {o.disabled&&<small className="st-alert"><b>暫不可選</b>　{o.disabled}</small>}
