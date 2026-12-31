@@ -1,6 +1,6 @@
 # 《仕途》開發進度
 
-[目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
+[1D 執行進度](#1d-執行進度) · [正式計畫](DECISIONS.md#1d-正式開發計畫) · [持續模式接手](HANDOFF.md#1d-持續模式接手) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
 
 ## 目前檔案架構
 
@@ -59,16 +59,37 @@
 
 **[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　履約與迴避、手機排程、收付及文稿校驗完成。[C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright 及線上核對，已集中部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)。B 批舊測試誤判滑入動畫，僅修正測試後 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 全數通過，未再部署。見[外審複核與各批紀錄](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)。1C 本輪收尾，待玩家驗收。
 
-1. 1D 尚未開工。前五輪已確認至[中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧)。第六輪討論開局與調入範圍、升遷、精力、調研、家計、事件節奏、正常生涯死刑可達性及分批驗收。後續整合[六大系統](docs/plans/PLAN_GAME_DESIGN.md#07-第一版六個系統)，精簡 1D.0 併入首批。人事會前將「依組織意見辦理」置首，待實作。
-2. 系統建置期間保留版本辨識、舊檔匯出及同版重播。效能依[分組標準](DECISIONS.md#等待時間)解讀，生活紀事跨三年可接受十秒。
-3. 地方任職與接續時間、歷屆遞補與任命、特殊地區及實名高層任免仍待查證。正定與舊涪陵等缺口見[資料進度](DATA_PROGRESS.md)。
-4. 保留[雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)、[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)和[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)作對照。首個完整可玩版本完成後再討論大規模史料與持續採集。
+### 1D 執行進度
+
+**討論模式，六輪決策已定案，程式尚未開工，已驗收 0／8 批。** 使用者明確啟動後連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
+
+- **下一步**　開工後核對工作樹、GitHub `main` 與 Actions，在改動前留存 1C.8.6 [兩開局實測基準](DECISIONS.md#1d-跨批驗收)，再做 1D.1。精簡 [1D.0](DECISIONS.md#1d0-納入首批)隨首批驗收。
+- **待驗與差異**　尚無 1D 實測。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
+- **效能**　尚未執行 1D 優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
+
+| 里程碑 | 狀態 | 已驗範圍、提交與 Actions、審查及驗收連結 |
+| --- | --- | --- |
+| 1D.1 全國官場與事件基礎 | 未開始 | — |
+| 1D.2 完整仕途與家計 | 未開始 | — |
+| 1D.3 省級治理 | 未開始 | — |
+| 1D.4 中央施政與交流 | 未開始 | — |
+| 1D.5 人際、派系與自治 | 未開始 | — |
+| 1D.6 監督、司法與人生結局 | 未開始 | — |
+| 1D.7 高層仕途與歷史分歧 | 未開始 | — |
+| 1D.8 整體平衡與集中交付 | 未開始 | — |
+
+### 持續保留與待查
+
+- 系統建置期間保留版本辨識、舊檔匯出及同版重播，不投入舊檔轉換。
+- 地方任職與接續時間、歷屆遞補與任命、特殊地區及實名高層任免仍待查證。正定與舊涪陵等缺口見[資料進度](DATA_PROGRESS.md)。
+- 保留[雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)、[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)和[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)作對照。首個完整可玩版本完成後再討論大規模史料與持續採集。
 
 ## 活躍文件導航
 
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
-- 1D 設計 · [官場規模與開放範圍](DECISIONS.md#1d-第一輪-官場規模與開放範圍) · [完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷) · [省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政) · [派系、政治鬥爭、自治與人事](DECISIONS.md#1d-第四輪-派系政治鬥爭自治官員與人事權力) · [中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧)
+- 1D 執行 · [正式開發計畫](DECISIONS.md#1d-正式開發計畫) · [持續模式接手](HANDOFF.md#1d-持續模式接手) · [跨批驗收](DECISIONS.md#1d-跨批驗收) · [效能與停止條件](DECISIONS.md#1d-效能與停止條件) · [GitHub 交付](DECISIONS.md#1d-開發與-github-交付)
+- 1D 設計 · [官場規模與開放範圍](DECISIONS.md#1d-第一輪-官場規模與開放範圍) · [完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷) · [省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政) · [派系、政治鬥爭、自治與人事](DECISIONS.md#1d-第四輪-派系政治鬥爭自治官員與人事權力) · [中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧) · [開局與整體平衡](DECISIONS.md#1d-第六輪-開局與整體平衡)
 - [文件總索引](docs/README.md) · [交接](HANDOFF.md) · [1D.0 納入首批](DECISIONS.md#1d0-納入首批) · [1C 與 1D 範圍](DECISIONS.md#1c-與-1d-討論範圍) · [1D 平衡基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [1C.8.6 試玩](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序) · [本版決定](DECISIONS.md#1c86-收尾修正) · [決策文字與方案比較](DECISIONS.md#1c85-決策文字與方案比較) · [文稿匯入 v1](docs/specs/EVENT_DATABASE_SPEC.md)
 - [遊戲企劃](docs/plans/PLAN_GAME_DESIGN.md) · [歷史資料](docs/plans/PLAN_HISTORY_DATA.md) · [第零階段](docs/plans/PLAN_PHASE_ZERO.md) · [第一階段](docs/plans/PLAN_PHASE_ONE.md) 均為原提案。歷次設計與審查見[專題索引](docs/archive/PROGRESS_1C.md#歷次專題索引)。
