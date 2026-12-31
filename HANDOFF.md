@@ -4,11 +4,16 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
+**下一步是討論 1D，尚未開始開發。** 先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
+
+- **首批方向。** [精簡的 1D.0](DECISIONS.md#1d0-納入首批)併入 1D 第一批，沿用既有事件與排程，按首批玩法補必要程式。與該批一起驗收，無須先做獨立版本。
+- **討論重點。** 依[1D 範圍](DECISIONS.md#1c-與-1d-討論範圍)及[長局基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)，提出六大系統如何串起完整生涯、省部級、地方與中央交流及高層仕途，再安排平衡對照和集中驗收。區分正常生涯與受控測例，尤其是死刑可達性。
 - **1D 前的文件交接。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已寫入[正式規範](docs/specs/README.md)。普通事件以系統因果接續，人物取輕量設計。批量編稿先讀[工作單](docs/specs/EVENT_AUTHORING.md#交給作者的工作單)和[現版欄位](docs/specs/EVENT_DATABASE_SPEC.md)。通用觸發、延遲效果和人物傾向不能當作已可匯入的欄位。
+- **1C.8.6 已集中發布，待玩家驗收。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)與[試玩順序](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序)。
 
-- **1C.8.6 已集中發布，待玩家驗收。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)與[試玩順序](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序)。1C 本輪開發收尾，正常生涯死刑可達性留到 1D 討論。
+## 接手與實作驗證
 
-1. 先讀 [AGENTS.md](AGENTS.md) 和 [PROGRESS.md](PROGRESS.md)，再核對 [已定案設計](DECISIONS.md)。以使用者最近確認的範圍為準。只開一個主寫入對話。
+1. 核對[已定案設計](DECISIONS.md)，以使用者最近確認的範圍為準。只開一個主寫入對話。討論時先完成前兩步，實作或重現問題時再依任務執行下列驗證。
 2. 在專案內執行 `git status --short --branch`、`git log -1 --oneline`、`git ls-remote --heads origin main`。若有未提交修改，先確認歸屬。乾淨且只落後時以 `git pull --ff-only origin main` 更新。
 3. 使用 Node.js 24 和 `npm ci` 安裝鎖定版本。執行 `npm run handoff` 比對核定資料版、各批已處理筆數、缺口、下一筆及前版摘要。這一步只讀取儲存庫。
 4. 執行 `npm run check`、`npm test`、`npm run build`、`npm run e2e`。所需瀏覽器與連接埠見 [README](README.md)。[Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/workflows/pages.yml) 的 confirm 檢查公開站，拿 [版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) 比對發布提交。只有候選異動時，正式站可保留上一版。

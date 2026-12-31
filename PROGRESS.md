@@ -59,7 +59,7 @@
 
 **[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　履約與迴避、手機排程、收付及文稿校驗完成。[C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright 及線上核對，已集中部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)。B 批舊測試誤判滑入動畫，僅修正測試後 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 全數通過，未再部署。見[外審複核與各批紀錄](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)。1C 本輪收尾，待玩家驗收。
 
-1. 1D 尚未開工。接續[六大系統](docs/plans/PLAN_GAME_DESIGN.md#07-第一版六個系統)、完整生涯、省部級、中央交流及高層路徑。檢視升遷、精力、調研、家計、議事、派系與自治平衡，正常生涯死刑可達性留待 1D。
+1. 1D 尚未開工。先討論[精簡的 1D.0 如何併入首批](DECISIONS.md#1d0-納入首批)，再安排[六大系統](docs/plans/PLAN_GAME_DESIGN.md#07-第一版六個系統)、完整生涯、省部級、中央交流及高層路徑。檢視升遷、精力、調研、家計、議事、派系與自治平衡，正常生涯死刑可達性留待 1D。
 2. 系統建置期間保留版本辨識、舊檔匯出及同版重播。效能依[分組標準](DECISIONS.md#等待時間)解讀，生活紀事跨三年可接受十秒。
 3. 地方任職與接續時間、歷屆遞補與任命、特殊地區及實名高層任免仍待查證。修憲議題範圍另議。正定與舊涪陵等缺口見[資料進度](DATA_PROGRESS.md)。
 4. 保留[雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)、[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)和[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)作對照。首個完整可玩版本完成後再討論大規模史料與持續採集。
@@ -68,6 +68,6 @@
 
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
-- [文件總索引](docs/README.md) · [交接](HANDOFF.md) · [1C 與 1D 範圍](DECISIONS.md#1c-與-1d-討論範圍) · [1D 平衡基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
+- [文件總索引](docs/README.md) · [交接](HANDOFF.md) · [1D.0 納入首批](DECISIONS.md#1d0-納入首批) · [1C 與 1D 範圍](DECISIONS.md#1c-與-1d-討論範圍) · [1D 平衡基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [1C.8.6 試玩](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序) · [本版決定](DECISIONS.md#1c86-收尾修正) · [決策文字與方案比較](DECISIONS.md#1c85-決策文字與方案比較) · [文稿匯入 v1](docs/specs/EVENT_DATABASE_SPEC.md)
 - [遊戲企劃](docs/plans/PLAN_GAME_DESIGN.md) · [歷史資料](docs/plans/PLAN_HISTORY_DATA.md) · [第零階段](docs/plans/PLAN_PHASE_ZERO.md) · [第一階段](docs/plans/PLAN_PHASE_ONE.md) 均為原提案。歷次設計與審查見[專題索引](docs/archive/PROGRESS_1C.md#歷次專題索引)。
