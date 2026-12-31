@@ -4,7 +4,7 @@ import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
 import type {Dossier,Fact,Officer,RecordLine,View} from './api.ts'
-import {gathering,pending,stopForNotice,visiting} from './game.ts'
+import {delivery,gathering,pending,stopForNotice,visiting} from './game.ts'
 import {financeView} from './finance.ts'
 import {dealsView} from './deals.ts'
 import {blocsView} from './blocs.ts'
@@ -109,7 +109,8 @@ export function display(g:Game,b:Bundle):View{
   const local=dossier(g,p.id),active=p.seat!==null&&mayServe(p,t),difficulty=w.difficulty??'標準'
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
-  const decision=voiced(pending(g),t,regions[town(g)].key),dinner=family.options.find(o=>o.id==='gather')
+  const letter=voiced(pending(g),t,regions[town(g)].key)
+  const decision=letter?delivery(g,letter).decision:null,dinner=family.options.find(o=>o.id==='gather')
   if(dinner){
     dinner.detail+=' 宴請占一個時段。'
     dinner.disabled??=gathering(g).disabled
@@ -154,7 +155,8 @@ export function display(g:Game,b:Bundle):View{
     deals:dealsView(g),blocs:blocsView(g),
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
     family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
-    log:g.log.toReversed().map(({source,...entry})=>entry),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
+    log:g.log.toReversed().map(({source,...entry},i)=>
+      ({...entry,text:g.wording?.receipts?.[g.log.length-1-i]??entry.text})),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
   result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request===undefined?undefined:placeName(request,t)})
   return result
 }

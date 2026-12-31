@@ -16,6 +16,7 @@ type Project={
   capacity:number;host?:number;result?:string;serial:number;lead:boolean;amendment?:{at:number;action:string}
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'log'|'ended'> & {
+  wording?:{until?:Record<string,number>;receipts?:Record<number,string>}
   vitality:import('./vitality.ts').Vitality
   ventures:import('./ventures.ts').Ventures
   estate:import('./estate.ts').Estate

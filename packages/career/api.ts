@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.8.3'
+export const edition='1C.8.4'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
@@ -70,9 +70,12 @@ export type Action=
   |{type:'meeting';mode:typeof meetingModes[number]}
   |{type:'works';id:number;mode:'inspect'|'direct'|'assign'|'release'|'appeal'|'refer';person?:number}
   |{type:'policy';topic:string;lead:number;fund:number}
-export type Fact={label:string;value:string}
-export type Option={id:string;title:string;detail:string;disabled?:string;confirm?:string}
+export type Fact={label:string;value:string;key?:string;section?:'basis'|'position'|'attachment'|'reason'}
+export type Option={id:string;title:string;detail:string;disabled?:string;confirm?:string
+  action?:string;cost?:string;next?:string;risk?:string}
 export type Decision={dealIds?:string[];people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
+  topic?:string;notified?:boolean;values?:Partial<Record<'企業名稱'|'請託標的',string>>
+  event?:{type:string;role:string;stage:string;variant?:string;background?:string}
   voice?:{id:string;source:string;channel:string;line:string}}
 export type Officer={id:number;name:string;age:number;place:string;post:string;grade:string;relation:string}
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;fulfillment?:Intent;canRecommend:boolean;hint:string;actions:Option[]}

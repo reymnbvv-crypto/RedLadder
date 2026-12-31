@@ -1,0 +1,64 @@
+# 《仕途》事件文稿資料庫規格 v1
+
+適用皖閩篇 1C.8.4 起。這是供後續維護者和批量編稿使用的長期規格。
+
+## 從試算到入庫
+
+以 Node 24 在專案根目錄執行 `npm ci`。來源檔放在專案內，例如 `.local/`。以下四行依序檢查正式庫、試算、寫入副本、核對副本。
+
+```sh
+npm run events -- --check
+npm run events -- .local/來稿.jsonl
+npm run events -- .local/來稿.jsonl --book .local/試讀.json --write
+npm run events -- --book .local/試讀.json --check
+```
+
+核對差異後以 `npm run events -- .local/來稿.jsonl --write` 合併至 [正式庫](data/scenarios/eventBook.json)。既有 ID 須加 `--update` 才能整列替換，省略的欄位會清除。同一批內 ID 重複一律中止。先驗完整批再以同目錄暫存檔換入，出錯時舊檔不變。正式 JSON 是唯一發布來源，隨生涯模組打包，在存檔世界摘要內比對。更改正式資料後重新建置並以新局驗收。
+
+- JSON 檔用 `{"version":1,"rows":[…]}`。JSONL 每個非空行一列物件，使用 UTF-8。
+- UTF-8 CSV 或 Excel .xlsx 以首列為欄名，欄序不限。一張工作表，貼值，勿用公式或合併儲存格。空格留白視為省略。`tags`、`options` 儲存格填合法 JSON，CSV 的雙引號須按標準轉義。錯誤報告含來源行或列號、ID 和問題欄位。
+- 所有欄位名見 [eventBook.ts](packages/career/eventBook.ts) 的 eventColumns。可用分類和行動見 [eventTypes.ts](packages/career/eventTypes.ts)，同一行動可對應多位候選人。
+- 文稿一次匯入可跨類型。下面是一筆 JSONL，另存為 UTF-8 純文字即可試算。
+
+```json
+{"id":"deal.work.002","type":"deal.contact","role":"受託人","stage":"初次接洽","source":"本局虛構","topic":"工程驗收","action":"agree","region":"ah","from":1985,"to":1998,"summary":"{事由}","channel":"私下來話","dialogue":"驗收這一關，還請您幫忙問問。","options":{"agree":{"next":"請在{辦理期限}所示的窗口內處理。"}},"weight":2,"cooldown":36,"tags":["工程"]}
+```
+
+## 欄位和資料關係
+
+| 欄位 | 契約 |
+|---|---|
+| id、type | 必填。id 為 3 至 80 字的小寫英文開頭識別碼，可含數字、句點、底線、連字號。type 連到已註冊的遊戲事件。id 等於 type 時為該型共用底稿，其餘為情境變體。 |
+| role、stage、source | 必填。角色、階段須與 type 相符。試點對話與情境只接受「本局虛構」。 |
+| summary | 必填。以 {事由} 插入原來文。省略此變數時仍會附上原案，避免遺失動態金額、權限和時點。 |
+| title、background | 可選。標題與隨文背景。保留可辨識的標的與人名，勿把決策必讀資訊只放進附件。 |
+| dialogue、channel | 成對提供發言與場合。未提供時沿用原有 [場合對話](data/scenarios/careerVoices.json)。 |
+| from、to、region | 年份含兩端，預設 1979 至 2200。地區用 [officials.json](data/scenarios/officials.json) 的穩定 key，省、地區包含轄下地點。省略即不限。 |
+| office、minGrade、maxGrade | 本人當期黨務、行政、離任或實際業務分工，職級 0 至 6 依劇本序號。不是擬任職務。 |
+| topic、action、tags | topic 限接洽或事後知情的工程驗收、人事推薦、資源分配，或徵詢的交流、任職。action 要求該行動目前可用。tags 為編輯索引，最多 20 個，無觸發效果。 |
+| chapter、reference | 制度鍵連到 [regimes.json](data/scenarios/regimes.json) chapters，按當期首日篩選時間，排除皖閩不適用的 pilot16。reference 連到 [核定事件](data/approved/events.json) id，起年不得早於史料。僅知年月或年份時到該期間最後一天才可引用。這些索引不授予辦案權，也不把史實人物接入虛構案件。 |
+| weight、cooldown | 正整數權重 1 至 10000，預設 1。冷卻 0 至 1200 個月，預設 0。只在成功答覆後記錄所用文字的冷卻。 |
+| options | 以註冊的行動碼為鍵，值為下方文案欄位。省略的行動沿用規則輸出。變體按行動逐欄繼承底稿。 |
+
+**明確區分三種 ID**。type 表示一類規則，id 表示一份文字，本局的工程、人物、往來、卷宗和選項仍以引擎原有的實例編號關聯。無第二份案件或虛構人名對照表。模板不可任意引用人名、內部編號、未送達案情、投票或機率。
+
+## 插值與選項
+
+所有模板只做一次插值，沒有可執行程式或物件路徑。通用變數為 {標題}、{事由}、{日期}、{地區}、{階段}、{身分}。專屬欄位只有在該份來文確已提供時可用。
+
+| 類型 | 專屬變數 |
+|---|---|
+| career.offer | {交接日} |
+| visit.* | {來訪人} |
+| deal.* | {利益條件}、{受益人}、{企業名稱} |
+| deal.contact、deal.notice | 另有 {辦理期限}、{辦理權限}、{請託標的} |
+| duty.* | {案由}、{職責} |
+| policy.recall | {原任地} |
+
+選項可用 {選項} 與 {說明}。title 必須保留 {選項}，以免漏掉姓名、約定或失約標記。effect 插入或追加在原說明後。next、risk、confirm 分別追加後續、風險與確認，不可覆蓋規則警告。result 僅可引用 {結果}。只在答覆成功且產生本人紀事時包住第一筆 {結果}，不改原始紀錄。禁止預告代價不明的結果、把事後給付寫成即時入帳或把送件寫成勝出。金額、消耗、失效原因、權限及實際行動集合由遊戲給定。
+
+## 選文及驗收
+
+先按原規則產生一份已交付的決定，依類別與全組可見行動定位類型。未知事件原樣顯示。類型索引內先篩適用條件和可見欄位，再依穩定 ID 順序及權重選一個變體。沒有合適變體時用底稿或原文。重讀、切換裝置、改變資料列順序均不消耗亂數或改變事件頻率。資料列只改文字，新增職權、處置或數值規則需另寫遊戲機制並登記。
+
+執行 `npm test -- tests/eventBook.test.ts tests/eventImport.test.ts tests/eventTypes.test.ts`。新增類型需補足行動清單、角色隔離、舊文退回與實際路線。再跑 `npm run check`、`npm test`、`npm run build` 與 `npm run e2e`。自動驗證可阻止非法參照與越權插值，無法辨識所有自然語言中的年代錯置、偽造人名及誤導性說法，正式發布前須審稿。大規模史料採集另議。

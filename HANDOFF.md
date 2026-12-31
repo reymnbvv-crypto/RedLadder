@@ -2,6 +2,8 @@
 
 ## 新對話從這裡接續
 
+- **1C.8.4 開發中。** [四批範圍](DECISIONS.md#1c84-事件文稿與辦公桌)及[正式文稿規格](EVENT_DATABASE_SPEC.md)。僅最後一批集中發布。每批 Actions 見下方[開發與驗證](#1c84-開發與驗證)。
+
 1. 先讀 [AGENTS.md](AGENTS.md) 和 [PROGRESS.md](PROGRESS.md)，再核對 [已定案設計](DECISIONS.md)。以使用者最近確認的範圍為準。只開一個主寫入對話。
 2. 在專案內執行 `git status --short --branch`、`git log -1 --oneline`、`git ls-remote --heads origin main`。若有未提交修改，先確認歸屬。乾淨且只落後時以 `git pull --ff-only origin main` 更新。
 3. 使用 Node.js 24 和 `npm ci` 安裝鎖定版本。執行 `npm run handoff` 比對核定資料版、各批已處理筆數、缺口、下一筆及前版摘要。這一步只讀取儲存庫。
@@ -22,6 +24,10 @@
 - 核定檔版、世界版與存檔規則各自記錄。前兩者見 `npm run build` 產出的 `dist/version.json` 和 `dist/archive/manifest.json`。修改決定結算前要核對 [現行規則](packages/runtime/canal.ts) 與 [相容性檢查](packages/runtime/saves.ts)，舊檔不可直接套用不同規則。
 - `.local/` 的原文、尚未整理為公開候選的草稿、退回備註及下載快取不會隨 Git 搬移。重建後若需要原文，依來源重新核對。缺頁沿用待查狀態。
 - 不在公開倉庫提交私人內容或敏感指控。技術限制和恢復路徑見 [候選說明](COLLECTION.md)。目前沒有網路採集或定時任務。
+
+## 1C.8.4 開發與驗證
+
+- A 從 dd2f66f 接續。行動註冊、批量匯入、選文與世界摘要接通。新增 12 項事件測試，四種格式均跑過，100 筆 JSONL 進副本後再核對。審查修正按日引用史料、試點省份、已知代付接洽、說情標題依賴及確認警告。文字只使用已交付資料，回執不回寫原紀錄。實作分工為行動註冊、匯入工具、獨立審查及整合。
 
 ## 1C.8.3 開發與驗證
 

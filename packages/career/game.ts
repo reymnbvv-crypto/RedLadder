@@ -32,7 +32,8 @@ import {mayHold,mayServe,detained} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
 import {province,regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
-import {addPlayer,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
+import {presentEvent} from './eventText.ts'
+import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,fileRoutine} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
@@ -563,6 +564,12 @@ export function stopForNotice(g:Game){
   if(invitation(g)||me(g).vital?.disability?.from===g.w.t)return true
   return latest?.kind==='任務提醒'&&latest.date===date(g.w.t)||!!beforeAdvance(g,me(g).id)
 }
+// 資格與結算永遠依原始來文。選文只使用本人在本期可見的欄位與職務。
+export function delivery(g:Game,d:Decision){
+  const p=me(g),seat=dutySeat(g.w,p)
+  return presentEvent(d,{t:g.w.t,place:town(g),grade:p.grade,office:seat?[seat.party?'黨務':'行政',seat.field]:['離任'],
+    until:g.wording?.until})
+}
 export function step(g:Game,a:Action){
   if(a.type==='after'){
     if(!g.ended||!me(g).death)throw Error('本人尚在世，不能推演身後家族。')
@@ -571,7 +578,11 @@ export function step(g:Game,a:Action){
   }
   const n=home(g).major.length
   const seated=me(g).seat
-  execute(g,a)
+  const logStart=g.log.length
+  const reply=a.type==='choose'?pending(g):null
+  const remember=reply?delivery(g,reply).remember:undefined
+  execute(g,a,reply)
+  if(a.type==='choose')remember?.(g,a.id,logStart)
   if(me(g).death||a.type!=='advance'&&seated!==me(g).seat)
     closePledges(g,(text,id)=>note(g,'履約',text,id))
   if(me(g).death){
@@ -592,6 +603,9 @@ export function step(g:Game,a:Action){
   })
 }
 export function preflight(g:Game,a:Action){
+  return checkAction(g,a,a.type==='choose'?pending(g):null)
+}
+function checkAction(g:Game,a:Action,reply:Decision|null){
   if(a.type==='after'){
     if(!g.ended||!me(g).death)throw Error('本人尚在世，不能推演身後家族。')
     return
@@ -607,7 +621,7 @@ export function preflight(g:Game,a:Action){
   if((a.type==='works'||a.type==='policy')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
   if(a.type==='advance'&&(pending(g)||beforeAdvance(g,p.id)))throw Error('請先處理當前的決定。')
   if(a.type==='choose'){
-    const choice=pending(g)?.options.find(o=>o.id===a.id)
+    const choice=reply?.options.find(o=>o.id===a.id)
     if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
     return choice
   }
@@ -622,8 +636,8 @@ export function preflight(g:Game,a:Action){
   if(a.type==='asset')checkAsset(g,a)
   if(a.type==='deal'&&a.mode!=='提議')currentDeal(g,a)
 }
-function execute(g:Game,a:Exclude<Action,{type:'after'}>){
-  const choice=preflight(g,a)
+function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
+  const choice=checkAction(g,a,reply)
   const w=g.w,t=w.t,p=me(g)
   switch(a.type){
     case 'exit':case 'vitality':case 'estate':case 'ventures':case 'legacy':{

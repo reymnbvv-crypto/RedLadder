@@ -312,10 +312,14 @@ function invitation(g:Game,d:Deal){
     {id:key+'report',title:'報告並迴避',detail:'向主管說明本次接洽，退出這項公務。'},
     ...after,
     {id:key+'wait',title:'保留談話，稍後再議',detail:notice?'可從往來簿查明經過、反映線索或依權限退款。':'打開「往來」可還價、反映線索或拒絕。'},
-    {id:key+'yes',title:'答應條件',detail:'留下雙方約定，未替你辦理。'+(route?'可在辦公桌或往來簿「'+route+'」，須 1 時段及 2 精力。':'暫無可行途徑。')}
-  ],[{label:'利益條件',value:offer(d)},{label:'受益人',value:beneficiary(g,d)},
-    {label:'辦理權限',value:a.label},{label:'辦理期限',value:timing.due===undefined?timing.closed!:
+    {id:key+'yes',title:'答應條件',confirm:'答應後即記下雙方約定。事後拒絕或退款，仍保留已作的承諾。',detail:'留下雙方約定，未替你辦理。'+(route?'可在辦公桌或往來簿「'+route+'」，須 1 時段及 2 精力。':'暫無可行途徑。')}
+  ],[{key:'offer',label:'利益條件',value:offer(d)},{key:'beneficiary',label:'受益人',value:beneficiary(g,d)},
+    {key:'authority',label:'辦理權限',value:a.label},{key:'deadline',label:'辦理期限',value:timing.due===undefined?timing.closed!:
       '最晚於 '+date(timing.due)+' 經手 · '+timing.limit},{label:'親答原因',value:why}])
+  const letter=g.agenda.at(-1)!
+  letter.topic=d.target.kind
+  if(notice)letter.notified=true
+  letter.values={企業名稱:company.name,請託標的:d.target.label}
 }
 // 收款與來文可能分屬不同半月。再次核對目前知情、時效、已退款與受益人資格。
 function contact(g:Game,id:string){
@@ -422,7 +426,9 @@ function presentAfterExit(s:Society,d:Deal){
     {id:key+'decline',title:'拒絕收款',detail:'撤回約定，企業不付款。原先在職時的經手紀錄保留。'},
     {id:key+'receive',title:'按原約收下',detail:'留下退離後實際收付的憑證。原職權並未恢復。',
       confirm:'按在職時的約定收下 '+money(d.cents)+'，付款憑證可與原約及簽辦紀錄相互核對。'}
-  ],[{label:'原案',value:d.target.label},{label:'受益人',value:beneficiary(s,d)},{label:'交接日期',value:date(p.departure.at)}])
+  ],[{label:'原案',value:d.target.label},{key:'offer',label:'利益條件',value:offer(d)},
+    {key:'beneficiary',label:'受益人',value:beneficiary(s,d)},{label:'交接日期',value:date(p.departure.at)}])
+  s.agenda.at(-1)!.values={企業名稱:c.name}
 }
 function decide(s:Society,d:Deal){
   const {w}=s,p=w.people[d.actor],f=s.families[d.actor]

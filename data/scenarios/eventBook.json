@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "id": "deal.contact",
+      "type": "deal.contact",
+      "role": "受託人",
+      "stage": "初次接洽",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "options": {
+        "agree": { "risk": "雙方的約定會留下紀錄，日後可能受到查核。" }
+      }
+    },
+    {
+      "id": "deal.contact.work",
+      "type": "deal.contact",
+      "role": "受託人",
+      "stage": "初次接洽",
+      "source": "本局虛構",
+      "topic": "工程驗收",
+      "action": "agree",
+      "tags": ["工程", "驗收"],
+      "summary": "{事由}",
+      "cooldown": 36,
+      "channel": "私下來話",
+      "dialogue": "驗收的事，還得勞您說句話。缺的手續，我們再去補。"
+    }
+  ]
+}

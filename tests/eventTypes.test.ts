@@ -1,0 +1,129 @@
+import {expect,test} from 'vitest'
+import type {Decision} from '../packages/career/api.ts'
+import {eventAction,eventType,eventTypes} from '../packages/career/eventTypes.ts'
+
+function letter(kind:string,ids:string[]):Decision{
+  return {kind,title:'換標題',body:'換摘要',facts:[],options:ids.map(id=>({id,title:'換選項',detail:'換說明'}))}
+}
+
+// 同一類所有可能行動的對照樣本，含互斥路徑。真實來文只帶當下已知的子集。
+const living='ack apart semester move reunion-spouse reunion-self reunion-third reunion-cancel resign-talk job-home job-search'
+const contact='contact-deal-325-401-0-'
+const right='right-receipt-2-r1-'
+const inspect='inspect-docket-183-'
+const samples:[string,string,string,string?][]=[
+  ['career.offer','組織徵詢','accept postpone defer local province refuse interest-file interest-exit interest-reassign interest-hide'],
+  ['career.review','考察核實','review-file review-cross review-pass'],
+  ['career.result','人事','ack-result'],
+  ['career.assignment','任免',living],
+  ['career.training','培訓','course-attend course-decline'],
+  ['career.join','組織','join wait'],
+  ['career.handover','交接','ack'],
+  ['council.nominate','人事議事 · 會前','name-23 extra-11 auto','meeting-'],
+  ['council.consult','人事議事 · 協調','press verify yield deal delay auto','meeting-'],
+  ['council.vote','人事議事 · 表態','vote-50 abstain auto','meeting-'],
+  ['visit.work','來訪','pass work','approach-'],
+  ['visit.refer','來訪','pass refer-10-11','approach-'],
+  ['visit.back','來訪','pass back-11','approach-'],
+  ['deal.contact','利益往來','yes no report wait',contact],
+  ['deal.notice','利益往來','yes no report wait check return tacit',contact],
+  ['deal.payment','利益往來','decline receive',contact],
+  ['policy.work','施政','work-10-2'],
+  ['policy.receipt','施政復核','reviewed-work'],
+  ['policy.recall','舊案','correct field file-receipt'],
+  ['policy.proposal','任內分工','vote-0 share-0 return-0','mandate-'],
+  ['policy.council','班子議事','vote-0 share-0 return-0 trim-0 chair-0 reserve-0','mandate-'],
+  ['policy.review','任中評議','field-0 staff-0 hold-0 return-0','mandate-'],
+  ['project.major','重大卷宗','major-6-0-1 survey-6 return-file'],
+  ['project.review','中期查驗','rectify-2 convene-2 retain-2 consult-2 reserve-2 technical-2 auditwork-2 return-file'],
+  ['project.rescue','舊案回訪','rescue-8 relief-8'],
+  ['project.service','舊案回訪','maintain-2 restrict-2 continuework-2'],
+  ['project.recall','舊案回訪','sendcopy-9 archivecopy-9'],
+  ['project.return','舊案回訪','return-file'],
+  ['case.inquiry','紀律','inquiry-ok-receipt-1 inquiry-more-receipt-1'],
+  ['case.statement','紀律','send review agree',right],
+  ['case.remedy','紀律','challenge decline',right],
+  ['case.complaint','紀律','complain forgo',right],
+  ['case.defense','紀律','counsel defend admit',right],
+  ['case.appeal','紀律','appeal lawyer accept',right],
+  ['case.execution','紀律','recheck await',right],
+  ['duty.pressure','辦案','登記干預 拒絕請託 包庇 申請迴避',inspect],
+  ['duty.investigate','辦案','整理報告 申請迴避',inspect],
+  ['duty.review','辦案','送覆核 退補 申請迴避',inspect],
+  ['duty.approve','辦案','核簽 退回重審 申請迴避',inspect],
+  ['family.marriage','家事','marry marry-officer-12 single stay-single'],
+  ['family.care','家事','care care-pair nurse'],
+  ['family.school','家事','school-care school-help-17 school-leave'],
+  ['family.training','家事','course-care course-help course-later'],
+  ['family.distance','家事','distance-care distance-plan distance-wait'],
+  ['family.living','家事',living+' house-cancel'],
+  ['family.resign','家事','resign-confirm house-cancel'],
+  ['family.support','家事','house-repair share-need house-cancel'],
+  ['family.divorce','家事','house-repair divorce-keep divorce-away house-cancel'],
+  ['family.expenses','家事','share-rate share-fixed share-need house-cancel'],
+  ['family.debt','家事','house-save share-rate house-aid house-continue'],
+  ['family.budget','家計','ledger-節儉 ledger-適中 ledger-寬裕'],
+  ['asset.review','財產','保留-lot-1 出售-lot-1 折價承接-lot-1 變賣分帳-lot-1','asset-'],
+  ['business.stake','企業','保留-firm:家業-1 提出迴避-firm:家業-1 商議分紅-firm:家業-1 協議退資-firm:家業-1','business-'],
+  ['business.report','企業','report-1996 skip-1996','venture-'],
+  ['business.review','企業','keep 守成 技改 擴張 借款 增資 還本 退出','venture-52-403-7/'],
+  ['notice.expired','利益往來','notice-expired-'+contact+'no'],
+  ['health.treatment','健康','basic consult rest hospital','health-201-3-30-'],
+  ['exit.review','退離','review last appeal keep','exit-34-'],
+  ['legacy.letter','故舊','婉拒 分享經驗 保留來信 暫停引薦 具名推薦 拒絕 送交 附和','legacy-7-']
+]
+
+test('全類別可見行動有且只有一個對應名稱，變更文案或順序不影響分派',()=>{
+  expect(samples.map(s=>s[0]).sort()).toEqual(Object.keys(eventTypes).sort())
+  for(const [type,kind,ids,prefix=''] of samples){
+    const row=eventTypes[type]
+    const d=letter(kind,ids.split(' ').map(id=>prefix+id))
+    expect(eventType(d),type).toBe(type)
+    const keys=d.options.map(o=>eventAction(type,o.id))
+    expect(keys.sort(),type).toEqual(Object.keys(row.actions).sort())
+    for(const {id} of d.options){
+      expect(Object.values(row.actions).filter(pattern=>pattern.test(id)),id).toHaveLength(1)
+      expect(eventAction(type,'x'+id)).toBe('')
+    }
+    d.options.reverse()[0].disabled='時段不足'
+    expect(eventType(d),type).toBe(type)
+  }
+})
+
+test('本人異地調動可直接收到家庭選擇，失效通知不套原請託或處分文案',()=>{
+  for(const kind of ['任免','回任','交流']){
+    expect(eventType(letter(kind,['ack']))).toBe('career.assignment')
+    expect(eventType(letter(kind,['apart','semester','reunion-third','resign-talk']))).toBe('career.assignment')
+  }
+  expect(eventType(letter('財產',['notice-expired-asset-折價承接-lot-4']))).toBe('notice.expired')
+  expect(eventType(letter('企業',['notice-expired-business-保留-firm:家業-4']))).toBe('notice.expired')
+  expect(eventType(letter('利益往來',[contact+'no',contact+'wait',contact+'return']))).toBe('deal.notice')
+  const narrowed=letter('利益往來',[contact+'no',contact+'wait',contact+'report'])
+  expect(eventType(narrowed)).toBe('deal.contact')
+  expect(eventType({...narrowed,notified:true})).toBe('deal.notice')
+  expect(eventType({...letter('利益往來',[contact+'decline']),notified:true})).toBe('deal.payment')
+  expect(eventType({...letter('利益往來',[contact+'unknown']),notified:true})).toBe('')
+  expect(eventAction('deal.contact',contact+'yes')).toBe('agree')
+  expect(eventAction('deal.contact',contact+'receive')).toBe('')
+})
+
+test('不從局部相似鍵、別的角色或跨程序選項推斷類別',()=>{
+  expect(eventType(letter('紀律',[inspect+'核簽']))).toBe('')
+  expect(eventType(letter('紀律',[right+'admit',right+'accept']))).toBe('')
+  expect(eventType(letter('人事議事 · 會前',['meeting-vote-2']))).toBe('')
+  expect(eventType(letter('人事議事 · 表態',['meeting-vote-2','meeting-vote-3']))).toBe('council.vote')
+  expect(eventType(letter('組織徵詢',['accept','unknown']))).toBe('')
+  expect(eventType(letter('組織徵詢',[]))).toBe('')
+  expect(eventType(letter('未知',['accept']))).toBe('')
+  expect(eventAction('constructor','accept')).toBe('')
+  expect(eventAction('deal.contact',contact+'yes-unknown')).toBe('')
+})
+
+test('家事含相同按鈕時由整份來文辨認，不以排序或是否可點決定',()=>{
+  expect(eventType(letter('家事',['house-cancel']))).toBe('family.living')
+  expect(eventType(letter('家事',['house-cancel','house-repair']))).toBe('family.support')
+  expect(eventType(letter('家事',['house-cancel','house-repair','divorce-keep']))).toBe('family.divorce')
+  expect(eventType(letter('家事',['share-need','house-repair']))).toBe('family.support')
+  expect(eventType(letter('家事',['share-need','share-rate','share-fixed','house-cancel']))).toBe('family.expenses')
+  expect(eventType(letter('家事',['share-rate','house-save','house-continue','house-aid']))).toBe('family.debt')
+})
