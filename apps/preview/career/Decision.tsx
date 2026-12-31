@@ -42,7 +42,8 @@ export function DecisionSheet({play,embedded=false}:{play:Play;embedded?:boolean
       </div>}
     </div>
     <section className="st-solutions" aria-label="處理方案">
-      <Options question={d.event?.question??'如何答覆這份來文？'} items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+      <Options key={JSON.stringify([view.t,d.kind,d.title,...d.options.map(o=>o.id)])}
+        question={d.event?.question??'如何答覆這份來文？'} items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
     </section>
     <div className="st-supplement">
       <details className="st-papers" key={level+':'+d.options[0]?.id} open={level==='完整卷宗'}>

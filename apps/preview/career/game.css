@@ -54,7 +54,7 @@
 .st-choices button{min-height:66px;display:grid;align-items:center;grid-template-columns:33px minmax(0,1fr) 18px;text-align:left;
   padding:9px 13px;gap:14px;background:var(--field);border:1px solid var(--guide);border-radius:4px;
   transition:transform .2s,background .2s,border .2s}
-.st-choices button:disabled{background:#ede7d9;opacity:.75}
+.st-choices button:disabled{background:#ede7d9;opacity:.9}
 .st-choices button>span:first-child{display:grid;place-items:center;font:700 16px var(--serif);aspect-ratio:1;
   background:#f4ecdf;border:1px solid #ac8864;color:#7e4827;border-radius:50%}
 .st-choices button>svg{color:var(--sand)}
@@ -419,9 +419,13 @@
 
 .st .st-question{font-size:16px;line-height:1.5;color:var(--ink);margin:10px 0}
 .st-confirm-selection small{display:block;line-height:1.65;margin-bottom:5px;font-size:15px}
-.st .st-cost,.st .st-next{color:var(--jade)}
+.st .st-detail{color:var(--ink)}
+.st :is(.st-cost,.st-income,.st-next){color:var(--jade)}
+.st .st-forecast{color:var(--leaf)}
 .st .st-risk{color:#984022}
-.st-choices small b,.st-confirm-selection small b{font-weight:600}
+.st-choices small b,.st-confirm-selection small b{font-weight:600;margin-right:.55em;flex:none}
+.st :is(.st-choices,.st-confirm-selection) small:not(.st-detail){display:flex}
+.st .st-cost{text-wrap:balance}
 @media(max-width:480px){
   .st .st-question{font-size:14px;line-height:1.4;margin:6px 0}
 }
@@ -454,8 +458,7 @@
 .st-decision .st-choices button>span:nth-child(2){min-width:0}
 .st .st-decision button:disabled .st-alert{color:#812917}
 .st .st-decision .st-question{line-height:1.5;margin:17px 0 12px;color:var(--jade);font-family:var(--serif);font-size:19px}
-.st .st-choices small:is(.st-next,.st-cost,.st-risk,.st-alert){margin-top:5px}
-.st .st-choices small:is(.st-next,.st-cost,.st-risk,.st-alert) b{font-size:.94em;letter-spacing:.05em}
+.st .st-choices small+small{margin-top:3px}
 .st .st-choices button:focus-visible,.st .st-papers summary:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
 @media(min-width:841px){
   .st-spread{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);grid-template-rows:auto 1fr;
@@ -466,7 +469,7 @@
   .st .st-spread h1{font-size:clamp(23px,2.05vw,29px);line-height:1.48;letter-spacing:.02em}
   .st .st-spread .st-question{font-size:clamp(19px,1.6vw,22px);margin-bottom:16px}
   .st-spread .st-supplement{grid-column:1;grid-row:2}
-  .st .st-spread .st-choices button{align-items:start;padding:14px;gap:12px}
+  .st .st-spread .st-choices button{align-items:start;padding:12px;gap:10px}
   .st .st-spread .st-choices button>svg{align-self:center}
   .st .st-spread .st-choices strong{font-size:17px;line-height:1.65}
   .st .st-spread .st-choices small{font-size:15px}
@@ -492,18 +495,13 @@
   .st .st-decision .st-facts>div{grid-template-columns:4.4em minmax(0,1fr);gap:8px;padding:4px 0}
   .st .st-decision .st-positions .st-facts>div{display:block;padding:6px 0}
   .st .st-decision .st-positions dt{font-weight:600}
-  .st .st-spread .st-choices small{font-size:14px;line-height:1.5}
-  .st .st-spread .st-choices small:is(.st-cost,.st-next,.st-risk){margin-top:3px}
+  .st .st-decision .st-choices small{font-size:14px;line-height:1.5}
   .st .st-decision .st-brief-names{gap:2px 12px}
 }
 @media(max-width:389px){
   .st .st-wrap:has(.st-pending-layout){--edge:8px}
   .st .st-pending-layout .st-decision .st-basis .st-facts{padding-inline:7px}
   .st .st-pending-layout .st-decision .st-subject{letter-spacing:0}
-  .st .st-spread .st-choices button{grid-template-columns:25px minmax(0,1fr);gap:4px 8px;padding:8px}
-  .st .st-spread .st-choices button>svg{display:none}
-  .st .st-spread .st-choices button>span:nth-child(2){display:contents}
-  .st .st-spread .st-choices button>span>span{grid-column:1/-1}
   .st .st-decision .st-basis .st-facts{display:flex;flex-wrap:wrap;gap:3px 15px;line-height:1.55}
   .st .st-decision .st-basis .st-facts>div{display:block;padding:1px 0;border:0}
   .st .st-decision .st-basis .st-facts :is(dt,dd){display:inline}
@@ -513,7 +511,49 @@
   .st .st-pending-layout .st-dochead .st-locate{padding-left:0}
 }
 
+/* 對讀只佔用原有方案欄。欄首本身可切換，長標題及正文隨欄寬換行。 */
+.st-choice-head{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.st-choice-head .st-compare-toggle{flex:none;scroll-margin-block:85px;min-height:36px;gap:0}
+.st-compare-toggle svg{margin-right:5px}
+.st .st-compare-toggle[aria-expanded=true],.st-compare-return{color:var(--rust)}
+.st-comparison{table-layout:fixed;white-space:normal;overflow-wrap:anywhere;background:var(--field);
+  border:1px solid var(--guide);font-size:15px;line-height:1.55}
+.st-comparison caption{text-align:left;font-size:14px;color:var(--sub);padding-bottom:8px}
+.st-comparison :is(th,td){padding:8px 10px;border:1px solid var(--guide);vertical-align:top}
+.st-comparison thead th{background:var(--jade);color:var(--ivory);padding:0;font-size:15px;font-weight:600}
+.st-comparison thead th>:is(span,label){display:flex;align-items:center;justify-content:space-between;gap:3px;padding:10px;position:relative;min-height:44px}
+.st-comparison thead span{text-wrap:balance}
+.st-comparison thead label:hover{background:var(--leaf)}
+.st-comparison thead label:focus-within{outline:2px solid #ffdf98;outline-offset:-3px}
+.st-comparison select{position:absolute;inset:0;opacity:0;width:100%;height:100%;color:var(--ink)}
+.st-comparison tbody th{color:inherit;background:#f2ecdd;text-align:center;font-size:14px;padding:3px 0;letter-spacing:.1em}
+.st-comparison tbody tr:hover{background:transparent}
+.st-comparison td>div{text-wrap:balance}
+.st-comparison td>div+div{margin-top:3px}
+.st .st-trend-note{font-size:14px;line-height:1.55;margin:9px 0;color:var(--sub)}
+.st-compare-return{margin:6px 0 0 auto}
+@media(min-width:841px){
+  .st-spread:has(.st-comparison){grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}
+  .st-spread .st-choice-head{align-items:flex-start}
+  .st-spread .st-compare-toggle{margin-top:-2px}
+}
+@media(max-width:1020px){
+  .st-comparison,.st-comparison td{font-size:14px}
+  .st-comparison td,.st-comparison thead th>:is(span,label){padding:7px}
+}
+@media(max-width:480px){
+  .st .st-decision .st-choices button{grid-template-columns:25px minmax(0,1fr);gap:2px 8px;padding:8px}
+  .st .st-decision .st-choices button>svg{display:none}
+  .st .st-decision .st-choices button>span:nth-child(2){display:contents}
+  .st .st-decision .st-choices button>span>span{grid-column:1/-1}
+}
+
 @media(max-width:389px){
+  .st-payments>span{display:block}
+  .st-payments>span>span{display:none}
+  .st .st-choice-head{gap:0}
+  .st .st-choice-head .st-compare-toggle{margin-right:-4px;min-width:44px;justify-content:center;text-decoration:underline;text-underline-offset:4px}
+  .st-compare-toggle :is(svg,span){display:none}
   .st .st-decision .st-question{margin-block:4px;letter-spacing:0}
   /* 小手機收到來文時日期與任職並排，保留完整地名與職務。 */
   .st-wrap:has(.st-pending-layout) .st-clockhead{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px;padding:5px;margin-bottom:6px}

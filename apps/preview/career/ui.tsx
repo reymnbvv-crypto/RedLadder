@@ -1,5 +1,5 @@
 import {createContext,useContext,useEffect,useId,useRef,useState,type ReactNode} from 'react'
-import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,Handshake,House,Newspaper,Scale,Users,X} from 'lucide-react'
+import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,Columns2,Handshake,House,Newspaper,Scale,Users,X} from 'lucide-react'
 import {balance,yuan} from '../../../packages/career/api.ts'
 import type {Action,Fact,Officer,Option,RecordLine,Request,Result,View} from '../../../packages/career/api.ts'
 
@@ -74,35 +74,107 @@ export function Facts({facts}:{facts:Fact[]}){
   if(!facts.length)return null
   return <dl className="st-facts">{facts.map((f,i)=><div key={i}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
 }
+// 比較和確認只讀本次已送達的方案。所有入口保留完整行動描述及限制。
+const ordinal=(i:number)=>'甲乙丙丁戊己庚辛壬癸'[i]||String(i+1)
+const fields=[
+  ['detail','做法','st-detail'],['condition','依據','st-condition'],['cost','支出','st-cost'],
+  ['income','所得','st-income'],['forecast','預期','st-forecast'],['next','後續','st-next'],
+  ['risk','風險','st-risk'],['disabled','暫不可選','st-alert']
+] as const
+function confirmText(o:Option){
+  return o.confirm||(/^contact-.+-yes$/.test(o.id)?'答應後即記下雙方約定。事後拒絕或退款，仍保留已作的承諾。':undefined)
+}
 function Consequences({o}:{o:Option}){
+  return fields.map(([key,label,style])=>o[key]&&<small key={key} className={style}>
+    {key!=='detail'&&<b>{label}</b>}
+    {key==='cost'&&o.cost?.includes(' · ')?<span className="st-payments">
+      {o.cost.split(' · ').map((part,i)=><span key={i}>{i>0&&<span> · </span>}{part}</span>)}
+    </span>:o[key]}
+  </small>)
+}
+
+// 切換到已在另一欄的方案時對調兩欄。改變視窗寬度仍保留原來比對的一對。
+function Comparison({items,close}:{items:Option[];close:()=>void}){
+  const [narrow]=useState(()=>window.matchMedia('(max-width:840px)'))
+  const [size,resize]=useState(narrow.matches?2:3)
+  useEffect(()=>{
+    const sync=()=>resize(narrow.matches?2:3)
+    sync()
+    narrow.addEventListener('change',sync)
+    return ()=>narrow.removeEventListener('change',sync)
+  },[narrow])
+  const [order,change]=useState(()=>items.map((_,i)=>i))
+  const shown=order.slice(0,size),canSwap=shown.length<items.length
+  const heading=(i:number)=>ordinal(i)+'　'+items[i].title
+  const rows=[...fields,['confirm','答覆前確認','st-alert']] as const
+  function swap(col:number,index:number){
+    const next=[...order]
+    next[order.indexOf(index)]=order[col]
+    next[col]=index
+    change(next)
+  }
   return <>
-    <small>{o.detail}</small>
-    {o.condition&&<small className="st-condition"><b>依據</b>　{o.condition}</small>}
-    {o.cost&&<small className="st-cost"><b>支出</b>　{o.cost}</small>}
-    {o.income&&<small className="st-income"><b>所得</b>　{o.income}</small>}
-    {o.forecast&&<small className="st-forecast"><b>預期</b>　{o.forecast}</small>}
-    {o.next&&<small className="st-next"><b>後續</b>　{o.next}</small>}
-    {o.risk&&<small className="st-risk"><b>風險</b>　{o.risk}</small>}
-    {o.disabled&&<small className="st-alert"><b>暫不可選</b>　{o.disabled}</small>}
+    <table className="st-comparison" aria-label="方案比較">
+      <caption>{canSwap?'點選欄首可換方案。':''}比較時不會送出答覆。</caption>
+      <thead><tr>{shown.map((i,col)=><th key={col} scope="col" aria-label={heading(i)}>
+        {canSwap?<label><span aria-hidden="true">{heading(i)}</span><ChevronDown aria-hidden="true"/>
+          <select aria-label={'比較第 '+(col+1)+' 欄'} value={i} onChange={e=>swap(col,Number(e.target.value))}>
+            {items.map((item,j)=><option key={item.id} value={j}>{heading(j)}</option>)}
+          </select>
+        </label>:<span>{heading(i)}</span>}
+      </th>)}</tr></thead>
+      {rows.map(([key,label,style])=>{
+        const values=shown.map(i=>key==='confirm'?confirmText(items[i]):items[i][key])
+        if(!values.some(Boolean))return null
+        return <tbody key={key} className={style}>
+          <tr><th scope="rowgroup" colSpan={shown.length}>{label}</th></tr>
+          <tr>{values.map((v,col)=><td key={col}>
+            {v&&(key==='cost'||key==='income'||key==='forecast')?
+              v.split(' · ').map((part,index)=><div key={index}>{part}</div>):v||'—'}
+          </td>)}</tr>
+        </tbody>
+      })}
+    </table>
+    <button type="button" className="st-text st-compare-return" onClick={close}><ArrowLeft/>回到答覆選項</button>
   </>
 }
+
 export function Options({items,choose,busy,question}:{items:Option[];question?:string;choose:(id:string)=>void;busy:boolean}){
   const prefix=useId()
   const [review,ask]=useState<Option>()
   const current=items.find(o=>o===review&&!o.disabled)
-  const needsReview=(o:Option)=>!!o.confirm||/^contact-.+-yes$/.test(o.id)
+  const [comparing,compare]=useState(false)
+  const toggle=useRef<HTMLButtonElement>(null)
+  function close(){
+    compare(false)
+    toggle.current?.focus({preventScroll:true})
+    toggle.current?.scrollIntoView({block:'nearest'})
+  }
   function select(o:Option){
-    if(needsReview(o))ask(o)
+    if(confirmText(o))ask(o)
     else choose(o.id)
   }
-  return <>{question&&<h3 className="st-question">{question}</h3>}<div className="st-choices">{items.map((o,i)=><button type="button" key={o.id} onClick={()=>select(o)} aria-label={o.title}
-    aria-haspopup={needsReview(o)?'dialog':undefined} aria-describedby={prefix+i} disabled={busy||!!o.disabled}>
-    <span aria-hidden="true">{'甲乙丙丁戊己庚辛壬癸'[i]||i+1}</span>
-    <span><strong>{o.title}</strong><span id={prefix+i}><Consequences o={o}/></span></span>
-    <ChevronRight/></button>)}</div>
+  const showToggle=!!question&&items.length>1
+  const trends=question&&items.some(o=>o.forecast&&/[↑↓]/.test(o.forecast))
+  return <>{question&&<div className="st-choice-head">
+    <h3 className="st-question">{question}</h3>
+    {showToggle&&<button type="button" className="st-text st-compare-toggle" ref={toggle}
+      aria-label={comparing?'返回選項':'比較方案'} aria-expanded={comparing} aria-controls={prefix} onClick={()=>comparing?close():compare(true)}
+      onKeyDown={e=>{if(comparing&&e.key==='Escape')close()}}>
+      {comparing?<><ArrowLeft/>返回<span>選項</span></>:<><Columns2/>比較<span>方案</span></>}
+    </button>}
+  </div>}
+    {showToggle&&comparing?<div id={prefix} onKeyDown={e=>{if(e.key==='Escape')close()}}>
+      <Comparison items={items} close={close}/>
+    </div>:<div className="st-choices" id={prefix}>{items.map((o,i)=><button type="button" key={o.id} onClick={()=>select(o)} aria-label={o.title}
+      aria-haspopup={confirmText(o)?'dialog':undefined} aria-describedby={prefix+i} disabled={busy||!!o.disabled}>
+      <span aria-hidden="true">{ordinal(i)}</span>
+      <span><strong>{o.title}</strong><span id={prefix+i}><Consequences o={o}/></span></span>
+      <ChevronRight/></button>)}</div>}
+    {trends&&<p className="st-trend-note">預期中 ↑ 表示上升，↓ 表示下降，雙箭頭代表變化較大。</p>}
     {current&&<Modal title={current.title} close={()=>ask(undefined)}>
       <div className="st-confirm-selection"><Consequences o={current}/></div>
-      <p className="st-alert">{current.confirm??'答應後即記下雙方約定。事後拒絕或退款，仍保留已作的承諾。'}</p>
+      <p className="st-alert">{confirmText(current)}</p>
       <div className="st-actions">
         <button className="st-quiet" onClick={()=>ask(undefined)}>返回考慮</button>
         <button className="st-primary" disabled={busy} onClick={()=>{ask(undefined);choose(current.id)}}>確認答覆</button>

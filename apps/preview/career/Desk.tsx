@@ -85,7 +85,7 @@ export function Desk(props:Play){
   const {me,family,decision:d,ended}=view
   const memo=useRef<HTMLElement>(null)
   function locate(){
-    const target=memo.current?.querySelector<HTMLElement>(d?'.st-choices button:enabled':'.st-clock button:enabled')
+    const target=memo.current?.querySelector<HTMLElement>(d?'.st-choices button:enabled,.st-compare-toggle[aria-expanded="true"]':'.st-clock button:enabled')
     if(!target)return
     target.focus({preventScroll:true})
     target.scrollIntoView({block:'center'})

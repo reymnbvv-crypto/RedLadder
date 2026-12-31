@@ -61,6 +61,8 @@ function fieldsFor(type:string){
   if(type==='policy.recall')fields.add('原任地')
   return fields
 }
+// 阻擋預期欄常見的機率、點數和金額寫法。只限制量化說法，保留「一起」「再三」等自然敘事。
+const quantified=/[0-9０-９%％↑↓→↗↘]|[百千萬]分之|[零〇一二兩三四五六七八九十百千萬億]+(?:成(?!不變)|點精力|個時段|元|票)/
 export function variables(s:string){
   return [...s.matchAll(/\{([^{}]+)\}/g)].map(m=>m[1])
 }
@@ -123,7 +125,7 @@ export function readEventBook(raw:unknown,locations?:string[]):EventBook{
       for(const [key,s] of Object.entries(o))check(name+'.'+key,s,['選項','說明',...(key==='result'?['結果']:[])])
       // 成本及量化結果只由規則提供，選文可補充事前可知的質性預期。
       if(o.story&&o.effect)fail(name+'.story','舊欄 effect 與 story 請擇一填寫')
-      if(o.forecast&&/[0-9０-９%％↑↓→]/.test(o.forecast))fail(name+'.forecast','數值、機率與方向符號由規則提供')
+      if(o.forecast&&quantified.test(o.forecast.replace(/\s/g,'')))fail(name+'.forecast','數值、機率與方向符號由規則提供')
       if(o.forecast&&variables(o.forecast).length)fail(name+'.forecast','預期使用獨立文字，不轉錄帳款或來文')
       if(o.title&&!o.title.includes('{選項}'))fail(name+'.title','須保留 {選項} 的人名、票態及標記')
       if(o.result&&variables(o.result).some(token=>token!=='結果'))fail(name+'.result','回執不可轉錄來文欄位')

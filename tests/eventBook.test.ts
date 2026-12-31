@@ -97,7 +97,9 @@ test('故事與質性預期分開傳遞，不能覆蓋即時費用、條件、�
   expect(read({story:story+'{說明}',forecast:'對方可能再來催問。'})).toMatchObject({...original,
     detail:story+original.detail,forecast:'聯絡增加。 對方可能再來催問。',next:'到往來簿辦理。'})
   expect(read({effect:'改日再談。'}).detail).toBe(original.detail+' 改日再談。')
-  for(const copy of [{story:'{結果}'},{effect:'a',story:'b'},{cost:'免付費用'},{income:'立即到帳'},
+  expect(read({forecast:'同僚可能一起出面。'}).forecast).toContain('同僚可能一起出面。')
+  for(const copy of [{forecast:'把握有九成'},{forecast:'百分之八十'},{forecast:'當場支付兩百元'},
+    {story:'{結果}'},{effect:'a',story:'b'},{cost:'免付費用'},{income:'立即到帳'},
     {condition:'取得職權'},{forecast:'勝出機率９０％'},{forecast:'{利益條件}'},{forecast:'精力↑'}])
     expect(()=>book({...row,options:{agree:copy}})).toThrow()
 })
