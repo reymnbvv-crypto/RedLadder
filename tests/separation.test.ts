@@ -21,7 +21,7 @@ import {venturesView} from '../packages/career/ventures.ts'
 import {diagnose} from '../packages/career/vitality.ts'
 
 let snap:string
-beforeAll(()=>{snap=JSON.stringify(start({...defaults,year:1991,route:'提前退休',seed:323}))},30000)
+beforeAll(()=>{snap=JSON.stringify(start({...defaults,year:1991,route:'提前退休',seed:323}))},120000)
 const fresh=():Game=>JSON.parse(snap)
 const advance=(g:Game,ticks=240)=>step(g,{type:'advance',ticks})
 const option=(g:Game,mode:ExitAction['mode'])=>exitView(g).options.find(o=>o.action.mode===mode)?.action

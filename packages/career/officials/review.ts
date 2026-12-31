@@ -1,21 +1,43 @@
-import type {Candidate,Contest,Hooks,OfficeWorld,Person,Review,Seat} from './model.ts'
+import {assessmentDimensions,assessmentOf,type AssessmentDimension,type Candidate,type Contest,type Hooks,type OfficeWorld,type Person,type Review,type Seat} from './model.ts'
+import {ym} from '../time.ts'
 import {dossier,eligibility,pick,priority,sponsor} from './appointments.ts'
 export {priority} from './appointments.ts'
 import {boss,holder,yearAt,title,local,provincial} from './regions.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 
 /** 補件須查近三年原件，較早的主持成果只留年度摘要。 */
-export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean){
+export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension){
   const rows=p.results??=[]
   while(rows.length&&rows[0][0]<=t-72)rows.shift()
-  rows.push([t,field,success,lead])
+  // 一次驗收只入卷一次。專項任務另註實際主題，保留原業務線供查核分工。
+  rows.push(dimension?[t,field,success,lead,dimension]:[t,field,success,lead])
   if(success&&lead){
     // 十年內各年度只保留一項主持紀錄，按驗收日入檔，跨任期仍跟隨原承辦人。
     const past=p.achievements??=[]
     while(past.length&&past[0][0]<=t-240)past.shift()
     if(past.length&&yearAt(past.at(-1)![0])===yearAt(t))past.pop()
-    past.push([t,field])
+    past.push(dimension?[t,field,dimension]:[t,field])
   }
+}
+
+/** 僅列本人近三年經手的已結工作，不查他人材料、考察分數或內部意見。 */
+export function assessmentSummary(w:OfficeWorld):{label:string;value:string}[]{
+  if(!w.national||w.player===null)return []
+  const p=w.people[w.player],totals=new Map<AssessmentDimension,{ok:number;led:number;failed:number;last:number}>()
+  for(const [at,field,success,lead,dimension] of p.results??[]){
+    if(at<=w.t-72||at>w.t||at<p.entered)continue
+    const key=dimension??assessmentOf(field)
+    if(!key)continue
+    const count=totals.get(key)??{ok:0,led:0,failed:0,last:at}
+    count.last=Math.max(count.last,at)
+    if(success){count.ok++;if(lead)count.led++}
+    else count.failed++
+    totals.set(key,count)
+  }
+  return assessmentDimensions.flatMap(label=>{
+    const c=totals.get(label)
+    return c?[{label,value:'近三年達標 '+c.ok+' 件（其中主持 '+c.led+' 件），未達標 '+c.failed+' 件 · 最近 '+ym(c.last)}]:[]
+  })
 }
 
 export function procedure(s:Seat,t:number){

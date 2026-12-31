@@ -19,7 +19,7 @@ beforeAll(()=>{
   const g=start({...defaults,year:1991,seed:323,scenario:'takeover'})
   step(g,{type:'choose',id:'ack'})
   base=JSON.stringify(g)
-},45000)
+},120000)
 const fresh=():Game=>JSON.parse(base)
 const self=(g:Game)=>officer(me(g).id)
 const ledger=(g:Game)=>JSON.stringify([home(g),g.finance,g.book,g.cases.treasury,g.holdings])

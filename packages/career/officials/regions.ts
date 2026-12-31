@@ -1,7 +1,7 @@
 import {activeAt,mandate} from '../../domain/authority.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import nationalMap from '../../../data/scenarios/national.json' with {type:'json'}
-import {civilDay,periodOf} from '../time.ts'
+import {civilDay,limit,periodOf} from '../time.ts'
 import {mayServe,mayVote,type OfficeWorld,type Person,type Seat} from './model.ts'
 
 // 數字編號只供同版陣列索引。事件、區劃親子關係及史料保留席以劇本識別碼銜接。
@@ -76,6 +76,56 @@ export const local=(place:number)=>region(place).level==='county'
 export const provincial=(place:number)=>region(place).level==='province'
 export const parentOf=(p:number)=>local(p)?prefecture[p]:province[p]
 export const fields=config.fields
+
+export type RegionalProfile={
+  hazard:'洪澇'|'乾旱'|'風災'|'山災'|'冰雪'
+  transport:number;urban:number;flow:number;fiscal:number;industry:string;field:string
+}
+const profiles=new Map(Object.entries(nationalMap.profiles).map(([key,p])=>[regionId(key),p]))
+const traits=new Map(Object.entries(nationalMap.localProfiles).map(([key,p])=>[regionId(key),p]))
+const districtFields=new Map(added.map(d=>[regionId(d.key),d.field]))
+function naturalRisk(risk:string):RegionalProfile['hazard']{
+  if(risk==='洪澇'||risk==='乾旱'||risk==='風災'||risk==='山災'||risk==='冰雪')return risk
+  throw Error('不明的地區災害類別')
+}
+
+// 取用當期地理條件，不以現在的產業或行政區劃回填前史。地方實際收支及既有建設另查本局八項指標。
+export function regionalProfile(place:number,t:number):RegionalProfile{
+  if(isCentral(place)||!regionActive(place,t))throw Error('查無當期地方條件')
+  const p=profiles.get(province[place])!,site=traits.get(place)
+  const y=yearAt(t),elapsed=Math.max(0,Math.min(42,y-1979)),opening=Math.max(0,elapsed-12)
+  const modern=y>=p.change
+  const level=local(place)?-1:provincial(place)?0:1
+  const migration=p.flow+(p.net-p.flow)*Math.min(1,(elapsed+opening)/51)
+  const access=site?.access??level*7
+  return {
+    hazard:naturalRisk(site?.hazard??p.hazard),
+    transport:limit(p.transport+elapsed*.65+opening*.5+access),
+    urban:limit(p.urban+elapsed*.5+opening*.45+migration+level*8),
+    flow:Math.max(-10,Math.min(10,Math.round(migration+level))),
+    fiscal:limit(p.fiscal+elapsed*.4+opening*.25+migration+level*4),
+    industry:site?.industry??(modern?p.later:p.industry),
+    field:site?.field??districtFields.get(place)??(modern?p.focus:p.field)
+  }
+}
+
+// 同一類政策有不同的需求與落地條件。僅調整地方收益，不替代任職權限、表決或工程實測。
+export function regionalEffect(place:number,t:number,field:string){
+  if(isCentral(place)||!regionActive(place,t))return 0
+  const p=regionalProfile(place,t),fit=Number(field===p.field)
+  let effect:number
+  switch(field){
+    case '農業':effect=Number(p.urban<35)-Number(p.urban>65)-Number(p.flow<=-5);break
+    case '工業':case '商業':effect=Number(p.transport>=55)+Number(p.flow>=4)-Number(p.transport<30)-Number(p.fiscal<30);break
+    case '水利':effect=p.hazard==='洪澇'||p.hazard==='乾旱'?2:Number(p.hazard==='風災')-Number(p.transport<25);break
+    case '交通':effect=Number(p.transport<45)*2-Number(p.transport>80)-Number(p.hazard==='山災'||p.hazard==='冰雪');break
+    case '財政':effect=Number(p.fiscal>=55)-Number(p.fiscal<35)-Number(p.flow<=-5);break
+    case '文教':case '綜合':case '民政':case '組織':
+      effect=Number(p.urban>=40)+Number(p.fiscal>=60)-Number(Math.abs(p.flow)>=5)-Number(p.transport<30);break
+    default:return 0
+  }
+  return Math.max(-3,Math.min(3,fit+effect))
+}
 
 export function districtName(place:number,t:number){
   if(provincial(place))return ''

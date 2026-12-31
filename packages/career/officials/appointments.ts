@@ -1,7 +1,7 @@
 import {ym} from '../time.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
-import {mayHold,mayLead,mayServe,mayVote,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
+import {assessmentOf,mayHold,mayLead,mayServe,mayVote,type AssessmentDimension,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
 import {boss,conflicts,familyConflict,gradeName,holder,index,isCentral,local,prefecture,province,provincial,regionId,regions,sameAgency,yearAt} from './regions.ts'
 
 // 人事抽籤獨立於家庭事件、姓名和介面查詢。引數包含任免發生時間和席位。
@@ -214,7 +214,9 @@ export function sponsor(w:OfficeWorld,p:Person,t:number){
 // 先看當地上一輪施政結果。優先項跟著職缺保存，補徵或複核不得臨時改題。
 export function priority(w:OfficeWorld,s:Seat,h?:Hooks){
   const needs=h?.needs?.(s.place)
-  if(needs&&Math.min(needs.budget,needs.work,needs.service,needs.safety,needs.support)<40){
+  const localNeed=w.national&&!s.agency&&s.grade>=3
+  if(needs&&Math.min(needs.budget,needs.work,needs.service,needs.safety,needs.support,
+    localNeed?needs.stability??100:100,localNeed?needs.economy??100:100)<40){
     const proposals:[number,string,boolean][]=[
       [needs.budget,'財力整頓',s.field==='財政'],
       [needs.safety,'民生安全',['水利','交通'].includes(s.field)],
@@ -222,6 +224,7 @@ export function priority(w:OfficeWorld,s:Seat,h?:Hooks){
       [needs.service,'公共服務',['文教','民政'].includes(s.field)],
       [needs.support,'班子協調',!!s.party]
     ]
+    if(localNeed)proposals.push([needs.stability??100,'穩定',!!s.party],[needs.economy??100,'經濟',['工業','商業','農業'].includes(s.field)])
     const weak=proposals.filter(([v,,own])=>v<40&&(own||s.chief||s.field==='綜合')).sort((a,b)=>a[0]-b[0])[0]
     if(weak)return weak[1]
   }
@@ -238,6 +241,27 @@ function matches(focus:string,target:string,field:string){
     case '公共服務':return field==='文教'||field==='民政'
     default:return field===target
   }
+}
+
+function assessmentNeed(focus:string,target:string,agency?:string){
+  switch(focus){
+    case '財力整頓':return '財政'
+    case '穩定就業':return '經濟'
+    case '公共服務':return '民生'
+    case '民生安全':return '危機處置'
+    case '班子協調':case '跨區協調':return '組織協調'
+  }
+  const specific=assessmentOf(focus)
+  if(specific)return specific
+  if(agency==='planning')return '改革'
+  if(agency==='court'||agency==='procuratorate')return '穩定'
+  return assessmentOf(target)
+}
+// 同一原件用一個對口判斷。專項考察查實際任務，例行業務仍按原來的專業分工核對。
+function matchesResult(focus:string,target:string,need:AssessmentDimension|undefined,field:string,dimension?:AssessmentDimension){
+  if(need&&(dimension||field===need||focus===need&&focus!=='培養幹部'||need==='廉政履職'))
+    return (dimension??assessmentOf(field))===need
+  return matches(focus,target,field)
 }
 
 function reservedForDevelopment(w:OfficeWorld,p:Person,t:number){
@@ -290,7 +314,8 @@ function improvement(w:OfficeWorld,p:Person,t:number){
   if(!f||f.grade!==p.grade||t-f.at>=48||f.at>t)return true
   if(p.terms.at(-1)!.from>f.at||p.tours.some(x=>x.until>f.at&&x.until<=t))return true
   if(f.priority==='培養幹部'&&p.links.some(([at,k])=>k==='推薦'&&at>f.at&&at<=t))return true
-  return p.results?.some(([at,field,success,lead])=>success&&at>f.at&&at<=t&&(lead||matches(f.priority,f.field,field)))??false
+  const need=w.national?assessmentNeed(f.priority,f.field,f.agency):undefined
+  return p.results?.some(([at,field,success,lead,d])=>success&&at>f.at&&at<=t&&(lead||matchesResult(f.priority,f.field,need,field,d)))??false
 }
 
 function advice(p:Person,focus:string){
@@ -305,7 +330,7 @@ function advice(p:Person,focus:string){
 
 export function recordSetback(w:OfficeWorld,p:Person,s:Seat,focus:string){
   p.setbacks++
-  p.feedback={at:w.t,grade:p.grade,priority:focus,field:s.field}
+  p.feedback={at:w.t,grade:p.grade,priority:focus,field:s.field,...w.national&&s.agency&&{agency:s.agency}}
   return '兩年內再爭取同類職缺時，組織會留意新材料。'+advice(p,focus)
 }
 
@@ -383,24 +408,28 @@ export function develop(w:OfficeWorld,t:number,h:Hooks){
 // 可支持提名，只有三年內的原卷才可在補件時查核。
 export function dossier(w:OfficeWorld,p:Person,s:Seat,t:number,focus:string){
   const current=w.seats[p.seat!]
-  let file=0,leading=0,failed=0,relevant=0
-  for(const [at,field,success,lead] of p.results??[]){
+  const need=w.national?assessmentNeed(focus,s.field,s.agency):undefined
+  let file=0,leading=0,failed=0,relevant=0,specific=false
+  for(const [at,field,success,lead,dimension] of p.results??[]){
     if(at<=t-72||at>t)continue
     if(!success){failed++;continue}
     if(lead)leading++
-    const applies=matches(focus,s.field,field)
+    if(need&&(dimension??field)===need)specific=true
+    const applies=matchesResult(focus,s.field,need,field,dimension)
     if(applies)relevant++
     file+=1+(applies?1:0)+(lead?1:0)
   }
   let past=0
-  for(const [at,field] of p.achievements??[])if(at>t-240&&at<=t-72)past+=matches(focus,s.field,field)?2:1
+  for(const [at,field,dimension] of p.achievements??[])if(at>t-240&&at<=t-72)
+    past+=matchesResult(focus,s.field,need,field,dimension)?2:1
   const different=p.tours.some(a=>a.until<=t&&a.place!==current.place)||p.terms.some(a=>
     w.seats[a.seat].place!==current.place||!sameAgency(w.seats[a.seat],current))
   const led=leading>0||current.chief||p.terms.some(a=>w.seats[a.seat].chief)
   const managed=focus==='班子協調'&&(!!current.party||p.terms.some(a=>w.seats[a.seat].party))
   const trained=focus==='培養幹部'&&p.links.some(([at,kind])=>kind==='推薦'&&at>=t-72&&at<=t)
   const skillMatch=matches(focus,s.field,p.field)||matches(focus,s.field,current.field)
-  const ability=focus==='主持全局'?led:focus==='培養幹部'?trained:focus==='班子協調'?managed:
+  const ability=focus==='主持全局'?led:focus==='培養幹部'?trained||specific:focus==='班子協調'?managed||specific:
+    need===focus?relevant>0:
     focus==='專業歷練'?p.skill>=75&&skillMatch:focus==='舊案接續'?!!file&&!failed:
     focus==='異地交流'||focus==='跨區協調'?different:relevant>0||skillMatch
   const selection=(ability?5:0)+Math.min(4,relevant*2)+Math.min(3,leading*1.5)+Math.min(3,past)

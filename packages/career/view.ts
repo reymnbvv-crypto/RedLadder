@@ -1,3 +1,4 @@
+import {assessmentSummary} from './officials/review.ts'
 import {voiced} from './voices.ts'
 import {detained,mayServe,payGrade} from './officials/model.ts'
 import {regionView} from './leadership.ts'
@@ -22,6 +23,7 @@ import {boss,canRecommend,gradeName,officeStats,placeName,regions,termCalendar,t
 import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
+import {governanceView} from './governance.ts'
 import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
@@ -152,6 +154,7 @@ export function display(g:Game,b:Bundle):View{
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
       ...(active?hints:[]),
+      ...assessmentSummary(w),
       {label:'最近評語',value:g.appraisal}],
     governance:(['economy','budget','debt','work','service','stability','safety','support'] as const)
       .map(k=>({label:civicLabels[k],value:q[k]+'／100'})),
@@ -159,7 +162,7 @@ export function display(g:Game,b:Bundle):View{
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     deadlines:atRisk(g),exchanges:exchangesView(g),homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
-    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),
+    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),province:governanceView(g,!!decision),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),

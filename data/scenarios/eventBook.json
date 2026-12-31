@@ -256,6 +256,16 @@
       "question": "專案進行到半程，要調整分工嗎？"
     },
     {
+      "id": "province.budget",
+      "type": "province.budget",
+      "role": "分配人",
+      "stage": "審議",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "地方提出的需要與可動用的財力，這次如何安排？",
+      "background": "支援以實際撥付為準。交接後由現任重新核對需求與餘額。"
+    },
+    {
       "id": "project.major",
       "type": "project.major",
       "role": "經手人",
@@ -283,6 +293,69 @@
       "source": "本局虛構",
       "summary": "{事由}",
       "question": "事故發生後，先如何安置與救援？"
+    },
+    {
+      "id": "crisis.plan",
+      "type": "crisis.plan",
+      "role": "省級黨務負責人",
+      "stage": "聯防部署",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "預警傳來，省裡先協調哪些力量？"
+    },
+    {
+      "id": "crisis.guard",
+      "type": "crisis.guard",
+      "role": "分管幹部",
+      "stage": "預警準備",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "哪幾處要先通知居民，是否立即投入財力防範？"
+    },
+    {
+      "id": "crisis.rescue",
+      "type": "crisis.rescue",
+      "role": "現任主責",
+      "stage": "搶險救援",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "哪些住戶最等不得，又該由誰帶隊？"
+    },
+    {
+      "id": "crisis.aid",
+      "type": "crisis.aid",
+      "role": "省級行政負責人",
+      "stage": "追加支援",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "地方回報了救援缺口，省裡如何支援？"
+    },
+    {
+      "id": "crisis.rebuild",
+      "type": "crisis.rebuild",
+      "role": "地市主責",
+      "stage": "善後重建",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "恢復供應與長久防護，眼下如何兼顧？"
+    },
+    {
+      "id": "crisis.reply",
+      "type": "crisis.reply",
+      "role": "原經手人",
+      "stage": "核對警報",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "調查人員來函，你如何回覆當時的收文和處置？"
+    },
+    {
+      "id": "crisis.transfer",
+      "type": "crisis.transfer",
+      "role": "原收件人",
+      "stage": "轉交",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "辦理權限已變更，如何交回這封來文？"
     },
     {
       "id": "project.service",

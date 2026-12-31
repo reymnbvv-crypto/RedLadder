@@ -5,11 +5,11 @@ import {conflicts,dutySeat,isCentral,local,placeName,provincial,title,reviewOpti
 import {hasMeeting} from './council.ts'
 import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
-import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,planEffect,fundingText,rectificationCost,responsibility,isRecused} from './works.ts'
+import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,planEffect,fundingText,rectificationCost,responsibility,isRecused,workOffice,workFunds} from './works.ts'
 import {limit,roll,ym} from './time.ts'
 import {acknowledgeWarning,siteDecision,siteManager,earlierWarning,respondToRecall,retainService,rescue,responseFees} from './workRisk.ts'
 import {money} from './family.ts'
-import {knownOriginal,officer} from './events.ts'
+import {knownOriginal,officer,record,tenure} from './events.ts'
 import {mayServe} from './officials/model.ts'
 import {businessExcluded} from './interests.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
@@ -68,8 +68,37 @@ function minute(g:Game,v:Work,text:string,id?:number){
   note(g,'地方專案','「'+story(v).name+'」'+text,id)
 }
 export const submissionCost=(g:Game)=>seatOf(g).chief&&!me(g).assignment?8:4
+// 一般承辦人向在任主管送議，交流人員只能經帶教席。重讀來文不會把另一任視為原簽發人。
+function authorOf(g:Game,i:number){
+  const p=me(g),place=town(g),{w}=g
+  const team=localTeam(g,place).filter(b=>b!==p&&!conflicts(w,p.id,b.id))
+  if(w.national){
+    const official=workOffice(g,p,place)
+    if(!official||!team.length||!workFunds(g,p.id,place)||businessExcluded(g,p.id,place,topics[i].field))return
+    if(p.assignment)return official
+  }
+  if(!p.assignment&&p.grade>=(local(place)?2:4))return p
+  return team.filter(b=>!w.national||b.grade>p.grade)
+    .sort((x,y)=>Number(y.field===topics[i].field)-Number(x.field===topics[i].field)||y.grade-x.grade)[0]
+}
+function sameTerm(prior:ReturnType<typeof tenure>,now:ReturnType<typeof tenure>){
+  return prior&&now&&prior.holder===now.holder&&prior.seat===now.seat&&prior.from===now.from&&
+    prior.region===now.region&&prior.tour===now.tour
+}
+function reviewOfficer(g:Game,v:Work){
+  const p=me(g),office=workOffice(g,p,v.place)
+  if(!office||isRecused(g,p.id,v.id)||isRecused(g,office.id,v.id))return
+  if(canDirect(g,v,p))return p
+  // 協辦的意見須交給現任主責人，空缺時不能以舊承辦人名義逕行修正。
+  const lead=g.w.people[v.manager]
+  if(!lead||lead===p||!inOffice(g,lead.id,v.place)||isRecused(g,lead.id,v.id)||conflicts(g.w,p.id,lead.id)||
+     lead.seat!==v.desk&&!canDirect(g,v,lead))return
+  return lead
+}
 function counsel(g:Game,i:number,serial:number){
   const place=town(g),q={...g.locals[place]},topic=topics[i],data=stories[topic.id as keyof typeof stories]
+  const author=authorOf(g,i)
+  if(!author)return
   const original:Original={serial,at:g.w.t,place,topic:i,seat:seatOf(g).id,local:q,fault:hiddenRisk(g,place,i)}
   const facts:Fact[]=[
     {key:'received',section:'attachment',label:'收文',value:ym(original.at)+' · 第 '+serial+' 號'},
@@ -81,25 +110,36 @@ function counsel(g:Game,i:number,serial:number){
   facts.push({key:'conditions',label:'基礎條件',value:'就業 '+q.work+' · 生態安全 '+q.safety+' · 民意支持 '+q.support})
   const sign=p.assignment||p.grade<(local(a.place)?2:4)?'呈報建議，須經主管簽發':a.chief&&a.party?'主持議案，協調相左立場':
     a.chief?'編列經費，承擔執行責任':'提請部門會簽，對口業務可增強執行'
-  facts.push({key:'submission',label:'送議程序',value:sign})
+  facts.push({key:'submission',label:'送議程序',value:sign+(g.w.national&&author!==p?'（'+author.name+'）':'')})
   facts.push({key:'vote',label:'核定條件',value:'地方財力缺口轉借款。主管可改案，會簽未過半須調整方案。'})
   const options:Decision['options']=data.plans.map((title,k)=>({id:'major-'+i+'-'+k+'-0',title,
     detail:tips[k]+'。'}))
   options.push({id:'survey-'+i,title:'暫不表態，先查原件',detail:'精力須達 30 點。核實隱情後再選方案。'})
   g.agenda.push({kind:'重大卷宗',title:data.name,body:placeName(place,g.w.t)+' · '+data.issue,options,facts,original})
+  if(g.w.national){
+    const d=g.agenda.at(-1)!
+    d.assigned=tenure(g.w,p)
+    d.approval=tenure(g.w,author)
+  }
 }
 function decide(g:Game,original:Original,plan:number){
   const {place,topic:i}=original,checked=original.checked!==undefined
   const a=seatOf(g),p=me(g)
-  const lead=localTeam(g,place).filter(b=>b!==p&&!conflicts(g.w,p.id,b.id))
-    .sort((x,y)=>Number(y.field===topics[i].field)-Number(x.field===topics[i].field)||y.grade-x.grade)[0]
-  const drafting=p.assignment||p.grade<(local(place)?2:4)
-  const author=drafting?lead:p
+  const author=authorOf(g,i)
+  if(!author)throw Error('工程送議分工或簽發人已變。')
+  const drafting=author!==p
   // 經辦意見先由上級簽發，主官則要通過集體討論。
-  const signed=!drafting||checked||p.skill+alignment(g,lead.id)*5+(p.field===topics[i].field?10:0)>=
+  const signed=!drafting||checked||p.skill+alignment(g,author.id)*5+(p.field===topics[i].field?10:0)>=
     36+roll(g.w.seed,i,g.w.t,390,45)
   const before={...g.locals[place]},energy=g.energy
   const v=launch(g,place,i,author,signed?plan:1,original)
+  if(g.w.national&&drafting){
+    const actors=[officer(p.id),officer(author.id)],at=g.w.t,id='work-'+v.id+'/proposal'
+    record(g,{id,at,kind:'工程建議',work:v.id,subject:p.id,actors,office:tenure(g.w,p),
+      text:p.name+'提報「'+story(v).name+'」，建議採用「'+story(v).plans[plan]+'」。'},actors)
+    record(g,{id:id+'/approval',at,kind:'工程送議',work:v.id,subject:author.id,actors,office:tenure(g.w,author),links:[id],
+      text:author.name+(signed?'採納建議':'調整方案')+'後簽發，會商核定「'+story(v).plans[v.plan]+'」。'},actors)
+  }
   const involvement=engage(g,v)
   involvement.proposed=plan;involvement.consulted=true
   if(checked){
@@ -121,6 +161,8 @@ function decide(g:Game,original:Original,plan:number){
     '會簽 '+v.yes+'／'+v.total+' 支持，'+(v.yes*2<=v.total?'改按縮編方案。':'')+'核定「'+data.plans[v.plan]+'」，'+who(g,v.executor)+'經辦。'+receipt.join(' · ')+'。')
 }
 function alert(g:Game,v:Work){
+  const reviewer=g.w.national?reviewOfficer(g,v):undefined
+  if(g.w.national&&!reviewer)return
   const a=engage(g,v),d=story(v),here=canDirect(g,v,me(g))
   if(here)acknowledgeWarning(g,v,me(g).id)
   a.alert=g.w.t
@@ -146,6 +188,14 @@ function alert(g:Game,v:Work){
     [{key:'lead',section:'position',label:'承辦',value:who(g,v.executor)+' · 進度 '+v.progress+'%'},
       {key:'budget',label:civicLabels.budget,value:g.locals[v.place].budget+' 點'},
       {key:'inspection',label:'查核',value:a.checked!==undefined?concern(v):'尚未查驗原件。'}])
+  if(reviewer){
+    const d=g.agenda.at(-1)!
+    d.assigned=tenure(g.w,me(g))
+    d.approval=tenure(g.w,reviewer)
+    // 帶教人轉呈意見，主責人決定是否採納。兩席分屬不同人時均須核對原任期。
+    if(me(g).assignment)a.reviewHost=tenure(g.w,workOffice(g,me(g),v.place)!)
+  }
+  return true
 }
 // 閱卷期間仍能往來。畫面與提交共用此判斷，不把舊的禁用理由寫回原件。
 function checkFile(g:Game,command:string,file?:Original,v?:Work){
@@ -159,6 +209,7 @@ function checkFile(g:Game,command:string,file?:Original,v?:Work){
     if(!v?.player||v.done!==undefined||v.response)return '案件已處理或已結束。'
     if(isRecused(g,me(g).id,v.id))return '已申報迴避，請退回辦公室。'
     if(v.place!==town(g))return '已無正式處置權。'
+    if((command==='rectify'||command==='reserve')&&!workFunds(g,p.id,v.place))return '財政分工已移交。'
     if(['consult','reserve','technical'].includes(command)){
       const seat=seatOf(g)
       const role=seat?.chief?(seat.party?'consult':'reserve'):'technical'
@@ -208,11 +259,15 @@ function workTerms(g:Game,o:Option,original?:Original,v?:Work):Option{
 export function workDecision(g:Game,entry:Game['agenda'][number]):Decision{
   if(entry.kind==='舊案回訪')return revisitDecision(g,entry)
   if(entry.kind!=='中期查驗'&&entry.kind!=='重大卷宗')return entry
-  const {original,...visible}=entry
+  const {original,assigned,approval,...visible}=entry
   const v=entry.kind==='中期查驗'?g.works[Number(entry.options[0].id.split('-')[1])]:undefined
-  const options=entry.options.map(o=>workTerms(g,o,original,v))
+  const current=g.w.national&&(original?authorOf(g,original.topic):v&&reviewOfficer(g,v))
+  const host=v&&me(g).assignment&&workOffice(g,me(g),v.place)
+  const stale=g.w.national&&(!current||!sameTerm(assigned,tenure(g.w,me(g)))||!sameTerm(approval,tenure(g.w,current))||
+    host&&!sameTerm(v?.player?.reviewHost,tenure(g.w,host)))
+  const options=entry.options.map(o=>stale?{...o,disabled:'本案須迴避或分工已交接，已無正式處置權。'}:workTerms(g,o,original,v))
   if(options.every(o=>o.disabled))options.push({id:'return-file',title:'將來文退回辦公室',detail:'交回現任單位處理，不代簽也不動用經費。'})
-  const facts=v?visible.facts.map(f=>f.key==='budget'?{...f,value:g.locals[v.place].budget+' 點'}:f):visible.facts
+  const facts=v&&!stale?visible.facts.map(f=>f.key==='budget'?{...f,value:g.locals[v.place].budget+' 點'}:f):visible.facts
   return {...visible,options,facts}
 }
 export function answerWork(g:Game,id:string){
@@ -299,12 +354,12 @@ export function answerWork(g:Game,id:string){
   minute(g,v,report+outcome+'。'+(cost?'用去 '+cost+' 點精力。':''))
   return true
 }
-function revisitDecision(g:Game,entry:Decision):Decision{
+function revisitDecision(g:Game,{assigned,...entry}:Game['agenda'][number]):Decision{
   const v=g.works[Number(entry.options[0].id.split('-')[1])],p=me(g),c=v?.contract
   const copy=entry.options[0].id.startsWith('sendcopy-'),aid=entry.options[0].id.startsWith('rescue-')
   const pending=aid?c?.damage?.at===g.w.t&&!c.damage.rescue:c?.recall===g.w.t&&!c.service
   const current=!!c&&siteManager(g,v)?.id===p.id
-  const valid=pending&&(copy?!current&&!!earlierWarning(g,v,p):current)
+  const valid=pending&&(copy?!current&&!!earlierWarning(g,v,p):current&&(!g.w.national||sameTerm(assigned,tenure(g.w,p))))
   if(valid){
     const q=g.locals[v.place]
     return {...entry,options:entry.options.map(o=>{
@@ -336,6 +391,7 @@ export function oldWorkStep(g:Game){
       ],[{key:'reaction',section:'position',label:where,value:g.book.facts[a.reaction].text},
         {key:'repair',label:'搶修',value:'預估 '+a.days+' 天。救援與原決策責任分開調查。'}])
       else if(v.player)minute(g,v,'收到事故通報。'+g.book.facts[a.source].text+'救援由現任單位負責。')
+      if(current&&!a.rescue&&g.w.national)g.agenda.at(-1)!.assigned=tenure(g.w,p)
       continue
     }
     if(c.service)continue
@@ -346,7 +402,8 @@ export function oldWorkStep(g:Game){
         risk:'未排除的隱患可能擴大損失。',confirm:'已收到不合格的複測報告，繼續運轉可能擴大損失。'}
     ],[{key:'opening',label:where,value:'地方財力 '+g.locals[v.place].budget+' 點。'+g.book.facts[c.opening].text},
       {key:'warning',label:'當時警報',value:story(v).turn}])
-    else{
+    if(current&&g.w.national)g.agenda.at(-1)!.assigned=tenure(g.w,p)
+    if(!current){
       const copy=earlierWarning(g,v,p)
       if(copy)enqueue(g,'舊案回訪',name+' · 來函核對舊卷',where+'複測發現缺口，請核對當年警報。你可轉交留存的原件，現任才有權決定停用或檢修。',[
         {id:'sendcopy-'+v.id,title:'附上警報回執，建議檢修',detail:'將當時簽收的原件送回，有助接任者決定停用檢修。'},
@@ -359,10 +416,10 @@ export function workStep(g:Game,last:number){
   oldWorkStep(g)
   const {w}=g,t=w.t,place=town(g),p=me(g)
   for(const v of g.works){
-    if(!v.done&&p.supervision)continue
     if(v.done&&v.later!==undefined&&t>v.done+48)continue
     if(!v.done&&(v.manager===p.id||v.executor===p.id||v.place===place&&v.desk===p.seat)&&
-       (place!==last||p.terms.at(-1)?.from===t))handover(g,v)
+       (w.national||!p.supervision&&(place!==last||p.terms.at(-1)?.from===t)))handover(g,v)
+    if(!v.done&&p.supervision)continue
     if(!v.done&&isRecused(g,p.id,v.id))continue
     if(!v.player&&!v.done&&v.place===place&&v.manager===p.id&&v.chair!==p.id){
       const hand=engage(g,v)
@@ -386,9 +443,9 @@ export function workStep(g:Game,last:number){
     if(v.place!==place)continue
     const review=a.consulted&&a.assigned===undefined&&t>=v.from+18
     if(!v.response&&a.alert===undefined&&(v.warned||review||a.follow&&t>a.from)){
-      alert(g,v)
+      const sent=alert(g,v)
       // 接任試玩先呈報指定事故，同一半月的家庭及其他來文仍按原順序等候。
-      if(a.follow&&g.agenda.length>1)g.agenda.unshift(g.agenda.pop()!)
+      if(sent&&a.follow&&g.agenda.length>1)g.agenda.unshift(g.agenda.pop()!)
     }
   }
   if(p.supervision||g.agenda.length||w.offer||isCentral(place)||active(g,place).length>=4)return
@@ -416,7 +473,8 @@ function effects(g:Game,v:Work,blocked:boolean){
   function action(mode:Instruction['mode'],label:string,cost:number,limit?:string){
     commands.push({mode,label,cost,disabled:blocked?'請先答覆辦公桌上的決定':g.visits.length>=3?'時段已滿':g.energy<cost?'精力不足':limit})
   }
-  if(active&&here&&v.player?.checked===undefined)action('inspect','現場查核',6,g.energy<30?'過勞，先安排休養':undefined)
+  if(active&&here&&(!g.w.national||workOffice(g,p,v.place))&&v.player?.checked===undefined)
+    action('inspect','現場查核',6,g.energy<30?'過勞，先安排休養':undefined)
   if(direct){
     const changed=v.player?.ordered===g.w.t?'本期已調整分工，下半月可再議':undefined
     if(!authority||!v.player?.direct)action('direct','親自督辦',10,changed??(g.energy<30?'精力不足以親辦':undefined))

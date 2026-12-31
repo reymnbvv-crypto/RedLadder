@@ -6,6 +6,19 @@ import {balance} from '../../../packages/career/api.ts'
 import './regional.css'
 
 type Card=Play['view']['region']['cards'][number]
+function Conditions({view,expanded=false}:Pick<Play,'view'>&{expanded?:boolean}){
+  const {profile,crises}=view.province
+  return <>
+    {!!profile.length&&<details open={expanded} className="st-area-record">
+      <summary>地區特性</summary>
+      <Facts facts={profile}/>
+    </details>}
+    {!!crises.length&&<details className="st-area-record">
+      <summary>危機紀錄</summary>
+      <Facts facts={crises}/>
+    </details>}
+  </>
+}
 function File({card,play}:{card:Card;play:Play}){
   const {act,busy,view}=play
   const [field,filter]=useState('全部')
@@ -88,12 +101,14 @@ export function Regional(props:Play){
     {r.total&&first?<button type="button" className="st-work-line" onClick={()=>show(first)}>
       <span><b>{first.title}</b><small>{first.status} · {first.progress}%　共 {r.total} 件在辦</small></span><ArrowRight/>
     </button>:<small>本期尚無在辦專案。</small>}
+    <Conditions view={view}/>
     {open&&<Modal title="地方專案 · 交接簿" close={()=>setOpen(false)}>
       {selected?<><button className="st-text" type="button" onClick={()=>select(undefined)}>返回清冊</button>
         <File key={selected.id} card={selected} play={props}/></>:<>
         <h3>{view.me.place}</h3>
         <dl className="st-civic">{view.governance.map(f=><div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
         <p className="st-muted">地方指標介於 0 至 100 點，地方財力用於公務，地方債務越高，償付負擔越重。經手新案共 {r.major} 件重大卷宗、{r.daily} 件日常案。交接及自治專案另計。</p>
+        <Conditions view={view} expanded/>
         <h3>在辦與原任地 · {r.total}</h3>
         {r.cards.slice(0,r.total).map(render)}
         <details className="st-term-file"><summary>已驗收與任後回查 · {r.cards.length-r.total}</summary>

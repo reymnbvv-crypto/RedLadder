@@ -39,7 +39,9 @@ import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,
 import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
-import {proposePolicy,policyDecision,policyEvidence,workOnPolicy} from './policy.ts'
+import {crisisStep,crisisDecision} from './crisis.ts'
+import {governanceStep,allocationDecision,provinceAction,provinceEvidence} from './governance.ts'
+import {proposePolicy,policyDecision,policyEvidence,workOnPolicy,policyStep} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
@@ -70,6 +72,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
   z.strictObject({type:z.literal('meeting'),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('works'),id:z.int().nonnegative(),mode:z.enum(['inspect','direct','assign','release','appeal','refer']),person:z.int().nonnegative().optional()}),
+  z.strictObject({type:z.literal('province'),key:z.string().min(1).max(144)}),
   z.strictObject({type:z.literal('policy'),topic:z.string().min(1).max(32),lead:z.int().nonnegative(),fund:z.int().min(0).max(2)}),
   z.strictObject({type:z.literal('aim'),key:z.string().max(240)}),
   z.strictObject({type:z.literal('preference'),value:z.enum(preferences)})
@@ -158,7 +161,8 @@ export function start(raw:Setup,protectedCities?:readonly string[],scope:'全國
     if(setup.scenario==='study')courseOffer(g)
     syncFamily(g)
     if(setup.trial)beginTrial(g,setup.trial,step)
-    initInspectionCareer(g)
+    // 來安會商保留原議日分工。先按原班底送議，次期才辦理監察人事交接。
+    if(setup.scenario!=='policy')initInspectionCareer(g)
     return g
   }
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
@@ -266,6 +270,8 @@ export function pending(g:Game):Decision|null{
       const entry=recallDecision(g,g.agenda[0])
       if(entry.kind==='施政')return projectDecision(g,entry)
       if(entry.kind==='中期查驗'||entry.kind==='重大卷宗'||entry.kind==='舊案回訪')return workDecision(g,entry)
+      if(entry.options[0]?.id.startsWith('crisis-'))return crisisDecision(g,entry)
+      if(entry.options[0]?.id.startsWith('grant-'))return allocationDecision(g,entry)
       if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
       if(entry.kind==='舊案'||entry.kind==='組織'){
         const choices=entry.options.map(o=>o.id==='join'||o.id==='correct'?
@@ -484,8 +490,9 @@ function tick(g:Game){
   checkRetirements(g,t)
   societyStep(g,t,notify(g,last),{
     departure:()=>exitTick(g),
-    evidence:(id,seat)=>id===p.id?policyEvidence(g,seat):0,sync:()=>syncHousehold(g)
+    evidence:(id,seat)=>Math.max(id===p.id?policyEvidence(g,seat):0,provinceEvidence(g,id,seat)),sync:()=>syncHousehold(g)
   },fixed?'1AB 試玩前史':undefined)
+  if(g.start.scenario==='policy'&&!g.inspectionCareer)initInspectionCareer(g)
   if(p.death)return
   const post=inspectionPost(g,p.id)
   if(prior?.id!==post?.id){
@@ -498,6 +505,10 @@ function tick(g:Game){
   }
   // 交接當期仍需交卷或解除，不能讓離開公職的人永遠背著待辦。
   closePledges(g,(text,id)=>note(g,'履約',text,id))
+  if(w.national){
+    crisisStep(g)
+    governanceStep(g)
+  }
   if(p.seat===null||!mayServe(p,t)){
     g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
       !a.options[0]?.id.startsWith('mandate-'))
@@ -506,6 +517,7 @@ function tick(g:Game){
     w.offer=null
     delete g.course
     reviewProjects(g)
+    if(w.national)policyStep(g)
     oldWorkStep(g)
     familyTick(g,last,personal)
     settleFamily(g)
@@ -652,11 +664,11 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
   if(detained(p,t)&&!['advance','choose','right','case','estate','vitality'].includes(a.type))throw Error('人身受限期間只能處理准許的家事、醫療與案件。')
-  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','preference','aim','visit','plan','priority'].includes(a.type)||
+  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','province','preference','aim','visit','plan','priority'].includes(a.type)||
     a.type==='bloc'&&!personalBloc(a.mode)||
     a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
-  if((a.type==='works'||a.type==='policy')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
+  if((a.type==='works'||a.type==='policy'||a.type==='province')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
   if(a.type==='advance'&&(pending(g)||beforeAdvance(g,p.id)))throw Error('請先處理當前的決定。')
   if(a.type==='choose'){
     const choice=reply?.options.find(o=>o.id===a.id)
@@ -803,6 +815,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
       return
     case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));changeOrder(g,'人事',a.mode);return
     case 'works':workAction(g,a,!!pending(g));return
+    case 'province':provinceAction(g,a.key,!!pending(g));return
     case 'policy':proposePolicy(g,a,!!pending(g));return
     case 'budget':
       home(g).budget=a.budget;g.briefing='家用預算改為'+a.budget+'，下次月結生效。';return

@@ -4,7 +4,8 @@ import {personalState} from '../packages/career/game.ts'
 import {projectDecision,resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
 import {me,newSociety,type Society} from '../packages/career/society.ts'
 import {policyView,policyDecision,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
-import {holder,index,type Seat} from '../packages/career/officials.ts'
+import {boss,holder,index,regionId,type Seat} from '../packages/career/officials.ts'
+import {initialize} from '../packages/career/officials/generation.ts'
 import dossiers from '../data/scenarios/portfolios.json' with {type:'json'}
 
 let world:Society
@@ -30,6 +31,101 @@ function assign(g:Game,fund=1){
   const lead=policyView(g).leads.find(a=>a.field==='水利')!
   proposePolicy(g,{type:'policy',lead:lead.id,topic:'levee',fund})
 }
+// 在全國名冊的同一時點抽取真實席位，只控制待核期間的履職資格。
+function national(){
+  const g=asOfficial(chief)
+  g.w=initialize(25,960,undefined,true)
+  for(const q of g.locals)for(const k of Object.keys(q) as (keyof typeof q)[])q[k]=48
+  g.w.player=index(g.w).byPlace[0].find(s=>s.field==='財政'&&s.grade===2)!.person
+  return g
+}
+test('送核後主管缺簽，不能代簽或扣款，同地別部門也不能替代，退回後可另案重提',()=>{
+  const g=national(),w=g.w,p=me(g),q=g.locals[0]
+  const action={type:'policy' as const,topic:'audit',lead:policyView(g).leads[0].id,fund:1}
+  proposePolicy(g,action)
+  const m=g.mandates![0],energy=g.energy
+  const choices=()=>policyDecision(g,g.agenda[0]).options.filter(o=>!o.disabled).map(o=>o.id)
+  const original=boss(w,p.id)!
+  expect(choices()).toContain('mandate-vote-0')
+  for(const a of w.people)if(a.grade>p.grade)a.restrictions=[{scope:'履職',from:w.t,until:w.t+1,source:'複核'}]
+  expect(boss(w,p.id)).toBeUndefined()
+  expect(choices()).toEqual(['mandate-return-0'])
+  for(const id of ['mandate-vote-0','mandate-share-0'])expect(()=>resolve(g,id)).toThrow()
+  const water=index(w).byPlace[0].find(s=>s.grade===3&&s.field==='水利')!
+  w.people[water.person!].restrictions=[]
+  expect(boss(w,p.id)?.id).toBe(water.person)
+  expect(choices()).toEqual(['mandate-return-0'])
+  resolve(g,'mandate-return-0')
+  g.agenda.shift()
+  expect([m.status,g.energy,q.budget]).toEqual(['退回',energy,48])
+  expect(m.record.at(-1)?.value).toContain('無合資格主管')
+  expect(g.log.some(row=>row.kind==='核閱')).toBe(false)
+  expect(policyView(g).blocked).toContain('重新提案')
+  w.t+=12
+  proposePolicy(g,action)
+  decide(g,'mandate-vote-1')
+  expect(g.mandates![1].status).toBe('執行中')
+  expect(g.log.find(row=>row.kind==='核閱')?.person).toBe(original.id)
+  expect(q.budget).toBe(44)
+})
+test('主管領導職受限或轉辦監察不得核閱，恢復分工即撤下舊退回選項，按當任具名簽核',()=>{
+  const g=national(),w=g.w,manager=boss(w,me(g).id)!
+  proposePolicy(g,{type:'policy',topic:'audit',lead:policyView(g).leads[0].id,fund:1})
+  const choices=()=>policyDecision(g,g.agenda[0]).options.filter(o=>!o.disabled).map(o=>o.id)
+  for(const a of w.people)if(a!==manager&&a.grade>me(g).grade)a.restrictions=[{scope:'履職',from:w.t,until:w.t+1,source:'複核'}]
+  manager.restrictions=[{scope:'領導職',from:w.t,until:w.t+1,source:'複核'}]
+  expect(choices()).toEqual(['mandate-return-0'])
+  manager.restrictions=[]
+  manager.supervision={at:w.t,title:'協查'}
+  expect(choices()).toEqual(['mandate-return-0'])
+  delete manager.supervision
+  expect(choices()).toEqual(['mandate-vote-0','mandate-share-0'])
+  expect(()=>resolve(g,'mandate-return-0')).toThrow()
+  // 原分管人離崗，改由現有主管核閱，並非重用開案當時的人名。
+  manager.restrictions=[{scope:'履職',from:w.t,until:w.t+1,source:'複核'}]
+  const next=w.people[index(w).byPlace[0].find(chief)!.person!]
+  next.restrictions=[]
+  expect(next.id).not.toBe(manager.id)
+  decide(g,'mandate-share-0')
+  expect(g.log.find(row=>row.kind==='核閱')?.person).toBe(next.id)
+  expect(g.locals[0].budget).toBe(44)
+  const m=g.mandates![0]
+  me(g).restrictions=[{scope:'履職',from:w.t+1,until:w.t+2,source:'複核'}]
+  w.t++
+  policyStep(g)
+  expect(m.receiver).toBeNull()
+  expect(policyView(g).history[0].current).toBe(false)
+  w.t++
+  policyStep(g)
+  expect(m.receiver).toBeUndefined()
+  expect(policyView(g).history[0].current).toBe(true)
+  expect(m.record.at(-1)?.label).toContain('復職')
+})
+test('全國局省長不提組織輪訓，省直正職只能依業務選人提案，送議後不足三人可退回',()=>{
+  const g=national(),w=g.w,place=regionId('ah')
+  const serve=(select:(s:Seat)=>boolean)=>{
+    w.player=index(w).byPlace[place].find(select)!.person
+    return policyView(g)
+  }
+  const party=serve(s=>s.grade===7&&s.field==='組織')
+  expect(party.topics.map(o=>o.id)).toContain('cadres')
+  expect(party.topics.map(o=>o.id)).not.toContain('levee')
+  const governor=serve(s=>!s.party&&s.grade===8)
+  expect(governor.topics.map(o=>o.id)).not.toContain('cadres')
+  expect(()=>proposePolicy(g,{type:'policy',topic:'cadres',lead:governor.leads[0].id,fund:0})).toThrow()
+  const finance=serve(s=>!s.party&&s.grade===6&&s.field==='財政')
+  expect(finance.topics.map(o=>o.id)).not.toContain('levee')
+  expect(finance.leads.length).toBeGreaterThan(0)
+  expect(finance.leads.every(a=>a.field==='財政')).toBe(true)
+  const foreign=governor.leads.find(a=>a.field!=='財政')!
+  expect(()=>proposePolicy(g,{type:'policy',topic:'audit',lead:foreign.id,fund:0})).toThrow()
+  proposePolicy(g,{type:'policy',topic:'audit',lead:finance.leads[0].id,fund:0})
+  for(const a of finance.members.slice(2))w.people[a.id].restrictions=[{scope:'履職',from:w.t,until:w.t+1,source:'複核'}]
+  expect(policyDecision(g,g.agenda[0]).options.filter(o=>!o.disabled).map(o=>o.id)).toEqual(['mandate-return-0'])
+  expect(()=>resolve(g,'mandate-vote-0')).toThrow()
+  resolve(g,'mandate-return-0')
+  expect(g.locals[place].budget).toBe(48)
+})
 test('經辦人僅能選調研，交流期間不取得主官權限，省直只做部務協調',()=>{
   const g=asOfficial(s=>s.grade===0&&s.field==='農業')
   const v=policyView(g)

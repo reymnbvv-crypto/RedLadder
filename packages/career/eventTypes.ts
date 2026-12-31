@@ -57,6 +57,9 @@ register('policy.work','施政','經手人','施政',{plan:/^work-\d+-[012]$/})
 register('policy.receipt','施政復核','經手人','查驗結果',{ack:/^reviewed-work$/})
 register('policy.recall','舊案','原經手人','舊案說明',{correct:/^correct$/,field:/^field$/,ack:/^file-receipt$/})
 const proposal={vote:/^mandate-vote-\d+$/,share:/^mandate-share-\d+$/,return:/^mandate-return-\d+$/}
+register('province.budget','省級財力會商','分配人','審議',{
+  first:/^grant-\d+-first$/,second:/^grant-\d+-second$/,share:/^grant-\d+-share$/,hold:/^grant-\d+-hold$/,handover:/^grant-\d+-handover$/
+})
 register('policy.proposal','任內分工','提案人','送核',proposal)
 register('policy.council','班子議事','提案人','送議',{
   ...proposal,trim:/^mandate-trim-\d+$/,chair:/^mandate-chair-\d+$/,reserve:/^mandate-reserve-\d+$/
@@ -72,6 +75,27 @@ register('project.review','中期查驗','經手人','中期查驗',{
   reserve:/^reserve-\d+$/,technical:/^technical-\d+$/,audit:/^auditwork-\d+$/,return:/^return-file$/
 })
 register('project.rescue','舊案回訪','現任','救援',{rescue:/^rescue-\d+$/,relief:/^relief-\d+$/})
+register('crisis.plan','重大危機','省級黨務負責人','聯防部署',{
+  joint:/^crisis-\d+-joint$/,reserve:/^crisis-\d+-reserve$/,patrol:/^crisis-\d+-patrol$/
+})
+register('crisis.guard','重大危機','分管幹部','預警準備',{
+  fortify:/^crisis-\d+-fortify$/,warn:/^crisis-\d+-warn$/,delay:/^crisis-\d+-delay$/
+})
+register('crisis.rescue','重大危機','現任主責','搶險救援',{
+  evacuate:/^crisis-\d+-evacuate-\d+$/,repair:/^crisis-\d+-repair-\d+$/,standard:/^crisis-\d+-standard$/
+})
+register('crisis.aid','重大危機','省級行政負責人','追加支援',{
+  grant:/^crisis-\d+-grant$/,supply:/^crisis-\d+-supply$/,coordinate:/^crisis-\d+-coordinate$/
+})
+register('crisis.rebuild','重大危機','地市主責','善後重建',{
+  strengthen:/^crisis-\d+-strengthen$/,restore:/^crisis-\d+-restore$/,patch:/^crisis-\d+-patch$/
+})
+register('crisis.reply','重大危機','原經手人','核對警報',{
+  attach:/^crisis-\d+-attach$/,archive:/^crisis-\d+-archive$/
+})
+register('crisis.transfer','重大危機','原收件人','轉交',{
+  handover:/^crisis-\d+-handover$/
+})
 register('project.service','舊案回訪','現任','複測',{
   maintain:/^maintain-\d+$/,restrict:/^restrict-\d+$/,continue:/^continuework-\d+$/
 })

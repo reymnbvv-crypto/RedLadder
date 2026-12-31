@@ -19,6 +19,7 @@
 - `packages/career/{inspectionCareer,taskforce,oversight,caseNetwork,visit,mirror}.ts`、`data/scenarios/inspectionCareer.json` — 紀檢分工與專業生涯、逐案委派、會商、巡視及同一案卷的多角色試玩。
 - `packages/career/{separation,vitality,legacy,ventures,mortality,estate,aftercare,biography}.ts` — 退離、健康、故舊、下海、死亡、繼承、關聯案件續核與傳記。參數見 `data/scenarios/{vitality,ventures}.json`。
 - `packages/career/{orders,orderScope,interests,proceeds,finality}.ts` — 七領域委託、知情與關聯、按款對帳、同款跨卷核對。驗收工具與指令見[1C 整合驗收](docs/validation/CAREER_1C_VALIDATION.md)。
+- `packages/career/{governance,crisis,policy,works,leadership}.ts`、`data/scenarios/crises.json` — 任期、年度重點、省級專案、地方工程、預警與重建。
 - `data/scenarios/national.json`、`packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
@@ -61,17 +62,17 @@
 
 ### 1D 執行進度
 
-**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 2／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
+**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 3／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
 
-- **下一步**　核對 1D.2 遠端驗證後整合 1D.3。重驗省級班子、地市與省直承辦的權限，對照不同班子議決、危機及跨任期查驗。
+- **下一步**　推送 1D.3 並核對當次驗證，接續 1D.4 部委職掌、地方提案、試點會簽、分層執行與雙向交流。
 - **待驗與差異**　各批以[獨立審查](docs/reviews/REVIEW_1D.md)與[驗收紀錄](docs/validation/CAREER_1D_VALIDATION.md)為據，隔離並行開發項目未經整合驗證不列為已交付。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
 - **效能**　[1991 直開前史](docs/validation/CAREER_1D_VALIDATION.md#1991-直開前史)名冊初篩一輪已複測，停止優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
 
 | 里程碑 | 狀態 | 已驗範圍、提交與 Actions、審查及驗收連結 |
 | --- | --- | --- |
 | 1D.1 全國官場與事件基礎 | [7ff848e](https://github.com/reymnbvv-crypto/RedLadder/commit/7ff848e34c0651d4cf6dd99c6a7cfac2c3438f58) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53027324619)及[資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53027324682)通過，未部署 | [兩年代 22 縣與分層官場](docs/validation/CAREER_1D_VALIDATION.md#1d1-可報到與可調入)，含精簡 1D.0，873 項 Vitest、81 項瀏覽器 |
-| 1D.2 完整仕途與家計 | 本機通過，待核對遠端 | [高階補缺、職務與待遇、奢華家計](docs/validation/CAREER_1D_VALIDATION.md#1d2-任用與家計)，含修正複驗共 911 項 Vitest、82 項瀏覽器 |
-| 1D.3 省級治理 | 並行準備，待整合驗收 | — |
+| 1D.2 完整仕途與家計 | [1692030](https://github.com/reymnbvv-crypto/RedLadder/commit/169203074f14b1ea9cea8fffdbaf2658f3c76fbf) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53032255181)通過，未部署 | [高階補缺、職務與待遇、奢華家計](docs/validation/CAREER_1D_VALIDATION.md#1d2-任用與家計)，含修正複驗共 911 項 Vitest、82 項瀏覽器 |
+| 1D.3 省級治理 | 本機驗收完成，待核對 Actions | [地區差異、專案、危機、考察](docs/validation/CAREER_1D_VALIDATION.md#1d3-省級治理地方差異與危機)，含修正複驗共 964 項 Vitest、85 項瀏覽器 |
 | 1D.4 中央施政與交流 | 並行準備，待整合驗收 | — |
 | 1D.5 人際、派系與自治 | 並行準備，待整合驗收 | — |
 | 1D.6 監督、司法與人生結局 | 並行準備，待整合驗收 | — |

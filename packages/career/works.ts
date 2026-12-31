@@ -2,9 +2,11 @@
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
 import {committee,conflicts,holder,index,local,provincial,parentOf,recordResult,type Person} from './officials.ts'
+import {mayServe,mayVote} from './officials/model.ts'
+import {inspectionPost} from './inspectionCareer.ts'
 import {jointWork,speaker} from './network.ts'
-import {officer,record,tenure,unit} from './events.ts'
-import {baseRegions,isCentral,regionActive,regionKey} from './officials/regions.ts'
+import {officer,record,tenure,type Tenure,unit} from './events.ts'
+import {baseRegions,isCentral,regionActive,regionalEffect,regionKey} from './officials/regions.ts'
 import {businessExcluded} from './interests.ts'
 import type {Civic,Society} from './society.ts'
 import {civicLabels,balance} from './api.ts'
@@ -29,7 +31,7 @@ export type Work={
   handled?:{at:number;person:number;notice:number;omitted:boolean};inspection?:string
   contract?:Contract
   player?:{from:number;role:string;proposed?:number;checked?:number;direct?:boolean;assigned?:number
-    badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number
+    badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number;reviewHost?:Tenure
     consulted?:boolean;follow?:boolean;advice?:string;led?:boolean;ordered?:number;staffed?:number;marks:[number,string][]}
 }
 export const topicOf=(v:Work)=>topics[v.topic]
@@ -37,15 +39,31 @@ export const story=(v:Work)=>stories[topicOf(v).id as keyof typeof stories]
 export const concern=(v:Work)=>v.fault?story(v).find:story(v).clear
 export const hiddenRisk=(s:Society,place:number,i:number)=>roll(s.w.seed,place,s.w.t,350+i,100)<44+s.locals[place].debt/5
 const metric=(i:number)=>topics[i].metric as keyof Civic
+const onDuty=(s:Society,p:Person)=>p.supervision?.at!==s.w.t&&(!s.w.national||
+  (!s.w.seats[p.seat!].party||mayVote(p,s.w.t))&&!inspectionPost(s,p.id))
 export const inOffice=(s:Society,id:number,place:number)=>{
   const {w}=s,p=w.people[id],a=p?.seat==null?null:w.seats[p.seat]
-  return !!a&&p.supervision?.at!==w.t&&a.place===place&&holder(w,a,false)===p
+  return !!a&&a.place===place&&holder(w,a,false)===p&&onDuty(s,p)
+}
+// 技術督辦不等於可新增開支。調整財政分工後仍可辦其他業務，不改寫已發生的干預或迴避原件。
+export const workFunds=(s:Society,id:number,place:number)=>!s.w.national||!businessExcluded(s,id,place,'財政')
+// 交流人員只能向帶教席提意見。兩邊的原職與分工都須有效，沒有帶教人時不借用旁人名義。
+export function workOffice(s:Society,p:Person,place:number){
+  const {w}=s,a=p.assignment
+  if(isCentral(place)||!regionActive(place,w.t))return
+  if(!a)return inOffice(s,p.id,place)?p:undefined
+  const home=p.seat===null?undefined:w.seats[p.seat],term=p.terms.at(-1),seat=w.seats[a.seat]
+  if(!home||home.person!==p.id||term?.seat!==home.id||term.from>w.t||(term.to??Infinity)<=w.t||
+    (home.closedAt??Infinity)<=w.t||p.retire<=w.t||!mayServe(p,w.t)||!onDuty(s,p)||
+    a.from>w.t||a.until<=w.t||a.place!==place||seat?.place!==place||seat.party&&!mayVote(p,w.t))return
+  const host=holder(w,seat,false)
+  if(host&&host!==p&&!conflicts(w,p.id,host.id)&&onDuty(s,host))return host
 }
 export function localTeam(s:Society,place:number){
   const team:Person[]=[]
   for(const seat of index(s.w).byPlace[place]){
     const p=holder(s.w,seat,false)
-    if(p&&p.supervision?.at!==s.w.t)team.push(p)
+    if(p&&onDuty(s,p))team.push(p)
   }
   return team
 }
@@ -74,6 +92,7 @@ export function currentSignature(s:Society,id:number,source:string){
 }
 export const canDirect=(s:Society,v:Work,p:Person)=>{
   if(p.supervision||!inOffice(s,p.id,v.place)||isRecused(s,p.id,v.id)||
+    v.done!==undefined&&!workFunds(s,p.id,v.place)||
     p.id===s.w.player&&businessExcluded(s,p.id,v.place,topicOf(v).field))return false
   const a=s.w.seats[p.seat!]
   return !!a.chief&&!provincial(v.place)||
@@ -128,9 +147,17 @@ export function planEffect(q:Civic,plan:number){
 // 有公議阻力的方案會被縮減。沒有表態的玩家不被記入自動表決。
 export function launch(s:Society,place:number,topic:number,author:Person,plan:number,proposal?:Original,preset=false){
   const {w}=s,t=w.t,q=s.locals[place],team=localTeam(s,place),field=topics[topic].field
-  if((proposal||author.id===w.player)&&w.player!==null&&businessExcluded(s,w.player,place,field))
+  if((proposal||author.id===w.player)&&w.player!==null&&(businessExcluded(s,w.player,place,field)||!workFunds(s,w.player,place)))
     throw Error('業務已申報迴避，請將來文退回辦公室。')
+  if(proposal&&w.national){
+    const p=w.player===null?undefined:w.people[w.player],desk=p&&workOffice(s,p,place)
+    if(!p||!desk||proposal.place!==place||proposal.topic!==topic||proposal.seat!==(p.assignment?.seat??p.seat)||
+      !team.includes(author)||conflicts(w,p.id,author.id)||
+      (p.assignment?author!==desk:p.grade<(local(place)?2:4)?author.grade<=p.grade:author!==p))
+      throw Error('工程送議分工或簽發人已變。')
+  }
   const staff=team.filter(p=>p.id!==w.player&&!conflicts(w,author.id,p.id))
+  if(!staff.length)throw Error('承辦分工待補。')
   const head=staff.find(p=>w.seats[p.seat!].chief&&!w.seats[p.seat!].party)??staff.reduce((a,b)=>a.grade>b.grade?a:b)
   const board=committee(w,place).filter(p=>!conflicts(w,author.id,p.id)&&(p.id!==w.player||proposal!==undefined))
   const voters=board.length>=3?board:staff.filter(p=>p.grade>=4).slice(0,7)
@@ -166,7 +193,7 @@ function propose(s:Society,place:number,preset:boolean){
   for(const seat of index(w).byPlace[place]){
     if(seat.person===null||seat.person===w.player)continue
     const p=w.people[seat.person]
-    if(p.grade<minimum||p.supervision?.at===t||holder(w,seat,false)!==p)continue
+    if(p.grade<minimum||holder(w,seat,false)!==p||!onDuty(s,p))continue
     const score=p.ambition/4+(p.goal==='爭取主政'?11:0)+roll(w.seed,p.id,t,313,60)
     if(score>best||score===best&&author&&p.id<author.id){author=p;best=score}
   }
@@ -183,7 +210,7 @@ export function handover(s:Society,v:Work){
   const {w}=s
   let supervising=holder(w,w.seats[v.desk],false)
   // 迴避只針對本人與本案。先由同地有權者代管，原職的下一任仍能正常接手。
-  if(supervising&&(supervising.supervision?.at===w.t||isRecused(s,supervising.id,v.id))){
+  if(supervising&&(!onDuty(s,supervising)||isRecused(s,supervising.id,v.id))){
     supervising=localTeam(s,v.place).filter(p=>p.id!==w.player&&p.id!==v.executor&&
       canDirect(s,v,p)&&!conflicts(w,p.id,v.executor)).sort((a,b)=>b.grade-a.grade||a.id-b.id)[0]
   }
@@ -278,6 +305,14 @@ function inspection(s:Society,v:Work,failed:boolean,later=false){
     if(!later)v.inspection=id
   }
 }
+// 工程達標才產生經濟收益。按竣工地及驗收時的產業、交通等條件，另看本局配套與債務負擔。
+function economicGain(s:Society,v:Work,q:Civic){
+  if(!s.w.national)return 4
+  const base=regionalEffect(v.place,s.w.t,topicOf(v).field)
+  const capacity=q.economy+q.service+q.budget-q.debt
+  const backing=capacity>=165?1:capacity<80?-1:0
+  return 4+Math.max(-3,Math.min(3,base+backing))
+}
 function finish(s:Society,v:Work){
   const {w}=s,q=s.locals[v.place],a=w.people[v.author],b=w.people[v.executor]
   const score=v.quality+v.progress-(risky(v)?18:0)-(v.response==='照舊'?6:0)
@@ -292,7 +327,7 @@ function finish(s:Society,v:Work){
   if(!v.contract?.opening||v.progress<65)inspection(s,v,!met)
   const key=metric(v.topic)
   // 署名能改變臨界案件的驗收結論，不能抹除地方實際承擔的損失。
-  q[key]=limit(q[key]+(met?9:-7));q.economy=limit(q.economy+(met?4:-3))
+  q.economy=limit(q.economy+(met?economicGain(s,v,q):-3));q[key]=limit(q[key]+(met?9:-7))
   q.support=limit(q.support+(met?4:-5));q.stability=limit(q.stability+(met?3:-4))
   if(!met)q.debt=limit(q.debt+4)
   if(met&&['debt','audit'].includes(topicOf(v).id))q.debt=limit(q.debt-8)
@@ -339,7 +374,7 @@ function quarter(s:Society,v:Work){
   if(v.warned&&!v.response&&t>=v.warned+6){
     const mode=manager&&v.contract?routineResponse(s,v,manager):
       manager&&manager.integrity>=65&&s.locals[v.place].budget>=8?'修正':(manager?.trust??0)>60?'協調':'照舊'
-    mitigate(s,v,mode)
+    mitigate(s,v,mode==='修正'&&manager&&!workFunds(s,manager.id,v.place)?'協調':mode)
   }
   if(t>=v.end)finish(s,v)
 }

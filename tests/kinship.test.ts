@@ -17,7 +17,7 @@ import {contactActions} from '../packages/career/network.ts'
 import {holder,leave} from '../packages/career/officials.ts'
 import {link} from '../packages/career/officials/appointments.ts'
 import {prefecture,province} from '../packages/career/officials/regions.ts'
-import {policyView} from '../packages/career/policy.ts'
+import {policyView,proposePolicy} from '../packages/career/policy.ts'
 import {home,me,town} from '../packages/career/society.ts'
 import {roll} from '../packages/career/time.ts'
 import {venturesAction,venturesTick,venturesView} from '../packages/career/ventures.ts'
@@ -156,6 +156,22 @@ test('調整職務後保留一般施政，重疊行業及財政不可從新立�
   expect(decision.options.filter(o=>!o.disabled).map(o=>o.id)).toEqual(['return-file'])
   const junior=g.w.people.find(q=>q.seat!==null&&g.w.seats[q.seat].place===place&&g.w.seats[q.seat].field==='水利'&&q.grade<p.grade)!
   expect(contactActions(g,junior.id).find(o=>o.id==='推薦')?.disabled).toContain('迴避')
+})
+test('另交財政後能以原班人力回訪，不能更換經費規模或增列應急款',()=>{
+  const g=fresh()
+  enter(g,'interest-reassign')
+  const view=policyView(g),topic=view.topics.find(v=>v.field==='綜合')!
+  const before=g.locals[town(g)].budget
+  const order={type:'policy' as const,topic:topic.id,lead:topic.recommended!,fund:0}
+  expect(view.funds.map(f=>f.cost)).toEqual([0])
+  expect(()=>proposePolicy(g,{...order,fund:1})).toThrow()
+  proposePolicy(g,order)
+  const ids=pending(g)!.options.filter(o=>!o.disabled).map(o=>o.id)
+  expect(ids).not.toContain('mandate-reserve-0')
+  expect(ids).toContain('mandate-vote-0')
+  choose(g,'mandate-vote-0')
+  expect(g.mandates![0]).toMatchObject({cost:0,paper:true})
+  expect(g.locals[town(g)].budget).toBe(before)
 })
 test('退資後的親屬關係仍可補報。已核定的分工、隱瞞原件及非持份者的財務界線各自保留',()=>{
   for(const original of ['interest-file','interest-hide']){

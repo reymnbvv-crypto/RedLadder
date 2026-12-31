@@ -2,12 +2,15 @@ import {civicLabels as metrics,balance,type Decision,type RecordLine,type Setup,
 import type {Original} from './works.ts'
 import {type Civic,type Society,me,town,meet,civicTrend} from './society.ts'
 import {date,firstDay,limit,roll,year,ym} from './time.ts'
-import {mayJoin,mayServe,detained} from './officials/model.ts'
+import {mayJoin,mayServe,mayVote,detained,type Person} from './officials/model.ts'
+import {conflicts} from './officials/regions.ts'
 import {businessExcluded} from './interests.ts'
 import {inspectionPost} from './inspectionCareer.ts'
 import {boss,holder,placeName,recordResult,regionKey,title} from './officials.ts'
 import {drawEvent,dueWork,inform,officer,openWindow,record,schedule,tenure,type Tenure,unit,unschedule} from './events.ts'
 import {delegated,officeAssistant} from './orders.ts'
+import {resolveCrisis} from './crisis.ts'
+import {resolveAllocation} from './governance.ts'
 import {type Mandate,agendaField,policyStep,resolvePolicy} from './policy.ts'
 import {type Network,recordTie} from './network.ts'
 import dossiers from '../../data/scenarios/portfolios.json' with {type:'json'}
@@ -29,7 +32,9 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
   orders:import('./api.ts').Orders
   orderId:number
   insight:number;exhaustion:number;health:number
-  joined:number;agenda:(Decision & {file?:number;original?:Original;assigned?:Tenure})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
+  joined:number;agenda:(Decision & {file?:number;original?:Original;assigned?:Tenure;approval?:Tenure})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
+  crises?:import('./crisis.ts').Crisis[]
+  province?:import('./governance.ts').ProvinceFile
   mandates?:Mandate[];network?:Network;study?:number
   course?:{target:number;due:number};offeredCourse?:string
   appraisal:string;partyReview:number;exam:number;documents:number;reputation:number
@@ -50,7 +55,7 @@ export function enqueue(g:Game,kind:string,title:string,body:string,options:Deci
 // 只重排同一半月已送達的來文。不同階段的申辯、任命生效等先後關係仍由 pending 和 tick 處理。
 function urgency(d:Decision){
   const id=d.options[0]?.id
-  if(id?.startsWith('rescue-'))return 0
+  if(id?.startsWith('rescue-')||id?.startsWith('crisis-'))return 0
   if(['紀律','舊案','舊案回訪','中期查驗'].includes(d.kind))return 1
   if(['任免','回任','交流','交接','重大卷宗','班子議事','任內分工','任中評議'].includes(d.kind))return 2
   if(id==='ack-result'||id==='reviewed-work')return 4
@@ -130,19 +135,39 @@ function projectOptions(g:Game,i:number){
       forecast:trend(plan.gain,gain)+' · '+trend(plan.risk,loss),risk:risk||undefined}
   })
 }
-function canFile(g:Game,id:number,assigned?:Tenure){
+// 例行卷宗的每個方案都涉及地方財力，調整財政分工後也要避開其他業務的動支。
+function mayProcess(g:Game,p:Person,place:number){
+  return p.seat!==null&&(!g.w.seats[p.seat].party||mayVote(p,g.w.t))&&
+    !businessExcluded(g,p.id,place,'財政')&&p.supervision?.at!==g.w.t&&!inspectionPost(g,p.id)
+}
+// 借掛職者保留原職，只能提議。核閱由接收席的實任者負責，不能順延給代理人或其他上級。
+function projectOfficer(g:Game){
+  const p=me(g),{w}=g,a=p.assignment
+  if(p.seat===null||!mayProcess(g,p,town(g)))return
+  const original=w.seats[p.seat]
+  if(!a)return holder(w,original,false)===p?p:undefined
+  const host=w.seats[a.seat],term=p.terms.at(-1)
+  if(a.from>w.t||a.until<=w.t||host?.place!==a.place||host.party&&!mayVote(p,w.t)||
+    original.person!==p.id||(original.closedAt??Infinity)<=w.t||p.retire<=w.t||!mayServe(p,w.t)||
+    term?.seat!==p.seat||term.from>w.t||(term.to??Infinity)<=w.t)return
+  const signer=holder(w,host,false)
+  if(signer&&signer!==p&&!conflicts(w,p.id,signer.id)&&mayProcess(g,signer,a.place))return signer
+}
+function sameDuty(before?:Tenure,now?:Tenure){
+  return !!before&&!!now&&before.holder===now.holder&&before.seat===now.seat&&before.from===now.from&&
+    before.region===now.region&&before.tour===now.tour
+}
+function canFile(g:Game,id:number,assigned?:Tenure,approval?:Tenure){
   const p=me(g),{w}=g
   if(p.seat===null||!dossiers[id]||businessExcluded(g,p.id,town(g),dossiers[id].field))return false
   if(!w.national)return true
-  const now=tenure(w,p)
-  return !!assigned&&!!now&&assigned.holder===now.holder&&assigned.seat===now.seat&&assigned.from===now.from&&
-    assigned.region===now.region&&assigned.tour===now.tour&&w.seats[p.seat].person===p.id&&p.retire>w.t&&
-    mayServe(p,w.t)&&p.supervision?.at!==w.t&&!inspectionPost(g,p.id)
+  const signer=projectOfficer(g)
+  return !!signer&&sameDuty(assigned,tenure(w,p))&&(!p.assignment||sameDuty(approval,tenure(w,signer)))
 }
 // 來文待答時仍可拜訪同僚或支出。重核成本與限制，不重抽題目、不再扣調研線索。
-export function projectDecision(g:Game,{assigned,...d}:Game['agenda'][number]):Decision{
+export function projectDecision(g:Game,{assigned,approval,...d}:Game['agenda'][number]):Decision{
   const i=Number(d.topic?.split('.')[1])
-  if(!canFile(g,i,assigned))return {...d,options:[{id:'notice-expired-work-'+i,title:'交回原單位另辦',
+  if(!canFile(g,i,assigned,approval))return {...d,options:[{id:'notice-expired-work-'+i,title:'交回原單位另辦',
     detail:'本案須迴避或經辦分工已變，本人不再簽辦，不動支地方財力。'}]}
   const options=projectOptions(g,i)
   const facts=d.facts.filter(f=>f.key!=='fatigue').map(f=>f.key==='budget'?{...f,value:g.locals[town(g)].budget+' 點'}:f)
@@ -150,7 +175,9 @@ export function projectDecision(g:Game,{assigned,...d}:Game['agenda'][number]):D
   return {...d,facts,options:d.options.map(o=>({...o,...options.find(x=>x.id===o.id)}))}
 }
 function newProject(g:Game,t:number){
-  const p=me(g), leader=boss(g.w,p.id), place=town(g)
+  const p=me(g),signer=g.w.national?projectOfficer(g):undefined
+  if(g.w.national&&!signer)return
+  const leader=p.assignment&&signer?signer:boss(g.w,p.id),place=town(g)
   const seat=g.w.seats[p.assignment?.seat??p.seat!],q=g.locals[place]
   // 未見優先，避開最近七案。地方缺口、可動用的分工和調研發現會影響哪一件先送達。
   const seen=g.projects.map(row=>row.id)
@@ -204,6 +231,7 @@ function newProject(g:Game,t:number){
     {key:'budget',label:metrics.budget,value:q.budget+' 點'},
     {key:'pressure',label:'首要壓力',value:d.pressure},
     {key:'follow_up',section:'attachment',label:'後續查驗',value:d.review}]
+  if(p.assignment&&signer)facts.push({key:'approval',label:'接收單位核閱',value:'由'+signer.name+'核閱採納後動支，本人只協辦。'})
   if(g.insight>0){
     g.insight--
     const k=fault(g,i,place,t)
@@ -214,11 +242,14 @@ function newProject(g:Game,t:number){
   enqueue(g,'施政',d.title,head+'。'+d.body,options,facts)
   g.agenda.at(-1)!.topic=d.id
   if(g.w.national)g.agenda.at(-1)!.assigned=tenure(g.w,p)
+  if(p.assignment&&signer)g.agenda.at(-1)!.approval=tenure(g.w,signer)
 }
 const projectKey=(v:Project)=>'portfolio/'+v.owner+'/'+String(v.serial).padStart(6,'0')
 function file(g:Game,id:number,method:number){
-  if(!canFile(g,id,g.agenda[0]?.assigned))throw Error('本案須迴避或經辦分工已變。')
-  const {w}=g,t=w.t,p=me(g),place=town(g),who=boss(w,p.id),q=g.locals[place]
+  const entry=g.agenda[0]
+  if(!canFile(g,id,entry?.assigned,entry?.approval)||g.w.national&&entry?.topic!==dossiers[id].id)
+    throw Error('本案須迴避或經辦分工已變。')
+  const {w}=g,t=w.t,p=me(g),place=town(g),who=p.assignment&&w.national?projectOfficer(g):boss(w,p.id),q=g.locals[place]
   const task=dossiers[id],{cost,energy,quality:capacity,plan,joint,gain,loss,short,fits}=estimate(g,id,method)
   const initialFunds=q.budget,initialEnergy=g.energy
   const lead=!p.assignment&&p.grade>=2
@@ -227,9 +258,15 @@ function file(g:Game,id:number,method:number){
   if(w.national){
     const key=projectKey(v),person=officer(p.id),region=regionKey(place)
     const role=p.assignment?p.assignment.kind+'協辦':title(w.seats[v.seat],t)
-    const text=date(t)+'，'+placeName(place,t)+' · '+role+'。經手「'+task.title+'」，採用「'+task.plans[method].title+'」。'
+    const text=date(t)+'，'+placeName(place,t)+' · '+role+'。經手「'+task.title+'」，'+(p.assignment?'建議':'採用')+'「'+task.plans[method].title+'」。'
     record(g,{id:key,kind:'施政立卷',at:t,office:tenure(w,p),subject:p.id,place:region,
       actors:[person,unit(region)],text},[person])
+    if(p.assignment&&who){
+      const reviewer=officer(who.id)
+      record(g,{id:key+'/approval',kind:'接收單位核閱',at:t,office:tenure(w,who),subject:who.id,place:region,
+        actors:[reviewer,person,unit(region)],links:[key],
+        text:who.name+'核閱採納「'+task.title+'」的「'+task.plans[method].title+'」，由接收單位動支地方財力 '+cost+' 點。'},[reviewer,person])
+    }
     schedule(g,{id:key+'/review',subject:String(v.serial),kind:'施政回查',day:firstDay(due)})
   }
   g.projects.push(v)
@@ -260,7 +297,7 @@ export function fileRoutine(g:Game){
   if(!agent)return
   for(const opt of a.options){
     const [,id,method]=/^work-(\d+)-(\d+)$/.exec(opt.id)??[]
-    if(!id||opt.disabled||!canFile(g,+id,a.assigned))continue
+    if(!id||opt.disabled||!canFile(g,+id,a.assigned,a.approval))continue
     const {plan,fits,need,short,cost}=estimate(g,+id,+method)
     if((plan.route!=='核查'&&plan.route!=='分期')||!fits||need<40||short||cost>3||
       a.facts.some(f=>f.key==='finding_'+method))continue
@@ -274,6 +311,7 @@ export function fileRoutine(g:Game){
 function canCorrectHere(g:Game,v:Project){
   const p=me(g)
   return v.owner===p.id&&p.seat===v.seat&&v.host===undefined&&town(g)===v.place&&p.supervision?.at!==g.w.t&&
+    (!g.w.national||mayProcess(g,p,v.place))&&
     holder(g.w,g.w.seats[v.seat],false)===p&&!inspectionPost(g,p.id)&&!businessExcluded(g,p.id,v.place,dossiers[v.id].field)
 }
 const receipt=()=>({id:'file-receipt',title:'簽收來函，交現任處理',detail:'無權調度原單位。未補交材料，當年責任按原卷核對。'})
@@ -291,8 +329,8 @@ function review(g:Game,v:Project,t:number){
   const plan=plans(v.id)[v.method]
   const local=(footing(q,plan.needs)+footing(q,plan.gain))/2
   const pass=v.capacity+Math.round((local-50)/6)>=43+roll(g.w.seed,v.place,v.from,62,38)
-  const successor=holder(g.w,g.w.seats[v.host??v.seat])
-  const now=successor&&successor.supervision?.at!==t&&!inspectionPost(g,successor.id)&&
+  const successor=holder(g.w,g.w.seats[v.host??v.seat],!g.w.national)
+  const now=successor&&(!g.w.national||mayProcess(g,successor,v.place))&&successor.supervision?.at!==t&&!inspectionPost(g,successor.id)&&
     !businessExcluded(g,successor.id,v.place,d.field)?successor.id:undefined
   const next=town(g)!==v.place||p.seat!==v.seat||p.assignment?.seat!==v.host
   const manager=now===undefined?'原單位':g.w.people[now].name
@@ -309,7 +347,7 @@ function review(g:Game,v:Project,t:number){
     {key:'registered',section:'attachment',label:'登記時間',value:date(t)}]
   if(g.w.national){
     const key=projectKey(v),id=key+'/review',place=regionKey(v.place),owner=officer(v.owner)
-    record(g,{id,kind:'施政復核',at:t,subject:v.owner,place,links:[key],
+    record(g,{id,kind:'施政復核',at:t,subject:v.owner,place,links:v.host===undefined?[key]:[key,key+'/approval'],
       actors:now===undefined?[unit(place)]:[unit(place),officer(now)],text:result})
     inform(g,id,owner,'通知',result)
     facts.push({key:'signed',section:'attachment',label:'原始經手紀錄',value:g.book.facts[key].text})
@@ -319,7 +357,7 @@ function review(g:Game,v:Project,t:number){
     }
   }
   p.merit=limit(p.merit+(pass?4:-7));p.trust=limit(p.trust+(pass?2:-4))
-  recordResult(p,t,d.field,pass,v.lead)
+  recordResult(p,t,d.field,pass,v.lead,!g.w.national?undefined:plan.gain==='stability'?'穩定':plan.gain==='budget'||plan.gain==='debt'?'財政':undefined)
   note(g,'復核',result,now??undefined)
   if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d.title+'」查驗結果',result,[
     {id:'reviewed-work',title:'收悉查驗結果',detail:'留存原案及查驗結果，不另占用主動時段。'}
@@ -369,6 +407,8 @@ export function scheduleEvents(g:Game){
 }
 export function resolve(g:Game,id:string){
   const p=me(g),t=g.w.t
+  if(id.startsWith('crisis-'))return resolveCrisis(g,id)
+  if(id.startsWith('grant-'))return resolveAllocation(g,id)
   if(id.startsWith('mandate-'))return resolvePolicy(g,id)
   if(id.startsWith('work-')){
     const [,n,k]=id.split('-')

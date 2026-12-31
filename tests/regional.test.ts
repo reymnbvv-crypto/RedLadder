@@ -6,6 +6,7 @@ import {sceneWorld} from '../packages/career/scenes.ts'
 import {regionView,workStep} from '../packages/career/leadership.ts'
 import {canDirect,concern,hiddenRisk,operatives,responsibility,selectTopic,story,topicOf} from '../packages/career/works.ts'
 import {policyView} from '../packages/career/policy.ts'
+import {inspectionPost} from '../packages/career/inspectionCareer.ts'
 import {type Game} from '../packages/career/life.ts'
 import {index} from '../packages/career/officials.ts'
 import {contactActions} from '../packages/career/network.ts'
@@ -202,6 +203,8 @@ test('主持工作消耗精力，長期過勞會降上限，改排休養逐期�
 },45000)
 test('來安工業分工完整送議可退回，縮編才通過，個案仍按原班人員實際表決',()=>{
   const g=sample('policy'),view=policyView(g),lead=view.topics.find(a=>a.id==='township')!.recommended!
+  const opened=g.w.t
+  expect(inspectionPost(g,lead)).toBeUndefined()
   step(g,{type:'policy',topic:'township',lead,fund:2})
   const b=copy(g)
   choose(g,'mandate-vote-0')
@@ -209,6 +212,14 @@ test('來安工業分工完整送議可退回，縮編才通過，個案仍按�
   expect(g.mandates![0].status).toBe('退回')
   expect(b.mandates![0].status).toBe('執行中')
   expect(g.mandates![0].votes.map(v=>v.id)).toEqual(b.mandates![0].votes.map(v=>v.id))
+  // 次期轉入監察後保留原署名，不能再按原行政職務累積承辦或主持政績。
+  const m=b.mandates![0]
+  for(const t of [opened+1,opened+2]){
+    walk(b,t)
+    expect(inspectionPost(b,lead)).toMatchObject({from:opened+1,track:'監察'})
+    expect(m).toMatchObject({lead,status:'執行中',operator:null,work:[]})
+    expect(m.record.filter(row=>row.label.endsWith('分工'))).toHaveLength(1)
+  }
 },60000)
 
 test('查驗按案件所在地重驗財力、時段、過勞、線索與職權，失效點擊無副作用',()=>{

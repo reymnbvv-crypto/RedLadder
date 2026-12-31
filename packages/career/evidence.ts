@@ -147,9 +147,9 @@ const favorable=new Set(['工程追蹤','申報迴避','婉拒','拒絕','撤回
 const householdDialogue=new Set(['親屬冒名','核對代付','默許保留'])
 const dialogue=new Set(['達成約定','知情','主動索求','請託','政治引薦',...householdDialogue])
 const action=new Set(['關說','職權干預'])
-const orders=new Set(['簽辦','婉拒關說','干預案件','私下施壓','違規經商','帶險放行','警報簽收','任前取捨'])
+const orders=new Set(['簽辦','婉拒關說','干預案件','私下施壓','違規經商','帶險放行','警報簽收','任前取捨','防災警報簽收','災前壓報'])
 const incidents=new Set(['工程未達標','工程事故','任後回查'])
-const fieldRecords=new Set(['標段合約','品質複測','投用紀錄','現場損失清冊','受災戶聯名反映','救援處置','舊案回覆'])
+const fieldRecords=new Set(['標段合約','品質複測','投用紀錄','現場損失清冊','受災戶聯名反映','救援處置','舊案回覆','災情清冊','災情核對'])
 function channelOf(f:Fact,selected:Fact[]):Channel|undefined{
   if(refunds.has(f.kind)||favorable.has(f.kind))return '反證'
   if(f.payment)return '查帳'
@@ -167,6 +167,12 @@ function validOffice(s:Society,f:Fact,target?:RequestTarget){
   const term=tenure(s.w,person,f.at)
   if(!term||term.holder!==signed.holder||term.seat!==signed.seat||term.region!==signed.region||
     term.from!==signed.from||term.tour!==signed.tour)return false
+  if(f.kind==='防災警報簽收'||f.kind==='災前壓報'){
+    const original=person.terms.find(r=>r.from===term.from),seat=original&&s.w.seats[original.seat]
+    return !!seat&&term.tour===undefined&&!seat.party&&!provincial(seat.place)&&
+      seat.grade>=(local(seat.place)?3:5)&&regionKey(seat.place)===f.place&&
+      (seat.closedAt===undefined||seat.closedAt>f.at)
+  }
   // 關說及婉拒不等於有權簽辦。查的是經手當日的正式席位，不能套用日後新職的級別。
   if(f.kind!=='簽辦'&&f.kind!=='職權干預')return true
   const old=person.terms.find(t=>t.from===term.from)
@@ -464,6 +470,20 @@ function traceDamage(incident:Fact,docs:Document[],subject:number){
     !linked(opened,action.id)||action.at>opened.at||!opened.links?.some(id=>files.get(id)?.fact.kind==='品質複測'))return
   return action
 }
+// 天災只查可歸因的延誤。簽收、壓報、現場清冊和另行核對的受影響戶數缺一不可。
+function delayedWarning(docs:Document[],subject:number){
+  const order=docs.find(d=>d.fact.kind==='災前壓報'&&d.fact.subject===subject&&d.piece.evidence.validOffice)?.fact
+  if(!order?.office||order.office.holder!==officer(subject)||order.office.tour!==undefined||order.place!==order.office.region)return
+  const notice=docs.find(d=>d.fact.kind==='防災警報簽收'&&d.fact.subject===subject&&d.piece.evidence.validOffice&&linked(order,d.fact.id))?.fact
+  if(!notice?.office||notice.office.seat!==order.office.seat||notice.office.from!==order.office.from||
+    notice.place!==order.place||notice.at>order.at)return
+  const loss=docs.find(d=>d.fact.kind==='災情清冊'&&linked(d.fact,order.id)&&d.fact.place===order.place)?.fact
+  if(!loss||loss.at<=order.at||!amount(loss.conduct?.affected))return
+  const check=docs.find(d=>d.fact.kind==='災情核對'&&d.fact.place===order.place&&
+    [notice,order,loss].every(f=>linked(d.fact,f.id)))?.fact
+  if(!check||check.at<loss.at||!amount(check.conduct?.affected)||amount(check.conduct?.affected)>amount(loss.conduct?.affected))return
+  return {order,notice}
+}
 function repay(d:Document,payments:Document[],subject:number){
   const {fact:f,piece}=d,p=f.payment!
   const returned=payments.filter(x=>refunds.has(x.fact.kind)&&x.fact.at>=f.at&&
@@ -548,6 +568,7 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
   if(result.returned)reasons.push('退還另有原件，原給付和經手行為仍分別查證。')
 
   const incident=own.find(d=>d.fact.kind==='工程事故'&&d.fact.conduct?.chain)??own.find(d=>incidents.has(d.fact.kind))
+  const delay=origin.issue==='失職'&&delayedWarning(docs,subject)
   const chain=incident?.fact.conduct?.chain
   const release=incident&&traceDamage(incident.fact,docs,subject)
   const breach=incident&&own.find(({fact:f})=>{
@@ -579,6 +600,10 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
   }else if(business){
     result.liability='違規經商';result.conductAt=business.fact.at
     reasons.push('經營紀錄顯示本人實際參與。')
+  }else if(delay){
+    result.liability='失職';result.conductAt=delay.order.at;learned(delay.notice.at)
+    result.disposition=delay.order.id
+    reasons.push('原任期簽收、壓下警報的決定及受災戶名冊已核實，僅就延誤通知造成的影響認定。')
   }else if(breach&&!correction){
     result.liability='失職';result.conductAt=release?.at??breach.fact.at;learned(breach.fact.conduct!.noticeAt!)
     if(release)result.disposition=release.id

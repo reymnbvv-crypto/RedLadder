@@ -36,6 +36,18 @@ export type Placement={rotation?:boolean;source:string;from:number;former:number
 export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'退職'|'死亡'}
 export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
 export type Probation={source:string;from:number;until:number;months:number}
+export const assessmentDimensions=['經濟','財政','民生','穩定','改革','危機處置','組織協調','培養幹部','廉政履職'] as const
+export type AssessmentDimension=typeof assessmentDimensions[number]
+// 只有核實過的工作才分類。綜合處室本身不證明做過改革、救災或帶教。
+export function assessmentOf(field:string):AssessmentDimension|undefined{
+  switch(field){
+    case '工業':case '商業':case '農業':return '經濟'
+    case '文教':case '民政':case '水利':case '交通':return '民生'
+    case '綜合':case '組織':case '宣傳':return '組織協調'
+    case '紀檢':case '監察':case '紀檢監察':return '廉政履職'
+    default:return assessmentDimensions.find(d=>d===field)
+  }
+}
 export interface Person {
   id:number
   name:string
@@ -49,12 +61,12 @@ export interface Person {
   field:string
   training:number
   /** 最近三年核實過的工作。以點數整合卷宗，僅供當時的考察查對。 */
-  results?:[number,string,boolean,boolean][]
+  results?:[number,string,boolean,boolean,AssessmentDimension?][]
   /** 每年只保留一筆代表性的主持成果，核實原件另由三年工作紀錄提供。 */
-  achievements?:[number,string][]
+  achievements?:[number,string,AssessmentDimension?][]
   /** 同級同區年度考察，調升即失效。 */
   reserve?:{at:number;grade:number;place:number}
-  feedback?:{at:number;grade:number;priority:string;field:string}
+  feedback?:{at:number;grade:number;priority:string;field:string;agency?:string}
   /** 開放年份之前、沒有特定席位及職權的工作經歷。 */
   early:string
   seat:number|null
@@ -191,7 +203,7 @@ export interface Hooks {
   underInquiry?:(id:number)=>boolean
   political?:(from:number,to:number,kind:'提名'|'支持'|'分歧'|'履約'|'失約'|'提攜',detail:string)=>void
   speaker?:(from:number,to:number)=>number
-  needs?:(place:number)=>{budget:number;service:number;work:number;safety:number;support:number}
+  needs?:(place:number)=>{budget:number;service:number;work:number;safety:number;support:number;economy?:number;stability?:number}
   family:(id:number)=>number
   evidence?:(id:number,seat:number)=>number
   support?:(id:number,seat:number)=>number

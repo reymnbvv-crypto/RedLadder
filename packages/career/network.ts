@@ -1,5 +1,5 @@
 import {intents,type Intent,type Option,type Fact} from './api.ts'
-import {canRecommend,committee,conflicts,holder,index,placeName,recommendReason,title,type Hooks,type OfficeWorld,type Person} from './officials.ts'
+import {canRecommend,committee,conflicts,holder,index,placeName,recommendReason,recordResult,title,type Hooks,type OfficeWorld,type Person} from './officials.ts'
 import {sponsor} from './officials/appointments.ts'
 import {mayServe} from './officials/model.ts'
 import {assignment,brief,recused,sharedTask,transferReason,workOrders,type Pledge,type WorkOrder} from './assignments.ts'
@@ -611,6 +611,7 @@ export function closePledges(g:Game,log:(text:string,id:number)=>void){
         p.trust=limit(p.trust-2)
         text+='未按約指導，研習未能結業。'
       }
+      if(w.national)recordResult(p,w.t,o.field,met,true,'培養幹部')
       recordTie(g,o.id,met?'帶教':'失約',text,undefined,undefined,q.task)
       meet(g,o.id,text,met?5:-5);log(text,o.id)
       return false
