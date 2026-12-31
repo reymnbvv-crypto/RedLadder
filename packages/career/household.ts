@@ -381,6 +381,7 @@ function promiseResult(g:Game,kept:boolean,description:string){
     }
   }
   f.changes.push([g.w.t,description])
+  note(g,kept?'家庭履約':'家庭失約',description)
 }
 export const livingParent=(g:Game)=>g.kin.people.some(k=>(k.role==='父親'||k.role==='母親')&&k.dead===undefined)
 function careDecision(g:Game){

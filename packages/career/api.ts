@@ -59,7 +59,7 @@ export type Action=
   |import('./visit.ts').VisitAction
   |import('./oversight.ts').DeskAction
   |{type:'order';area:Domain;mode:typeof meetingModes[number]}
-  |{type:'advance';ticks:number} // 1 / 2 / 24 / 240（至下一件事）
+  |{type:'advance';ticks:number;watch?:true} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
   |{type:'priority';key:string}
   |{type:'plan';focus:typeof focuses[number];schedule:typeof focuses[number][]} // 0 或 3 個時段
@@ -106,6 +106,9 @@ export type View={
   decision:Decision|null;family:FamilyView;log:RecordLine[];news:RecordLine[]
   briefing:string;objective:string;preference:typeof preferences[number]
   careWarning:string
+  commitments:import('./commitments.ts').Commitment[]
+  deadlines:import('./commitmentTime.ts').Deadline[]
+  exchanges:ReturnType<typeof import('./council.ts').exchangesView>
   homePromises:ReturnType<typeof import('./household.ts').homePromises>
   council:import('./council.ts').CouncilView|null
   region:import('./leadership.ts').RegionView

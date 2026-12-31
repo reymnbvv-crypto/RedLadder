@@ -185,7 +185,7 @@ function Records({lines,inspect}:{lines:RecordLine[];inspect?:Play['inspect']}){
 const sections=['日常家計','收付','親屬','資產','企業'] as const
 export function Family(props:Play){
   const {view,busy,act,inspect}=props
-  const [part,show]=useState<typeof sections[number]>('日常家計')
+  const [part,show]=useState<typeof sections[number]>(location.hash.startsWith('#career/family/kin/')?'親屬':'日常家計')
   const domain:Domain=part==='企業'?'企業':part==='資產'||part==='收付'?'財產':'家事'
   const f=view.family
   const guests=view.team.filter(p=>p.id!==f.spouseId&&p.id!==view.me.id&&p.relation!=='已卸任')

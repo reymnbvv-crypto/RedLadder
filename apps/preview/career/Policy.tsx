@@ -45,11 +45,17 @@ function Archive({policy}:{policy:Agenda}){
   return <>
     {policy.history.length>0&&<>
       <h3>任期卷宗 <small>保留原任與接手紀錄</small></h3>
-      {policy.history.map((row,i)=><details open={i===0} className="st-term-file" key={i}>
-        <summary><strong>{row.name}</strong><span>{row.status}</span></summary>
+      {policy.history.map((row,i)=><details open={i===0||row.guarantee==='政策'&&row.status==='執行中'} className="st-term-file" key={i}>
+        <summary><strong>{row.name}</strong><span>{row.guarantee==='政策'&&row.status!=='退回'?'具名承諾 · ':''}{row.status}</span></summary>
         <small>{row.place} · {row.post} · {row.period}</small>
         {row.status!=='退回'&&<>
           <p>{row.goal}。原承辦人為{row.lead}，{row.status==='送議'?'預計':''}動用地方財力 {row.cost} 點。</p>
+          {row.guarantee==='政策'&&row.status==='執行中'&&<p className="st-alert">
+            你已具名承諾。驗收時須完成 100%，未達標另扣組織評價 6 點，調任後仍須負責。
+          </p>}
+          {row.guarantee==='經費'&&row.status==='執行中'&&<p className="st-note">
+            已預留 3 點應急經費。達標後退回地方財力，未達標則用於善後。
+          </p>}
           <div className="st-term-meter"><progress aria-label={row.name+'完成度'} value={row.progress} max={100}/>{row.progress}%</div>
           {row.evidence&&<small>近三年已驗收，可作為考察材料。</small>}
         </>}
@@ -67,10 +73,14 @@ function Archive({policy}:{policy:Agenda}){
   </>
 }
 export function Policy({view,act,busy}:Play){
-  const [open,setOpen]=useState(false)
+  const linked=location.hash==='#career/desk/policy'
+  const [open,setOpen]=useState(linked)
   const a=view.policy
   const running=a.history.find(m=>m.current&&m.status!=='退回')
-  const close=()=>setOpen(false)
+  const close=()=>{
+    setOpen(false)
+    if(linked)location.replace('#career/desk')
+  }
   return <section className="st-policy">
     <div className="st-between"><h2><Landmark/>任期目標</h2><button type="button" disabled={busy} className="st-policy-open"
       onClick={()=>setOpen(true)}>{a.blocked?'查看卷宗':'擬定目標'}<ChevronRight/></button></div>
@@ -79,13 +89,14 @@ export function Policy({view,act,busy}:Play){
       <small>{running.period}</small></>:<p className="st-muted">{a.role} · {a.blocked||a.advice}</p>}
     {open&&<Modal title={'施政簿 · '+a.role} close={close}>
       <div className="st-policy-desk">
+        {linked&&<Archive policy={a}/>}
         <p>{a.advice}</p>
         {a.members.length>0&&<details className="st-term-file">
           <summary>本期議事成員 <span>{a.members.length} 人</span></summary>
           <Facts facts={a.members.map(p=>({label:p.name,value:p.post}))}/>
         </details>}
         {a.blocked?<p className="st-muted">{a.blocked}</p>:<Proposal policy={a} act={act} busy={busy} close={close}/>}
-        <Archive policy={a}/>
+        {!linked&&<Archive policy={a}/>}
       </div>
     </Modal>}
   </section>

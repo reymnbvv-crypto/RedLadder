@@ -24,7 +24,7 @@ type Company=Industry&{
   id:Actor;name:string;from:number;manager:Actor;owners:Owner[];kind:'獨資'|'合夥'|'有限責任'
   debt:number;retained:number;direction:Direction;order:number;last:number;closed?:number
   continuation?:{cash:number;source:string};claim?:number
-  source:string;request?:string;lastBid?:number;lastContact?:number
+  source:string;request?:string;requestEntry?:string;lastBid?:number;lastContact?:number
 }
 type Employment=Industry&{id:Actor;name:string;from:number;source:string;pay:number;family:boolean;until?:number;lastBid?:number}
 type Entry={at:number;text:string;source?:string}
@@ -409,7 +409,7 @@ function solicitation(g:Game,c:Company,{id,target}:Contact){
   }
   c.request=d.id
   const text='經由舊識向'+g.w.people[id].name+'提出「'+target.label+'」的利益交換，結果未定。'
-  entry(g,'政商往來',text,c.place,[c.id,officer(id)],[c.source,...d.links],
+  c.requestEntry=entry(g,'政商往來',text,c.place,[c.id,officer(id)],[c.source,...d.links],
     me(g).party&&applied('party',g.w.t)?'衝突':'待核')
 }
 
@@ -615,7 +615,7 @@ function progressRequest(g:Game,c:Company){
     (effective?'確實獲得便利，營業收益列入年報。':'未證實有實際便利。')
   const refs=[d.proposed,d.paid,d.refunded,d.outcome].filter((id):id is string=>!!id)
   entry(g,'往來結算',text,c.place,[c.id],[c.source,...refs])
-  delete c.request
+  delete c.request;delete c.requestEntry
 }
 
 function recourse(g:Game,c:Company){
@@ -724,7 +724,7 @@ export function businessSuccessor(g:Game,owners:Owner[],at:number){
     const source=successionRecord(g,c,'「'+c.name+'」持份已交接，'+(next?next.name+'接續經營。':
       c.manager===handover?'暫由遺產管理人照管。':'原經營企業繼續營業。'))
     c.continuation={cash:wallet(g,c).cash,source}
-    delete c.request
+    delete c.request;delete c.requestEntry
   }
   b.succession=b.after=at
 }

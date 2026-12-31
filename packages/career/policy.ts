@@ -139,7 +139,8 @@ export function policyView(g:Game,waiting=false){
   const leads=seat&&!blocked?officers(g,seat):[]
   const history=(g.mandates??[]).toReversed().map(m=>{
     const issue=subject(m)
-    return {name:issue.name,goal:issue.goal,status:m.status,progress:m.progress,record:m.record,
+    return {from:m.from,due:m.due,leadId:m.lead,guarantee:m.guarantee,collective:m.collective,slots:m.slots??0,
+      name:issue.name,goal:issue.goal,status:m.status,progress:m.progress,record:m.record,
       post:title(w.seats[m.seat],m.from),place:placeName(m.place,m.from),period:ym(m.from)+' – '+ym(m.due),
       current:current(g,m),lead:g.w.people[m.lead].name,cost:m.cost,
       evidence:m.status==='達標'&&m.due>w.t-72&&m.due<=w.t}

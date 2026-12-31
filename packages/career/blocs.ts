@@ -383,7 +383,7 @@ export function blocsView(g:Game){
     const text=k.text===suspendedSupport?'職缺競逐中，聲援暫停':
       k.text===supportFor(publicUntil)||k.text.endsWith(acceptedSupport)?'對方曾答應優先聲援你':
       k.text.endsWith(sharedSupport)?'你已同意讓出優先聲援':''
-    if(text)plans.set(firm,{publicUntil,support:text+'，約定至 '+date(publicUntil)+'。不保證表決結果。'})
+    if(text)plans.set(firm,{publicUntil,support:text+'，'+date(publicUntil)+' 期滿。不保證表決結果。'})
   }
   const items=g.deals.rows.filter(d=>attended(g,d)).reverse().map(d=>{
     const counterparty=g.finance.traders.find(x=>x.id===d.partner)??g.enterprise.firms.find(x=>x.id===d.partner)

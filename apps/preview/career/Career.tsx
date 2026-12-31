@@ -282,8 +282,8 @@ export function Career(){
             {view.decision&&<a href="#career/desk" className="st-tag">待辦 · {view.decision.kind}</a>}
           </div>}
           <LocalNavigation page={page}/>
-          {page==='team'?<Team key={route} {...play}/>:page==='family'?<Family {...play}/>:page==='journal'?<Journal {...play}/>:
-            page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline key={route} {...play}/>:page==='life'?<Life {...play}/>:<Desk {...play}/>}
+          {page==='team'?<Team key={route} {...play}/>:page==='family'?<Family key={route} {...play}/>:page==='journal'?<Journal {...play}/>:
+            page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline key={route} {...play}/>:page==='life'?<Life {...play}/>:<Desk key={route} {...play}/>}
           {route.startsWith('#career/desk/work/')&&<ProjectLink {...play}/>}
           <AllPages/>
           {person&&<Person {...play} person={person} close={()=>show(undefined)}/>}

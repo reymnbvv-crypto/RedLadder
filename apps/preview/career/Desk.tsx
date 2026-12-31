@@ -33,7 +33,7 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
 }
 // 只取本次來文。足以改變選擇的已知事實留在選項前，不從家庭帳或卷宗另補資料。
 const essentials=new Set(['擬任業務重疊','協商結果','家計負擔','紀檢監察分工','照護承諾',
-  '利益條件','受益人','職責','案由','送議代價','更正前決定','查核筆錄','查核'])
+  '先前承諾','首案約定','同案請託','約定衝突','原案','利益條件','受益人','職責','案由','送議代價','更正前決定','查核筆錄','查核'])
 function Papers({view}:Pick<Play,'view'>){
   const {level}=useDisplay(),d=view.decision!
   const facts=d.facts.filter(f=>f.label!=='親答原因')
@@ -47,6 +47,8 @@ function Papers({view}:Pick<Play,'view'>){
   return <>
     {level!=='日常簡報'&&quote}
     <Facts facts={visible}/>
+    {d.dealIds?.map(id=><a key={id} className="st-text" href={'#career/ties/deal/'+id}>
+      <NotebookPen/>查閱{view.deals.rows.find(r=>r.id===id)?.company}的請託</a>)}
     {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
     <details className="st-papers" key={level} open={level==='完整卷宗'}>
       <summary>{more.length?'隨文資料 '+more.length+' 項 · ':''}為何須本人答覆</summary>

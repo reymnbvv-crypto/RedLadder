@@ -1,10 +1,11 @@
+import {atRisk} from './commitmentTime.ts'
 import {oldWorkStep,workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
 import {access} from './directory.ts'
 import {stageScenario,takeRole,takeExitRole,sceneWorld} from './scenes.ts'
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
-import {answerMeeting,meetingDecision,setMode,hasMeeting} from './council.ts'
+import {answerMeeting,meetingBrief,meetingDecision,setMode,hasMeeting} from './council.ts'
 import {planMeetings} from './council.ts'
 import {inspectionCareerSchema,inspectionCareerAction,initInspectionCareer,inspectionLead,inspectionPost,supervisorLabel} from './inspectionCareer.ts'
 import {visitSchema,visitAction,patrolReminders} from './visit.ts'
@@ -59,7 +60,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('after'),years:z.int().min(0).max(30)}),
   assetSchema,kinSchema,businessSchema,financeSchema,dealSchema,blocSchema,caseSchema,rightSchema,inspectionCareerSchema,visitSchema,deskSchema,
   z.strictObject({type:z.literal('order'),area:z.enum(domains),mode:z.enum(meetingModes)}),
-  z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
+  z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200),watch:z.literal(true).optional()}),
   z.strictObject({type:z.literal('choose'),id}),
   z.strictObject({type:z.literal('budget'),budget:z.enum(budgets)}),
   z.strictObject({type:z.literal('priority'),key:z.string().max(64)}),
@@ -269,7 +270,9 @@ export function pending(g:Game):Decision|null{
       }
       return currentNotice(g,familyDecision(g,entry))
     }
-    return hasMeeting(g.w)?meetingDecision(g.w,g.visits.length,hooks(g,notify(g))):null
+    if(!hasMeeting(g.w))return null
+    const h=hooks(g,notify(g)),d=meetingDecision(g.w,g.visits.length,h)
+    return d?meetingBrief(g,d,h):null
   }
   const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g)
   const tour=o.kind==='掛職'||o.kind==='借調'
@@ -686,7 +689,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
         if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
-          reviewOptions(w).length||beforeAdvance(g,p.id))break
+          reviewOptions(w).length||beforeAdvance(g,p.id)||a.watch&&atRisk(g).length)break
       }
       return
     }

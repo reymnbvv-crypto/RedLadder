@@ -23,7 +23,8 @@ import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
 import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
-import {councilView} from './council.ts'
+import {atRisk} from './commitmentTime.ts'
+import {councilView,exchangesView} from './council.ts'
 import {careerGuidance,requestedPlace} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
 
@@ -101,6 +102,7 @@ import {vitalityView} from './vitality.ts'
 import {exitView} from './separation.ts'
 import {estateView,estateTime} from './estate.ts'
 import {venturesView} from './ventures.ts'
+import {commitments} from './commitments.ts'
 import {legacySummary} from './legacy.ts'
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
@@ -116,11 +118,16 @@ export function display(g:Game,b:Bundle):View{
   const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result)
   const relations=visibleNetwork(g),request=requestedPlace(w)
+  const ap=relations.appointment
+  if(ap&&!ap.kept){
+    const target=dossier(g,ap.person),intent=target.actions.find(o=>o.id===ap.action)
+    ap.blocked=ap.paused?'暫停履職，原約期限仍在計算。':!target.fulfillment?target.hint:intent?.disabled
+  }
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??carePolicy.elder)+' 個時段，已完成 '+g.care+' 個。':
     !g.ended&&relations.promises.length?'承諾待辦 · '+relations.promises[0].value:g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
-  return {start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
+  const result:View={commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
     active,confined:detained(p,t),stopForNotice:stopForNotice(g),
     exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
@@ -140,7 +147,7 @@ export function display(g:Game,b:Bundle):View{
     region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
-    homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
+    deadlines:atRisk(g),exchanges:exchangesView(g),homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
     relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
@@ -148,4 +155,6 @@ export function display(g:Game,b:Bundle):View{
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
     family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed().map(({source,...entry})=>entry),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
+  result.commitments=commitments(g,result)
+  return result
 }

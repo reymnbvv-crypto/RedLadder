@@ -6,9 +6,12 @@ import './kin.css'
 
 export function KinPanel({view,act,busy}:Play){
   const {people}=view.kin
-  const [selected,select]=useState('')
-  const k=people.find(p=>p.id===selected)??people[0]
-  if(!k)return <p className="st-muted">目前沒有親屬紀錄。</p>
+  const route='#career/family/kin/'
+  const [selected,select]=useState(()=>location.hash.startsWith(route)?
+    people.find(p=>route+encodeURIComponent(p.id)===location.hash)?.id:people[0]?.id)
+  if(!people.length)return <p className="st-muted">目前沒有親屬紀錄。</p>
+  const k=people.find(p=>p.id===selected)
+  if(!k)return <p className="st-muted">查無這位親屬。<a className="st-text" href="#career/family/kin">返回親屬名冊</a></p>
   const reply=k.letters.find(l=>l.date===view.date&&l.kind==='家庭商議')
   const held=view.confined?'人身受限，暫時不能自行處理。':view.decision?'請先到辦公桌處理「'+view.decision.title+'」。':view.visits>=3?'本半月時段已用完。':
     view.energy<2?'精力不足，請先休息。':''
