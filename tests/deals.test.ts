@@ -237,3 +237,38 @@ test('表決早於原約期限。推薦履約與投票分開，逾期不再算�
   expect(after.paid).toBe('尚未獲引薦')
   expect(dealAlerts(g)).toEqual([])
 },60000)
+
+test('同意先付款仍須按實收核帳，現金、實物及家屬代付分列，不把談判額算成收入',()=>{
+  for(const form of ['現金','實物','代付'] as const){
+    const g=fresh(),d=incoming(g,form)
+    if(form==='代付')disclose(g,d)
+    const o=pending(g)!.options.find(o=>o.id.endsWith('-yes'))!
+    expect(o.income).toBeUndefined()
+    expect(o.cost).toBeUndefined()
+    if(form==='代付')expect(o.forecast).toBeUndefined()
+    else expect(o.forecast).toContain(form==='現金'?'若交付，本人帳 +7.00 元':'郵票收藏估值 7.00 元')
+    const initial=home(g).arrangement!.own
+    step(g,{type:'choose',id:o.id})
+    expect(home(g).arrangement!.own).toBe(initial+(form==='現金'?700:0))
+    expect(g.briefing).toContain(form==='現金'?'本人帳實收 7.00 元':form==='實物'?'郵票收藏，估值 7.00 元':'本次不再收款')
+    if(form==='現金')expect(g.wording?.receipts?.[g.log.length-1]).toContain('本人帳 ')
+  }
+})
+
+test('退款須核對受益帳戶，餘額不足時不預告負數或改從其他帳戶扣款',()=>{
+  const g=fresh(),d=incoming(g,'現金')
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.endsWith('-yes'))!.id})
+  home(g).arrangement!.own=699
+  const row=()=>dealsView(g).rows.find(r=>r.id===d.id)!
+  expect(row().refundBlocked).toBe('本人帳餘額不足。')
+  expect(row().refundCost).toContain('需 7.00 元（現有 6.99 元）')
+  const shared=home(g).cash
+  expect(()=>answer(g,d,'退還')).toThrow()
+  expect(home(g).cash).toBe(shared)
+  home(g).arrangement!.own=700
+  expect(row().refundBlocked).toBeUndefined()
+  expect(row().refundCost).toContain('7.00 → 0.00 元')
+  answer(g,d,'退還')
+  expect(home(g).arrangement!.own).toBe(0)
+  expect(home(g).cash).toBe(shared)
+})

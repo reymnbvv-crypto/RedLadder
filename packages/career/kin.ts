@@ -34,7 +34,7 @@ function source(g:Game,k:Kin){
   const partner=ex?.partner??f.spouse
   if(!partner||partnerId(f.id,partner)!==k.id)throw Error('配偶帳戶對應失效。')
   const ledger=partner.officer===undefined?undefined:g.families[partner.officer]
-  if(partner.officer!==undefined&&!ledger)throw Error('配偶個人帳尚未載入。')
+  if(partner.officer!==undefined&&!ledger)throw Error('配偶的家屬帳尚未載入。')
   return {partner,ledger,ex}
 }
 export function kinCash(g:Game,k:Kin){
@@ -199,8 +199,8 @@ function share(g:Game,k:Kin,mode:KinAction['mode']|'quarter'|'news'){
   const details=mode==='ask'?'':month&&ex?ym(month.at)+' 分戶生活費 '+money(month.living)+'、教育費 '+money(month.tuition)+
     '，實付 '+money(month.paid)+'。另補繳 '+money(month.arrears)+'、還本 '+money(month.principal)+
     '，期末未付 '+money(ex.unpaid)+'、借款 '+money(ex.debt)+'。':
-    latest?ym(latest[0])+' 的個人帳收入 '+money(latest[1])+'，支出 '+money(latest[2])+'。':''
-  const text=k.name+'說明近況（'+k.job+'），個人帳結存 '+money(cash)+'。'+details
+    latest?ym(latest[0])+' 的家屬帳收入 '+money(latest[1])+'，支出 '+money(latest[2])+'。':''
+  const text=k.name+'說明近況（'+k.job+'），家屬帳結存 '+money(cash)+'。'+details
   if(!record(g,{id,at:t,kind:'家產說明',actors:[k.id],text},[k.id]))return
   inform(g,id,player,'告知',text,k.id)
   k.letters.push(id)
@@ -323,7 +323,7 @@ export function kinAction(g:Game,a:KinAction){
   const accepted=rapport>=({ask:55,explain:48,agree:65})[a.mode]
   const reply=a.mode==='agree'?(accepted?'同意從本期起每季報一次收支，一年後再商量。':'不願長期報帳，仍各自管理。'):
     a.mode==='ask'?(accepted?'願意談談近況和個人積蓄。':'聊了家常，暫且不談個人財務。'):
-    accepted?'說明了個人收支，也希望你尊重自己的安排。':'不願交代個人帳，這次談得不愉快。'
+    accepted?'說明了個人收支，也希望你尊重自己的安排。':'不願交代家屬帳，這次談得不愉快。'
   const text=k.name+reply
   record(g,{id,at:t,kind:'家庭商議',actors:[player,k.id],text},[player,k.id])
   k.letters.push(id)
@@ -337,9 +337,9 @@ export function kinAction(g:Game,a:KinAction){
   note(g,'家庭商議',text)
 }
 const prompts=[
-  ['ask','詢問近況','先聊家常，增進信任。對方可以保留自己的財務安排。'],
-  ['explain','要求說明收支','直接詢問積蓄與近期往來，可能損及信任。'],
-  ['agree','商議財務安排','從本期起，每季互通一次收支，約定一年。帳戶仍由本人保管。'],
+  ['ask','詢問近況','先聊家常，對方可以保留自己的財務安排。'],
+  ['explain','要求說明收支','直接詢問積蓄與近期往來，對方可以拒絕說明。'],
+  ['agree','商議財務安排','提議每季互通一次收支，各自保管帳戶。'],
   ['visit','商議兩家走親','請家人安排與姻親見面。雙方都可以婉拒，不能替任何人承諾人事安排。']
 ] as const
 export function kinView(g:Game){
@@ -376,7 +376,9 @@ export function kinView(g:Game){
     const agreement=!dead&&agreed(k,t)?'每季說明一次，'+date(k.agreement!.until)+' 到期':''
     const match=affinity(g,k)
     const options:Option[]=dead||years<18||g.ended?[]:prompts.filter(([id])=>id!=='visit'||match)
-      .map(([id,title,detail])=>({id,title,detail,disabled:unavailable(g,k,id)}))
+      .map(([id,title,detail])=>({id,title,detail,disabled:unavailable(g,k,id),
+        ...(id==='agree'?{next:'同意後從本期起至 '+date(t+24)+'，家屬帳仍由對方保管。'}:{}),
+        ...(id==='ask'?{forecast:'有助增進親屬信任'}:id==='explain'?{risk:'可能損及親屬信任。'}:{})}))
     const inLaw=match?date(match.at)+' · 與'+g.w.people[match.parent].name+'家結親':undefined
     return {id:k.id,name:k.name,role:k.role,years,job:k.knownJob,jobAt:date(k.jobAt),residence,balance,relation,agreement,letters,options,inLaw}
   })

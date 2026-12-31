@@ -2,7 +2,7 @@ import {DecisionSheet} from './Decision.tsx'
 import {useState} from 'react'
 import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,Network,NotebookPen,Users} from 'lucide-react'
 import {date} from '../../../packages/career/time.ts'
-import type {Action} from '../../../packages/career/api.ts'
+import {balance,type Action} from '../../../packages/career/api.ts'
 import {Facts,Modal,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {rankedDuties,rankedVisits} from './Worklist.tsx'
 import './supervision.css'
@@ -12,13 +12,24 @@ function Actions({play,items,register}:{play:Play;items:Operation[];register?:st
   const {view,act,busy}=play
   const [confirm,ask]=useState<Operation>()
   if(!items.length)return null
-  const blocked=(o:Operation)=>{
-    const a=o.action,official=a.type==='oversight'
-    const free=official&&a.mode==='申請迴避'
-    const cost=official&&(a.mode==='提請監督'||a.mode==='調閱')?view.duty.cost:2
-    const other=view.decision&&!(official&&a.file&&view.decision.kind==='辦案'&&
-      view.decision.options.some(x=>x.id.startsWith('inspect-'+a.file+'-')))
-    return busy||view.ended||view.confined||!!other||!free&&(view.visits>=3||view.energy<cost)
+  // 卷內迴避免扣，巡視任務中的迴避仍是一次主動辦理。另行調閱依當局難度。
+  function cost(a:Action){
+    if(a.type!=='oversight')return 2
+    if(a.mode==='申請迴避')return 0
+    return a.mode==='提請監督'||a.mode==='調閱'?view.duty.cost:2
+  }
+  function blockedBy({action:a}:Operation){
+    if(view.ended||view.confined)return '目前僅能查閱。'
+    if(view.decision&&!(a.type==='oversight'&&a.file&&view.decision.kind==='辦案'&&
+      view.decision.options.some(x=>x.id.startsWith('inspect-'+a.file+'-'))))return '須先答覆其他來文。'
+    if(cost(a)&&view.visits>=3)return '本半月時段已用完。'
+    return view.energy<cost(a)?'精力不足。':''
+  }
+  const blocked=(o:Operation)=>busy||!!blockedBy(o)
+  function charge(o:Operation){
+    const value=cost(o.action)
+    if(!value)return '不占時段，不扣精力。'
+    return '1 個時段 · '+(blockedBy(o)?'需 '+value+' 點精力':balance('精力',view.energy,view.energy-value))
   }
   async function send(o:Operation){
     const ok=await act(o.action,'已辦理 · '+o.label)
@@ -29,10 +40,12 @@ function Actions({play,items,register}:{play:Play;items:Operation[];register?:st
       onClick={()=>o.action.type==='oversight'&&o.action.mode==='調閱'?void send(o):ask(o)}>
       <strong>{o.label}</strong>
       {o.action.type==='oversight'&&o.action.mode==='調閱'?<FileSearch/>:<small>{o.description??o.detail}</small>}
+      <small>{charge(o)}{blockedBy(o)&&' · '+blockedBy(o)}</small>
     </button>)}
     {confirm&&<Modal title={confirm.label} close={()=>ask(undefined)}>
       {register&&<p className="st-note">{register}</p>}
       <p>{confirm.description??confirm.detail}</p>
+      <p className="st-note">{charge(confirm)}</p>
       <div className="st-actions">
         <button type="button" className="st-quiet" disabled={busy} onClick={()=>ask(undefined)}>再想一想</button>
         <button type="button" className="st-primary" disabled={blocked(confirm)}
@@ -43,7 +56,7 @@ function Actions({play,items,register}:{play:Play;items:Operation[];register?:st
 }
 function Allocation({view}:Play){
   return <p className="st-muted">{view.decision&&view.decision.kind!=='辦案'?'請先處理辦公桌來文。':
-    '本期餘 '+(3-view.visits)+' 個時段，精力 '+view.energy+'。各項主動工作用一時段，閱卷、迴避及必要答覆不占時段。'}</p>
+    '本期餘 '+(3-view.visits)+' 個時段，精力 '+view.energy+'。主動工作各有時段與精力開銷。查閱已入卷材料、卷內申請迴避及必要答覆不占時段。'}</p>
 }
 export function Posting(play:Play){
   const {view}=play,{career}=view.duty
@@ -83,13 +96,13 @@ function Initiative(play:Play){
 }
 // 已核地區會移出名單。無論自行切換或系統改列下一地，都不能沿用上一地選定的人。
 function Target({play,item}:{play:Play;item:Play['view']['duty']['places'][number]}){
-  const {view}=play,{cost}=view.duty
+  const {view}=play
   const [person,pick]=useState(-1)
   const id=item.people.some(q=>q.id===person)?person:-1
   return <>
     <Select label="核查對象" value={id} options={[-1,...item.people.map(p=>p.id)]} onChange={pick}
       format={i=>i<0?'按分工例行核查':item.people.find(p=>p.id===i)!.name}/>
-    <Actions play={play} items={[{label:'提請主動監督',description:'本次核閱用一個時段與 '+cost+' 點精力。按當期管轄及有限情報調查。',
+    <Actions play={play} items={[{label:'提請主動監督',description:'按當期管轄及有限情報調查。',
       action:{type:'oversight',at:view.t,mode:'提請監督',place:item.place,...(id>=0?{person:id}:{})}}]}/>
   </>
 }

@@ -1,12 +1,12 @@
 import {detained,payGrade,paySeniority,type Person} from './officials/model.ts'
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
 import {age,limit,roll,year,ym} from './time.ts'
-import {backgrounds,type Setup,type FamilyView,type Option} from './api.ts'
+import {backgrounds,balance,effort,type Setup,type FamilyView,type Option} from './api.ts'
 import {local,placeName} from './officials/regions.ts'
 
 export const carePolicy=data.care
 export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'|'additionalCustody'|'probation'|'additionalProbation'|'inspectionPay'|'pension'|'sanctionEffects'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
-export type Expense={at:number;id:string;amount:number;reason:string;source:string;beneficiary:string;place:number}
+export type Expense={at:number;id:string;amount:number;paid?:number;reason:string;source:string;beneficiary:string;place:number}
 export type Partner={
   id:string;name:string;job:string;from:number;rate:number;reserve:number;resume:number;mobile:boolean
   officer?:number;salary?:number;willing?:boolean
@@ -53,6 +53,24 @@ export function rates(t:number){
 }
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
 export const money=(n:number)=>(n<0?'−':'')+currency.format(Math.abs(n)/100)+' 元'
+// 帳冊以分計價。只在已知本人能動用的帳上試算，不能把不足的部分顯示為負餘額。
+export function moneyFlow(label:string,before:number,delta:number){
+  const after=before+delta
+  if(after<0)return label+'需 '+money(-delta)+'（現有 '+money(before)+'）'
+  return label+' '+(delta>0?'+':'')+money(delta)+'（'+balance('',before/100,after/100,'元').trim()+'）'
+}
+// 只有 payFor 類支出會自動周轉，先扣現金、再借款，超過額度的部分尚未支付。
+function payment(f:Household,t:number,cents:number){
+  const paid=Math.min(f.cash,cents)
+  const borrow=f.arrangement?Math.min(cents-paid,credit(f,t)):cents-paid
+  return {paid,borrow,unpaid:cents-paid-borrow}
+}
+export function jointCharge(f:Household,t:number,cents:number){
+  const {paid,borrow,unpaid}=payment(f,t,cents)
+  if(paid===cents)return moneyFlow('共同帳',f.cash,-paid)
+  return ['應付 '+money(cents),paid?moneyFlow('共同帳',f.cash,-paid):'',
+    borrow?'借款 +'+money(borrow):'',unpaid?'未付 +'+money(unpaid):''].filter(Boolean).join(' · ')
+}
 export const marriageType=(setup:Setup)=>setup.spouseType==='隨機'?
   (roll(setup.seed,setup.year,0,91,2)?'幹部':'一般'):setup.spouseType??'一般'
 export const marriageAge=(p:Member,t:number)=>age(p.birth,t)>=(year(t)<1981?20:22)-(p.sex==='女'?2:0)
@@ -219,11 +237,15 @@ export function post(f:Household,t:number,i:number,o:number,borrow=0,paid=0,purc
     adjust(f.monthBefore,f,i,o,borrow,paid,purchase,transfer)
   }
 }
+export const expenseText=(row:Expense)=>row.source+(row.paid===undefined?'支出 ':'應付 ')+money(row.amount)
 export function payFor(f:Household,t:number,amount:number,reason:string,place:number,beneficiary:string){
   if(amount<0||!Number.isSafeInteger(amount))throw Error('無效的家庭支出')
-  const source=amount>f.cash?(f.arrangement&&amount>f.cash+credit(f,t)?'存款、可借額及未付款':'家庭存款及借款'):'家庭存款'
+  const {paid,borrow,unpaid}=payment(f,t,amount)
+  // 憑據只交代這筆支出的來源，不夾帶付款前後的餘額。
+  const source='共同帳'+(borrow?'（含借款 '+money(borrow)+'）':'')+
+    (unpaid?'實付 '+money(paid+borrow)+'，未付 '+money(unpaid)+'，':'')
   const id=[f.id,t,f.major.length].join('-')
-  f.major.push({id,amount,reason,at:t,place,source,beneficiary})
+  f.major.push({id,amount,...(unpaid?{paid:paid+borrow}:{}),reason,at:t,place,source,beneficiary})
   post(f,t,0,amount)
 }
 export function relocate(f:Household,place:number,t:number){
@@ -305,21 +327,36 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   }
   close(f,t,detail,m.income,m.expenses)
 }
-export const affordable=(f:Household,amount:number)=>f.cash<amount?'可動用存款不足':undefined
+export const affordable=(f:Household,amount:number)=>f.cash<amount?'共同帳存款不足':undefined
 export function expenses(f:Household,t:number,place?:number):Option[]{
   const [base,living]=rates(t)
   if(Math.floor(t/2)===Math.floor(f.lastSpend/2))return []
-  const list=[{id:'parents',title:'給父母添家用',detail:money(living)+' · 本月多寄一筆生活費。',disabled:affordable(f,living)},
-    {id:'gather',title:'邀同事聚餐',detail:money(base*2)+' · 記下實際受邀者，排場也會引起議論。',disabled:affordable(f,base*2)}]
-  if(!f.assets&&year(t)>=1998)list.push({id:'home',title:'購置自住房',detail:'總價 '+money(38*base)+'，先付 '+money(18*base)+'，餘款按月還。',disabled:affordable(f,18*base)})
+  const charge=(amount:number)=>moneyFlow('共同帳',f.cash,-amount)
+  const list:Option[]=[
+    {id:'parents',title:'給父母添家用',detail:'本月多寄一筆生活費。',cost:charge(living),disabled:affordable(f,living)},
+    {id:'gather',title:'邀同事聚餐',detail:'記下實際受邀者，排場也會引起議論。',cost:charge(base*2)+' · '+effort(0,1),disabled:affordable(f,base*2)}]
+  if(!f.assets&&year(t)>=1998)list.push({id:'home',title:'購置自住房',detail:'總價 '+money(38*base)+'，先付頭期款，餘款按月還。',
+    cost:charge(18*base),next:'房貸 +'+money(20*base)+'，列入共同負債。',disabled:affordable(f,18*base)})
   if(f.debt>0){
     const amount=Math.min(repayable(f,t,place??f.home),base*3)
-    list.push({id:'repay',title:'提前還款',detail:'保留本月日常生活費後償還 '+money(amount),disabled:amount?undefined:'保留日常生活費後沒有餘款'})
+    list.push({id:'repay',title:'提前還款',detail:'保留本月日常生活費後，優先償還本金。',
+      cost:amount?charge(amount):undefined,disabled:amount?undefined:'保留日常生活費後沒有餘款'})
   }
-  if(f.spouse&&f.spouse.officer===undefined&&f.home!==place&&f.apart>0&&willing(f,t))list.push({id:'move',title:'安排隨遷',detail:'搬家 '+money(rates(t)[2]*2)+'，配偶需重新求職。',disabled:affordable(f,rates(t)[2]*2)})
+  if(f.spouse&&f.spouse.officer===undefined&&f.home!==place&&f.apart>0&&willing(f,t)){
+    const cost=rates(t)[2]*2
+    list.push({id:'move',title:'安排隨遷',detail:'全家搬到任職地，配偶需重新求職。',cost:charge(cost),
+      next:'預計 '+ym(t+(f.spouse.mobile?6:16))+' 復工。',disabled:affordable(f,cost)})
+  }
   const a=f.arrangement
-  if(a?.own)list.push({id:'own',title:'拿出個人積蓄',detail:'本月撥 '+money(Math.min(base*3,a.own))+' 到共同帳。',disabled:undefined})
-  if(a&&credit(f,t)>0&&f.cash<base*2)list.push({id:'bridge',title:'借一筆周轉金',detail:'借入 '+money(Math.min(base,credit(f,t)))+'，有結餘後按月償還。',disabled:undefined})
+  if(a?.own){
+    const transfer=Math.min(base*3,a.own)
+    list.push({id:'own',title:'拿出個人積蓄',detail:'本月從本人帳轉入共同帳。',cost:moneyFlow('本人帳',a.own,-transfer),income:moneyFlow('共同帳',f.cash,transfer)})
+  }
+  if(a&&credit(f,t)>0&&f.cash<base*2){
+    const borrow=Math.min(base,credit(f,t))
+    list.push({id:'bridge',title:'借一筆周轉金',detail:'向信用社借款，有結餘後按月償還。',income:moneyFlow('共同帳',f.cash,borrow),
+      next:'共同負債 +'+money(borrow)+'。'})
+  }
   return list
 }
 export function spend(f:Household,t:number,id:string,place:number,guest='同事'){
@@ -331,13 +368,13 @@ export function spend(f:Household,t:number,id:string,place:number,guest='同事'
     const amount=id==='own'?Math.min(base*3,f.arrangement!.own):Math.min(base,credit(f,t))
     if(id==='own')f.arrangement!.own-=amount
     post(f,t,id==='own'?amount:0,0,id==='bridge'?amount:0)
-    f.changes.push([t,(id==='own'?'個人積蓄轉入':'周轉借款撥入')+money(amount)])
+    f.changes.push([t,(id==='own'?'本人帳轉入共同帳 ':'周轉借款撥入共同帳 ')+money(amount)])
   }else{
     const amount=id==='home'?38*base:id==='repay'?Math.min(repayable(f,t,place),base*3):id==='parents'?living:base*2
     if(id==='home')f.assets+=amount
     const loan=id==='home'?20*base:0
     f.major.push({id:[f.id,t,f.major.length].join('-'),at:t,reason:option.title,amount,place,
-      beneficiary:id==='gather'?guest:id==='parents'?'父母':'家庭',source:loan?'頭期款 '+money(amount-loan)+' 與房貸 '+money(loan):'家庭存款'})
+      beneficiary:id==='gather'?guest:id==='parents'?'父母':'家庭',source:loan?'共同帳頭期款 '+money(amount-loan)+' 與房貸 '+money(loan):'共同帳'})
     post(f,t,0,amount,loan,id==='repay'?amount:0,id==='home'?amount:0)
   }
   f.harmony=limit(f.harmony+(id==='gather'?-4:id==='bridge'||id==='own'?0:3)); f.lastSpend=t
@@ -365,10 +402,10 @@ export function familyActions(p:Member,f:Household,t:number,place:number):Option
 }
 function accountLine(row:number[]){
   const [,i,o,c,d,fin,paid,price,unpaid,transfer]=row
-  return '家用流入 '+money(i)+(fin?'，融資 '+money(fin):'')+'，實支 '+money(o)+
+  return '共同帳流入 '+money(i)+(fin?'，融資 '+money(fin):'')+'，實支 '+money(o)+
     (price?'（含購屋 '+money(price)+'）':'')+(paid?'（含還本 '+money(paid)+'）':'')+
     (transfer?'，分帳'+(transfer>0?'轉入':'轉出')+'債務 '+money(Math.abs(transfer)):'')+
-    '，結存 '+money(c)+(d?'，負債 '+money(d):'')+(unpaid?'，未付 '+money(unpaid):'')
+    '，共同帳結存 '+money(c)+(d?'，負債 '+money(d):'')+(unpaid?'，未付 '+money(unpaid):'')
 }
 export function familyView(p:Member,f:Household,t:number,place:number,sharedSavings?:string):FamilyView{
   const m=estimate(p,f,t,place)
@@ -376,7 +413,7 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
   const recent=f.monthly.slice(-12).map(row=>({at:row[0],kind:'月結',text:accountLine(row)}))
   const ledger=[
     ...recent,...f.annual.map(row=>({at:row[0],kind:'年結',text:accountLine(row)})),
-    ...f.major.map(row=>({at:row.at,kind:row.reason,text:row.source+'支出 '+money(row.amount)+'，用於'+row.beneficiary+'。'})),
+    ...f.major.map(row=>({at:row.at,kind:row.reason,text:expenseText(row)+'，用於'+row.beneficiary+'。'})),
     ...f.changes.map(([at,text])=>({at,kind:'家書',text}))
   ].sort((a,b)=>b.at-a.at).map(({at,kind,text})=>({date:ym(at),kind,text}))
   const studying=(b:number)=>age(b,t)>=18&&age(b,t)<22
@@ -394,7 +431,7 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
       (s.officer!==undefined?(s.stage?s.stage==='退休'?(s.pension==='無'?'無退休收入':s.pension==='再就業'?'再就業退休收入':'保留退休收入'):s.stage==='交接'?'辭職交接中':'已辭去公職':'獨立任職與調動'):(willing(f,t)?'願意隨遷':'希望留任')):a?.widowed!==undefined?'喪偶':former.length?'離婚後單身':'未婚',
     children:children.join('、')||'尚無子女',
     note:[f.pressure?'家計吃緊，可用周轉額度 '+money(credit(f,t))+'，短缺超額部分列為未付。':'',
-      '本月預算按當年幣值估算，月結含大額往來。'+(year(t)<1998?'單位住房與實物供應已反映在基本開銷中。':'')].join(''),
+      '本月家用預算按當年幣值估算，月結含大額往來。'+(year(t)<1998?'單位住房與實物供應已反映在基本開銷中。':'')].join(''),
     budget:f.budget,harmony:f.harmony,cash:f.cash/100,debt:f.debt/100,assets:f.assets/100,income:m.income/100,expenses:m.expenses/100,
     agreements:[
       ...(s?[{label:'家庭居地',value:placeName(f.home,t)+(m.housing?' · 兩地生活 '+f.apart+' 個月':' · 同住')}]:[]),
@@ -408,8 +445,8 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
     ],
     breakdown:[
       {label:'月薪與津貼',value:money(m.pay)},
-      ...(a&&(s||a.own)?[{label:'本人留存／積蓄',value:money(m.privatePay)+' ／ '+money(a.own)}]:[]),
-      ...(s?[{label:'配偶月收入',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)+' · '+(a?.contract??'比例')},{label:'配偶個人積蓄',value:sharedSavings??'可在親屬頁詢問'}]:[]),
+      ...(a&&(s||a.own)?[{label:'本人帳月留／結存',value:money(m.privatePay)+' ／ '+money(a.own)}]:[]),
+      ...(s?[{label:'配偶月收入',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)+' · '+(a?.contract??'比例')},{label:'配偶的家屬帳',value:sharedSavings??'可在親屬頁詢問'}]:[]),
       {label:'日常生活',value:money(m.costs)},{label:'贍養與教育',value:money(m.tuition+m.care)},
       {label:'異地居住',value:money(m.housing)},...(m.travel?[{label:'按月預付團聚交通',value:money(m.travel)}]:[]),
       ...(m.incoming||m.outgoing?[{label:'扶養費收／付',value:money(m.incoming)+' ／ '+money(m.outgoing)}]:[]),

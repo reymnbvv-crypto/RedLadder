@@ -1,9 +1,9 @@
 import {z} from 'zod'
 import settings from '../../data/scenarios/vitality.json' with {type:'json'}
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
-import type {Decision} from './api.ts'
+import {balance,type Decision} from './api.ts'
 import {family,officer,record,unit} from './events.ts'
-import {money,rates} from './family.ts'
+import {money,moneyFlow,rates} from './family.ts'
 import {cashOf,transfer} from './finance.ts'
 import {note,type Game} from './life.ts'
 import {death} from './mortality.ts'
@@ -101,7 +101,7 @@ function price(t:number,ill?:Illness){
 function pay(g:Game,p:Person,cents:number,why:string){
   const v=p.vital!,id='health/'+p.id+'/cost/'+v.serial
   if(!transfer(g,{id,from:family(p.id),to:unit('醫療機構'),benefit:officer(p.id),cents,
-    kind:'醫療支出',text:why+'，家庭帳支付 '+money(cents)+'。',links:v.history?[v.history]:[]}))throw denied()
+    kind:'醫療支出',text:why+'，共同帳支付 '+money(cents)+'。',links:v.history?[v.history]:[]}))throw denied()
   return id
 }
 function medicalLeave(g:Game,p:Person){
@@ -157,7 +157,7 @@ function treatment(g:Game,p:Person,care:Treatment){
     if(p.id===g.w.player)g.energy=Math.min(g.energy,35)
     v.fatigue=Math.max(0,v.fatigue-15)
   }
-  const text=care+'。'+(charge?'家庭帳支付 '+money(charge)+'。':'本次無額外自費。')
+  const text=care+'。'+(charge?'共同帳支付 '+money(charge)+'。':'本次無額外自費。')
   entry(g,p,'治療安排',text,[ill.source,...(receipt?[receipt]:[])])
   followUp(g,p)
 }
@@ -199,14 +199,14 @@ export function vitalityDecision(g:Game):Decision|null{
   const prefix=key(ill),cost=price(t,ill),confined=custody(p,t)
   const options:Decision['options']=[{id:prefix+'basic',title:'接受基本診療',detail:'依現有醫療條件安排治療，不另支出。'}]
   if(confined){
-    options.push({id:prefix+'consult',title:'申請院內會診',detail:'由院內醫療人員進一步評估。刑期與羈押仍依司法程序處理。',
+    options.push({id:prefix+'consult',title:'申請院內會診',detail:'由院內醫療人員進一步評估。刑期與羈押仍依司法程序處理。',forecast:'如獲會診，有助病情恢復',
       risk:ill.severity<85?'評估後可能維持基本診療。':undefined})
   }else{
     options.push({id:prefix+'rest',title:'集中休養配合治療',detail:'暫將精力留給休養，減少過勞負擔。',
-      cost:g.energy>35?'本期可用精力由 '+g.energy+' 降至 35。':undefined})
+      cost:g.energy>35?balance('精力',g.energy,35):undefined,forecast:'有助病情恢復'})
     const available=cashOf(g,family(p.id))
-    options.push({id:prefix+'hospital',title:'自費轉診住院',detail:'接受進一步治療。',cost:'家庭帳 '+money(cost),
-      ...(available<cost?{disabled:'家庭可用餘額不足。'}:{})})
+    options.push({id:prefix+'hospital',title:'自費轉診住院',detail:'轉往醫院住院，接受進一步治療。',cost:moneyFlow('共同帳',available,-cost),forecast:'較有助病情恢復',
+      ...(available<cost?{disabled:'共同帳存款不足。'}:{})})
   }
   return {kind:'健康',title:ill.condition+'的治療安排',body:'醫療人員建議儘快決定後續治療。治療可能改善病況，仍有失能或惡化的風險。',
     facts:[{key:'assessment',label:'評估時間',value:ym(ill.decision)},{key:'condition',label:'病況',value:ill.severity>=85?'危重':'較重'},
@@ -355,7 +355,7 @@ function options(g:Game):Choice[]{
   if(!v.episode&&(v.exam===undefined||t-v.exam>=24)){
     const cost=price(t)
     if(custody(p,t))add('安排體檢','按現有醫療條件檢查，追蹤既有慢性病。','申請例行檢查')
-    else if(cashOf(g,family(p.id))>=cost)add('安排體檢','家庭帳支付 '+money(cost)+'。未來一年有利及早發現疾病。')
+    else if(cashOf(g,family(p.id))>=cost)add('安排體檢',moneyFlow('共同帳',cashOf(g,family(p.id)),-cost)+'。未來一年有利及早發現疾病。')
   }
   if(v.episode&&v.episode.follow===undefined&&v.episode.since<t)
     add('按期回診','依現有療程回診，有助下一次病情評估，無額外自費。')
@@ -375,7 +375,7 @@ export function vitalityAction(g:Game,a:VitalityAction):void{
       const receipt=cost?pay(g,p,cost,'例行體檢'):undefined
       v.exam=t
       entry(g,p,'健康檢查',(v.chronic?'安排追蹤'+v.chronic+'。':'完成例行檢查。')+
-        (cost?'家庭帳支付 '+money(cost)+'。':'無額外自費。'),receipt?[receipt]:[])
+        (cost?'共同帳支付 '+money(cost)+'。':'無額外自費。'),receipt?[receipt]:[])
       break
     }
     case '按期回診':

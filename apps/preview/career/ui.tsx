@@ -1,6 +1,6 @@
 import {createContext,useContext,useEffect,useId,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,ArrowUpRight,BookOpen,BriefcaseBusiness,ChevronDown,ChevronRight,Handshake,House,Newspaper,Scale,Users,X} from 'lucide-react'
-import {yuan} from '../../../packages/career/api.ts'
+import {balance,yuan} from '../../../packages/career/api.ts'
 import type {Action,Fact,Officer,Option,RecordLine,Request,Result,View} from '../../../packages/career/api.ts'
 
 export const tabs=[
@@ -27,11 +27,13 @@ export const amount=yuan
 export const numbers=(first:number,last:number)=>Array.from({length:last-first+1},(_,i)=>i+first)
 // 只讀執行後仍有權看到的回執。主動支出以同一次指令實際消耗的差額為準。
 export function outcome(before:View,next:View,action:Action,confirmation?:string){
-  if(before.t!==next.t||!['finance','case','right','oversight','inspectionCareer','patrol','deal','visit','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
+  if(before.t!==next.t||!['finance','relative','case','right','oversight','inspectionCareer','patrol','deal','visit','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
   const used=next.visits-before.visits
   const spent=before.energy-next.energy
+  const changes=(['personal','joint','debt'] as const).filter(key=>before.finance[key]!==next.finance[key])
+    .map(key=>balance(({personal:'本人帳',joint:'共同帳',debt:'共同負債'})[key],before.finance[key],next.finance[key],'元'))
   const cost=(used>0?'用去 '+used+' 個時段':'不占時段')+' · '+(spent>0?'用去 '+spent+' 點精力':spent<0?'回復 '+(-spent)+' 點精力':'不耗精力')+
-    ' · 尚餘 '+(3-next.visits)+' 個時段'
+    ' · 尚餘 '+(3-next.visits)+' 個時段 · 精力 '+next.energy+' 點'+(changes.length?'。'+changes.join('、'):'')
   let text=next.log.length>before.log.length||next.briefing!==before.briefing?next.briefing:confirmation
   if(action.type==='oversight'&&action.mode==='申請迴避'&&!next.duty.files.some(f=>f.id===action.file))
     text='已登記迴避，交回本案閱卷和處理權。'
@@ -75,10 +77,10 @@ export function Facts({facts}:{facts:Fact[]}){
 function Consequences({o}:{o:Option}){
   return <>
     <small>{o.detail}</small>
-    {o.condition&&<small className="st-condition"><b>依據</b> {o.condition}</small>}
-    {o.cost&&<small className="st-cost"><b>支出</b> {o.cost}</small>}
+    {o.condition&&<small className="st-condition"><b>依據</b>　{o.condition}</small>}
+    {o.cost&&<small className="st-cost"><b>支出</b>　{o.cost}</small>}
     {o.income&&<small className="st-income"><b>所得</b>　{o.income}</small>}
-    {o.forecast&&<small className="st-forecast"><b>預期</b> {o.forecast}</small>}
+    {o.forecast&&<small className="st-forecast"><b>預期</b>　{o.forecast}</small>}
     {o.next&&<small className="st-next"><b>後續</b>　{o.next}</small>}
     {o.risk&&<small className="st-risk"><b>風險</b>　{o.risk}</small>}
     {o.disabled&&<small className="st-alert"><b>暫不可選</b>　{o.disabled}</small>}

@@ -36,7 +36,7 @@ import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
-import {estimate,household,money,spend} from './family.ts'
+import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
 import {proposePolicy,policyDecision,policyEvidence,workOnPolicy} from './policy.ts'
@@ -256,7 +256,8 @@ export function pending(g:Game):Decision|null{
       return {kind:'考察核實',title:'考察補件 · '+title(entry,g.w.t),body:'本次重視「'+c.priority+'」。可請人查證一項既有紀錄。其他人也有機會主動補件。',
         facts:[{key:'place',label:'擬任地',value:placeName(entry.place,g.w.t)},{key:'deadline',label:'比較日期',value:date(c.decision)},
           {key:'remaining',label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
-        options:options.map(v=>v.id!=='review-pass'&&g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:v)}
+        options:options.map(v=>v.id==='review-pass'?v:g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:
+          {...v,cost:balance('剩餘時段',3-g.visits.length,2-g.visits.length,'個時段')})}
     }
     if(g.agenda.length){
       const entry=g.agenda[0]
@@ -281,8 +282,8 @@ export function pending(g:Game):Decision|null{
   const grade=tour?p.grade:s.grade
   const stay=estimate(p,f,t,town(g)),go=estimate(p,f,t,s.place,'current',grade)
   const facts:Decision['facts']=[
-    {key:'hereBalance',label:'現職月餘',value:money(stay.delta)},
-    {key:'thereBalance',label:'赴任月餘',value:money(go.delta)},
+    {key:'hereBalance',label:'現職預估月餘',value:money(stay.delta)},
+    {key:'thereBalance',label:'赴任預估月餘',value:money(go.delta)},
     {key:'handover',label:'預定交接',value:date(o.start)}]
   const contest=tour&&g.inspectionCareer?.choices.find(c=>c.person===p.id)
   const post=inspectionPost(g,p.id)
@@ -549,11 +550,11 @@ function receipts(g:Game,from:number){
     const x=f.major[i]
     const parent=x.beneficiary==='父母'&&x.reason==='給父母添家用'?
       g.kin.people.find(k=>(k.role==='父親'||k.role==='母親')&&k.dead===undefined):undefined
-    const payee=parent?.id??unit('收款方-'+x.id)
+    const payee=parent?.id??unit('收款方-'+x.id),paid=x.paid??x.amount
     record(g,{id:'expense-'+x.id,at:x.at,place:regionKey(x.place),office:tenure(g.w,p,x.at),kind:'家計',
-      text:x.reason+' · '+x.beneficiary+'，'+x.source+'支出 '+money(x.amount),actors:[actor,payer,payee],
-      ...(x.amount?{payment:{from:payer,to:payee,cents:x.amount}}:{})},parent?[actor,payee]:[actor],
-      parent?()=>changeKin(g,parent,x.amount):undefined)
+      text:x.reason+' · '+x.beneficiary+'，'+expenseText(x),actors:[actor,payer,payee],
+      ...(paid?{payment:{from:payer,to:payee,cents:paid}}:{})},parent?[actor,payee]:[actor],
+      parent&&paid?()=>changeKin(g,parent,paid):undefined)
   }
 }
 // 同期多筆補缺只提醒一次。委託日常仍可自行看通知，不攔截連續推進。
@@ -574,6 +575,32 @@ export function eventReader(g:Game){
 export function delivery(g:Game,d:Decision){
   return presentEvent(d,eventReader(g))
 }
+// 只在本人本期的紀事上補實際差額，不寫入可供別人調閱的收據，也不把預估列為實收。
+function recordCosts(g:Game){
+  const energy=g.energy,slots=3-g.visits.length,{cash,debt,arrangement}=home(g)
+  const own=arrangement?.own
+  return (start:number)=>{
+    const i=g.log.length-1
+    if(i<start||me(g).death)return
+    const f=home(g),entry=g.log[i],original=g.wording?.receipts?.[i]??entry.text
+    const actual:string[]=[]
+    function add(key:string,from:number,to:number,unit:'點'|'個時段'|'元'){
+      if(from===to)return
+      const text=balance(key,from,to,unit)
+      if(!original.includes(text))actual.push(text)
+    }
+    add('剩餘時段',slots,3-g.visits.length,'個時段')
+    add('精力',energy,g.energy,'點')
+    if(own!==undefined&&f.arrangement)add('本人帳',own/100,f.arrangement.own/100,'元')
+    add('共同帳',cash/100,f.cash/100,'元')
+    add('共同負債',debt/100,f.debt/100,'元')
+    if(actual.length){
+      const receipts=(g.wording??={}).receipts??={}
+      receipts[i]=original+' 本次結算 · '+actual.join('、')+'。'
+    }
+  }
+}
+
 export function step(g:Game,a:Action){
   if(a.type==='after'){
     if(!g.ended||!me(g).death)throw Error('本人尚在世，不能推演身後家族。')
@@ -583,10 +610,12 @@ export function step(g:Game,a:Action){
   const n=home(g).major.length
   const seated=me(g).seat
   const logStart=g.log.length
+  const settle=a.type==='choose'||a.type==='spend'?recordCosts(g):undefined
   const reply=a.type==='choose'?pending(g):null
   const remember=reply?delivery(g,reply).remember:undefined
   execute(g,a,reply)
   if(a.type==='choose')remember?.(g,a.id,logStart)
+  settle?.(logStart)
   if(me(g).death||a.type!=='advance'&&seated!==me(g).seat)
     closePledges(g,(text,id)=>note(g,'履約',text,id))
   if(me(g).death){
@@ -683,7 +712,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
     case 'right':rightAction(g,a);return
     case 'case':
       if(a.mode==='自行說明'||a.mode==='爭取支持'||a.mode==='請託干預'){
-        if(pending(g)||g.visits.length>=3||g.energy<2)throw Error('請先處理來文，另留一個時段與兩點精力。')
+        if(pending(g)||g.visits.length>=3||g.energy<2)throw Error('請先處理來文，另留 1 個時段與 2 點精力。')
         caseAction(g,a)
         g.visits.push(-1)
         g.energy-=2
@@ -725,7 +754,9 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
         if(id!=='accept'&&id!=='defer'&&id!=='refuse'&&id!=='province'&&id!=='local')throw Error('須答覆組織徵詢。')
         answerOffer(w,t,id,hooks(g,notify(g)),a.id==='postpone')
       }else if(a.id.startsWith('meeting-')){
+        const from=g.log.length
         answerMeeting(w,a.id,hooks(g,notify(g)),g.visits)
+        if(a.id==='meeting-verify'&&g.log.length===from)note(g,'議事','已調閱原卷補核分工，待會上表態。')
       }else if(a.id.startsWith('review-')){
         submitReview(w,a.id)
         if(a.id!=='review-pass')g.visits.push(-1)
@@ -736,7 +767,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
           const budget=budgets.find(b=>a.id==='ledger-'+b)
           if(!budget)throw Error('家計已變動，請重新核對。')
           home(g).budget=budget
-          note(g,'家計','年末議定預算為'+budget+'。')
+          note(g,'家計','年末議定家用預算為'+budget+'。')
         }else if(a.id.startsWith('asset-'))assetResolve(g,a.id)
         else if(a.id.startsWith('contact-'))dealResolve(g,a.id)
         else if(a.id.startsWith('inquiry-'))caseResolve(g,a.id)
@@ -761,7 +792,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
     case 'works':workAction(g,a,!!pending(g));return
     case 'policy':proposePolicy(g,a,!!pending(g));return
     case 'budget':
-      home(g).budget=a.budget;g.briefing='日常開銷改為'+a.budget+'，下次月結生效。';return
+      home(g).budget=a.budget;g.briefing='家用預算改為'+a.budget+'，下次月結生效。';return
     case 'visit':visit(g,a);return
     case 'spend':{
       if(reviewOptions(w).length&&['separate','match','together','arrange','split'].includes(a.id))throw Error('請先完成考察補件。')

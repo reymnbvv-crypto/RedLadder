@@ -1,3 +1,4 @@
+import {balance} from './api.ts'
 import type {Candidate,Contest,Hooks,OfficeWorld,Person,Seat} from './officials/model.ts'
 import {committee,conflicts,holder,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
 import {shortlist} from './officials/review.ts'
@@ -265,7 +266,7 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
       body=opposed?'兩邊的意見還沒有談攏。直接送會可能遭到擱置，反覆僵持會引來上級過問。':'會前先交換意見。發言不等同最後一票。'
       add('press','按原提議送會','以現有材料公開主張。',{risk:'須為提議人選任內表現負責。'})
       add('verify','補核分工再送會','查核近三年的工作。只有原卷能佐證的成果有效。',
-        {cost:'1 個時段',disabled:used>=3?'本半月時段已用完':!main.record?.file?'沒有可核對的近期成果':undefined})
+        {cost:used>=3?'需 1 個時段':balance('剩餘時段',3-used,2-used,'個時段'),disabled:used>=3?'本半月時段已用完':!main.record?.file?'沒有可核對的近期成果':undefined})
       if(opposed){
         add('yield','改議 '+favored,'採納對方提議，由對方承擔提名責任。原人選仍在名單內。')
         add('deal','與'+peer.name+'交換支持','約好本案共同支持'+proposed+'。',{

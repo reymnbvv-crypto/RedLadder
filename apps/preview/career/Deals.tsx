@@ -21,7 +21,7 @@ const answers={
   還價:['修改條件','另議金額、受益人或付款時機。對方仍可能拒絕。'],
   履行:['親自簽辦','以現職介入處理，保留簽辦紀錄，結果仍取決於正式程序。'],
   關說:['請熟人過問','向在任者轉達。對方可以拒絕，談話仍會留下紀錄。'],
-  退還:['退還利益','本人收款由個人帳退還，家人受益由共同帳償付。實物退回原物。'],
+  退還:['退還利益','本人收款由本人帳退還，家人受益由共同帳償付。實物退回原物。'],
   查明:['核對經過','找家人查明先前的接洽和代付。未承諾替對方辦事。'],
   默許:['默許保留','同意家人留下代付，未承諾介入公務。表態另行留存。'],
   撤回:['撤回約定','停止辦理，已受益部分仍需另行處理。']
@@ -102,8 +102,8 @@ function Terms({play,row,done,back}:{play:Play;row?:Row;done:()=>void;back?:()=>
     {review&&<Modal title="核對請託條件" close={()=>ask(false)}>
       <p>{row?.target??request.label}</p>
       <Facts facts={[{label:'接洽企業',value:row?.company??company.name},{label:'受益人',value:benefit.label},
-        {label:'給付',value:names[form]+' '+amount(cents/100)+' · '+demand}]}/>
-      <p className="st-alert">送出後會留下索求原件。即使對方未答應，日後仍可核查這次接洽。</p>
+        {label:'給付',value:form==='承諾'?'事成後引薦':names[form]+' '+amount(cents/100)+' · '+demand}]}/>
+      <p className="st-alert">提出條件占 1 個時段及 2 點精力，會留下索求原件。即使對方未答應，日後仍可核查這次接洽。</p>
       <div className="st-actions">
         <button type="button" className="st-quiet" onClick={()=>ask(false)}>返回修改</button>
         <button type="button" className="st-primary" disabled={held||invalid} onClick={()=>{ask(false);void submit()}}>確認提出</button>
@@ -168,6 +168,10 @@ function Log({play,initial}:{play:Play;initial:string}){
       {edit&&row.actions.includes('還價')?<Terms play={play} row={row} done={()=>{pick(row.id);filter('全部');change(false)}} back={()=>change(false)}/>:
         <Options key={row.id} busy={held} items={row.actions.map(id=>({id,
           title:id==='履行'?row.direct:id==='關說'?row.lobby:answers[id][0],detail:answers[id][1],
+          disabled:id==='退還'?row.refundBlocked:undefined,
+          cost:id==='退還'?row.refundCost:undefined,forecast:id==='接受'?row.expected:undefined,
+          next:id==='接受'&&row.route?'另行辦理 · '+row.route:undefined,
+          risk:id==='關說'?'轉達會留下關說紀錄，遭拒後不能再請。':id==='履行'?row.warning:undefined,
           confirm:id==='履行'?row.warning??'將以現職經手並留下簽辦原件。':id==='關說'?'轉達後會留下關說紀錄。對方即使婉拒也不能再請。':
             id==='默許'?'向家人表示同意留下利益，保留本人知情的原件。':
             id==='接受'?'立下約定後，即使事後撤回或退款，原約仍會保留。':undefined}))}
@@ -197,10 +201,10 @@ function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
     </nav>
     {!view.active&&<p className="st-muted">{view.confined||view.ended?'目前僅供查閱。':
       view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?'本期時段或精力不足，仍可查閱。':
-      '現已離開原職或暫停履職。仍可退還符合條件的財物、停止互助或具名反映線索，每次占一個時段及兩點精力。'}</p>}
+      '現已離開原職或暫停履職。仍可退還符合條件的財物、停止互助或具名反映線索，每次占1 個時段及2 點精力。'}</p>}
     {view.active&&<div className="st-between st-house-order">
       <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
-        '本期時段或精力不足，仍可查閱。':'每次主動交涉占一個時段及兩點精力。'}</p>
+        '本期時段或精力不足，仍可查閱。':'每次主動交涉占1 個時段及2 點精力。'}</p>
       <Select label="人際委託" options={meetingModes} value={view.orders.人際} disabled={busy}
         onChange={mode=>void act({type:'order',area:'人際',mode},'已更新往來安排')}/>
       <small>{view.orders.人際==='逐案親議'?'每次接到企業請託都先停下。':view.orders.人際==='重點親議'?
@@ -210,7 +214,7 @@ function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
     {tab==='利益集團'?<BlocsPanel {...play} initial={bloc} openDeal={id=>{setInitial(id);go('往來簿')}}/>:tab==='往來簿'?<Log play={play} initial={initial}/>:<div className="st-grid">
       <section className="st-sheet"><h2><Mail/>主動接洽</h2><Terms play={play} done={()=>{setInitial('');go('往來簿')}}/></section>
       <section className="st-sheet"><h2><Scale/>公務與家計</h2>
-        <Facts facts={[{label:'共同帳',value:amount(view.finance.joint)},{label:'個人積蓄',value:amount(view.finance.personal)},
+        <Facts facts={[{label:'共同帳',value:amount(view.finance.joint)},{label:'本人帳',value:amount(view.finance.personal)},
           {label:'住院費估算',value:amount(v.medical/100)},{label:'家庭負擔',value:v.pressure}]}/>
         <p className="st-note">家庭需要周轉時，也可在「家庭」辦理借款、使用積蓄或和親屬商議。</p>
         <a href="#career/family">回到家庭帳 <ArrowRight/></a>

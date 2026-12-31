@@ -1,5 +1,5 @@
 import type {Fact,Option} from './api.ts'
-import {affordable,carePolicy,estimate,money,payFor,rates,relocate,salary,type Partner} from './family.ts'
+import {affordable,carePolicy,estimate,money,moneyFlow,monthlyTravel,payFor,rates,relocate,salary,type Partner} from './family.ts'
 import {enqueue,type Game} from './life.ts'
 import {conflictsInPost,eligibility,index,placeName,province,regions,title,type Person,type Seat} from './officials.ts'
 import {reunionWait} from './officials/appointments.ts'
@@ -104,7 +104,7 @@ function transferOptions(g:Game):Option[]{
     const detail=dest===undefined?'可先分居或另談職業安排。':
       (who!=='配偶'?'本人'+waitingFor(g,p,dest)+'。':'')+(who!=='本人'?'配偶'+waitingFor(g,q,dest)+'。':'')
     options.push({id:key,title:(who==='本人'?'申請本人回調到':who==='配偶'?'申請配偶調到':'共同申請第三地 · ')+target,
-      detail,next:'登記五年，候缺期間按季探親，須通過考察。',
+      detail,next:'登記五年，須通過考察。候缺期間按季探親，每季末占 1 個時段，每月由共同帳預付交通費 '+money(monthlyTravel(t))+'。',
       risk:who==='雙方'?'兩人分別參選，可能只調成一人。':undefined,disabled})
   }
   return options
@@ -142,21 +142,21 @@ export function coupleOptions(g:Game):Option[]{
   if(s.stage==='再就業')return [{id:'job-home',title:'暫停工作，留家照顧',detail:'停止領取現職薪金，可重新求職。',disabled:plan(g).trust<55?'配偶希望先履行陪伴約定。':undefined}]
   if(s.stage==='求職')return []
   const cost=Math.round(rates(t)[1]/2)
-  const options:Option[]=[{id:'job-search',title:'在現居地重新求職',detail:'整理資歷和走訪用人單位。',cost:'家庭帳 '+money(cost),
+  const options:Option[]=[{id:'job-search',title:'在現居地重新求職',detail:'整理資歷和走訪用人單位。',cost:moneyFlow('共同帳',f.cash,-cost),
     next:'三至六個月後有結果，不恢復公職。',disabled:affordable(f,cost)}]
-  if(s.stage!=='顧家')options.push({id:'job-home',title:'先專心照顧家庭',detail:'保留個人積蓄，不領薪資。同住時較易恢復和睦，也能分擔照護。兩年後再談，可提早求職。'})
+  if(s.stage!=='顧家')options.push({id:'job-home',title:'先專心照顧家庭',detail:'保留家屬帳存款，不領薪資。同住時較易恢復和睦，也能分擔照護。兩年後再談，可提早求職。'})
   return options
 }
 function confirmExit(g:Game){
   const {w}=g,t=w.t,f=home(g),q=partner(g),place=town(g)
   const facts:Fact[]=[{key:'spouseHandover',label:'交接日期',value:date(t+2)},{key:'monthlyBalance',label:'現行每月結餘',value:money(estimate(me(g),f,t,place).delta)},
-    {key:'jointCash',label:'共同存款',value:money(f.cash)}]
+    {key:'jointCash',label:'共同帳',value:money(f.cash)}]
   householdComparison(g,place,me(g).grade,facts)
   enqueue(g,'家事','確認辭職與交接',q.name+'願意辭去'+title(w.seats[q.seat!],t)+'。交接當期起停止公職收入，原職由組織補缺。日後可到其他單位求職，也可以留家。'+
     (me(g).assignment?'你只是暫時借掛職，回任可能再次搬家。':''),[
     place===f.home?cancel:{...cancel,title:'保留公職，另談安排',detail:'回到兩地生活的選擇，原有任期與申請均不變。'},
     {id:'resign-confirm',title:'確認辭職'+(place!==f.home?'，交接後團聚':''),detail:'結束這段公職生涯，撤回團聚調動申請。',
-      next:place!==f.home?'搬家費按交接當月結算。':undefined,risk:'離崗後失去該職退休收入。',disabled:resignReason(g)}],facts)
+      next:date(g.w.t+2)+' 辦交接。'+(place!==f.home?'搬家費屆時由共同帳支付，按現價估計 '+money(2*rates(g.w.t)[2])+'。':''),risk:'離崗後失去公職薪資與該職退休收入。',disabled:resignReason(g)}],facts)
 }
 export function careerChoice(g:Game,id:string):string|undefined{
   const {w}=g,t=w.t,f=home(g),s=f.spouse!,a=plan(g)
@@ -185,7 +185,7 @@ export function careerChoice(g:Game,id:string):string|undefined{
     if(affordable(f,cost))throw Error('共同帳存款不足。')
     payFor(f,t,cost,'求職交通與資料',f.home,s.name)
     s.stage='求職';s.job='求職中';s.jobReview=t+6+2*roll(w.seed,s.officer!,t,177,4)
-    return s.application='配偶正在當地求職，'+ym(s.jobReview)+' 回覆。'
+    return s.application='共同帳支付 '+money(cost)+'，配偶正在當地求職，'+ym(s.jobReview)+' 回覆。'
   }
   if(id==='job-home'){
     s.stage='顧家';s.job='照顧家庭';s.salary=0;s.jobReview=t+48
@@ -276,7 +276,7 @@ export function careerProposal(g:Game){
     delete s.jobReview;delete s.application
     enqueue(g,'家事',s.stage==='待業'?'離開機關後的下一步':'重談工作與家務',
       q.name+'希望'+s.target+'。目前由一人提供家用，可在家庭帳隨時重談。',[...options,cancel],
-      [{key:'monthlyBalance',label:'每月結餘',value:money(estimate(me(g),f,t,town(g)).delta)},{key:'jointCash',label:'共同存款',value:money(f.cash)}])
+      [{key:'monthlyBalance',label:'每月結餘',value:money(estimate(me(g),f,t,town(g)).delta)},{key:'jointCash',label:'共同帳',value:money(f.cash)}])
     return true
   }
   if(q.seat===null||!mayServe(q,t)||s.stage||a.repair!==-1||w.reunion||q.training>=36||q.retire<=t+carePolicy.periods)return false
@@ -287,7 +287,7 @@ export function careerProposal(g:Game){
     const cost=rates(t)[1]*2
     enqueue(g,'家事',q.name+'想進修',q.name+'在'+title(w.seats[q.seat],t)+'任上已滿一年，希望'+q.goal+'。這次進修需要有人分擔家務。結業認列半年培訓，累計最多 36 個月，仍須正常考察。',[
       {id:'course-care',title:'接手半年的家務',detail:'半年內照顧家庭 '+carePolicy.companionship+' 個時段。履約後配偶才能完成進修。'},
-      {id:'course-help',title:'出錢請人幫忙',detail:'讓配偶專心進修。',cost:'家庭帳 '+money(cost),
+      {id:'course-help',title:'出錢請人幫忙',detail:'讓配偶專心進修。',cost:moneyFlow('共同帳',f.cash,-cost),
         next:'預計 '+ym(t+carePolicy.periods)+' 結業。',disabled:affordable(f,cost)},
       {id:'course-later',title:'請對方先緩一緩',detail:'暫時維持家計。',risk:'配偶對錯過這次進修會有些失望。'}
     ])

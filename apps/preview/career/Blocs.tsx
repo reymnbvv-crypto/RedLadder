@@ -26,7 +26,7 @@ export function BlocsPanel({view,busy,act,initial,openDeal}:Play&{initial:string
         {row.support&&<p className="st-note"><strong>聲援約定</strong>　{row.support}</p>}
         {view.deals.rows.some(d=>d.id===row.id)&&<button className="st-text" disabled={busy} onClick={()=>openDeal(row.id)}>查閱原約及辦理進度</button>}
         {!!row.options.length&&<>
-          {view.active&&<p className="st-muted">同一家企業每季可商議一次。停止互助與具名反映另計，每次仍占一個時段及兩點精力。</p>}
+          {view.active&&<p className="st-muted">同一家企業每季可商議一次。停止互助與具名反映另計，每次仍占1 個時段及2 點精力。</p>}
           {(held||view.careWarning)&&<p className="st-alert">{held||view.careWarning}</p>}
           <Options busy={busy||!!held} items={row.options} choose={mode=>void act({
             type:'bloc',id:row.id,mode:mode as BlocAction['mode']

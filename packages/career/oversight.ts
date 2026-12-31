@@ -145,7 +145,7 @@ export function deskDecision(g:Game):Decision|null{
   if(p)facts.push({key:'pressure',section:'position',label:'說情人',value:g.w.people[p.by].name+'要求擱置本案。'})
   // 本人答覆不扣時段或精力。只有獲准另行調閱時，才需要比較額外成本。
   if(role==='調查'&&['初核','立案','調查'].includes(c.stage)&&reviewPermission(g,c,id).allowed)
-    facts.push({key:'reviewCost',section:'basis',label:'另行調閱',value:'每次 1 時段、'+reviewCost(g.w.difficulty)+' 精力。查閱已入卷材料與本次答覆均不扣時段或精力。'})
+    facts.push({key:'reviewCost',section:'basis',label:'另行調閱',value:'每次 1 個時段、'+reviewCost(g.w.difficulty)+' 點精力。查閱已入卷材料與本次答覆均不扣時段或精力。'})
   return {kind:'辦案',title:p?'有人來說情':role==='批准'?'案件呈請核簽':role==='審理'?'審理意見待簽':'立案調查分工',
     body:p?'請決定如何回應私下請託。處理經過會記入卷宗。':
       '請先到「紀律」的「承辦卷宗」查閱本案材料，再依分工答覆。',
@@ -539,7 +539,7 @@ function routingOrder(g:Game,id:number,c:FileCase,other?:FileCase){
   const action:DeskAction={type:'oversight',mode,at:g.w.t,file:deskKey(g,c,id),version:c.revision,
     ...(other?{related:deskKey(g,other,id),relatedVersion:other.revision}:{})}
   const label=labels[mode]+(other?' · '+date(other.at)+'收件 · '+other.origins[0].issue:'')
-  return {label,description:text[mode]+' 需一個時段與 2 點精力。',action}
+  return {label,description:text[mode],action}
 }
 function changeFiles(s:Society,id:number,c:FileCase,other?:FileCase){
   const mode=other?'併案':'分案'

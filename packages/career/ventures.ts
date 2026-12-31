@@ -6,7 +6,7 @@ import {propose} from './deals.ts'
 import {orderMarket,representationBarred} from './enterprise.ts'
 import {beforeDeath,estateBusinessRecord,estateCredit,estateKin,estateLiving,estateSuccessors} from './estate.ts'
 import {family,firm,knownOriginal,officer,record,tenure,unit,type Actor} from './events.ts'
-import {money,rates} from './family.ts'
+import {money,moneyFlow,rates} from './family.ts'
 import {cashOf,contractor,transfer,transferBatch,type Trader,type Transfer} from './finance.ts'
 import {targets,type RequestTarget} from './influence.ts'
 import type {Kin} from './kin.ts'
@@ -49,7 +49,7 @@ type ReviewResult={risk:Risk;reason:string;until?:number;report?:boolean}
 type PastWork={employer:Actor;source:string}
 type Offer=Industry&{label:string;mode:Mode;affiliate?:number;caseWork?:boolean;manager?:Actor;company?:Actor;former?:PastWork}
 type Contact={id:number;target:RequestTarget}
-type Reply=Pick<Option,'detail'|'cost'|'next'|'risk'>
+type Reply=Pick<Option,'detail'|'cost'|'income'|'next'|'risk'>
 type Plan=Choice&{offer?:Offer;company?:Company;contact?:Contact;next?:Kin;reply?:Reply}
 export type VenturesView={summary:string;detail:string[];records:Entry[];options:Choice[]}
 const invalid=()=>Error('請重新核對手上資金、任職狀態及本次企業提案。')
@@ -70,6 +70,10 @@ const worker=(g:Game,id:Actor)=>g.kin.people.find(k=>k.id===id)
 const adults=(g:Game)=>g.kin.people.filter(k=>k.dead===undefined&&k.role!=='前配偶'&&age(k.birth,g.w.t)>=18&&
   k.id.startsWith('kin:')&&!/幹部|機關|公務|在學|學齡/.test(k.job))
 const spendFrom=(g:Game,n:number)=>!home(g).spouse&&cashOf(g,mine(g))<n?household(g):mine(g)
+function spendPreview(g:Game,n:number){
+  const from=spendFrom(g,n)
+  return moneyFlow(from===mine(g)?'本人帳':'共同帳',cashOf(g,from),-n)
+}
 const currentDay=(t:number)=>dayLabel(firstDay(t))
 const applied=(rule:keyof typeof data.rules,t:number)=>currentDay(t)>=data.rules[rule].from
 function exit(g:Game){
@@ -285,9 +289,9 @@ function plans(g:Game){
     const n=capital(g,offer),check=ventureRestriction(g,offer)
     if(n&&cashOf(g,spendFrom(g,n))<n)continue
     if(check.risk==='須核准'&&!b.approval)add('請准',id,'請原任免機關核准受聘',check.reason,{offer})
-    const cost=n?'出資 '+money(n)+(mode==='合夥'?'，對方同額出資，按約分擔無限責任':
+    const cost=n?(mode==='創業'?'開辦出資':'談妥後出資')+' · '+spendPreview(g,n)+(mode==='合夥'?'，對方同額出資，按約分擔無限責任':
       mode==='投資'?'，取得四分之一股權，限出資額承擔風險':'，自負經營盈虧與債務'):
-      offer.company?'親屬仍處理收支，原有股權不變':'月酬 '+money(base)
+      offer.company?'親屬仍處理收支，原有股權不變':'受聘後每月報酬 '+money(base)+'，存入本人帳'
     const warning=check.risk==='衝突'||check.risk==='須核准'?'冒險 · ':''
     const previous=offer.former?'原經手事項 · '+g.book.facts[offer.former.source].text:''
     add(mode,id,warning+offer.label,placeName(place,t)+' · '+field+'。'+cost+'。'+previous+check.reason,{offer})
@@ -305,7 +309,7 @@ function plans(g:Game){
     const self=mine(g),cash=wallet(g,c).cash
     if(!units(c,self))continue
     const one=(mode:Mode,detail:string,terms:Omit<Reply,'detail'>={})=>{
-      const text=detail+(terms.cost?'支出'+terms.cost+'。':'')+(terms.next??'')+(terms.risk??'')
+      const text=detail+(terms.cost?'支出 · '+terms.cost+'。':'')+(terms.income?'入帳 · '+terms.income+'。':'')+(terms.next??'')+(terms.risk??'')
       add(mode,c.id,c.name+' · '+mode,text,{company:c,reply:{detail,...terms}})
     }
     if(c.manager===self){
@@ -313,28 +317,31 @@ function plans(g:Game){
         '須由接班人同意，只移交經營權，本人的出資與債務仍按約保留。',{company:c,next})
       for(const next of ['守成','技改','擴張'] as const)if(c.direction!==next&&cash>=(next==='守成'?0:base)){
         if(next==='守成')one(next,'減少風險，保留週轉。')
-        else one(next,'改變營運方向。',{cost:'企業現金 '+money(base),risk:'年度成本和競爭結果可能變動。'})
+        else one(next,'改變營運方向。',{cost:moneyFlow('企業現金',cash,-base),risk:'年度成本和競爭結果可能變動。'})
       }
       if(bidReady(t,c.lastBid,cash,c.order))one('競標',bidTerms(base)+'交貨收入和成本列入下期年報。'+
         ventureRestriction(g,{mode:'競標',place:c.place,field:c.field}).reason)
-      if(!c.debt)one('借款','借入 '+money(base*2)+' 供營業週轉。',{next:'年息按 6% 試算，獨資退出時先清償。'})
+      if(!c.debt)one('借款','向銀行借款供營業週轉。',{income:moneyFlow('企業現金',cash,base*2),next:'企業負債 +'+money(base*2)+'，年息按 6% 試算，獨資退出時先清償。'})
       if(c.lastContact!==t&&cash>=base){
-        one('公開接洽','付費參加當地產銷對接會，不附帶交換公務決定的條件。')
+        one('公開接洽','付費參加當地產銷對接會，不附帶交換公務決定的條件。',{cost:moneyFlow('企業現金',cash,-Math.ceil(base/5))})
         const request=!c.request&&counterpart(g,c)
         if(request){
           const r=request.target,id=[c.id,request.id,r.kind,r.field??r.work].join('/')
           add('私下請託',id,c.name+' · 私下請託','向'+g.w.people[request.id].name+'提出「'+r.label+
-            '」，承諾先給付 '+money(base)+'。對方可拒絕，承諾、付款和關說另行查核。',{company:c,contact:request})
+            '」，承諾由企業先給付 '+money(base)+'。對方可拒絕，承諾、付款和關說另行查核。',{company:c,contact:request})
         }
       }
     }
     // 交棒只移交經營職權。獨資人仍可補虧、清償；合夥及有限責任股東不能擅用其他出資人的錢。
     if(c.kind==='獨資'&&cashOf(g,spendFrom(g,base))>=base)
-      one('增資','補足週轉金。',{cost:(spendFrom(g,base)===self?'本人帳 ':'家庭帳 ')+money(base),next:'企業負債仍按原帳清償。'})
+      one('增資','補足週轉金。',{cost:spendPreview(g,base),income:moneyFlow('企業現金',cash,base),next:'企業負債仍按原帳清償。'})
     if(c.debt&&cash&&(c.manager===self||c.kind==='獨資'))
-      one('還本','優先清償借款，不動用家屬的帳戶。',{cost:'企業現金 '+money(Math.min(cash,c.debt))})
-    if(!c.request&&value(g,c)>=0&&(!c.order||c.owners.length>1))
-      one('退出','按淨資產結算本人持份。',{next:c.owners.length===1?'先清償公司債務。':'由其餘股東接續。'})
+      one('還本','優先清償借款，不動用家屬的帳戶。',{cost:moneyFlow('企業現金',cash,-Math.min(cash,c.debt)),next:'企業剩餘負債 '+money(Math.max(0,c.debt-cash))+'。'})
+    if(!c.request&&value(g,c)>=0&&(!c.order||c.owners.length>1)){
+      const due=redemption(g,c)
+      one('退出','按淨資產結算本人持份。',{income:due?moneyFlow('本人帳',cashOf(g,self),due):undefined,
+        next:(due?'':'本次無餘款可退。')+(c.owners.length===1?'清償企業負債後停業。':'由其餘股東接續。')})
+    }
   }
   return options
 }
@@ -362,7 +369,7 @@ function establish(g:Game,o:Offer){
   const account:Trader={id,name,cash:0,place:o.place,trust:55,leverage:0}
   const owners:Owner[]=[{owner:self,units:1_000_000-other}]
   if(investor)owners.push({owner:investor,units:other})
-  const risk=ventureRestriction(g,o),source=key(g),text=o.label+' · '+name+'，本人出資 '+money(amount)+'。'+risk.reason
+  const risk=ventureRestriction(g,o),source=key(g),text=o.label+' · '+name+'，'+(from===self?'本人帳':'共同帳')+'出資 '+money(amount)+'。'+risk.reason
   const actors=[...new Set([self,id,...(o.manager?[o.manager]:[])])]
   const txs:Transfer[]=[{id:source+'/capital',kind:'企業出資',from,to:id,cents:amount,text,witnesses:actors}]
   if(investor)txs.push({id:source+'/partner',kind:'企業出資',from:investor,to:id,cents:amount*(partner?1:3),
@@ -394,15 +401,16 @@ function hired(g:Game,o:Offer){
   const source=entry(g,'企業任職',text,o.place,[employer.id,...(relative?[relative.manager]:[])],refs,risk.risk)
   book(g).jobs.push({id:employer.id,name,from:t,place:o.place,field:o.field,family:!!relative,source,pay:relative?0:rates(t)[0]})
 }
+const redemption=(g:Game,c:Company)=>portion(value(g,c),units(c,mine(g)),total(c.owners))
 function quit(g:Game,c:Company){
-  const self=mine(g),due=portion(value(g,c),units(c,self),total(c.owners)),source=key(g)
+  const self=mine(g),due=redemption(g,c),source=key(g)
   const only=c.owners.length===1,rows:Transfer[]=[]
   if(only&&c.debt)rows.push({id:source+'/debt',from:c.id,to:bank,cents:c.debt,kind:'企業還本',text:'停業清償借款。'})
   if(due)rows.push({id:source+'/cash',from:c.id,to:self,cents:due,kind:'退資',text:'結算「'+c.name+'」持份。'})
   if(rows.length&&!transferBatch(g,rows))throw invalid()
   c.owners=c.owners.filter(o=>o.owner!==self)
   if(only){c.debt=0;c.closed=g.w.t}else if(c.manager===self)c.manager=c.owners[0].owner
-  entry(g,'企業退資','退出「'+c.name+'」，收回 '+money(due)+'。',c.place,[c.id],[c.source,...rows.map(x=>x.id)])
+  entry(g,'企業退資','退出「'+c.name+'」，本人帳收回 '+money(due)+'。',c.place,[c.id],[c.source,...rows.map(x=>x.id)])
   book(g).pending=book(g).pending.filter(a=>a.firm!==c.id)
 }
 function solicitation(g:Game,c:Company,{id,target}:Contact){
@@ -465,7 +473,7 @@ function operate(g:Game,c:Company,q:Plan){
   const mode=q.action.mode,[base]=rates(g.w.t),account=wallet(g,c),t=g.w.t
   if(mode==='退出')return quit(g,c)
   if(mode==='增資'){
-    const id=key(g)+'/capital',text='追加出資 '+money(base)+' 給「'+c.name+'」。'
+    const id=key(g)+'/capital',text=(spendFrom(g,base)===mine(g)?'本人帳':'共同帳')+'追加出資 '+money(base)+' 給「'+c.name+'」。'
     if(!transfer(g,{id,kind:'增資',text,from:spendFrom(g,base),to:c.id,cents:base,
       witnesses:[mine(g)],links:[c.source]}))throw invalid()
     entry(g,'經營決議',text,c.place,[c.id],[id])
@@ -497,7 +505,7 @@ function operate(g:Game,c:Company,q:Plan){
     text+='改採'+mode+'，下期按新規模和成本結算。'
   }else throw invalid()
   if(cents){
-    text+=(loan?'借入 ':'支付 ')+money(cents)+'。'
+    text+=(loan?'企業借入 ':'企業支付 ')+money(cents)+'。'
     if(!transfer(g,{id,from:loan?bank:c.id,to:loan?c.id:repay?bank:market,cents,kind:'企業'+mode,text,
       links:[c.source],witnesses:[mine(g)]}))throw invalid()
   }
@@ -772,7 +780,7 @@ function payroll(g:Game,j:Employment){
     return
   }
   if(j.family||t<=j.from||t%2!==1)return
-  const text='「'+j.name+'」支付當月報酬 '+money(j.pay)+'。',source=key(g)
+  const text='「'+j.name+'」支付當月報酬 '+money(j.pay)+' 至本人帳。',source=key(g)
   // 工作由企業承攬，先收服務費再付本人的報酬。公職工資、養老待遇各沿原帳。
   const rows:Transfer[]=[
     {id:source+'/sales',from:market,to:j.id,cents:j.pay,kind:'受託服務',text:'本月服務交付，企業收款。',links:[j.source]},
@@ -828,14 +836,14 @@ export function ventureDecision(g:Game):Decision|null{
     return {kind:'企業',title:y+' 年度從業申報',body:deferred?'交接或拘束期間暫緩，現可補報該年度的從業情況。':
       '原機關請你在本年度結束前申報任職、出資與經營情況。',facts:[{key:'reason',section:'reason',label:'親答原因',value:'從業資料由本人確認，經營人不能代為申報。'}],
       options:[{id:'venture-report-'+y,title:'據實申報',detail:'將 '+y+' 年度紀錄送原機關。',next:'是否合規另行核實。'},
-        {id:'venture-skip-'+y,title:'先不申報',detail:deferred?'補報期限屆滿。':'本期仍可從企業頁自行申報。',
+        {id:'venture-skip-'+y,title:'先不申報',detail:deferred?'補報期限屆滿。':'本期仍可從「履歷」的「下海經商」自行申報。',
           risk:deferred?'交由原機關核查。':'到期未報將留待核查。'}]}
   }
   const item=currentReview(g)
   if(!item)return null
   const {q,c,options}=item
   return {kind:'企業',title:c.name+' · 年度經營檢討',body:q.reason,
-    facts:[{key:'firmCash',label:'現金',value:money(wallet(g,c).cash)},{key:'firmDebt',label:'債務',value:money(c.debt)},{key:'direction',section:'position',label:'方向',value:c.direction}],
+    facts:[{key:'firmCash',label:'企業現金',value:money(wallet(g,c).cash)},{key:'firmDebt',label:'企業負債',value:money(c.debt)},{key:'direction',section:'position',label:'方向',value:c.direction}],
     options:[{id:q.id+'/keep',title:'維持現況',detail:'依原方向經營，暫不動用額外資金。'},
       ...options.map(p=>({id:q.id+'/'+p.action.mode,title:p.label,...(p.reply??{detail:p.description})}))]}
 }
@@ -872,7 +880,7 @@ export function venturesView(g:Game):VenturesView{
     const n=rates(g.w.t)[0]*2
     if(!j&&!active(g).some(c=>units(c,mine(g)))){
       const balance=cashOf(g,spendFrom(g,n))
-      detail.push('獨資開業需 '+money(n)+'，目前可動用 '+money(balance)+'。'+(balance<n?
+      detail.push('獨資開業需 '+money(n)+'，'+(spendFrom(g,n)===mine(g)?'本人帳':'共同帳')+'目前可動用 '+money(balance)+'。'+(balance<n?
         division(g)?'可以和配偶商量分帳，也可先受聘。':'可以先受聘累積資金。':''))
     }
   }else detail.push('在職期間親自營業或借名經營，須查核利益衝突與兼業規定。')

@@ -120,7 +120,7 @@ function choices(g:Game,p:Person,rows:Contact[]){
     if((m?.cut??-Infinity)>t)continue
     if(available(t,m?.attempt,6))result.push({label:'探望'+q.name,description:'敘舊、關心近況。對方可以婉拒。',action:{...base,mode:'探望'}})
     if(!serving(g,q))continue
-    if(r.junior&&available(t,m?.taught,24))result.push({label:'指點'+q.name,description:'拿過去共事的經驗討論業務，是否採用由本人決定。',action:{...base,mode:'指點'}})
+    if(r.junior&&available(t,m?.taught,24))result.push({label:'指點'+q.name,description:'拿過去共事的經驗討論業務，是否採用由對方決定。',action:{...base,mode:'指點'}})
     if(r.standing<2||family(g,p.id,person))continue
     const post=title(g.w.seats[q.seat!],t)
     if(available(t,m?.asked,24))for(const {person:b} of juniors){
@@ -224,7 +224,7 @@ function options(g:Game,r:Request){
   }
   if(r.kind==='排擠')return [
     choice('保留來信','保留來信','拒絕對方要求，留下原件。',{risk:'對方可能繼續阻礙往來。'}),
-    choice('暫停引薦','暫停引薦','為免門生受牽連，先停止引薦。已完成的任免不受影響。',{next:'一年內不再替這名門生引薦。'})]
+    choice('暫停引薦','暫停引薦','為免門生受牽連，先停止引薦。已完成的任免不受影響。',{next:'一年內不再替這名門生引薦，至 '+date(g.w.t+24)+' 期滿。'})]
   if(r.kind==='引薦'){
     const result=[choice('婉拒','婉拒','不替對方具名，原職務及人事照常辦理。')]
     if(departed(g,old)&&canRefer(g,old,to,g.w.people[r.junior!]))result.push(choice('具名推薦','具名推薦','以現職具名，任免另按程序辦理。',{risk:'須負推薦責任。'}))

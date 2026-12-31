@@ -63,9 +63,9 @@ export function reviewOptions(w:OfficeWorld):{id:Review;title:string;detail:stri
   if(!facts.file&&!facts.cross||Math.abs(mine.score-c.candidates.find(row=>row.id!==w.player)!.score)>1100)return []
   const options:{id:Review;title:string;detail:string;cost?:string;disabled?:string}[]=[]
   if(facts.file&&w.difficulty!=='寬鬆')options.push({id:'review-file',title:'調回原卷，核對本人分工',
-    cost:'1 時段',detail:'用最近三年已核實的工作，說明你在「'+c.priority+'」上的成果與責任。'})
+    cost:'1 個時段',detail:'用最近三年已核實的工作，說明你在「'+c.priority+'」上的成果與責任。'})
   if(facts.cross)options.push({id:'review-cross',title:'請相關單位核對任職經歷',
-    cost:'1 時段',detail:'查核與「'+c.priority+'」有關的歷練、主持與跨區交接。'+(w.difficulty==='寫實'?'時間緊迫，未有跨地或主持紀錄時難以查實。':'')})
+    cost:'1 個時段',detail:'查核與「'+c.priority+'」有關的歷練、主持與跨區交接。'+(w.difficulty==='寫實'?'時間緊迫，未有跨地或主持紀錄時難以查實。':'')})
   if(!options.length)return []
   options.push({id:'review-pass',title:'按已有材料參評',detail:w.difficulty==='寬鬆'?'已自動附本人可查的原卷，保留時段。':'交由組織例行核實，保留時段辦理本職工作。'})
   return options

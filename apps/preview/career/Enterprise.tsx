@@ -5,6 +5,8 @@ import './enterprise.css'
 
 type Choice=Play['view']['enterprise']['firms'][number]['choices'][number]
 
+const describe=(c:Choice)=>[c.detail,c.income,c.forecast,c.next,c.risk].filter(Boolean).join(' ')
+
 export function EnterprisePanel({view,busy,act}:Play){
   const v=view.enterprise
   const [who,select]=useState('')
@@ -27,7 +29,7 @@ export function EnterprisePanel({view,busy,act}:Play){
   return <div className="st-grid st-enterprise">
     <section className="st-sheet">
       <div className="st-between"><h2><Handshake/>與家人商議</h2><span className="st-tag">共同帳 {amount(v.joint)}</span></div>
-      <p>可詢問創業意願，也能再談現有事業。親屬自行決定是否以個人積蓄起步，動用共同帳須另行確認。</p>
+      <p>可詢問創業意願，也能再談現有事業。親屬自行決定是否動用家屬帳起步，動用共同帳須另行確認。</p>
       {!view.ended&&!view.confined&&person&&<>
         <div className="st-enterprise-talk">
           <Select label="選擇親屬" options={v.contacts.map(k=>k.id)} value={person.id} disabled={busy}
@@ -61,7 +63,7 @@ export function EnterprisePanel({view,busy,act}:Play){
         </>}
         {!view.ended&&!view.confined&&company.choices.map(c=><div className="st-enterprise-choice" key={c.label}>
           <button type="button" className="st-quiet" disabled={paused||!!c.disabled} onClick={()=>confirm(c)}>{c.label}</button>
-          <span><small>{c.detail}</small>{c.disabled&&<small className="st-alert">{c.disabled}</small>}</span>
+          <span><small>{describe(c)}</small>{c.disabled&&<small className="st-alert">{c.disabled}</small>}</span>
         </div>)}
       </div>:<p className="st-note">還沒收到企業帳目。可以選一位家人談談，或到「親屬」詢問近況。</p>}
     </section>
@@ -76,7 +78,7 @@ export function EnterprisePanel({view,busy,act}:Play){
       </details>
     </section>
     {pending&&company&&<Modal title={pending.label} close={()=>confirm(undefined)}>
-      <h3>{company.name}</h3><p>{pending.detail}</p>
+      <h3>{company.name}</h3><p>{describe(pending)}</p>
       <div className="st-actions">
         <button className="st-quiet" type="button" disabled={busy} onClick={()=>confirm(undefined)}>取消</button>
         <button className="st-primary" type="button" disabled={paused} onClick={()=>void submit()}>確認{pending.label}</button>

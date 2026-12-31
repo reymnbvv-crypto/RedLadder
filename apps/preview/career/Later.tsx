@@ -101,7 +101,7 @@ function File({play,tab}:{play:Play;tab:Folder}){
       {restricted&&<p className="st-muted">人身受限，這裡只供查閱。可依送達文書處理案件，或查看准許的醫療與遺囑安排。</p>}
       {!view.ended&&!restricted&&options.length>0&&<>
         <h3>本人辦理</h3>
-        <small>本期剩餘 {3-view.visits} 個時段，精力 {view.energy}。每項耗一時段及 2 精力。</small>
+        <small>本期剩餘 {3-view.visits} 個時段，精力 {view.energy} 點。每項占 1 個時段，消耗 2 點精力。</small>
         {controls(main)}
         {regular.length>0&&<details className="st-papers" key={view.t}>
           <summary>另行安排經營事項（{regular.length}）</summary>
@@ -116,7 +116,7 @@ function File({play,tab}:{play:Play;tab:Folder}){
     </section>
     {choice&&<Modal title={choice.label} close={()=>set(undefined)}>
       <p>{choice.description}</p>
-      <p className="st-muted">本期使用 1 個時段及 2 精力，會保留決定前存檔。</p>
+      <p className="st-muted">本期占 1 個時段，消耗 2 點精力，會保留決定前存檔。</p>
       <div className="st-actions"><button type="button" className="st-primary" disabled={blocked}
         onClick={async()=>{if(await act(choice.action,'已登記，請核對最新紀錄。'))set(undefined)}}>確認辦理</button>
         <button type="button" className="st-quiet" onClick={()=>set(undefined)}>暫不辦理</button></div>

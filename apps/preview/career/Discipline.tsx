@@ -23,7 +23,7 @@ function Source(play:Play){
         <Select label="本人經手或取得的憑據" value={item.id} options={receipts.map(r=>r.id)}
           onChange={pick} format={id=>receipts.find(o=>o.id===id)!.label}/>
         <p className="st-note">{item.when} 得知<br/>{item.label}</p>
-        <p className="st-muted">{view.decision?'請先處理辦公桌上的來文。':'提出說明占一個時段與兩點精力。'}</p>
+        <p className="st-muted">{view.decision?'請先處理辦公桌上的來文。':'提出說明占1 個時段與2 點精力。'}</p>
         <button className="st-primary" disabled={blocked}
           onClick={()=>void act({type:'case',mode:'自行說明',id:item.id},'已向主管機關提交說明')}>具名說明並附憑據</button>
       </>}
@@ -71,7 +71,7 @@ function Contact({play,file}:{play:Play;file:Play['view']['cases']['files'][numb
   const blocked=busy||view.ended||view.confined||!!view.decision||view.visits>=3||view.energy<2
   return <>
     <h3>聯絡舊識</h3>
-    <p>可請認識的人支持依法核查，對方也可能拒絕。每輪只聯絡一人，占一個時段與兩點精力。</p>
+    <p>可請認識的人支持依法核查，對方也可能拒絕。每輪只聯絡一人，占1 個時段與2 點精力。</p>
     <Select label="可聯絡的舊識" value={friend.id} options={file.contacts.map(p=>p.id)}
       format={id=>file.contacts.find(p=>p.id===id)!.name} onChange={pick}/>
     <p className="st-muted">上次往來 · {friend.when}{view.decision?'。請先答覆辦公桌上的來文。':''}</p>

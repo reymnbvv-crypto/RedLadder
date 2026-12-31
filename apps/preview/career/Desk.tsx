@@ -115,7 +115,7 @@ export function Desk(props:Play){
     <div className={d?'st-grid st-pending-layout':'st-grid'}>
       <section className="st-sheet st-dispatch">
         <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:view.active?'辦公桌':'生活紀事'}</span>
-          {d&&<span className="st-available">{3-view.visits} 時段 · 精力 {view.energy}</span>}
+          {d&&<span className="st-available">{3-view.visits} 個時段 · 精力 {view.energy} 點</span>}
           <small className={ended?'':'st-main-stamp'}>{d?'本人須答':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small>
           {!ended&&<button type="button" disabled={busy} onClick={locate} className="st-locate" aria-label={d?'前往答覆選項':'前往推進選項'}>
             {d?'本人須答':'推進選項'}<ChevronDown aria-hidden="true"/></button>}
@@ -180,7 +180,7 @@ export function Desk(props:Play){
         <section>
           <div className="st-between"><h2><House/>家計</h2><a className="st-text" href="#career/family">家庭帳<ChevronRight/></a></div>
           <dl className="st-money">
-            <div><dt>可用存款</dt><dd>{amount(family.cash)}</dd></div>
+            <div><dt>共同帳餘額</dt><dd>{amount(family.cash)}</dd></div>
             <div><dt>{ended?'身故當期月結餘預估':'月結餘預估'}</dt><dd className={net<0?'st-alert':''}>{amount(net)}</dd></div>
           </dl>
         </section>

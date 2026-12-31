@@ -55,7 +55,7 @@ export function atRisk(g:Game):Deadline[]{
     const missing=left-3*(item.due-t)
     if(missing<=scheduled||missing>3)continue
     for(const task of possible.slice(0,i+1))if(task.next<task.left&&!rows.some(r=>r.id===task.id)){
-      rows.push({id:task.id,title:task.title,reason:'尚差 '+task.left+' 格，本期預計投入 '+task.next+' 格。'+
+      rows.push({id:task.id,title:task.title,reason:'尚差 '+task.left+' 個時段，本期預計投入 '+task.next+' 個時段。'+
         (missing>3-used?'剩餘時間可能已不足，請核對安排。':'按目前安排推進將無法如期完成。')})
     }
     break

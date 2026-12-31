@@ -35,7 +35,7 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
     <RelatedDeals play={props} person={p.id} close={close}/>
     {view.active&&!!p.actions.length&&<>
       {view.relations.orders.some(o=>o.done<6)&&p.actions.some(o=>!o.disabled&&['承接要務','培養後進'].includes(o.id))&&
-        <p className="st-muted">目前另有 {view.relations.orders.filter(o=>o.done<6).length} 件差事，還需 {view.relations.orders.reduce((n,o)=>n+6-o.done,0)} 格。接下新差事要另排六格主持工作。</p>}
+        <p className="st-muted">目前另有 {view.relations.orders.filter(o=>o.done<6).length} 件差事，還需 {view.relations.orders.reduce((n,o)=>n+6-o.done,0)} 個時段。接下新差事要另排 6 個主持工作時段。</p>}
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
       {p.fulfillment&&!p.canVisit&&<p className="st-note">已約定的「{p.fulfillment}」可直接履行，其餘接洽仍須等候。</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
@@ -48,7 +48,7 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
           <button type="button" className="st-primary" disabled={busy} onClick={()=>void visit(current.id as Intent)}>確認{current.title}</button></div>
       </Modal>}
       {visited&&<p className="st-note" role="status"><strong>接洽回覆</strong>　{view.briefing}</p>}
-      <p className="st-muted">每次接洽占一個時段和五點精力，還有 {3-view.visits} 個時段。</p>
+      <p className="st-muted">每次接洽占 1 個時段和 5 點精力，還有 {3-view.visits} 個時段。</p>
       {p.actions.find(o=>o.id==='推薦')?.disabled&&<p className="st-muted">推薦受限 · {p.actions.find(o=>o.id==='推薦')?.disabled}</p>}
       <details className="st-notes"><summary>接洽條件與承諾</summary>
         <Facts facts={p.actions.map(o=>({label:o.title,value:o.disabled??o.detail}))}/>
@@ -211,11 +211,11 @@ export function Family(props:Play){
     {view.confined&&<p className="st-note">人身受限期間只可查閱家庭帳。醫療和遺囑由「履歷」辦理，案件依送達文書處理。</p>}
     {part!=='日常家計'&&!view.ended&&!view.confined&&<div className="st-between st-house-order">
       <p className="st-muted">{view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?
-        '本期時段或精力不足，仍可查閱。':'查閱不花時間。主動辦理每次占一個時段及兩點精力。'}</p>
+        '本期時段或精力不足，仍可查閱。':'查閱不花時間。主動辦理每次占 1 個時段及 2 點精力。'}</p>
       <Select label={domain+'委託'} options={meetingModes} value={view.orders[domain]} disabled={busy}
         onChange={mode=>void act({type:'order',area:domain,mode},'已更新'+domain+'安排')}/>
       {view.orders[domain]!=='重點親議'&&<small>{view.orders[domain]==='逐案親議'?
-        domain==='家事'?'年末另議下一年的日常開銷。':domain==='企業'?'每年親自核對參股企業的經營安排。':'估值明顯變動時另議是否轉售。':
+        domain==='家事'?'年末另議下一年的家用預算。':domain==='企業'?'每年親自核對參股企業的經營安排。':'估值明顯變動時另議是否轉售。':
         orderScope[domain]}</small>}
     </div>}
     <Receipt play={props} match={a=>part==='資產'&&a.type==='asset'||part==='企業'&&a.type==='business'}/>
@@ -225,7 +225,7 @@ export function Family(props:Play){
       <div className="st-sheet">
         <div className="st-between"><h2><Wallet/>家庭財產</h2><span className="st-tag">和睦 {f.harmony} / 100</span></div>
         <dl className="st-money st-money-total">
-          <div><dt>可用存款</dt><dd>{amount(f.cash)}</dd></div>
+          <div><dt>共同帳餘額</dt><dd>{amount(f.cash)}</dd></div>
           <div><dt>住房與共有權益</dt><dd>{amount(f.assets)}</dd></div>
           <div><dt>待償負債</dt><dd>{amount(f.debt)}</dd></div>
         </dl>
@@ -256,7 +256,7 @@ export function Family(props:Play){
         </>}
       </div>
       <section className="st-sheet">
-        <h2><Banknote/>本月預算</h2>
+        <h2><Banknote/>本月家用預算</h2>
         <dl className="st-money">
           <div><dt>共同收入</dt><dd>{amount(f.income)}</dd></div>
           <div><dt>必要支出</dt><dd>{amount(f.expenses)}</dd></div>

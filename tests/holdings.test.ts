@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {known,officer,record} from '../packages/career/events.ts'
-import {marry,rates} from '../packages/career/family.ts'
+import {marry,moneyFlow,rates} from '../packages/career/family.ts'
 import {cashOf} from '../packages/career/finance.ts'
 import {parseAction,start,step} from '../packages/career/game.ts'
 import {assetAction,holdingsTick,holdingsView,sharesOverview,syncHoldings,type AssetAction} from '../packages/career/holdings.ts'
@@ -29,6 +29,7 @@ function funded(g:Game){
 test('當期報價只能成交一次，價格與持有人不得由指令指定，查閱與同版重播不改帳',()=>{
   const g=fresh(),f=home(g),before=f.cash
   expect(holdingsView(g).quotes.map(q=>q.name)).toEqual(['郵票收藏'])
+  const quote=holdingsView(g).quotes[0].choices.find(q=>q.action.account==='共同')!
   const buy=market(g,'郵票收藏')
   expect(()=>parseAction({...buy,cents:1})).toThrow()
   expect(()=>parseAction({...buy,account:'配偶'})).toThrow()
@@ -36,6 +37,7 @@ test('當期報價只能成交一次，價格與持有人不得由指令指定�
   const item=g.holdings.items[0]
   expect(g.visits).toHaveLength(1)
   expect(f.cash).toBe(before-item.price)
+  expect(quote.cost).toBe(moneyFlow('共同帳',before,-item.price))
   expect(item.titles[0].shares.map(s=>s.percent)).toEqual([50,50])
   expect(g.book.facts[item.events[0]].payment?.cents).toBe(item.price)
   const previous=JSON.stringify([g.book,g.holdings,f.cash])
@@ -45,9 +47,11 @@ test('當期報價只能成交一次，價格與持有人不得由指令指定�
   const replay=fresh()
   step(replay,buy)
   expect(replay.holdings).toEqual(g.holdings)
+  const sale=holdingsView(g).items[0].actions.find(o=>o.label==='出售')!
   command(g,'出售')
   const proceeds=g.book.facts[item.events.at(-1)!].payment!.cents
   expect(f.cash).toBe(before-item.price+proceeds)
+  expect(sale.income).toBe(moneyFlow('共同帳',before-item.price,proceeds))
   expect(proceeds).toBeLessThan(item.price)
   expect(()=>command(g,'出售')).toThrow()
 })
@@ -143,7 +147,7 @@ test('離婚沿用監護協議。再婚後仍須按原權屬結清，折價用�
   const next=partnerId(f.id,f.spouse!),balance=cashOf(g,next),formerBalance=cashOf(g,former)
   expect(next).not.toBe(former)
   expect(sharesOverview(g)).toBe(0)
-  expect(()=>command(g,'折價承接')).toThrow(/本人存款/)
+  expect(()=>command(g,'折價承接')).toThrow(/本人帳存款/)
   const keep=structuredClone(g),a=home(keep).arrangement!
   a.own=item.value
   command(keep,'折價承接')

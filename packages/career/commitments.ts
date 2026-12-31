@@ -37,7 +37,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
     add({id:'visit',group:'人情',title:ap.name+' · '+task,people:[ap.person],
       status:ap.kept?'持續有效':ap.paused?'等待時機':'待我辦理',due:ap.kept?undefined:ap.due-1,
       detail:ap.action==='推薦'?'答應寫後備培訓推薦書。正式任用另經考察及議決。':'答應為對方的工作具名背書。',
-      next:(ap.kept?'已履約，無須重複出面。':ap.paused?'暫停履職，期限內未復職則解除原約。':(ap.blocked?ap.blocked.replace(/。?$/,'。'):'')+'接洽占 1 時段及 5 精力。逾期有損信用。')+conflict})
+      next:(ap.kept?'已履約，無須重複出面。':ap.paused?'暫停履職，期限內未復職則解除原約。':(ap.blocked?ap.blocked.replace(/。?$/,'。'):'')+'接洽占 1 個時段及 5 點精力。逾期有損信用。')+conflict})
   }
   // 已取得的推薦和本人提出的交流意願沿用人事名冊的有效性判斷，沒有待交的推薦書。
   const {endorser,following}=references,w=g.w,self=w.people[v.me.id]
@@ -59,18 +59,18 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
   if(v.active&&g.course){
     const left=Math.max(0,(g.course.target-self.training)*6-(g.study??0))
     if(left)add({id:'course',group:'公務',status:'進行中',title:'年度在職進修',
-      detail:'距目標還差 '+left+' 格，'+date(g.course.due)+' 截止。',
+      detail:'距目標還差 '+left+' 個時段，'+date(g.course.due)+' 截止。',
       next:'每半月優先安排至多 2 個空閒時段，會減少主持工作的時間。到期按實際出席認列。'})
   }
   for(const o of v.relations.orders){
     const complete=o.done>=6,partner=o.partner===undefined?'':' · '+g.w.people[o.partner].name+'協辦'
     const late=6-o.done>3*(o.due-v.t)-v.visits
-    const forecast=late?'即使排滿也趕不上交卷，屆期按實際進度結算。':o.eta===undefined?'按目前日程預計只完成 '+o.forecast+'／6 格，請調整。':'預計 '+date(o.eta)+' 完成。'
+    const forecast=late?'即使排滿也趕不上交卷，屆期按實際進度結算。':o.eta===undefined?'按目前日程預計只完成 '+o.forecast+'／6 個時段，請調整。':'預計 '+date(o.eta)+' 完成。'
     add({id:o.key,order:o.key,group:'公務',title:o.name+' · '+o.title,
       people:o.partner===undefined?[o.person]:[o.person,o.partner],status:complete||late?'進行中':o.paused?'等待時機':o.eta===undefined?'待我辦理':'進行中',
       detail:o.place+' · '+o.task+partner+'。'+o.detail,
-      next:complete?'已排足 6 格，待 '+date(o.due)+' 交卷。':o.paused?'暫停履職，待復職或交接時核對。':
-        '主持工作 '+o.done+'／6 格，本期預計投入 '+o.next+' 格。'+forecast+
+      next:complete?'已排足 6 個時段，待 '+date(o.due)+' 交卷。':o.paused?'暫停履職，待復職或交接時核對。':
+        '主持工作 '+o.done+'／6 個時段，本期預計投入 '+o.next+' 個時段。'+forecast+
         (o.task==='帶教'?'結業時分功，逾期無法結業。':o.partner!==undefined?'交卷須分功，失約會連累協辦人。':'逾期會損及信用。'),
       due:complete?undefined:o.due-1,plan:complete||o.paused||late?undefined:'主持工作'})
   }
@@ -92,7 +92,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
   for(const h of v.homePromises){
     const met=h.done>=h.need
     add({id:h.key,group:'家庭',title:h.title,status:met?'進行中':h.key==='trip'?'持續有效':h.automatic||v.confined?'進行中':'待我辦理',
-      detail:met?'已排足 '+h.need+' 格，'+date(h.due+1)+' 回顧。':'已完成 '+h.done+'／'+h.need+' 格。'+(h.automatic?'日程會預留空檔。':'需親自安排。'),
+      detail:met?'已排足 '+h.need+' 個時段，'+date(h.due+1)+' 回顧。':'已完成 '+h.done+'／'+h.need+' 個時段。'+(h.automatic?'日程會預留空檔。':'需親自安排。'),
       next:h.advice,due:met?undefined:h.due,link:family,cta:'查看家計',plan:!met&&h.key!=='trip'&&v.active?'照顧家庭':undefined})
   }
   for(const k of v.kin.people)if(k.agreement){
@@ -106,7 +106,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
       status:proposal?'待答覆':ongoing?'進行中':'已結束',at:m.from,
       detail:m.place+' · '+m.lead+'承辦 · '+m.goal+' · '+m.status+' '+m.progress+'%。',
       next:(proposal?'等待辦公桌議決。':ongoing?'預定 '+date(m.due)+' 核驗。'+
-        (m.current?(m.collective?'本輪已投入 '+m.slots+' 格主持工作。':'按工作方針推進。'):'已交接或暫無職權，仍保留原經手責任。'):'')+
+        (m.current?(m.collective?'本輪已投入 '+m.slots+' 個時段主持工作。':'按工作方針推進。'):'已交接或暫無職權，仍保留原經手責任。'):'')+
         (guarantee?'書記具名，未達標另扣組織評價 6 點。':m.guarantee==='經費'?'已預留三點應急經費。':''),
       plan:ongoing&&m.current&&v.active?'主持工作':undefined,link:proposal?desk:v.active?desk+'/policy':undefined,cta:proposal?'查看議案':'查閱任期卷宗'})
   }
@@ -115,7 +115,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
     if(!w?.player||w.done!==undefined||!w.player.direct&&w.player.assigned===undefined)continue
     const direct=w.manager===v.me.id&&w.player.direct&&card.status==='親辦'
     add({id:'project-'+card.id,group:'公務',title:card.title+' · '+card.status,detail:card.place+' · 進度 '+card.progress+'%。'+card.issue,
-      status:'進行中',next:(direct?'親辦每季占 1 格及 4 精力。':'查閱交接及分工，按現職權限跟進。')+
+      status:'進行中',next:(direct?'親辦每季占 1 個時段及 4 點精力。':'查閱交接及分工，按現職權限跟進。')+
         '預定 '+date(Math.ceil(w.end/6)*6)+' 驗收。',link:desk+'/work/'+card.id,cta:'查閱工程原案'})
   }
   // 離職後只列自己作出的表示、本人企業的請託底稿和已收到的回音。

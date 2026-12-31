@@ -107,15 +107,14 @@ import {commitments} from './commitments.ts'
 import {legacySummary} from './legacy.ts'
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
+  const last=g.log.at(-1)
+  const briefing=last?.text===g.briefing?g.wording?.receipts?.[g.log.length-1]??g.briefing:g.briefing
   const local=dossier(g,p.id),active=p.seat!==null&&mayServe(p,t),difficulty=w.difficulty??'標準'
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
   const letter=voiced(pending(g),t,regions[town(g)].key)
   const decision=letter?delivery(g,letter).decision:null,dinner=family.options.find(o=>o.id==='gather')
-  if(dinner){
-    dinner.detail+=' 宴請占一個時段。'
-    dinner.disabled??=gathering(g).disabled
-  }
+  if(dinner)dinner.disabled??=gathering(g).disabled
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
   const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result)
@@ -157,7 +156,7 @@ export function display(g:Game,b:Bundle):View{
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
     family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed().map(({source,...entry},i)=>
-      ({...entry,text:g.wording?.receipts?.[g.log.length-1-i]??entry.text})),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
+      ({...entry,text:g.wording?.receipts?.[g.log.length-1-i]??entry.text})),news:pressAt(b,t,regions[town(g)].province),briefing,objective}
   result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request===undefined?undefined:placeName(request,t)})
   return result
 }

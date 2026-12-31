@@ -6,6 +6,7 @@ import './holdings.css'
 type Assets=Play['view']['holdings']
 type Product=Assets['quotes'][number]['name']
 type Option=Assets['quotes'][number]['choices'][number]
+const describe=(option:Option)=>[option.detail,option.cost,option.income].filter(Boolean).join(' ')
 const icons={商品住宅:House,家用汽車:CarFront,郵票收藏:Images,國債:Landmark}
 
 export function HoldingsPanel({view,busy,act}:Play){
@@ -22,7 +23,7 @@ export function HoldingsPanel({view,busy,act}:Play){
     {options.map(option=><div key={option.label}>
       <button type="button" className="st-quiet" disabled={paused||!!option.disabled}
         onClick={()=>confirm({option,subject})}>{option.label}<ArrowUpRight/></button>
-      <small className={option.disabled?'st-alert':''}>{option.disabled??option.detail}</small>
+      <small>{describe(option)}{option.disabled&&<span className="st-alert"> {option.disabled}</span>}</small>
     </div>)}
   </div>
   async function submit(){
@@ -39,7 +40,7 @@ export function HoldingsPanel({view,busy,act}:Play){
         <div className="st-between"><h2><ShoppingBag/>本期市場</h2><span className="st-tag">按當年幣值試算</span></div>
         <dl className="st-money">
           <div><dt>共同帳可用</dt><dd>{amount(v.joint)}</dd></div>
-          <div><dt>本人積蓄</dt><dd>{amount(v.own)}</dd></div>
+          <div><dt>本人帳</dt><dd>{amount(v.own)}</dd></div>
         </dl>
         {!view.ended&&!view.confined&&<>
           <div className="st-filters" aria-label="本期可買項目">
@@ -79,7 +80,7 @@ export function HoldingsPanel({view,busy,act}:Play){
           {label:'下次估值',value:active.review},
           ...(active.cap?[{label:'保養委託',value:(v.delegated?'已授權':'暫停執行')+' · 每年上限 '+amount(active.cap)}]:[])
         ]}/>
-        {active.disputed&&<p className="st-note">分割協議持續有效。可用本人積蓄承接全部產權，也可變賣後分別入帳。</p>}
+        {active.disputed&&<p className="st-note">分割協議持續有效。可用本人帳存款承接全部產權，也可變賣後分別入帳。</p>}
         {!view.ended&&!view.confined&&actions(active.actions,'第 '+active.number+' 號 · '+active.at+' 購置的'+active.name)}
         <details key={active.id}><summary>查本筆產權與估值紀錄</summary><Timeline lines={active.history}/></details>
         </>:<p className="st-note">尚未在市場購置資產。轉售或結清後仍可查閱下方憑據。</p>}
@@ -91,7 +92,7 @@ export function HoldingsPanel({view,busy,act}:Play){
       <Timeline lines={v.history}/>
     </section>
     {pending&&<Modal title={'確認'+pending.option.label} close={()=>confirm(undefined)}>
-      <h3>{pending.subject}</h3><p>{pending.option.detail}</p>
+      <h3>{pending.subject}</h3><p>{describe(pending.option)}</p>
       <button type="button" className="st-primary" onClick={()=>void submit()} disabled={paused}>確認{pending.option.label}</button>
     </Modal>}
   </>

@@ -116,7 +116,7 @@ test('在押者先亡，追繳只取身故者的合法可清理份額，未清�
   expect(a.own).toBe(5000)
   expect(kinCash(g,child)).toBe(7000)
   expect(g.estate.people[key]?.debt).toBe(800+1200+300-149)
-  expect(g.estate.records.at(-1)?.text).toContain('不轉扣家人私帳')
+  expect(g.estate.records.at(-1)?.text).toContain('不轉扣家屬帳')
 })
 
 test('前配偶先亡只由親生子女承接，原扶養及教育費停止，監護時間不倒填',()=>{

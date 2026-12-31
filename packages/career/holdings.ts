@@ -3,7 +3,7 @@ import type {Option} from './api.ts'
 import {orderLinks} from './orders.ts'
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
 import {family,inform,known,officer,record,unit,type Actor} from './events.ts'
-import {money,rates} from './family.ts'
+import {money,moneyFlow,rates} from './family.ts'
 import {cashOf,transfer,transferBatch} from './finance.ts'
 import {canShare,partnerId,type Kin} from './kin.ts'
 import {enqueue,note,type Game} from './life.ts'
@@ -27,7 +27,7 @@ export const assetSchema=z.strictObject({
   id:z.string().min(1).max(64),account:z.enum(['本人','共同']).optional()
 }).refine(a=>(a.mode==='買入')===(a.account!==undefined))
 export type AssetAction=z.infer<typeof assetSchema>
-type Choice={action:AssetAction;label:string;detail:string;disabled?:string}
+type Choice={action:AssetAction;label:string}&Pick<Option,'detail'|'cost'|'income'|'disabled'>
 const self=(g:Game)=>officer(me(g).id)
 const joint=(g:Game)=>family(me(g).id)
 const owners=(item:Asset)=>item.titles.at(-1)!.shares
@@ -111,7 +111,7 @@ function quoteChoice(g:Game,name:Product,account:'本人'|'共同'):Choice{
   const disabled=cash<cost?'可用存款不足。':partner&&f.arrangement!.trust<45?'配偶希望先履行家庭約定。':
     partner&&cost>rates(g.w.t)[0]&&cash-cost<rates(g.w.t)[0]?'配偶希望留下至少一個月的基準薪資。':undefined
   return {action:{type:'asset',mode:'買入',id:quote(g,name),account},label:account+'帳買入',
-    detail:'支付 '+money(cost)+'，'+(partner?'雙方各持一半。':'產權歸本人。')+(cash>=cost?'帳上餘 '+money(cash-cost)+'。':''),disabled}
+    detail:partner?'以共同帳購置，雙方各持一半。':'購置後產權歸本人。',cost:moneyFlow(account+'帳',cash,-cost),disabled}
 }
 
 function acquire(g:Game,product:Product,account:Actor,kin?:Kin){
@@ -140,20 +140,24 @@ function acquire(g:Game,product:Product,account:Actor,kin?:Kin){
 function choices(g:Game,item:Asset):Choice[]{
   if(!current(g,item)||item.inherited)return []
   const d=item.dispute,proceeds=net(item),spec=market.items[item.product]
-  const make=(mode:AssetAction['mode'],detail:string,disabled?:string):Choice=>({
-    action:{type:'asset',mode,id:item.id},label:mode,detail,disabled
+  const make=(mode:AssetAction['mode'],detail:string,terms:Pick<Option,'cost'|'income'|'disabled'>={}):Choice=>({
+    action:{type:'asset',mode,id:item.id},label:mode,detail,...terms
   })
   if(d){
     const due=shareOf(item.value,d.percent)
     const share=shareOf(proceeds,d.percent)
-    return [make('折價承接','本人帳付給'+d.name+' '+money(due)+'，取得全部產權。',
-      cashOf(g,self(g))<due?'本人存款不足。':undefined),
-      make('變賣分帳','扣除轉售費後，本人取得 '+money(proceeds-share)+'，'+d.name+'取得 '+money(share)+'。')]
+    const own=cashOf(g,self(g))
+    return [make('折價承接','付清'+d.name+'的份額，取得全部產權。',
+      {cost:moneyFlow('本人帳',own,-due),disabled:own<due?'本人帳存款不足。':undefined}),
+      make('變賣分帳','扣除轉售費 '+money(item.value-proceeds)+' 後，'+d.name+'取得 '+money(share)+'，其餘歸本人。',
+        {income:moneyFlow('本人帳',own,proceeds-share)})]
   }
-  const list=[make('出售','扣除轉售費 '+money(item.value-proceeds)+'，'+(item.account===self(g)?'本人':'共同')+'帳收回 '+money(proceeds)+'。')]
+  const account=item.account===self(g)?'本人帳':'共同帳'
+  const list=[make('出售','按現值轉售，扣除轉售費 '+money(item.value-proceeds)+' 後收回餘款。',
+    {income:moneyFlow(account,cashOf(g,item.account),proceeds)})]
   if(spec.maintenance){
     const cap=percent(item.price,spec.maintenance)
-    list.push(item.upkeep?make('撤回保養','停止下次週年委託。'):make('授權保養','只在「委託日常」下每年保養一次，上限 '+money(cap)+
+    list.push(item.upkeep?make('撤回保養','停止下次週年委託。'):make('授權保養','只在「委託日常」下每年保養一次，由'+account+'支付，上限 '+money(cap)+
       '。付款後須保留兩個月基準薪資，不能借款。'))
   }
   return list
@@ -161,7 +165,7 @@ function choices(g:Game,item:Asset):Choice[]{
 
 function sell(g:Game,item:Asset,kin?:Kin){
   const t=g.w.t,amount=net(item),id='asset-'+item.id+'-sell'
-  const text=(kin?kin.name:'本人')+'出售'+description(item)+'，扣除轉售費後收回 '+money(amount)+'。'
+  const text=(kin?kin.name:'本人')+'出售'+description(item)+'，扣除轉售費 '+money(item.value-amount)+' 後，'+(kin?'家屬帳':item.account===self(g)?'本人帳':'共同帳')+'收回 '+money(amount)+'。'
   if(!transfer(g,{id,from:buyer,to:item.account,cents:amount,kind:kin?'親屬置產':'轉售資產',text,
     links:trace(item),witnesses:owners(item).map(s=>s.owner)}))throw unavailable()
   item.events.push(id)
@@ -174,8 +178,8 @@ function sell(g:Game,item:Asset,kin?:Kin){
 function divide(g:Game,item:Asset,keep:boolean){
   const d=item.dispute!,id='asset-'+item.id+'-divide',person=self(g),t=g.w.t
   const amount=keep?item.value:net(item),other=shareOf(amount,d.percent)
-  const text=description(item)+(keep?'由本人承接，支付 '+money(other)+' 給'+d.name+'。':
-    '售出後分帳，本人取得 '+money(amount-other)+'，'+d.name+'取得 '+money(other)+'。')
+  const text=description(item)+(keep?'由本人承接，本人帳支付 '+money(other)+' 給'+d.name+'。':
+    '售出後分帳，本人帳收到 '+money(amount-other)+'，'+d.name+'取得 '+money(other)+'。')
   const details={kind:'分割結清',text,witnesses:[person,d.former],links:trace(item)}
   const paid=keep?transfer(g,{...details,id,from:person,to:d.former,cents:other}):
     transferBatch(g,[{...details,id,from:buyer,to:person,cents:amount-other},
@@ -225,9 +229,8 @@ export function assetAction(g:Game,action:AssetAction){
 
 function reviewChoices(g:Game,item:Asset){
   const options:Option[]=choices(g,item).filter(c=>c.action.mode!=='授權保養'&&c.action.mode!=='撤回保養').map(c=>{
-    const choice={id:'asset-'+c.action.mode+'-'+item.id,title:c.label,detail:c.detail,disabled:c.disabled}
-    if(c.action.mode!=='折價承接'||!item.dispute)return choice
-    return {...choice,detail:'付清'+item.dispute.name+'的份額，取得全部產權。',cost:'本人帳 '+money(shareOf(item.value,item.dispute.percent))}
+    const {action,label,...terms}=c
+    return {id:'asset-'+action.mode+'-'+item.id,title:label,...terms}
   })
   options.push({id:'asset-保留-'+item.id,title:item.dispute?'暫時維持共有':'繼續持有',
     detail:'日後可由家庭帳重新處理。',disabled:undefined})
@@ -272,7 +275,7 @@ function revalue(g:Game,item:Asset){
   let gain=spec.low+roll(g.w.seed,spec.channel,t,820,spec.high-spec.low+1)
   if(auth&&g.orders['財產']==='委託日常'&&cashOf(g,item.account)>=auth.cap+rates(t)[0]*2){
     const id='asset-'+item.id+'-care-'+t
-    const text='保養行依年度委託辦理'+description(item)+'保養，支出 '+money(auth.cap)+'。'
+    const text='保養行依年度委託辦理'+description(item)+'保養，'+(item.account===self(g)?'本人帳':'共同帳')+'支出 '+money(auth.cap)+'。'
     const links=[...new Set([auth.id,...orderLinks(g,'財產'),...trace(item)])]
     if(!transfer(g,{id,from:item.account,to:auth.agent,cents:auth.cap,kind:'委託保養',text,witnesses:actors,links}))throw unavailable()
     item.events.push(id)

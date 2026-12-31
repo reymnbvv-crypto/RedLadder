@@ -106,6 +106,8 @@ test.describe('當期送達與辦理回執',()=>{
     await ready(p)
     await expect(receipt).toContainText('從共同帳償還本金 10.00')
     await expect(receipt).toContainText('尚餘 0 個時段')
+    await expect(receipt).toContainText(/共同帳 [0-9,.]+ → [0-9,.]+ 元/)
+    await expect(receipt).toContainText('共同負債 10.00 → 0.00 元')
     await expect(balance).toHaveText(before)
   })
 })

@@ -583,7 +583,7 @@ export function settleEstate(g:Game){
   freezeAccounts(g,s)
   continueFirms(g)
   write(g,'遺產結算','本次清償 '+money(paid)+'，變現費用 '+money(s.fees)+'，可繼承 '+money(s.net)+'。'+
-    (s.shortfall?'未清 '+money(s.shortfall)+'，以所得遺產為限，不轉扣親屬私帳。':'未留本人未清債務。'),
+    (s.shortfall?'未清 '+money(s.shortfall)+'，以所得遺產為限，不轉扣家屬帳。':'未留本人未清債務。'),
     [registry],{show:true,links:[source]})
   return s
 }
@@ -719,7 +719,7 @@ function annual(g:Game,b:Branch,at:number){
   if(borrowed||repaid||profit){
     const visible=!!g.estate.settlement&&b.gen>0
     const text=b.name+(profit>0?'自營獲利。':profit<0?'自營虧損。':'')+
-      (borrowed?'為自己的支出借款，責任留在本人帳。':repaid?'從本人結餘償還借款。':'')
+      (borrowed?'為自己的支出借款，責任留在該名家屬帳上。':repaid?'從家屬帳結餘償還借款。':'')
     write(g,'親屬收支',text,[b.id],{show:visible})
   }
 }
@@ -887,7 +887,7 @@ function closePartner(g:Game,who:Actor,original:Fact,id?:number){
       else e.trust[part.owner]=(e.trust[part.owner]??0)+part.units
     }
     write(g,'親屬遺產結算',k.name+'的遺產清償 '+money(paid)+'，餘下現金及住房權益 '+money(available+housing-paid)+
-      '，依本局可核實的繼承人分配。'+(b.debt?'不足 '+money(b.debt)+'，不轉扣家人私帳。':''),
+      '，依本局可核實的繼承人分配。'+(b.debt?'不足 '+money(b.debt)+'，不轉扣家屬帳。':''),
       [who,registry],{links:[source],show:now})
   }
   // 共有實物只接續死者的持分，不能由存活一方代賣全件，亦不能再向死者付折價款。
@@ -1027,7 +1027,7 @@ function receiveReview(g:Game,s:Settlement,at:number,r:NonNullable<AfterReview['
     }
   }
   const receipt=write(g,'遺產續核','新增核定追繳 '+money(due)+'。由已分配的遺產現金繳回 '+money(taken)+'。'+
-    (due>taken?'餘額另核，不逕扣家人私帳。':'原家屬財產不動。'),[registry],{links:[source],show:true})
+    (due>taken?'餘額另核，不逕扣家屬帳。':'原家屬財產不動。'),[registry],{links:[source],show:true})
   recovered.push({at,due,taken,source:receipt})
 }
 export function estateAfter(g:Game,years:number){

@@ -4,7 +4,7 @@ import {focuses,preferences,type View} from '../../../packages/career/api.ts'
 import {date} from '../../../packages/career/time.ts'
 import {Facts,Modal,Select,type Play} from './ui.tsx'
 
-export const hints=['每格耗 3 精力，累積線索供查案。','每格耗 5 精力，督辦任期工作與承諾。','每格耗 3 精力，為下一次考察做準備。','每格耗 4 精力，爭取合作。','同住每格回復 1 精力，兩地奔波耗 2。','每格回復 7 精力。過勞解除後逐步恢復健康。']
+export const hints=['每個時段消耗 3 點精力，累積線索供查案。','每個時段消耗 5 點精力，督辦任期工作與承諾。','每個時段消耗 3 點精力，為下一次考察做準備。','每個時段消耗 4 點精力，爭取合作。','同住每個時段回復 1 點精力，兩地奔波消耗 2 點精力。','每個時段回復 7 點精力。過勞解除後逐步恢復健康。']
 export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照顧家庭';view:View;act:Play['act'];busy:boolean;close:()=>void}){
   const [focus,prefer]=useState(view.focus)
   const [destination,setDestination]=useState(view.preference)
@@ -16,7 +16,7 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
   return <Modal title="安排工作" close={close}>
     {suggest&&<div className="st-note"><strong>{suggest}</strong>　從下次推進起，每半月按日程執行，直到再調整。
       <div className="st-filters">{[1,2,3].map(n=><button key={n} type="button" aria-pressed={schedule.length>0&&draft.filter(f=>f===suggest).length===n}
-        onClick={()=>edit([...draft.filter(f=>f!==suggest),...Array(3).fill('休養調整')].slice(0,3-n).concat(Array(n).fill(suggest)))}>每期排 {n} 格</button>)}</div>
+        onClick={()=>edit([...draft.filter(f=>f!==suggest),...Array(3).fill('休養調整')].slice(0,3-n).concat(Array(n).fill(suggest)))}>每半月排 {n} 個時段</button>)}</div>
     </div>}
     {!!view.relations.orders.length&&<>
       <h3>交辦與帶教</h3>
@@ -24,7 +24,7 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
       {orders.length>1&&<Select label="優先辦理" value={priority} options={['',...orders.map(o=>o.key)]}
         format={key=>{const r=orders.find(o=>o.key===key);return r?r.name+' · '+r.title:'依交卷期限'}} onChange={setPriority}/>}
       <Facts facts={view.relations.orders.map(o=>({label:o.name+' · '+o.title,value:o.done+'／6 · '+(o.done>=6?'等待交卷':
-        '最晚 '+date(o.due-1)+' 安排'+(changed?'':o.eta?'，預估 '+date(o.eta)+' 完成':'，目前日程預估只能完成 '+o.forecast+' 格'))}))}/>
+        '最晚 '+date(o.due-1)+' 安排'+(changed?'':o.eta?'，預估 '+date(o.eta)+' 完成':'，目前日程預估只能完成 '+o.forecast+' 個時段'))}))}/>
       {changed&&<small>確認後按新日程重新估算，突發事件可能改變進度。</small>}
     </>}
     {!!view.homePromises.length&&<><h3>照護安排</h3>
@@ -46,7 +46,7 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
     <div className="st-jump">{schedule.map((value,i)=><Select key={i} label={'時段'+('一二三'[i])}
       value={value} options={focuses} onChange={v=>edit(schedule.map((f,k)=>k===i?v:f))}/>)}</div>
     <p className="st-note">本期日程　{draft.map((v,i)=>i<view.visits?'已占用':v).join(' ／ ')}{schedule.length?'。自訂日程優先於方針。':''}</p>
-    <p className="st-muted">每次接洽會從第一個時段起依序占用時間。本半月已用 {view.visits} 個時段。每六格培訓累計一個月，上限 36 個月。</p>
+    <p className="st-muted">每次接洽會從第一個時段起依序占用時段。本半月已用 {view.visits} 個時段。每 6 個培訓時段累計一個月，上限 36 個月。</p>
     <button className="st-primary" type="button" disabled={busy} onClick={async()=>{
       if(priority!==(view.relations.orders.find(o=>o.priority)?.key??'')&&!await act({type:'priority',key:priority}))return
       if(destination!==view.preference&&!await act({type:'preference',value:destination}))return

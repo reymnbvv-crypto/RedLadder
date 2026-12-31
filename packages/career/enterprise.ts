@@ -4,7 +4,7 @@ import {delegated} from './orders.ts'
 import {visitBusinessBarred} from './visit.ts'
 import {family,firm,inform,knownOriginal,officer,record,tenure,unit,type Actor} from './events.ts'
 import {cashOf,transfer,transferBatch,type Transfer} from './finance.ts'
-import {money,rates} from './family.ts'
+import {money,moneyFlow,rates} from './family.ts'
 import {canShare,partnerId,syncKin,type Kin} from './kin.ts'
 import {enqueue,note,type Game} from './life.ts'
 import {dutySeat,placeName,places,prefecture,province,regionKey} from './officials/regions.ts'
@@ -40,7 +40,7 @@ export const businessSchema=z.strictObject({
   type:z.literal('business'),mode:z.enum(modes),id:z.string().min(1).max(128),guest:z.string().min(1).max(80).optional()
 }).refine(a=>(a.mode==='邀請合資')===(a.guest!==undefined))
 export type BusinessAction=z.infer<typeof businessSchema>
-type Choice={action:BusinessAction;label:string;detail:string;disabled?:string}
+type Choice={action:BusinessAction;label:string}&Pick<Option,'detail'|'income'|'disabled'|'forecast'|'next'|'risk'>
 
 const person=(g:Game)=>officer(me(g).id)
 const joint=(g:Game)=>family(me(g).id)
@@ -145,6 +145,10 @@ export function businessOffer(g:Game){
   if(!issue)return
   const {rows,key}=issue,amount=rows.reduce((n,r)=>n+r.amount,0),f=home(g)
   const facts:Fact[]=rows.map(({c,statement})=>({key:'businessOverlap',label:'擬任業務重疊',value:c.name+' · '+scope(c).join('、')+'，'+date(statement.at)+' 報表，'+statement.rights}))
+  const refunds=['本人帳','共同帳'].flatMap((label,i)=>{
+    const n=rows.reduce((sum,r)=>sum+(r.owner?.owner===(i?joint(g):person(g))?r.amount:0),0)
+    return n?[label+' +'+money(n)]:[]
+  })
   const moving=rows.some(({c})=>away(c,g.w.t))
   const refusal=g.book.facts[key+':declined']
   if(moving)facts.push({key:'negotiation',section:'position',label:'協商結果',value:'親屬已依約在擬任地接單，協議期內不能再次轉移。'})
@@ -152,7 +156,8 @@ export function businessOffer(g:Game){
   if(f.debt||f.unpaid)facts.push({key:'familyBurden',label:'家計負擔',value:'借款 '+money(f.debt)+'，未付 '+money(f.unpaid??0)+'。退出會改變日後分紅。'})
   const options:Option[]=[
     {id:'interest-file',title:'接受並申報迴避',detail:'原有收益權保留。',next:'如到任，相關行業的工程、資源與推薦改由他人經手。'},
-    {id:'interest-exit',title:'先與家人協商退出',detail:amount?'本人及共同帳依約可退 '+money(amount)+'。':'本人未出資，僅能請經營人調整接單。',
+    {id:'interest-exit',title:'先與家人協商退出',detail:rows.some(r=>r.owner)?'請家人商議，若全體同意即結清持份、停止分紅。':'本人未出資，僅能請經營人調整接單。',
+      forecast:amount?'依已收報表試算，談妥才退資 · '+refunds.join(' · '):undefined,
       next:'談妥後兩年內轉往外地接單，保留一般分管權，仍須迴避自家企業。',risk:'協議生效後，即使未獲任用也須履約。',
       disabled:moving?'外地接單協議尚未到期。':refusal?'經營人未同意，請另作選擇。':undefined,
       confirm:'全體同意即結清持份，停止分紅。企業負擔兩年外地接單成本，期滿重核迴避。即使未獲任用，協議仍然有效。'},
@@ -331,11 +336,12 @@ function subscription(g:Game,c:Company):Choice[]{
     cashOf(g,joint(g))<o.amount+rates(t)[0]?'出資後須留一個月的基準薪資。':undefined)
   const term='出資 '+money(o.amount)+'，取得三分之一收益權，盈虧按份分擔。'+date(o.end)+' 截止。'
   const options:Choice[]=[{action:{type:'business',mode:'共同出資',id:o.id},label:'商定共同出資',
-    detail:term+'由配偶代表共同帳。共同款項、實際受益人和當時職務都留存紀錄。',disabled:why}]
+    detail:term+'由配偶代表共同帳。共同款項、實際受益人和當時職務都留存紀錄。',
+    forecast:'各方同意才撥款 · '+moneyFlow('共同帳',home(g).cash,-o.amount),disabled:why}]
   for(const k of invited(g)){
     if(k.id===c.manager||k.role==='配偶'||k.id.startsWith('officer:'))continue
     options.push({action:{type:'business',mode:'邀請合資',id:o.id,guest:k.id},
-      label:'邀請'+k.role+' '+k.name,detail:term+'對方可自行決定，持分歸對方。',disabled:barred})
+      label:'邀請'+k.role+' '+k.name,detail:term+'由對方決定是否用家屬帳出資，持分歸對方。',disabled:barred})
   }
   return options
 }
@@ -368,7 +374,7 @@ function dividends(g:Game,c:Company,amount:number,source:string):Transfer[]{
   shares.unshift({to:c.shares[0].owner,cents:remainder})
   return shares.flatMap(({to,cents},i)=>cents?[{
     id:source+':dividend:'+i,from:c.id,to,cents,kind:'分紅',links:[source],witnesses:[c.manager],
-    text:'「'+c.name+'」按約分紅 '+money(cents)+'，轉入'+(to===joint(g)?'共同帳':to===person(g)?'本人帳':relative(g,to).name+'的個人帳')+'。'
+    text:'「'+c.name+'」按約分紅 '+money(cents)+'，轉入'+(to===joint(g)?'共同帳':to===person(g)?'本人帳':relative(g,to).name+'的家屬帳')+'。'
   }]:[])
 }
 
@@ -418,16 +424,18 @@ function voluntary(g:Game,c:Company):Choice[]{
   }
   if(!s||!full(g,last(c).id))return choices
   const account=s.via?'共同帳':'本人帳'
-  const make=(mode:BusinessAction['mode'],detail:string,disabled?:string):Choice=>({
-    action:{type:'business',mode,id:last(c).id},label:mode,detail,disabled
+  const make=(mode:BusinessAction['mode'],detail:string,terms:Omit<Choice,'action'|'label'|'detail'>):Choice=>({
+    action:{type:'business',mode,id:last(c).id},label:mode,detail,...terms
   })
   if(c.paused!==undefined)return choices
   const sum=distributable(c,g.w.t)
   if(sum>0&&portion(c,s,sum)>0)choices.push(make('商議分紅',
-    '先留週轉金 '+money(rates(g.w.t)[0])+'，建議將留存盈餘中的 '+money(sum)+' 按份分配。議定後'+account+'可收 '+money(portion(c,s,sum))+'。',
-    risk?.text??(g.book.facts['business:request:'+c.id+':'+g.w.t]?'本期已經商議過。':undefined)))
+    '先留週轉金 '+money(rates(g.w.t)[0])+'，建議將留存盈餘中的 '+money(sum)+' 按份分配。',
+    {forecast:'同意後'+account+' +'+money(portion(c,s,sum)),risk:'經營人可能不同意追加分紅。',
+      disabled:risk?.text??(g.book.facts['business:request:'+c.id+':'+g.w.t]?'本期已經商議過。':undefined)}))
   const due=portion(c,s)
-  if(due>0)choices.push(make('協議退資','按原約結算，'+account+'收回 '+money(due)+'，交回所持 '+s.units+' 份。'))
+  if(due>0)choices.push(make('協議退資','按原約結算，交回所持 '+s.units+' 份。',
+    {income:moneyFlow(account,cashOf(g,s.owner),due),next:'退出後不再參加分紅。'}))
   return choices
 }
 
@@ -466,7 +474,7 @@ function settle(g:Game,c:Company,mode:BusinessAction['mode']){
       c.retained-=amount
       statement(g,c,text,txs.map(tx=>tx.id))
     }
-    note(g,'企業',text)
+    note(g,'企業',text+(agreed?'其中'+(s.via?'共同帳':'本人帳')+'實收 '+money(portion(c,s,amount))+'。':''))
     return
   }
   const id=last(c).id+':exit',text='按「'+c.name+'」原約退回 '+money(amount)+' 至'+(s.via?'共同帳':'本人帳')+'，不再參加後續分紅。'
@@ -481,9 +489,7 @@ function settle(g:Game,c:Company,mode:BusinessAction['mode']){
 function reviewChoices(g:Game,c:Company):Option[]{
   const suffix='-'+c.id
   return [{id:'business-保留'+suffix,title:'暫時保留權益',detail:'維持原出資安排，日後可再協商。'},
-    ...voluntary(g,c).map(v=>({id:'business-'+v.action.mode+suffix,title:v.label,detail:v.detail,disabled:v.disabled,
-      next:v.action.mode==='協議退資'?'退出後不再參加分紅。':undefined,
-      risk:v.action.mode==='商議分紅'?'經營人可能不同意追加分紅。':undefined}))]
+    ...voluntary(g,c).map(({action,label,...terms})=>({id:'business-'+action.mode+suffix,title:label,...terms}))]
 }
 // 在收件和答覆之間，停業、退資和最新出資報告都可能使原提議失效。
 export function businessReply(g:Game,id:string){
@@ -493,7 +499,7 @@ export function businessReply(g:Game,id:string){
 function review(g:Game,c:Company,title:string,body:string){
   const options=reviewChoices(g,c)
   const old=g.agenda.find(q=>q.options[0]?.id===options[0].id)
-  const facts:Fact[]=[{key:'shareTerms',section:'position',label:'出資約定',value:last(c).rights},{key:'firmCash',label:'企業存款',value:money(c.cash)}]
+  const facts:Fact[]=[{key:'shareTerms',section:'position',label:'出資約定',value:last(c).rights},{key:'firmCash',label:'企業現金',value:money(c.cash)}]
   if(old){
     old.body+=body
     old.options=options
@@ -545,7 +551,7 @@ export function syncEnterprise(g:Game){
       const mine=owner.units-other
       c.shares=c.shares.filter(s=>s!==owner)
       c.shares.push({owner:person(g),units:mine},{owner:owner.via!,units:other})
-      const text='依本局離婚協議，本人保留 '+mine+' 份、'+ex.partner.name+'分得 '+other+' 份。日後分紅各入個人帳，經營人照舊。'
+      const text='依本局離婚協議，本人保留 '+mine+' 份、'+ex.partner.name+'分得 '+other+' 份。日後分紅分別入本人帳與前配偶的帳戶，經營人照舊。'
       statement(g,c,text,[last(c).id])
       review(g,c,'分戶後的收益權',text)
     }

@@ -161,7 +161,7 @@ export function syncFinance(g:Game){
 }
 function financing(g:Game,id:string,cents:number):Transfer{
   if(cents<=0||cents>credit(home(g),g.w.t))throw Error('可借額度不足。')
-  return {id,from:unit('信用社'),to:family(me(g).id),cents,kind:'銀行借款',text:'信用社撥款 '+money(cents)+'，併入家計逐月還本。'}
+  return {id,from:unit('信用社'),to:family(me(g).id),cents,kind:'銀行借款',text:'信用社撥款 '+money(cents)+' 至共同帳，列入共同負債並逐月還本。'}
 }
 export function medicalCost(g:Game){return 3*rates(g.w.t)[1]}
 export function settleBill(g:Game,id:string,patient:Actor,cents:number,method:'自費'|'借款'|Trader,silent=false,links:string[]=[],
@@ -213,7 +213,7 @@ export type FinanceAction=z.infer<typeof financeSchema>
 const yearly=(last:number|undefined,t:number)=>last===undefined||last+24<=t
 function redeem(g:Game,d:Deposit,early:boolean){
   const interest=early?0:Math.floor(d.principal*d.rate/10000)
-  const text=(early?'提前解約，放棄本期利息':'定存到期，含利息 '+money(interest))+'，轉回本人積蓄 '+money(d.principal+interest)+'。'
+  const text=(early?'提前解約，放棄本期利息':'定存到期，含利息 '+money(interest))+'，轉回本人帳 '+money(d.principal+interest)+'。'
   if(!transfer(g,{id:d.id+'-closed',from:unit('信用社'),to:d.owner,cents:d.principal+interest,kind:'定存收回',text,links:[d.id]}))return
   d.closed=g.w.t
   note(g,'財產',text)
@@ -221,9 +221,9 @@ function redeem(g:Game,d:Deposit,early:boolean){
 export function ledgerChoices(g:Game):Option[]{
   const f=home(g),t=g.w.t,p=me(g),here=town(g)
   return [f.budget,...budgets.filter(b=>b!==f.budget)].map(b=>{
-    const delta=estimate(p,{...f,budget:b},t,here).delta
-    return {id:'ledger-'+b,title:(b===f.budget?'照舊，':'改為')+b,detail:'估計每月'+(delta<0?'短缺 ':'結餘 ')+money(Math.abs(delta)),
-      next:'下次月結生效。'}
+    const {costs,delta}=estimate(p,{...f,budget:b},t,here)
+    return {id:'ledger-'+b,title:(b===f.budget?'照舊，':'改為')+b,detail:'按'+b+'的家用預算安排日常生活，估計每月開支 '+money(costs)+'。',
+      forecast:'共同帳每月'+(delta<0?'短缺 ':'結餘 ')+money(Math.abs(delta)),next:'下次月結生效。'}
   })
 }
 export function financeTick(g:Game){
@@ -232,11 +232,11 @@ export function financeTick(g:Game){
   if(t%24===23&&g.orders.家事!=='重點親議'){
     const forecast=estimate(p,f,t,town(g))
     if(g.orders.家事==='逐案親議'){
-      enqueue(g,'家計','年末核對家用','討論下一年的日常用度。個人積蓄和已約定的扶養另計。',
-        ledgerChoices(g),[{key:'jointCash',label:'現有共同存款',value:money(f.cash)}])
+      enqueue(g,'家計','年末核對家用','討論下一年的日常用度。每月按現有收支估計，共同帳結餘已計入扶養費及還款，不含本人帳和家屬帳。',
+        ledgerChoices(g),[{key:'jointCash',label:'共同帳',value:money(f.cash)}])
     }else if(forecast.delta<0&&f.budget!=='節儉'){
       const actor=officer(p.id),agent=f.spouse?partnerId(p.id,f.spouse):family(p.id)
-      const text=(f.spouse?.name??'家庭帳')+'依年末家事委託，將入不敷出的日常預算改為節儉。可隨時在家庭帳重訂。'
+      const text=(f.spouse?.name??'家庭帳')+'依年末家事委託，將入不敷出的家用預算改為節儉。可隨時在家庭帳重訂。'
       record(g,{id:'home-budget-'+t,kind:'委託家事',at:t,actors:[actor,agent],text,links:orderLinks(g,'家事')},[actor,agent])
       f.budget='節儉'
       note(g,'家計',text)
@@ -301,7 +301,7 @@ export function financeAction(g:Game,a:FinanceAction){
     case '定存':{
       const cents=amount()
       const rate=200+roll(g.w.seed,0,Math.floor(t/24),736,201)
-      pay({id,from:mine,to:bank,cents,kind:'定存',text:'將個人積蓄 '+money(cents)+' 存一年，年利率 '+(rate/100).toFixed(2)+'%。'})
+      pay({id,from:mine,to:bank,cents,kind:'定存',text:'將本人帳存款 '+money(cents)+' 存一年，年利率 '+(rate/100).toFixed(2)+'%。'})
       s.deposits.push({id,at:t,end:t+24,principal:cents,owner:mine,rate})
       break
     }
@@ -316,7 +316,7 @@ export function financeAction(g:Game,a:FinanceAction){
       if(!k||!yearly(s.support[k.id],t))throw Error('本年已洽談過，或對方目前無法往來。')
       const cents=amount()
       if(a.mode==='贈與'){
-        pay({id,from:a.personal?mine:wallet,to:k.id,cents,kind:'贈與',text:'贈與'+k.role+' '+k.name+' '+money(cents)+'，由對方自行安排。'})
+        pay({id,from:a.personal?mine:wallet,to:k.id,cents,kind:'贈與',text:(a.personal?'本人帳':'共同帳')+'贈與'+k.role+' '+k.name+' '+money(cents)+'，由對方自行安排。'})
         k.trust=limit(k.trust+Math.min(5,Math.round(cents/living)))
       }else{
         if(t-k.birth<18*24)throw Error('未成年親屬不能提供周轉。')
@@ -333,12 +333,12 @@ export function financeAction(g:Game,a:FinanceAction){
     }
     case '轉入家計':{
       const cents=amount()
-      pay({id,from:mine,to:wallet,cents,kind:'轉入家計',text:'個人積蓄轉入共同帳 '+money(cents)+'。'})
+      pay({id,from:mine,to:wallet,cents,kind:'轉入家計',text:'本人帳轉入共同帳 '+money(cents)+'。'})
       break
     }
     case '進修':{
       if(!yearly(s.lastStudy,t)||p.training>=36)throw Error('本期無法再報名進修。')
-      pay({id,from:wallet,to:unit('夜校'),cents:2*base,kind:'自費進修',text:'支付夜校費 '+money(2*base)+'，參加集中實務課程，核計一個培訓時段。'})
+      pay({id,from:wallet,to:unit('夜校'),cents:2*base,kind:'自費進修',text:'共同帳支付夜校費 '+money(2*base)+'，參加集中實務課程，核計一個培訓時段。'})
       const study=(g.study??0)+1
       g.study=study%6
       if(study>=6)p.training++
@@ -348,7 +348,7 @@ export function financeAction(g:Game,a:FinanceAction){
     }
     case '修繕':
       if(!yearly(s.lastRepair,t))throw Error('居所仍在保固期。')
-      pay({id,from:wallet,to:unit('修繕隊'),cents:3*living,kind:'修繕',text:'出資 '+money(3*living)+' 整修住處，改善家中起居。'})
+      pay({id,from:wallet,to:unit('修繕隊'),cents:3*living,kind:'修繕',text:'共同帳出資 '+money(3*living)+' 整修住處，改善家中起居。'})
       f.harmony=limit(f.harmony+5);s.lastRepair=t
       break
     case '自費醫療':case '借款醫療':{

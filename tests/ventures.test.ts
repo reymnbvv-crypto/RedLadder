@@ -7,7 +7,7 @@ import {businessAction,enterpriseTick,enterpriseValue} from '../packages/career/
 import {estateAfter,settleEstate} from '../packages/career/estate.ts'
 import {known,officer,record} from '../packages/career/events.ts'
 import {findings,investigate} from '../packages/career/evidence.ts'
-import {rates} from '../packages/career/family.ts'
+import {money,moneyFlow,rates} from '../packages/career/family.ts'
 import {cashOf} from '../packages/career/finance.ts'
 import {start} from '../packages/career/game.ts'
 import {targets} from '../packages/career/influence.ts'
@@ -158,6 +158,7 @@ test('辭職後自資、借貸、競標、年報及退資各沿一個公司帳�
   const g=fresh(),base=funded(g),before=belonging(g)
   leaveOffice(g)
   g.orders.企業='逐案親議'
+  expect(choice(g,'創業','異地')!.description).toContain(moneyFlow('本人帳',before,-2*base))
   const stale=choice(g,'創業','異地')!.action
   act(g,'創業','異地')
   const c=firm(g),acct=wallet(g)
@@ -166,6 +167,9 @@ test('辭職後自資、借貸、競標、年報及退資各沿一個公司帳�
   expect(enterpriseValue(g)).toBe(0)
   expect(g.holdings.items).toHaveLength(0)
   expect(()=>venturesAction(g,stale)).toThrow()
+  const proposal=choice(g,'借款')!
+  expect(proposal.description).toContain(moneyFlow('企業現金',2*base,2*base))
+  expect(proposal.description).toContain('企業負債 +'+money(2*base))
   act(g,'借款')
   expect(acct.cash).toBe(4*base)
   expect(ventureAssets(g).equity).toBe(2*base)
@@ -174,6 +178,7 @@ test('辭職後自資、借貸、競標、年報及退資各沿一個公司帳�
   expect(acct.cash).toBe(3*base-Math.ceil(base/4))
   expect(choice(g,'競標')).toBeUndefined()
   expect([0,base]).toContain(c.order)
+  expect(choice(g,'公開接洽')!.description).toContain(moneyFlow('企業現金',acct.cash,-Math.ceil(base/5)))
   act(g,'公開接洽')
   expect(acct.cash).toBe(3*base-Math.ceil(base/4)-Math.ceil(base/5))
   expect(g.deals.rows.some(d=>d.partner===c.id)).toBe(false)

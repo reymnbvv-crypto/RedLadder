@@ -59,7 +59,7 @@ test('調查分工列明交回授權日，另調材料才適用難度成本，�
   g.w.difficulty='寫實'
   const ask=deskDecision(g)!
   expect(ask.facts.find(f=>f.key==='authority')).toMatchObject({section:'basis',value:expect.stringContaining(date(grant.until))})
-  expect(ask.facts.find(f=>f.key==='reviewCost')?.value).toContain(reviewCost('寫實')+' 精力')
+  expect(ask.facts.find(f=>f.key==='reviewCost')?.value).toContain(reviewCost('寫實')+' 點精力')
   expect(JSON.stringify(ask)).not.toContain('未入卷')
   const before=g.energy
   step(g,{type:'choose',id:ask.options[0].id})

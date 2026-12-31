@@ -392,7 +392,7 @@ test('收到求職來文後可以花錢或周轉，重新核對共同存款才�
   expect(option(g,'job-search').disabled).toBeUndefined()
   step(g,{type:'spend',id:'parents'})
   expect(f.cash).toBe(0)
-  expect(pending(g)?.facts.find(v=>v.label==='共同存款')?.value).toBe(money(0))
+  expect(pending(g)?.facts.find(v=>v.key==='jointCash')?.value).toBe(money(0))
   expect(option(g,'job-search').disabled).toContain('存款不足')
   expect(()=>choose(g,'job-search')).toThrow()
   expect(f.spouse!.stage).toBe('待業')

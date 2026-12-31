@@ -95,7 +95,7 @@ export function PromiseDigest({play}:{play:Play}){
   const head=rows.find(r=>priority(play,r))??rows.find(near)??rows.find(r=>r.status==='待我辦理'&&r.deal)??rows[0]
   const order=head.order&&view.relations.orders.find(o=>o.key===head.order)
   const care=view.homePromises.find(o=>o.key===head.id)
-  const status=order?order.done+'／6 格':care?care.done+'／'+care.need+' 格':
+  const status=order?order.done+'／6 個時段':care?care.done+'／'+care.need+' 個時段':
     head.deal&&head.status==='待我辦理'?'尚未經手':head.status
   const urgent=priority(play,head)||near(head),open=expanded===head.id
   return <section className="st-promise-digest" aria-label="履約摘要">

@@ -155,7 +155,7 @@ function options(g:Game){
   // 可在服務年限或公務條件有爭議時正式申請，機關仍須答覆是否准予。
   explain('卸任','交回當前職務，保留人事關係，另候合適職缺。')
   if(!filed(g,p,t)&&!p.assignment&&!g.w.pendingTour)
-    add('辭去公職','呈請辭去公職','同時交回職務與公務身分。未核准及交接前仍須履職。'+(block(g,'辭去公職')||rule.authority))
+    add('辭去公職','呈請辭去公職','同時交回職務與公務身分，離職後停發公職薪資，不核給退休待遇。未核准及交接前仍須履職。'+(block(g,'辭去公職')||rule.authority))
   if(rule.early)explain('提前退休','以現有工作年限報請核准，核准後另辦交接並核定退休待遇。')
   if(rule.flexible)explain('彈性提前退休','按'+ym(rule.requested)+' 辦理，提前至少三個月書面告知，須核准。')
   explain('病退鑑定','複核持續失能情形，符合完全喪失工作能力條件才另行辦理病退或退職。')
@@ -311,7 +311,7 @@ function reply(g:Game){
   const options=rights(g,q)
   const choice:Decision['options']=options.map(mode=>({id:mode==='申請復核'?'review':mode==='再申訴'?'last':'appeal',title:mode,
     detail:mode==='申請復核'?'請原機關核對決定及年資。':'交有權機關受理。',next:'等待核定期間，原決定繼續有效。'}))
-  choice.push({id:'keep',title:'接受本次答覆',detail:'維持目前身分。',next:'不再就這份文書提出異議。'})
+  choice.push({id:'keep',title:'接受本次答覆',detail:'維持目前身分。',next:'簽收後結束本次程序，不再就這份文書提出異議。'})
   return {q,choice,options}
 }
 export function exitDecision(g:Game):Decision|null{

@@ -352,7 +352,7 @@ export function fulfillsVisit(g:Game,id:number,intent?:Intent){
 export function workload(g:Game){
   const due=g.network?.pledges.filter(q=>q.done<6)??[]
   if(!due.length)return ''
-  return '另有 '+due.length+' 件尚需 '+due.reduce((n,q)=>n+6-q.done,0)+' 格。每格只計入一件差事，可在工作安排中指定優先。'
+  return '另有 '+due.length+' 件尚需 '+due.reduce((n,q)=>n+6-q.done,0)+' 個時段。每個時段只計入一件差事，可在工作安排中指定優先。'
 }
 
 export function recommendLock(s:Society,by:number){

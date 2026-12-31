@@ -28,14 +28,14 @@ export function KinPanel({view,act,busy}:Play){
       <Facts facts={[
         {label:'生活安排',value:k.residence},
         {label:'最近得知的近況',value:k.job+' · '+k.jobAt},
-        {label:'個人積蓄',value:k.balance},
+        {label:'家屬帳',value:k.balance},
         ...(k.inLaw?[{label:'姻親',value:k.inLaw}]:[]),
         ...(k.agreement?[{label:'財務約定',value:k.agreement}]:[])
       ]}/>
       <p className="st-muted">家人各自保管積蓄。上次告知後，帳上金額和工作都可能有變動。</p>
       {!!k.options.length&&<>
         <h3>找{k.name}談談</h3>
-        <p className="st-muted">每次占一個時段，消耗兩點精力。本期還有 {3-view.visits} 個時段。</p>
+        <p className="st-muted">每次占 1 個時段，消耗 2 點精力。本期還有 {3-view.visits} 個時段。</p>
         {(held||view.careWarning)&&<p className="st-alert">{held||view.careWarning}</p>}
         <div role="status">{reply&&<p className="st-note">{reply.text}</p>}</div>
         <Options busy={busy||!!held} items={k.options} choose={mode=>void act({

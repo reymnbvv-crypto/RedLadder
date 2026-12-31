@@ -24,7 +24,7 @@ test('人事交換分開顯示補核成本、回報條件與失信風險',()=>{
   step(g,{type:'choose',id:pending(g)!.options[0].id})
   const d=pending(g)!
   expect(d.facts.find(f=>f.key==='stance')?.section).toBe('position')
-  expect(d.options.find(o=>o.id==='meeting-verify')?.cost).toBe('1 個時段')
+  expect(d.options.find(o=>o.id==='meeting-verify')?.cost).toBe('剩餘時段 3 → 2 個時段')
   const exchange=d.options.find(o=>o.id==='meeting-deal')!
   expect(exchange.next).toContain('才須回報')
   expect(exchange.risk).toContain('反悔')
