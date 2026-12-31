@@ -8,7 +8,7 @@
 - [README.md](README.md) — 公開網頁、兩封來函及四組生涯試玩、歷史試點、執行指令與本機裁決說明。
 - `packages/career/{api,time,family,household,couple}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/career/{kin,finance,holdings,enterprise}.ts`、`data/scenarios/holdings.json` — 親屬自主成家與知情、收付款、投資估值、資產分割、企業經營與利益衝突。
-- `packages/career/{deals,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
+- `packages/career/{deals,dealStatus,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
 - `packages/career/events.ts`、`officials/model.ts` — 虛構事件、知情與案卷授權、在職及任用狀態、到期排程。
 - `packages/career/{cases,detection,regimes,evidence,receiptLedger}.ts`、`data/scenarios/regimes.json` — 案源、移送、調查、取證與個人卷宗。[制度來源和待核範圍](DISCIPLINE_SOURCES.md)。
 - `packages/career/{defense,justice,adjudication,sanctions,remedies,judiciary,sentencing,mortality,trial}.ts` — 申辯、處分、司法、執行與重案試玩。[刑事與救濟轉錄](JUSTICE_SOURCES.md)及[量刑窗口](data/scenarios/sentencing.json)。
@@ -22,7 +22,7 @@
 - `packages/career/officials/review.ts`、`network.ts`、`directory.ts`、`approach.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
 - `packages/career/{works,leadership,workRisk}.ts`、`data/scenarios/works.json`、`apps/preview/career/Regional.tsx` — 地方自治、重大卷宗、交接與責任。
 - `packages/career/policy.ts`、`data/scenarios/policy.json` — 自主施政、班子議事、任期目標及交接驗收。
-- `packages/career/{game,life,service,view}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
+- `packages/career/{game,life,service,view,commitments,commitmentTime}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
 - `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 皖閩篇頁面、本機推演與快照壓縮。
 - [1AB.4.1 驗收紀錄](REVIEW_1AB_4.md#五修正版驗證) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
 - `packages/career/storage.ts`、`packages/career/storage/` — 生涯存檔簿、分段壓縮、共用年度快照、版本與競寫保護。
@@ -107,7 +107,7 @@
 
 ## 進行中與待辦事項
 
-**[1C.8.3 承諾、請託與履約](DECISIONS.md#1c83-承諾請託與履約)**　第一批處理人情履約、時段分配與公務交接。見 `assignments.ts`、`data/scenarios/assignments.json`、`Schedule.tsx`。第二批串接往來簿、原案與人物，分列辦理窗口及收付。第三批整合議事交換、同案衝突與結算回執，建立跨系統索引及快轉停點。第四批完成介面後集中發布。
+**[1C.8.3 承諾、請託與履約](DECISIONS.md#1c83-承諾請託與履約)**　第一批處理人情履約、時段分配與公務交接。見 `assignments.ts`、`data/scenarios/assignments.json`、`Schedule.tsx`。第二批串接往來簿、原案與人物，分列辦理窗口及收付。第三批整合議事交換、同案衝突與結算回執，建立跨系統索引及快轉停點。第四批接入辦公桌、手機與原件操作。見 [四條試玩路線](CAREER_1C_VALIDATION.md#1c83-試玩順序)及 [分批驗證](HANDOFF.md#1c83-開發與驗證)。集中發布候選待 Actions 核對。
 **1C.8.2 四批已集中發布。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)、[四批安排](DECISIONS.md#1c82-四批安排)、[開發紀錄](HANDOFF.md#1c82-開發與驗證)、[外審複核](HANDOFF.md#1c81-外部審查複核)、[紀檢與自治長局](CAREER_1C_SAMPLES.md#1c82-專項核對)。任前迴避、退離往來、紀檢協查、手機卷宗及救濟已調整。舊檔可獨立匯出，新版另開新局。[跨三年容許十秒](DECISIONS.md#等待時間)。
 
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。

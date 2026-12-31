@@ -2,9 +2,10 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Archive,BookOpen,Check,ChevronLeft,Download,FolderOpen,LoaderCircle,Save,X} from 'lucide-react'
 import {edition,type Action,type Dossier,type Request,type Result} from '../../../packages/career/api.ts'
 import {send} from '../careerClient.ts'
-import {base,ModalError,outcome,tabs,url,type Page,type Play} from './ui.tsx'
+import {base,Modal,ModalError,outcome,tabs,url,type Page,type Play} from './ui.tsx'
 import {AllPages,LocalNavigation,Navigation,Reading,useReading} from './Worklist.tsx'
 import {ProjectLink} from './Regional.tsx'
+import {Commitments,promisesUrl} from './Commitments.tsx'
 import {Deals} from './Deals.tsx'
 import {Discipline} from './Discipline.tsx'
 import {Register,Samples,Start} from './Start.tsx'
@@ -89,6 +90,9 @@ export function Career(){
   const [reading,progress]=useState<{done:number;total:number}>()
   function replay(done:number,total:number){progress({done,total})}
   const pause=useRef(false)
+  const [remaining,remind]=useState<number|'餘生'>()
+  const warned=useRef('')
+  const signature=(v:Play['view'])=>JSON.stringify([v.t,v.deadlines,v.visits,v.energy,v.schedule,v.focus])
   useEffect(()=>()=>{pause.current=true},[page])
   const positions=useRef<Record<string,number>>({})
   const {view,dirty}=data
@@ -107,8 +111,12 @@ export function Career(){
     update(next)
   }
   // 整段期間維持同一把操作鎖。每年各自保存，在通知、交職、拘束改變及存檔失敗時交回玩家。
-  async function forward(span:number|'餘生'){
+  async function forward(span:number|'餘生',override=false){
     if(!view||lock.current||dirty||view.ended||view.decision||span==='餘生'&&view.active)return
+    if(!override&&view.deadlines.length&&signature(view)!==warned.current){
+      remind(span)
+      return
+    }
     setReceipt(undefined)
     let previous=view
     const until=span==='餘生'?Infinity:view.t+span
@@ -120,13 +128,18 @@ export function Career(){
         const ticks=Math.min(until-previous.t,24)
         if(previous.t>view.t)report('已推演至 '+previous.date)
         else if(span==='餘生'||!view.active&&span>24)report('正在逐年推演…')
-        const next=await send({type:'act',action:{type:'advance',ticks}})
+        const next=await send({type:'act',action:{type:'advance',ticks,watch:true}})
         const current=next.view
         publish(next)
         if(next.error)throw Error(next.error)
         if(!current||next.dirty||current.ended||current.decision||current.stopForNotice||screen()!=='desk'||
-          current.t-previous.t!==ticks||current.active!==previous.active||current.confined!==previous.confined||
+          current.active!==previous.active||current.confined!==previous.confined||
           current.exit.records.length!==previous.exit.records.length)return
+        if(!pause.current&&current.t<until&&current.deadlines.length){
+          remind(span==='餘生'?span:until-current.t)
+          return
+        }
+        if(current.t-previous.t!==ticks)return
         previous=current
       }
       if(pause.current&&previous.t<until)tell('已暫停於 '+previous.date+'。')
@@ -162,7 +175,7 @@ export function Career(){
         panel??=resumePanel.current??(inGame(screen())?undefined:'desk')
         resumePanel.current=undefined
       }
-      if(!next.error&&next.view&&(['load','import','create','sample'].includes(request.type)||before.key!==next.key))display.clear()
+      if(!next.error&&next.view&&(['load','import','create','sample'].includes(request.type)||before.key!==next.key)){display.clear();warned.current='';remind(undefined)}
       publish(next)
       if(next.error)throw Error(next.error)
       if(request.type==='act'){
@@ -191,6 +204,7 @@ export function Career(){
   }
   useLayoutEffect(()=>{
     show(undefined)
+    remind(undefined)
     setReceipt(undefined)
     window.scrollTo(0,positions.current[route]??0)
     if(page==='files'||!state.current.version||(inGame(page)&&!state.current.view))void run({type:'list'})
@@ -283,9 +297,25 @@ export function Career(){
           </div>}
           <LocalNavigation page={page}/>
           {page==='team'?<Team key={route} {...play}/>:page==='family'?<Family key={route} {...play}/>:page==='journal'?<Journal {...play}/>:
-            page==='ties'?<Deals {...play}/>:page==='discipline'?<Discipline key={route} {...play}/>:page==='life'?<Life {...play}/>:<Desk key={route} {...play}/>}
+            page==='ties'?route===promisesUrl||route.startsWith(promisesUrl+'/')?<Commitments {...play} key={route}/>:<Deals {...play}/>:page==='discipline'?<Discipline key={route} {...play}/>:page==='life'?<Life {...play}/>:<Desk key={route} {...play}/>}
           {route.startsWith('#career/desk/work/')&&<ProjectLink {...play}/>}
           <AllPages/>
+          {page==='desk'&&remaining!==undefined&&!view.decision&&view.deadlines.length>0&&<Modal title="履約期限提醒" close={()=>remind(undefined)}>
+            <div className="st-promise-alert">
+              <p>{view.date} · 照目前安排繼續推進，可能錯過以下事項。</p>
+              <ul>{view.deadlines.map(r=><li key={r.id}><strong>{r.title}</strong><br/>{r.reason}</li>)}</ul>
+              <p>可以先處理，也可以接受失約風險。推進時不會代你簽辦或答應請託。</p>
+              <div className="st-actions">
+                <a className="st-primary" href={promisesUrl+'/urgent'} onClick={()=>remind(undefined)}>前往處理</a>
+                <button className="st-quiet" disabled={busy} onClick={()=>{
+                  warned.current=signature(view)
+                  remind(undefined)
+                  void forward(remaining,true)
+                }}>仍然推進</button>
+                <button className="st-text" onClick={()=>remind(undefined)}>留在本期</button>
+              </div>
+            </div>
+          </Modal>}
           {person&&<Person {...play} person={person} close={()=>show(undefined)}/>}
         </main>:<main className="st-wrap"><div className="st-empty">
           {busy?<><LoaderCircle className="st-turn"/>正在讀取生涯…</>:<a href="#career/files">前往存檔簿</a>}

@@ -57,6 +57,11 @@ test('手機在職親自約定，提前退休後能停止互助與反映，不�
     await button(p,'推進至下一件事').click()
     await idle(p)
   }
+  const warning=p.getByRole('dialog',{name:'履約期限提醒'})
+  await expect(warning).toContainText('水利部門公用設備')
+  await expect(warning).toContainText('最後辦理機會')
+  await button(p,'仍然推進').click()
+  await idle(p)
   await expect(p.locator('.st-clockhead')).toContainText('提前退休')
   await p.goto('./#career/ties')
   await button(p,'利益集團').click()

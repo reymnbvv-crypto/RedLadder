@@ -26,6 +26,8 @@ const executablePath=process.env.CHROME_BIN||(existsSync('/usr/bin/chromium')?'/
 const advance='.st-memo .st-clock button.st-primary:enabled'
 const tickButton=step==='next'?advance:'.st-memo .st-clock button[aria-label="推進'+(step==='annual'?'一年':'半個月')+'"]:enabled'
 const choose='.st-memo .st-choices button:enabled'
+// 自動量測走「仍然推進」分支。只有實際跨過半月的點擊才算推進，提示視窗另記。
+const proceed='dialog[open] .st-promise-alert button.st-quiet:enabled'
 const endedAt='.st-memo .st-actions a[href="#career/life"]'
 type Reading={action:'推進'|'決定';before:string;after:string;button:string;title:string;next:string;ms:number;nextInViewport:boolean;overflowPx:number}
 function tick(s:string){
@@ -40,7 +42,7 @@ type ObservedWindow=Window & {turnTiming?:Output}
 async function layout(page:Page,w:number){
   const h=w<600?720:890
   await page.setViewportSize({width:w,height:h})
-  return page.evaluate(async({w,h,target})=>{
+  return page.evaluate(async({w,h,target,proceed})=>{
     await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
     const visible=(button:Element|null)=>{
       if(!button)return false
@@ -48,10 +50,10 @@ async function layout(page:Page,w:number){
       if(r.width<44||r.height<44||r.left<0||r.top<0||r.right>w||r.bottom>h)return false
       return [r.top+6,(r.top+r.bottom)/2,r.bottom-6].every(y=>button.contains(document.elementFromPoint((r.left+r.right)/2,y)))
     }
-    const next=document.querySelector(target)
+    const next=document.querySelector(proceed)??document.querySelector(target)
     return {width:w,height:h,available:!!next,direct:visible(next),shortcut:visible(document.querySelector('.st-locate:enabled')),
       overflow:Math.max(0,document.documentElement.scrollWidth-w)}
-  },{w,h,target:tickButton+','+choose})
+  },{w,h,target:tickButton+','+choose,proceed})
 }
 
 async function open(page:Page){
@@ -75,7 +77,7 @@ async function run(page:Page){
   let turns=0
   while(turns<limit&&!await page.locator(endedAt).count()){
     if(rows.length>=6000)throw Error('生涯尚未結束，請檢查是否有反覆觸發的待辦')
-    const first=page.locator(tickButton+','+choose).first()
+    const first=await page.locator(proceed).count()?page.locator(proceed):page.locator(tickButton+','+choose).first()
     const review=await first.getAttribute('aria-haspopup')==='dialog'
     const original=review?await first.getAttribute('aria-label'):null
     if(review)await first.click()
@@ -89,7 +91,7 @@ async function run(page:Page){
       const memo=document.querySelector('.st-memo')
       const content=document.querySelector('.st-content')!
       const before=date(),old=title(),button=selectors.original??target.getAttribute('aria-label')??target.textContent!.trim()
-      const action=target.matches(selectors.advance)?'推進':'決定'
+      const action=target.matches(selectors.advance+','+selectors.proceed)?'推進':'決定'
       // 從點擊事件到新畫面第一個可操作幀。在瀏覽器內計時，不計 Playwright 的等待與往返。
       target.addEventListener('click',()=>{
         const start=performance.now()
@@ -107,20 +109,21 @@ async function run(page:Page){
         observer.observe(content,{attributeFilter:['aria-busy'],attributeOldValue:true})
         function frame(){
           const alert=text('[role="alert"]')
-          const ready=document.querySelector(selectors.advance+','+selectors.choose+','+selectors.endedAt)
+          const dialog=document.querySelector(selectors.proceed)
+          const ready=dialog??document.querySelector(selectors.advance+','+selectors.choose+','+selectors.endedAt)
           if(alert||document.visibilityState!=='visible'){
             observer.disconnect()
             w.turnTiming={error:alert||'計時分頁不可見'}
           }else if(content.getAttribute('aria-busy')==='false'&&ready&&ready.getClientRects().length&&
-                   (busy||!memo?.isConnected)&&(action==='決定'||before!==date())){
+                   (dialog||(busy||!memo?.isConnected)&&(action==='決定'||before!==date()))){
             idle??=performance.now()
             const nextInViewport=inView(ready)
             const usable=nextInViewport||inView(document.querySelector('.st-nav button[aria-label="手動存檔"]:enabled'))
             const heading=inView(document.querySelector('.st-memo h1')),clock=inView(document.querySelector('.st-clockhead strong'))
-            if(usable&&heading&&clock&&ready.checkVisibility({visibilityProperty:true,opacityProperty:true})){
+            if(usable&&(dialog?nextInViewport:heading&&clock)&&ready.checkVisibility({visibilityProperty:true,opacityProperty:true})){
               observer.disconnect()
               const overflowPx=Math.max(0,document.documentElement.scrollWidth-innerWidth)
-              w.turnTiming={reading:{action,before,after:date(),button,title:old,next:title(),nextInViewport,overflowPx,ms:Math.round((performance.now()-start)*10)/10}}
+              w.turnTiming={reading:{action:dialog&&before===date()?'決定':action,before,after:date(),button,title:old,next:dialog?'履約期限提醒':title(),nextInViewport,overflowPx,ms:Math.round((performance.now()-start)*10)/10}}
             }else if(performance.now()-idle>5000){
               observer.disconnect()
               w.turnTiming={error:'畫面已更新，但日期、結果或操作不可見 '+JSON.stringify({after:date(),button,usable,heading,clock})}
@@ -129,7 +132,7 @@ async function run(page:Page){
         }
         requestAnimationFrame(frame)
       },{capture:true,once:true})
-    },{advance:tickButton,choose,endedAt,original})
+    },{advance:tickButton,choose,endedAt,original,proceed})
     await button.click()
     const result=await page.waitForFunction(()=>(window as ObservedWindow).turnTiming,undefined,{timeout:60000})
     const {reading,error}=await result.jsonValue()??{}

@@ -26,7 +26,7 @@ export const amount=(v:number)=>v.toLocaleString('zh-TW',{minimumFractionDigits:
 export const numbers=(first:number,last:number)=>Array.from({length:last-first+1},(_,i)=>i+first)
 // 只讀執行後仍有權看到的回執。主動支出以同一次指令實際消耗的差額為準。
 export function outcome(before:View,next:View,action:Action,confirmation?:string){
-  if(before.t!==next.t||!['finance','case','right','oversight','inspectionCareer','patrol','deal','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
+  if(before.t!==next.t||!['finance','case','right','oversight','inspectionCareer','patrol','deal','visit','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
   const used=next.visits-before.visits
   const spent=before.energy-next.energy
   const cost=(used>0?'用去 '+used+' 個時段':'不占時段')+' · '+(spent>0?'用去 '+spent+' 點精力':spent<0?'回復 '+(-spent)+' 點精力':'不耗精力')+

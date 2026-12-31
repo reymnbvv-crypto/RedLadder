@@ -13,7 +13,8 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
-- **1C.8.2 四批已集中發布，待玩家驗收。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。先看[四批驗證](#1c82-開發與驗證)及[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。後續只補交接紀錄，線上程式版號以發布提交為準。
+- **1C.8.3 四批完成，集中發布候選。** 先看[四批紀錄](#1c83-開發與驗證)及[驗收路線](CAREER_1C_VALIDATION.md#1c83-試玩順序)。
+- **1C.8.2 四批已集中發布。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。先看[四批驗證](#1c82-開發與驗證)及[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。後續只補交接紀錄，線上程式版號以發布提交為準。
 - **1C.8.1 歷次發布。** [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)。 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
@@ -21,6 +22,17 @@
 - 核定檔版、世界版與存檔規則各自記錄。前兩者見 `npm run build` 產出的 `dist/version.json` 和 `dist/archive/manifest.json`。修改決定結算前要核對 [現行規則](packages/runtime/canal.ts) 與 [相容性檢查](packages/runtime/saves.ts)，舊檔不可直接套用不同規則。
 - `.local/` 的原文、尚未整理為公開候選的草稿、退回備註及下載快取不會隨 Git 搬移。重建後若需要原文，依來源重新核對。缺頁沿用待查狀態。
 - 不在公開倉庫提交私人內容或敏感指控。技術限制和恢復路徑見 [候選說明](COLLECTION.md)。目前沒有網路採集或定時任務。
+
+## 1C.8.3 開發與驗證
+
+從 d7ba3bc 接續。因玩家收到工程驗收及推薦任職的請託後無法找到辦理入口，依[四項共識](DECISIONS.md#1c83-承諾請託與履約)逐批推送 main。前三批只驗證，最後一批集中發布。
+
+1. [f8a9a47](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52913222265) 通過 773 項 Vitest 和 68 項 Playwright。承接、帶教各需六格，依到期順序分配，可指定優先。分功、交卷、迴避和離任有獨立紀錄。約定的當事人與指定動作可豁免兩個月冷卻，仍核對本期時段、資格與精力。
+2. [06fc09d](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52913834441) 通過 776 項 Vitest 和 68 項 Playwright。往來簿補案情、本人署名、請人過問與禁止重試的原因。最晚辦理期取本輪表決、驗收、交職或原約截止之前的半月。收付、撤回、迴避、退款與政治互助另列。
+3. [dc0fe99](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52914432613) 整合首案、回報、實投、開票與競合提示。本地 75 項 Vitest 通過。清單以已知原案投影產生，保留送達和權限限制，不能從清單直接變更結算。快轉檢查只讀本人已知的事項，可透過同版操作紀錄重播。
+4. 辦公桌摘要、手機「關係」、人物檔案、原案、家庭與生涯頁互連。正常報到種子 15 驗證接洽到關說被拒後重讀。預設 1979 年驗證重排六格及略過，提前退休試玩驗證交職前最後機會。可按[試玩順序](CAREER_1C_VALIDATION.md#1c83-試玩順序)複查。
+
+**交叉審查。** 已修正工作趕不上時遮蔽同日照護提醒、同一次議事結算重複列為人情、未回覆的故舊來信誤列已結束、聲援期滿日不一致、停職與排他期文案、已來不及交卷的提示。家庭兩份承諾分算，已足六格待交卷不再要求排程。預估不預演未知人事及突發事件，未收到的他人交易不建立連結。官場平衡與史料擴充仍留待後續。
 
 ## 1C.8.2 開發與驗證
 

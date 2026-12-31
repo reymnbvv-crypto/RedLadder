@@ -9,6 +9,7 @@ import {detailsCount,ReadingLevel,useDisplay,Worklist} from './Worklist.tsx'
 import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
 
+import {PromiseDigest} from './Commitments.tsx'
 import {hints,Plan} from './Schedule.tsx'
 function Orders({view,act,busy,close}:Play&{close:()=>void}){
   const [area,select]=useState<Domain|'全部'>('全部')
@@ -146,6 +147,7 @@ export function Desk(props:Play){
                 <a className="st-text" href="#career/discipline/personal"><NotebookPen/>閱卷與申辯</a>}
             </div>}
             <Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+            <PromiseDigest play={props}/>
             {d.people?.length?<div className="st-brief-names" aria-label="查閱相關履歷">
               {d.people.map(p=><button className="st-text" type="button" key={p.id} disabled={busy} onClick={()=>inspect(p.id)}><NotebookPen/>{p.name}</button>)}
             </div>:null}
@@ -161,6 +163,7 @@ export function Desk(props:Play){
               <a className="st-text" href="#career/discipline/work"><NotebookPen/>本期承辦及協查申請 · {view.duty.offers.length} 份<ChevronRight/></a>
             </div>}
             {view.active&&<div className="st-mobile-plan"><span>{view.schedule.length?'自訂日程':view.focus} · {3-view.visits} 個時段</span>{adjust}</div>}
+            <PromiseDigest play={props}/>
             {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
               <Clock key={view.t} {...props}/>}
             {!view.active&&!ended&&<Lifetime {...props}/>}

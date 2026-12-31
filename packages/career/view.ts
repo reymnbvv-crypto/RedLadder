@@ -25,7 +25,7 @@ import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
-import {careerGuidance,requestedPlace} from './officials/appointments.ts'
+import {careerGuidance,requestedPlace,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
 
 const inclinations:Record<string,string>={
@@ -155,6 +155,6 @@ export function display(g:Game,b:Bundle):View{
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
     family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed().map(({source,...entry})=>entry),news:pressAt(b,t,regions[town(g)].province),briefing:g.briefing,objective}
-  result.commitments=commitments(g,result)
+  result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request===undefined?undefined:placeName(request,t)})
   return result
 }

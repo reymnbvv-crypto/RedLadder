@@ -575,9 +575,9 @@ function allowed(g:Game,d:Deal,route?:ReturnType<typeof authority>){
         if(!d.paid&&d.talks<2)rows.push('還價')
       }
     }else if(d.stage==='已約定'){
-      const a=route??authority(g,d)
-      if(a.direct)rows.push('履行')
-      if(a.lobby)rows.push('關說')
+      const a=route??(!requestWindow(g,d.target,d.until).closed?authority(g,d):undefined)
+      if(a?.direct)rows.push('履行')
+      if(a?.lobby)rows.push('關說')
       rows.push('報告迴避','撤回')
     }
   }

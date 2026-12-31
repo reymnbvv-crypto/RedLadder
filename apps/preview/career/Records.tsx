@@ -5,6 +5,7 @@ import {amount,Contact,Facts,Modal,Options,Receipt,Select,Timeline,type Play} fr
 import {Relations} from './Relations.tsx'
 import type {Group} from '../../../packages/career/directory.ts'
 import {Later} from './Later.tsx'
+import {RelatedPromises} from './Commitments.tsx'
 import {RelatedDeals} from './DealLinks.tsx'
 import {Scores} from './Desk.tsx'
 import {FinancePanel} from './Finance.tsx'
@@ -30,6 +31,7 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
     </div>
     {!!roles.size&&<div className="st-known-roles">{[...roles].map(role=><small key={role}>{role}</small>)}</div>}
     <p className="st-note">{p.relation}　{p.hint}</p>
+    <RelatedPromises play={props} person={p.id} close={close}/>
     <RelatedDeals play={props} person={p.id} close={close}/>
     {view.active&&!!p.actions.length&&<>
       {view.relations.orders.some(o=>o.done<6)&&p.actions.some(o=>!o.disabled&&['承接要務','培養後進'].includes(o.id))&&
@@ -95,6 +97,7 @@ export function Team(props:Play){
       {tabs.map(item=><button key={item} type="button" aria-label={item} aria-pressed={item===area}
         onClick={()=>change(item)}>{item}{item==='人情與承諾'&&!!promises.length&&<b>{promises.length}</b>}</button>)}
     </div>
+    {area==='人情與承諾'&&<a className="st-text" href="#career/ties/promises">查看全部承諾與請託</a>}
     {area==='關係圖與消息'?<Relations {...props}/>:<div className="st-grid st-roster">
       <section className="st-sheet">
         <form className="st-search" role="search" onSubmit={async e=>{

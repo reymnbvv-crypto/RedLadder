@@ -2,7 +2,7 @@ import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {pending,start,step} from '../packages/career/game.ts'
 import type {Game} from '../packages/career/life.ts'
-import {network} from '../packages/career/network.ts'
+import {network,recordTie} from '../packages/career/network.ts'
 import {boss,holder,index} from '../packages/career/officials.ts'
 import {home,me,town} from '../packages/career/society.ts'
 import {display} from '../packages/career/view.ts'
@@ -21,6 +21,8 @@ test('同一份六格工作在清單、日程和履約紀錄都有同樣的當�
   expect(view.commitments.find(r=>r.order)).toMatchObject({id:o.key,due:o.due-1,people:[id],plan:'主持工作'})
   expect(read(g)).toEqual(view.commitments)
   expect(g.network?.pledges[0].done).toBe(0)
+  g.network!.pledges[0].due=g.w.t+1
+  expect(read(g).find(r=>r.order)?.next).toContain('即使排滿也趕不上')
   g.network!.pledges[0].done=6
   const ready=read(g).find(r=>r.order)
   expect(ready?.status).toBe('進行中')
@@ -57,6 +59,17 @@ test('到期照護與家人回信分開，清單不自行揭露其他官員或�
   expect(read(g).some(r=>r.group==='家庭'&&r.status==='已結束')).toBe(true)
 })
 
+test('上級已具名與本人尚欠的推薦分列，推薦期滿自動移出有效清單',()=>{
+  const g=structuredClone(g0),id=boss(g.w,me(g).id)!.id
+  recordTie(g,id,'合作','交付一份調研')
+  recordTie(g,id,'履約','履約交卷')
+  step(g,{type:'visit',id,intent:'爭取推薦'})
+  expect(read(g).find(r=>r.id==='endorser')).toMatchObject({people:[id],status:'持續有效'})
+  expect(read(g).some(r=>r.id==='visit')).toBe(false)
+  me(g).recommend!.at=g.w.t-48
+  expect(read(g).some(r=>r.id==='endorser')).toBe(false)
+})
+
 test('首次表態與具體人選可以回到議案，不能從清單直接替本人投票',()=>{
   const g=start({...defaults,year:1991,scenario:'slate',seed:311})
   step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
@@ -65,4 +78,15 @@ test('首次表態與具體人選可以回到議案，不能從清單直接替�
   expect(r).toMatchObject({status:'待我辦理',due:g.w.t,link:'#career/desk',people:[e.person,e.target]})
   expect(r.detail).toContain(g.w.people[e.target!].name)
   expect(r.deal).toBeUndefined()
+  const choose=(id:string)=>step(g,{type:'choose',id})
+  choose('meeting-vote-'+e.target)
+  const reply=display(g,archive).exchanges[0]
+  choose('meeting-name-'+reply.target)
+  choose('meeting-press')
+  choose('meeting-vote-'+reply.target)
+  choose('meeting-auto')
+  step(g,{type:'advance',ticks:1})
+  const finished=read(g).filter(r=>r.detail.includes('約定已兌現'))
+  expect(finished).toHaveLength(1)
+  expect(finished[0]).toMatchObject({group:'議事',status:'已結束'})
 },60000)

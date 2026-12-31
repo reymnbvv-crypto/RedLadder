@@ -12,7 +12,7 @@ import {atWork,me,meet,town,type Society} from './society.ts'
 import {date,limit,roll,ym} from './time.ts'
 
 type Kind='共事'|'競逐'|'提攜'|'合作'|'分歧'|'背書'|'請益'|'履約'|'失約'|'宴請'|'引薦'|'消息'|'轉述'|'跟隨'|'提名'|'支持'|'聯辦'|'帶教'|'約定'|'解除'|'改投'|'疏遠'
-type Event={at:number;kind:Kind;detail:string;other?:number;vacancy?:number}
+type Event={at:number;kind:Kind;detail:string;other?:number;vacancy?:number;assignment?:Pledge['task']}
 type Tie={work:number;private:number;credit:number;public:number;events:Event[]}
 type Bond=[count:number,cost:number,last:number,reservedUntil?:number,proposedAt?:number]
 type Round={lead:number;host:number;aide:number;at:number;pass:boolean}
@@ -217,11 +217,11 @@ export function localDelegation(s:Society,place:number){
     tie(s,p.id).events.push({at:t,kind:'聯辦',other:other.id,detail})
   }
 }
-export function recordTie(g:Society,id:number,kind:Kind,detail:string,other?:number,vacancy?:number){
+export function recordTie(g:Society,id:number,kind:Kind,detail:string,other?:number,vacancy?:number,assignment?:Pledge['task']){
   const w=g.w
   if(id===w.player||!w.people[id])return
   const a=tie(g,id)
-  a.events.push({at:w.t,kind,detail,...(other===undefined?{}:{other}),...(vacancy===undefined?{}:{vacancy})})
+  a.events.push({at:w.t,kind,detail,...(other===undefined?{}:{other}),...(vacancy===undefined?{}:{vacancy}),...(assignment?{assignment}:{})})
   // 經手同一案或爭過職缺只留下見聞，不能由此推定雙方立場。
   if(kind==='共事'||kind==='競逐'||kind==='跟隨'||kind==='約定'||kind==='解除'||kind==='轉述')return
   const change=kind==='分歧'?-1:['失約','改投','疏遠'].includes(kind)?-2:kind==='消息'?0:1
@@ -593,7 +593,7 @@ export function closePledges(g:Game,log:(text:string,id:number)=>void){
     if(reason){
       const text=reason+'，'+o.name+'「'+brief(g,q).title+'」'+(met?'已完成並交卷':'移交，解除原約定')+
         '。已投入 '+q.done+'／6 個時段。'
-      recordTie(g,o.id,met?'履約':'解除',text)
+      recordTie(g,o.id,met?'履約':'解除',text,undefined,undefined,q.task)
       if(q.partner!==undefined)recordTie(g,q.partner,met?'合作':'解除',text,o.id)
       log(text,o.id)
       return false
@@ -611,7 +611,7 @@ export function closePledges(g:Game,log:(text:string,id:number)=>void){
         p.trust=limit(p.trust-2)
         text+='未按約指導，研習未能結業。'
       }
-      recordTie(g,o.id,met?'帶教':'失約',text)
+      recordTie(g,o.id,met?'帶教':'失約',text,undefined,undefined,q.task)
       meet(g,o.id,text,met?5:-5);log(text,o.id)
       return false
     }
@@ -636,7 +636,7 @@ export function closePledges(g:Game,log:(text:string,id:number)=>void){
       const a=tie(g,o.id)
       a.work=Math.min(5,a.work+1)
     }
-    recordTie(g,o.id,met?'履約':'失約',text)
+    recordTie(g,o.id,met?'履約':'失約',text,undefined,undefined,q.task)
     meet(g,o.id,text,met?5:-8)
     me(g).trust=limit(me(g).trust+(met?2:-3))
     log(text,o.id)

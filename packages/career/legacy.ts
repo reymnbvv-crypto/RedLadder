@@ -386,7 +386,8 @@ export function legacyTick(g:Game){
 }
 export function legacySummary(g:Game){
   const v=legacyView(g)
-  return {...v,records:v.records.map(({at,text})=>({at,text}))}
+  const queued=new Set(g.legacy.queue.filter(r=>r.to===g.w.player).map(r=>r.source))
+  return {...v,records:v.records.map(({at,text,source})=>({at,text,...(queued.has(source)?{pending:true}:{})}))}
 }
 export function legacyView(g:Game){
   const p=me(g),who=officer(p.id)

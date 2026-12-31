@@ -80,7 +80,7 @@ export function Navigation({page,view}:{page:Page;view:View}){
 
 const sections={
   team:[['team','人事名冊'],['discipline/work','承辦卷宗'],['discipline/patrol','巡視巡察'],['discipline/career','紀檢仕途']],
-  ties:[['ties','利益往來'],['team/contacts','人物名冊'],['team/network','關係圖']],
+  ties:[['ties','利益往來'],['ties/promises','承諾與請託'],['team/contacts','人物名冊'],['team/network','關係圖']],
   life:[['life','履歷與人生'],['discipline/personal','本人案件'],['journal','紀事簿'],['files','存檔管理']]
 } as const
 export function LocalNavigation({page}:{page:Page}){
@@ -90,7 +90,7 @@ export function LocalNavigation({page}:{page:Page}){
   const current=page==='discipline'?'discipline/'+discipline:page==='life'?'life':location.hash.slice('#career/'.length)
   return <nav className="st-section-links" aria-label="本區入口">
     {sections[key].map(([route,name])=><a key={route} href={'#career/'+route}
-      aria-current={route===current?'page':undefined}>{name}</a>)}
+      aria-current={route===current||route==='ties/promises'&&current.startsWith(route+'/')?'page':undefined}>{name}</a>)}
   </nav>
 }
 export function AllPages(){

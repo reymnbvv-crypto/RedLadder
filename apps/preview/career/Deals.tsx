@@ -190,7 +190,7 @@ function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
   const [initial,setInitial]=useState(deal)
   const tab=!view.active&&current==='接洽'?'往來簿':current
   return <div className="st-deals">
-    <div className="st-heading"><h1>利益往來</h1><p>{count?count+' 筆未結清':'目前沒有未結清的約定'}</p></div>
+    <div className="st-heading"><h1>利益往來</h1><a className="st-text" href="#career/ties/promises">承諾與請託 <ArrowRight/></a><p>{count?count+' 筆未結清':'目前沒有未結清的約定'}</p></div>
     <nav className="st-family-nav" aria-label="往來分頁">
       {tabs.filter(t=>t!=='接洽'||view.active).map(t=><button className="st-quiet" key={t} aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
       {!view.confined&&!view.ended&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}

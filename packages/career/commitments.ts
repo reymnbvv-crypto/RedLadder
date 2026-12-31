@@ -13,7 +13,8 @@ export type Commitment={
 
 // 清單只是閱讀索引。原案決定資格與結算，沒有另一份可被單獨勾銷的任務。
 // due 一律是最後可採取行動的半月。開票、交卷、回信等日期只在正文註明。
-export function commitments(g:Game,v:Omit<View,'commitments'>):Commitment[]{
+export function commitments(g:Game,v:Omit<View,'commitments'>,
+  references:{endorser:number|null;following?:string}):Commitment[]{
   const rows:Commitment[]=[],desk='#career/desk',family='#career/family'
   const legacy='#career/life/legacy',business='#career/life/ventures'
   const add=(r:Commitment)=>{if(!v.ended||r.status==='已結束')rows.push(r)}
@@ -32,26 +33,50 @@ export function commitments(g:Game,v:Omit<View,'commitments'>):Commitment[]{
   const ap=v.relations.appointment
   if(ap){
     const task=ap.action==='推薦'?'推薦參加後備培訓':'公開支持'
-    const conflict=ap.rivalName?'在 '+date(ap.due-1)+' 前改替'+ap.rivalName+'出面會失約。':''
+    const conflict=ap.rivalName?'截至 '+date(ap.due-1)+'（含當期），改替'+ap.rivalName+'出面會失約。':''
     add({id:'visit',group:'人情',title:ap.name+' · '+task,people:[ap.person],
       status:ap.kept?'持續有效':ap.paused?'等待時機':'待我辦理',due:ap.kept?undefined:ap.due-1,
       detail:ap.action==='推薦'?'答應寫後備培訓推薦書。正式任用另經考察及議決。':'答應為對方的工作具名背書。',
-      next:(ap.kept?'已履約，無須重複出面。':(ap.blocked?ap.blocked+'。':'')+'接洽占 1 時段及 5 精力。逾期有損信用。')+conflict})
+      next:(ap.kept?'已履約，無須重複出面。':ap.paused?'暫停履職，期限內未復職則解除原約。':(ap.blocked?ap.blocked.replace(/。?$/,'。'):'')+'接洽占 1 時段及 5 精力。逾期有損信用。')+conflict})
+  }
+  // 已取得的推薦和本人提出的交流意願沿用人事名冊的有效性判斷，沒有待交的推薦書。
+  const {endorser,following}=references,w=g.w,self=w.people[v.me.id]
+  if(v.active&&endorser!==null&&self.recommend){
+    add({id:'endorser',group:'人情',title:w.people[endorser].name+' · 已為你具名推薦',people:[endorser],
+      status:'持續有效',detail:date(self.recommend.at)+' 取得推薦，'+date(self.recommend.at+48)+' 期滿。',
+      next:'無須重複爭取。職權異動後重新核對，考察仍須具備任職資格。'})
+  }
+  if(v.active&&w.follow&&following){
+    add({id:'follow',group:'人情',title:'跟隨調任 · '+w.people[w.follow.id].name,people:[w.follow.id],
+      status:'等待時機',detail:'已表達前往'+following+'合作的意願，'+date(w.follow.until)+' 期滿。',
+      next:'等候職缺及正式徵詢。對方離任或改變交流意願後重新核對。'})
+  }
+  if(v.active&&w.deferred&&w.deferred.until>v.t){
+    add({id:'defer',group:'家庭',status:'持續有效',title:'暫緩調動',
+      detail:'至 '+date(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地職缺。':'暫不跨省調動。'),
+      next:'期滿前仍按約限制去向，改動工作方針不會提前解除。',link:family,cta:'查看家計'})
+  }
+  if(v.active&&g.course){
+    const left=Math.max(0,(g.course.target-self.training)*6-(g.study??0))
+    if(left)add({id:'course',group:'公務',status:'進行中',title:'年度在職進修',
+      detail:'距目標還差 '+left+' 格，'+date(g.course.due)+' 截止。',
+      next:'每半月優先安排至多 2 個空閒時段，會減少主持工作的時間。到期按實際出席認列。'})
   }
   for(const o of v.relations.orders){
     const complete=o.done>=6,partner=o.partner===undefined?'':' · '+g.w.people[o.partner].name+'協辦'
-    const forecast=o.eta===undefined?'按目前日程預計只完成 '+o.forecast+'／6 格，請調整。':'預計 '+date(o.eta)+' 完成。'
+    const late=6-o.done>3*(o.due-v.t)-v.visits
+    const forecast=late?'即使排滿也趕不上交卷，屆期按實際進度結算。':o.eta===undefined?'按目前日程預計只完成 '+o.forecast+'／6 格，請調整。':'預計 '+date(o.eta)+' 完成。'
     add({id:o.key,order:o.key,group:'公務',title:o.name+' · '+o.title,
-      people:o.partner===undefined?[o.person]:[o.person,o.partner],status:complete?'進行中':o.paused?'等待時機':o.eta===undefined?'待我辦理':'進行中',
+      people:o.partner===undefined?[o.person]:[o.person,o.partner],status:complete||late?'進行中':o.paused?'等待時機':o.eta===undefined?'待我辦理':'進行中',
       detail:o.place+' · '+o.task+partner+'。'+o.detail,
       next:complete?'已排足 6 格，待 '+date(o.due)+' 交卷。':o.paused?'暫停履職，待復職或交接時核對。':
         '主持工作 '+o.done+'／6 格，本期預計投入 '+o.next+' 格。'+forecast+
         (o.task==='帶教'?'結業時分功，逾期無法結業。':o.partner!==undefined?'交卷須分功，失約會連累協辦人。':'逾期會損及信用。'),
-      due:complete?undefined:o.due-1,plan:complete||o.paused?undefined:'主持工作'})
+      due:complete?undefined:o.due-1,plan:complete||o.paused||late?undefined:'主持工作'})
   }
   for(const e of v.exchanges){
     const current=e.actionable&&!e.closed
-    add({id:'exchange-'+e.id,group:'議事',title:e.label+' · '+e.stage,at:e.at,
+    add({id:e.id,group:'議事',title:e.label+' · '+e.stage,at:e.at,
       status:e.closed?'已結束':current?'待我辦理':e.stage==='等待開票'?'進行中':'等待時機',
       people:e.target===undefined?[e.person]:[e.person,e.target],detail:e.value,due:current?e.due:undefined,
       next:current?'請在議案中表態。可以改投，按實際表態核對承諾。':'',
@@ -59,7 +84,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>):Commitment[]{
   }
   for(const b of v.blocs.items){
     add({id:'bloc-'+b.id,group:'互助',status:b.active?'持續有效':'已結束',
-      title:b.partner+' · 政治互助',detail:b.title+'。'+b.text,
+      title:b.partner+' · 政治互助',detail:b.text,
       next:b.support?'聲援約定 · '+b.support:
         b.active?'目前沒有待履行的具體聲援。可商議支持或退出。':'',
       link:'#career/ties/bloc/'+b.id,cta:'查看互助約定'})
@@ -110,12 +135,14 @@ export function commitments(g:Game,v:Omit<View,'commitments'>):Commitment[]{
     detail:'已向原任免機關申請，預計 '+date(approval.due)+' 答覆。',next:'批覆前不能視為已獲准。',link:business,cta:'查看經商紀錄'})
   for(const entry of v.ventures.records)if(entry.source&&g.book.facts[entry.source]?.kind==='往來結算')add({
     id:'return-'+entry.source,group:'經商',status:'已結束',at:entry.at,title:'私下請託結算',detail:entry.text,next:'',link:business,cta:'查看經商紀錄'})
-  for(const [i,entry] of v.legacy.records.slice(-8).entries())add({id:'letter-'+i,group:'故舊',status:'已結束',
+  for(const [i,entry] of v.legacy.records.filter(r=>!r.pending).slice(-8).entries())add({id:'letter-'+i,group:'故舊',status:'已結束',
     title:'故舊來往紀錄',detail:entry.text,at:entry.at,next:'',link:legacy,cta:'查閱來信'})
+  const settled=new Set(v.exchanges.filter(e=>e.closed).map(e=>[e.person,e.at,e.value].join('/')))
   for(const [id,tie] of Object.entries(g.network?.ties??{})){
     for(const [i,e] of tie.events.entries()){
       if(!['履約','失約','解除','帶教'].includes(e.kind)||e.other!==undefined||e.vacancy!==undefined)continue
-      add({id:'tie-'+id+'-'+i,group:e.kind==='帶教'?'公務':'人情',status:'已結束',title:g.w.people[+id].name+' · '+e.kind,
+      if(settled.has([id,e.at,e.detail].join('/')))continue
+      add({id:'tie-'+id+'-'+i,group:e.assignment?'公務':'人情',status:'已結束',title:g.w.people[+id].name+' · '+e.kind,
         detail:e.detail,next:'',people:[+id],at:e.at})
     }
   }

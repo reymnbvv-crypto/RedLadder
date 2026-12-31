@@ -6,7 +6,7 @@ import {dealFact,type Deal} from '../packages/career/deals.ts'
 import {findings,investigate} from '../packages/career/evidence.ts'
 import {firm,inform,known,officer,record,tenure,unit} from '../packages/career/events.ts'
 import {start} from '../packages/career/game.ts'
-import {answerLegacy,legacyAction,legacyDecision,legacySchema,legacyTick,legacyView,rememberDeparture,type LegacyAction} from '../packages/career/legacy.ts'
+import {answerLegacy,legacyAction,legacyDecision,legacySchema,legacySummary,legacyTick,legacyView,rememberDeparture,type LegacyAction} from '../packages/career/legacy.ts'
 import type {Game} from '../packages/career/life.ts'
 import {holder,leave,regionKey,staffStep,type Person} from '../packages/career/officials.ts'
 import {link,sponsor} from '../packages/career/officials/appointments.ts'
@@ -166,12 +166,14 @@ test('自治退休者透過同一套規則向在任玩家請託，不能代答�
   next(g,p)
   const decision=legacyDecision(g)!
   expect(decision.title).toContain('說情')
+  expect(legacySummary(g).records.find(r=>r.text===decision.body)?.pending).toBe(true)
   expect(decision.options.every(o=>o.id.startsWith('legacy-'))).toBe(true)
   expect(()=>answerLegacy(g,'legacy-假的回覆')).toThrow()
   const yes=decision.options.find(o=>o.title==='附和')!.id
   answerLegacy(g,yes)
   expect(legacyDecision(g)).toBeNull()
   expect(()=>answerLegacy(g,yes)).toThrow()
+  expect(legacySummary(g).records.some(r=>r.pending)).toBe(false)
   const latest=g.book.facts[legacyView(g).records.at(-1)!.source!]
   expect(latest).toMatchObject({kind:'干預案件',subject:q.id,issue:'干預案件',office:{holder:officer(q.id)}})
   expect(g.book.facts[latest.links![0]].subject).toBe(p.id)
