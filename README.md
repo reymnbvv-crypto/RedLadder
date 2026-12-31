@@ -14,7 +14,7 @@
 
 [文件總索引](docs/README.md) · [開發進度](PROGRESS.md) · [交接](HANDOFF.md)
 
-維護事件文字請先讀[文稿資料庫規格](docs/specs/EVENT_DATABASE_SPEC.md)。支援 Excel、CSV、JSONL 及 JSON。可用 `npm run events -- --check` 核對正式庫，先試算再決定是否合併。
+設計事件請讀[正式規範](docs/specs/README.md)。維護文字請看[編稿與審核](docs/specs/EVENT_AUTHORING.md)和[文稿資料庫規格](docs/specs/EVENT_DATABASE_SPEC.md)。支援 Excel、CSV、JSONL 及 JSON。可用 `npm run events -- --check` 核對正式庫，先試算再決定是否合併。
 
 想試一般紀檢生涯，選 1991 年鳳陽、種子 1011 及「紀檢線（黨員）」。留意編制與業務主管、交流徵詢和回任資格。遇到承辦或協查缺額，在辦公桌選擇申請或繼續推進。
 

@@ -7,7 +7,8 @@
 | 要做的事 | 先讀 | 需要時再查 |
 | --- | --- | --- |
 | 接手開發 | [協作規則](../AGENTS.md) → [進度與待辦](../PROGRESS.md) → [交接](../HANDOFF.md) | [決策原文](../DECISIONS.md) |
-| 維護事件文字 | [文稿資料庫規格 v1](specs/EVENT_DATABASE_SPEC.md) | [註冊行動](../packages/career/eventTypes.ts) · [正式文稿](../data/scenarios/eventBook.json) |
+| 設計事件 | [正式規範與適用範圍](specs/README.md) · [觸發、頻率與排程](specs/EVENT_TRIGGERS.md) | [延遲影響](specs/README.md#延遲影響與跨任期回查) · [人物與自治](specs/README.md#人物性格與自治官員) |
+| 批量編稿與審核 | [敘事、數值及工作單](specs/EVENT_AUTHORING.md) · [文稿資料庫規格 v1](specs/EVENT_DATABASE_SPEC.md) | [註冊行動](../packages/career/eventTypes.ts) · [正式文稿](../data/scenarios/eventBook.json) |
 | 試玩 1C.8.6 | [操作順序](validation/CAREER_1C_VALIDATION.md#1c86-試玩順序) | [三批交付、外審與複驗](archive/HANDOFF_1C.md#1c86-開發與驗證) |
 | 準備 1D | [六大系統](plans/PLAN_GAME_DESIGN.md#07-第一版六個系統) · [議定範圍](../DECISIONS.md#1c-與-1d-討論範圍) | [長局基準](validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準) · [後續觀察](validation/CAREER_1C_SAMPLES.md#留給-1d-的平衡觀察) · [等待時間](../DECISIONS.md#等待時間) |
 | 查制度與適用年代 | [紀律監督](sources/DISCIPLINE_SOURCES.md) · [刑事程序](sources/JUSTICE_SOURCES.md) · [退離與晚年](sources/LIFE_SOURCES.md) | 分開看已核來源、尚待查證的限制及遊戲估算 |

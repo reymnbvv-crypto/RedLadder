@@ -6,6 +6,7 @@
 
 - [AGENTS.md](AGENTS.md) — 儲存庫協作、驗證、提交與文件維護規範。
 - [docs/](docs/README.md) — 規範、提案、審查、驗收、來源與歷次交付紀錄。
+- [事件規範](docs/specs/README.md) — 設計與驗收依據。現版由 `packages/career/{eventTypes,eventBook,eventText}.ts` 註冊行動、校驗及選文，`tools/career/eventImport.ts` 處理批量來稿。
 - [換對話交接](HANDOFF.md) · [已定案設計](DECISIONS.md) · [資料進度](DATA_PROGRESS.md) · [候選接續](COLLECTION.md)
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、兩封來函及四組生涯試玩、歷史試點、執行指令與本機裁決說明。
@@ -54,6 +55,8 @@
 
 ## 進行中與待辦事項
 
+**1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
+
 **[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　履約與迴避、手機排程、收付及文稿校驗完成。[C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright 及線上核對，已集中部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)。B 批舊測試誤判滑入動畫，僅修正測試後 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 全數通過，未再部署。見[外審複核與各批紀錄](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)。1C 本輪收尾，待玩家驗收。
 
 1. 1D 尚未開工。接續[六大系統](docs/plans/PLAN_GAME_DESIGN.md#07-第一版六個系統)、完整生涯、省部級、中央交流及高層路徑。檢視升遷、精力、調研、家計、議事、派系與自治平衡，正常生涯死刑可達性留待 1D。
@@ -62,6 +65,8 @@
 4. 保留[雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)、[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)和[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)作對照。首個完整可玩版本完成後再討論大規模史料與持續採集。
 
 ## 活躍文件導航
+
+- [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
 - [文件總索引](docs/README.md) · [交接](HANDOFF.md) · [1C 與 1D 範圍](DECISIONS.md#1c-與-1d-討論範圍) · [1D 平衡基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [1C.8.6 試玩](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序) · [本版決定](DECISIONS.md#1c86-收尾修正) · [決策文字與方案比較](DECISIONS.md#1c85-決策文字與方案比較) · [文稿匯入 v1](docs/specs/EVENT_DATABASE_SPEC.md)

@@ -2,6 +2,10 @@
 
 適用皖閩篇 1C.8.4 起。這是供後續維護者和批量編稿使用的長期規格。
 
+[事件設計規範](README.md) · [編稿與數值標準](EVENT_AUTHORING.md) · [觸發與排程](EVENT_TRIGGERS.md)
+
+**本頁是現版可匯入的欄位契約。** 文稿只修飾已送達的決定。規則層的觸發機率、優先級、後續效果及人物傾向均不在 v1 欄位內。`weight` 和 `cooldown` 只管選文。可對照[包產試點的方案敘事](EVENT_AUTHORING.md#範例一-包產試點)及[工程請託的單行範例](EVENT_AUTHORING.md#範例二-工程請託)。
+
 ## 從試算到入庫
 
 以 Node 24 在專案根目錄執行 `npm ci`。來源檔放在專案內，例如 `.local/`。以下四行依序檢查正式庫、試算、寫入副本、核對副本。
@@ -12,6 +16,8 @@ npm run events -- .local/來稿.jsonl
 npm run events -- .local/來稿.jsonl --book .local/試讀.json --write
 npm run events -- --book .local/試讀.json --check
 ```
+
+第二行以正式庫為基準，顯示合併筆數但不寫入。第三行以指定的副本為基準。若路徑不存在，會建立僅含來稿的庫。要檢查整庫合併結果，先複製正式庫到新的副本路徑，再對該副本執行第三、四行。指定副本不會切換遊戲的資料來源。
 
 核對差異後以 `npm run events -- .local/來稿.jsonl --write` 合併至 [正式庫](../../data/scenarios/eventBook.json)。既有 ID 須加 `--update` 才能整列替換，省略的欄位會清除。同一批內 ID 重複一律中止。先驗完整批再以同目錄暫存檔換入，出錯時舊檔不變。正式 JSON 是唯一發布來源，隨生涯模組打包，在存檔世界摘要內比對。更改正式資料後重新建置並以新局驗收。
 
