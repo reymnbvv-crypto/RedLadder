@@ -1,5 +1,6 @@
 // 事件文稿只描述玩家已收到的決定。匯入工具與遊戲共用校驗，沒有任意運算式、物件路徑或新增行動的入口。
 import {z} from 'zod'
+import {civilDay,firstDay,periodOf} from './time.ts'
 import {eventTypes} from './eventTypes.ts'
 import {regions} from './officials/regions.ts'
 import portfolios from '../../data/scenarios/portfolios.json' with {type:'json'}
@@ -8,7 +9,7 @@ import laws from '../../data/scenarios/regimes.json' with {type:'json'}
 import history from '../../data/approved/events.json' with {type:'json'}
 
 const places=new Set(regions.map(r=>r.key))
-const sectors=new Set(['黨務','行政','離任',...offices.fields,...offices.smallFields,...offices.partyOffices])
+const sectors=new Set(['黨務','行政','紀檢','監察','離任',...offices.fields,...offices.smallFields,...offices.partyOffices])
 export const chapters:Record<string,{from:string;before?:string}>=laws.chapters
 // 來源若只知年或月，在完整期間過後才可引用，不預告未來事件。
 export const references=new Map(history.events.map(({id,when})=>{
@@ -89,7 +90,14 @@ export function readEventBook(raw:unknown,locations?:string[]):EventBook{
     }
     if(r.chapter){
       const rule=Object.hasOwn(chapters,r.chapter)&&chapters[r.chapter]
-      if(!rule||r.chapter==='pilot16'||rule.from>to+'-12-16'||rule.before&&rule.before<=from+'-01-01')fail('chapter','查無制度或年代不符')
+      if(!rule||r.chapter==='pilot16')fail('chapter','查無制度或試點不適用')
+      else{
+        // 史料可引用時，該制度仍須有效。兩者須同時涵蓋至少一個半月的首日。
+        const start=Math.max(civilDay(from+'-01-01'),civilDay(rule.from),civilDay(references.get(r.reference??'')??rule.from))
+        const t=periodOf(start),available=firstDay(firstDay(t)<start?t+1:t)
+        if(available>civilDay(to+'-12-16')||rule.before&&available>=civilDay(rule.before))
+          fail('chapter','適用年代、制度與史料沒有共同可用的半月')
+      }
     }
     if(!!r.dialogue!==!!r.channel)fail('dialogue/channel','談話與場合須同時填寫')
     if(!Object.hasOwn(eventTypes,r.type)){fail('type','未註冊的事件類型');continue}

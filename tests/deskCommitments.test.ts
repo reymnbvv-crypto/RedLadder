@@ -2,6 +2,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {expect,test,vi} from 'vitest'
 import {Commitments,PromiseDigest,promisesUrl} from '../apps/preview/career/Commitments.tsx'
+import {Reading,Worklist,type useReading} from '../apps/preview/career/Worklist.tsx'
 import type {Play} from '../apps/preview/career/ui.tsx'
 import type {Commitment} from '../packages/career/commitments.ts'
 
@@ -57,4 +58,20 @@ test('辦完最後一件仍留回執，退還舊約的入口保留在往來清�
     expect(page).toContain('href="'+promisesUrl+'/refund"')
     expect(page).toContain('可退還原物。')
   }finally{vi.unstubAllGlobals()}
+})
+
+test('本人正在讀的原案不再列入交辦提醒，另一件臨期承諾仍有入口',()=>{
+  const {view}=session([deal,work])
+  view.cases=stub<View['cases']>({files:[]})
+  view.duty=stub<View['duty']>({files:[],dispatch:[],visits:stub<View['duty']['visits']>({tasks:[]})})
+  const value=stub<ReturnType<typeof useReading>>({unread:()=>false})
+  const render=()=>renderToStaticMarkup(createElement(Reading.Provider,{value},createElement(Worklist,{view})))
+  view.decision=stub<NonNullable<View['decision']>>({dealIds:[deal.id]})
+  view.deadlines=[{id:deal.id,title:deal.title,reason:'最晚本期。'}]
+  expect(render()).toBe('')
+  view.deadlines.push({id:work.id,title:work.title,reason:'需要挪出時段。'})
+  expect(render()).toContain('另有臨期承諾 · 1 件')
+  expect(render()).toContain('href="'+promisesUrl+'/urgent"')
+  view.decision=null
+  expect(render()).toBe('')
 })

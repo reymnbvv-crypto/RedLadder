@@ -31,12 +31,12 @@ npm run events -- --book .local/試讀.json --check
 | id、type | 必填。id 為 3 至 80 字的小寫英文開頭識別碼，可含數字、句點、底線、連字號。type 連到已註冊的遊戲事件。id 等於 type 時為該型共用底稿，其餘為情境變體。 |
 | role、stage、source | 必填。角色、階段須與 type 相符。試點對話與情境只接受「本局虛構」。 |
 | summary | 必填。以 {事由} 插入原來文。省略此變數時仍會附上原案，避免遺失動態金額、權限和時點。 |
-| title、question、background | 可選。標題、抉擇問題與隨文背景。保留可辨識的標的與人名，勿把決策必讀資訊只放進附件。 |
+| title、question、background | 可選。標題、抉擇問題與隨文背景。標題不含 {標題} 時自動附上原題，保留案名及人名。勿把決策必讀資訊只放進附件。 |
 | dialogue、channel | 成對提供發言與場合。未提供時沿用原有 [場合對話](data/scenarios/careerVoices.json)。 |
 | from、to、region | 年份含兩端，預設 1979 至 2200。地區用 [officials.json](data/scenarios/officials.json) 的穩定 key，省、地區包含轄下地點。省略即不限。 |
-| office、minGrade、maxGrade | 本人當期黨務、行政、離任或實際業務分工，職級 0 至 6 依劇本序號。不是擬任職務。 |
+| office、minGrade、maxGrade | 依本人當期分工。一般席位用黨務、行政或業務名稱，轉入紀檢、監察時只使用該線別，離任用離任。職級 0 至 6 依劇本序號。 |
 | topic、action、tags | topic 限接洽或事後知情的工程驗收、人事推薦、資源分配，徵詢的交流、任職，或施政題庫的 portfolio.N。action 要求該行動目前可用。tags 為編輯索引，最多 20 個，無觸發效果。 |
-| chapter、reference | 制度鍵連到 [regimes.json](data/scenarios/regimes.json) chapters，按當期首日篩選時間，排除皖閩不適用的 pilot16。reference 連到 [核定事件](data/approved/events.json) id，起年不得早於史料。僅知年月或年份時到該期間最後一天才可引用。這些索引不授予辦案權，也不把史實人物接入虛構案件。 |
+| chapter、reference | 制度鍵連到 [regimes.json](data/scenarios/regimes.json) chapters，按當期首日篩選時間，排除皖閩不適用的 pilot16。reference 連到 [核定事件](data/approved/events.json) id，起年不得早於史料。僅知年月或年份時到該期間最後一天才可引用。年代、制度及引用日期須同時涵蓋至少一個半月首日。這些索引不授予辦案權，也不把史實人物接入虛構案件。 |
 | weight、cooldown | 正整數權重 1 至 10000，預設 1。冷卻 0 至 1200 個月，預設 0。只在成功答覆後記錄所用文字的冷卻。 |
 | options | 以註冊的行動碼為鍵，值為下方文案欄位。省略的行動沿用規則輸出。變體按行動逐欄繼承底稿。 |
 
@@ -67,4 +67,6 @@ npm run events -- --book .local/試讀.json --check
 
 先按原規則產生一份已交付的決定，依類別與全組可見行動定位類型。未知事件原樣顯示。類型索引內先篩適用條件和可見欄位，再依穩定 ID 順序及權重選一個變體。沒有合適變體時用底稿或原文。重讀、切換裝置、改變資料列順序均不消耗亂數或改變事件頻率。資料列只改文字，新增職權、處置或數值規則需另寫遊戲機制並登記。
 
-執行 `npm test -- tests/eventBook.test.ts tests/eventImport.test.ts tests/eventTypes.test.ts`。新增類型需補足行動清單、角色隔離、舊文退回與實際路線。再跑 `npm run check`、`npm test`、`npm run build` 與 `npm run e2e`。自動驗證可阻止非法參照與越權插值，無法辨識所有自然語言中的年代錯置、偽造人名及誤導性說法，正式發布前須審稿。大規模史料採集另議。
+1C.8.4 正式庫包含 59 份底稿、5 份情境變體，共 64 份文稿，對應 210 個註冊行動。註冊測試遍歷每組編號，批量測試會在獨立副本寫入和選取 100 份試稿。這些試稿不隨遊戲發布。實際路線另測家庭、請託、議事、承辦與本人案件，操作步驟見[驗收紀錄](CAREER_1C_VALIDATION.md#1c84-試玩順序)。
+
+執行 `npm test -- tests/eventBook.test.ts tests/eventImport.test.ts tests/eventTypes.test.ts tests/eventIntegration.test.ts tests/deskCommitments.test.ts`。新增類型需補足行動清單、角色隔離、舊文退回與實際路線。再跑 `npm run check`、`npm test`、`npm run build` 與 `npm run e2e`。自動驗證可阻止非法參照與越權插值，無法辨識所有自然語言中的年代錯置、偽造人名及誤導性說法，正式發布前須審稿。大規模史料採集另議。

@@ -109,3 +109,37 @@ test.describe('當期送達與辦理回執',()=>{
     await expect(balance).toHaveText(before)
   })
 })
+
+test('同一封來文在辦公桌及卷宗有相同依據、選項與限制，查案人看不到前任材料',async({page:p})=>{
+  test.setTimeout(160000)
+  for(const [person,question,linkName] of [
+    ['舊案前任','收到的調查材料是否完整？','閱卷與申辯'],
+    ['舊案現查','有人出面干預，你如何處理？','查閱承辦卷宗']
+  ]){
+    await p.setViewportSize({width:1366,height:890})
+    await sample(p,person)
+    const sheet=p.locator('.st-discipline .st-answer .st-decision')
+    await expect(sheet.locator('.st-question')).toHaveText(question)
+    await expect(sheet.locator('.st-papers')).toHaveJSProperty('open',true)
+    const summary='.st-subject,.st-basis,.st-positions,.st-question,.st-choices button,.st-papers'
+    const copy=await sheet.locator(summary).allTextContents()
+    const locked=await sheet.locator('button:disabled').allTextContents()
+    if(person==='舊案前任')await expect(sheet.locator('.st-basis')).not.toContainText('失職、失職')
+    else{
+      await expect(sheet.locator('.st-positions')).toBeVisible()
+      await expect(p.locator('.st-discipline')).not.toContainText('本人留存的查核回執')
+    }
+    await link(p,'辦公桌').click()
+    await p.setViewportSize({width:320,height:720})
+    const desk=p.locator('.st-memo .st-decision')
+    await expect(desk.locator('.st-papers')).toHaveJSProperty('open',false)
+    await expect(desk.locator(summary)).toHaveText(copy)
+    expect(await desk.locator('button:disabled').allTextContents()).toEqual(locked)
+    await expect(desk.locator('.st-basis')).toBeVisible()
+    await expect(desk.locator('.st-choices')).toBeVisible()
+    await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+    await link(p,linkName).click()
+    await expect(sheet.locator('.st-papers')).toHaveJSProperty('open',false)
+    await expect(sheet.locator(summary)).toHaveText(copy)
+  }
+})

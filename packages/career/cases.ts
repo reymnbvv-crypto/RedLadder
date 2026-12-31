@@ -536,7 +536,8 @@ function preliminary(s:Society,c:FileCase){
   s.cases.stats.opened++
   journal(s,c,'立案','初核材料顯示仍有事項需要調查。立案本身不作違紀認定。')
   for(const id of c.subjects){
-    notice(s,c,id,'立案通知','收到立案通知，將核實'+c.origins.filter(o=>o.subject===id).map(o=>o.issue).join('、')+'。請保留本人相關材料。')
+    const issues=new Set(c.origins.filter(o=>o.subject===id).map(o=>o.issue))
+    notice(s,c,id,'立案通知','收到立案通知，將核實'+[...issues].join('、')+'。請保留本人相關材料。')
   }
   politics(s,c)
 }

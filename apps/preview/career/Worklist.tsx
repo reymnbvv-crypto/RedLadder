@@ -118,8 +118,11 @@ export function Worklist({view}:{view:View}){
   const receipts=view.cases.files.filter(unread)
   const assigned=rankedDuties(view)
   const visits=rankedVisits(view).filter(t=>t.due)
-  if(!own.length&&!assigned.length&&!receipts.length&&!visits.length&&!view.duty.dispatch.length)return null
+  // 有本人來文時只在次要待辦列提示其他臨期原約，避免把當前請託顯示兩遍。
+  const urgent=view.decision?view.deadlines.filter(x=>!view.decision?.dealIds?.includes(x.id)):[]
+  if(!own.length&&!assigned.length&&!receipts.length&&!visits.length&&!view.duty.dispatch.length&&!urgent.length)return null
   return <nav className="st-worklist" aria-label="交辦與送達">
+    {!!urgent.length&&<a href="#career/ties/promises/urgent"><Clock3/>另有臨期承諾 · {urgent.length} 件<ChevronRight/></a>}
     {!!own.length&&<a href="#career/discipline/personal"><BookOpen/>本人可回應 · {own.length} 卷<ChevronRight/></a>}
     {assigned.length?<a href="#career/discipline/work"><Clock3/><span>承辦 {assigned.length} 卷 · {assigned[0].until} 交回</span><ChevronRight/></a>:
       !!view.duty.dispatch.length&&<a href="#career/discipline/work"><Clock3/>可分配調查工作<ChevronRight/></a>}

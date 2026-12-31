@@ -1,6 +1,10 @@
 import {expect,test} from 'vitest'
 import type {Decision} from '../packages/career/api.ts'
+import {chapters,readEventBook} from '../packages/career/eventBook.ts'
+import {indexEvents,presentEvent} from '../packages/career/eventText.ts'
 import {eventAction,eventType,eventTypes} from '../packages/career/eventTypes.ts'
+import {civilDay,periodOf} from '../packages/career/time.ts'
+import data from '../data/scenarios/eventBook.json' with {type:'json'}
 
 function letter(kind:string,ids:string[]):Decision{
   return {kind,title:'換標題',body:'換摘要',facts:[],options:ids.map(id=>({id,title:'換選項',detail:'換說明'}))}
@@ -87,6 +91,60 @@ test('全類別可見行動有且只有一個對應名稱，變更文案或順�
     }
     d.options.reverse()[0].disabled='時段不足'
     expect(eventType(d),type).toBe(type)
+  }
+})
+
+const reader={t:0,place:0,grade:1,office:['行政']}
+test('各類註冊樣本能套用正式底稿，原來文分段、行動編號與限制不變',()=>{
+  for(const [type,kind,ids,prefix=''] of samples){
+    const {role,stage}=eventTypes[type]
+    const d=letter(kind,ids.split(' ').map(id=>prefix+id))
+    d.facts=(['basis','position','attachment','reason'] as const).map(section=>({section,label:section,value:'原資料'}))
+    d.options=d.options.map(o=>({...o,cost:'原代價',confirm:'原確認 '+o.id}))
+    const original=structuredClone(d)
+    const {decision}=presentEvent(d,reader)
+    expect(decision.event,type).toMatchObject({type,role,stage,variant:type,question:expect.stringMatching(/\S/)})
+    expect(decision.body,type).toContain(original.body)
+    expect(decision.facts,type).toEqual(original.facts)
+    expect(decision.options,type).toEqual(original.options.map(o=>expect.objectContaining({
+      id:o.id,action:eventAction(type,o.id),title:expect.stringContaining(o.title),detail:expect.stringContaining(o.detail),
+      cost:o.cost,confirm:expect.stringContaining(o.confirm!)
+    })))
+    expect(decision.options.every(o=>!o.disabled),type).toBe(true)
+    expect(d,type).toEqual(original)
+    // 若所有行動都暫停，要求某行動可用的文稿可能不適用，原限制仍逐項顯示。
+    d.options=d.options.map(o=>({...o,disabled:'原限制 '+o.id}))
+    expect(presentEvent(d,reader).decision.options,type).toEqual(d.options.map(o=>expect.objectContaining({
+      id:o.id,action:eventAction(type,o.id),disabled:o.disabled,confirm:expect.stringContaining(o.confirm!)
+    })))
+  }
+})
+
+test('正式情境變體沿用原行動，問題可來自變體或同類共用底稿',()=>{
+  for(const [type,topic,variant] of [
+    ['career.offer','交流','career.tour'],['policy.work','portfolio.0','policy.harvest'],
+    ['deal.contact','工程驗收','deal.contact.work'],['deal.contact','人事推薦','deal.appointment'],
+    ['deal.contact','資源分配','deal.resources']
+  ]){
+    const [,kind,ids,prefix='']=samples.find(s=>s[0]===type)!
+    const d=letter(kind,ids.split(' ').map(id=>prefix+id))
+    const {decision}=presentEvent({...d,topic},reader)
+    expect(decision.event,topic).toMatchObject({type,variant,question:expect.stringMatching(/\S/)})
+    expect(decision.options.map(o=>o.id),topic).toEqual(d.options.map(o=>o.id))
+  }
+})
+
+test('制度章節依半月首日切換，章節不適用時仍保留原上訴選項',()=>{
+  const base=data.rows.find(r=>r.id==='case.appeal')!
+  const rows=[base,...['proc13','proc18'].map(chapter=>({...base,id:'appeal.'+chapter,chapter}))]
+  const book=indexEvents(readEventBook({version:1,rows}))
+  const d=letter('紀律',[right+'appeal',right+'lawyer',right+'accept'])
+  const start=periodOf(civilDay(chapters.proc13.from)),change=periodOf(civilDay(chapters.proc18.from))
+  // 2013 年元旦生效，2018 年修法日落在十月下半月途中。
+  for(const [t,variant] of [[start-1,base.id],[start,'appeal.proc13'],[change,'appeal.proc13'],[change+1,'appeal.proc18']] as const){
+    const {decision}=presentEvent(d,{...reader,t},book)
+    expect(decision.event?.variant).toBe(variant)
+    expect(decision.options.map(o=>o.id)).toEqual(d.options.map(o=>o.id))
   }
 })
 

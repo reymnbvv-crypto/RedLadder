@@ -25,7 +25,7 @@ function FulfillVisit({play}:{play:Play}){
     <button className="st-quiet" type="button" disabled={busy||!!ap.blocked} onClick={()=>ask(true)}>{label}</button>
     {confirm&&<Modal title={label} close={()=>ask(false)}>
       <p>占 1 個時段及 5 點精力。對方會收到你的具名意見，正式任用仍依考察和表決決定。</p>
-      {ap.rivalName&&<p className="st-alert">在 {date(ap.due)} 期滿前改替{ap.rivalName}出面仍會失約。</p>}
+      {ap.rivalName&&<p className="st-alert">截至 {date(ap.due-1)}（含當期），改替{ap.rivalName}出面仍會失約。</p>}
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
       <div className="st-actions">
         <button className="st-quiet" onClick={()=>ask(false)}>返回考慮</button>

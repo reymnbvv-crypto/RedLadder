@@ -17,6 +17,8 @@ test('驗證整批的角色、行動、日期、參照、未知欄位與權限�
     {options:{agree:{unlock:true}}},{options:{vote:{effect:'強迫通過'}}},{options:{agree:{title:'去掉原行動'}}},
     {options:{agree:{result:'尚未結算就宣稱成功'}}},{dialogue:'有人嗎？'}, {weight:0},{people:['未送達者']}])
     expect(()=>book({...row,...changes})).toThrow()
+  expect(()=>book({...row,from:1997,chapter:'pen80',reference:'fd-decision'})).toThrow(/chapter.*共同可用/)
+  expect(()=>book({...row,from:1997,chapter:'proc97',reference:'fd-decision'})).not.toThrow()
   expect(()=>book(row,row)).toThrow('重複')
   expect(()=>book({...row,role:'現任'},{...row,id:'b.2',action:'unknown'})).toThrow(/第 1 筆.*role.*\n.*第 2 筆.*action/)
   expect(()=>readEventBook({version:2,rows:[row]})).toThrow()
@@ -49,6 +51,13 @@ test('僅用已交付的欄位。不得更動行動、原確認、未公開結�
   for(const t of [144,167,168])expect(presentEvent(d,{...reader,t,until:replay.until},pool).decision.event?.variant).toBe(t===168?row.id:undefined)
   expect(presentEvent({...d,facts:[]},reader,pool).decision.body).toBe(d.body)
   expect(presentEvent({...d,values:{企業名稱:'{私帳}'}},reader,pool).decision.body).toContain('{私帳}')
+})
+test('標題不得消去原案。紀檢監察分工和原席位分開選稿',()=>{
+  const pool=book({...row,id:'event.1',office:'紀檢',title:'函詢'},
+    {...row,id:'event.2',office:'監察',title:'來信 · {標題}'})
+  for(const [track,expected] of [['紀檢','函詢 · 原來文'],['監察','來信 · 原來文'],['水利',letter.title]]){
+    expect(presentEvent(letter,{...reader,office:[track]},pool).decision.title).toBe(expected)
+  }
 })
 test('百筆文稿在同一來文上選出一筆，排列與重讀不影響抽取，不增減行動',()=>{
   const rows=Array.from({length:100},(_,i)=>({...row,id:'test.'+i,summary:'第 '+i+' 案。{事由}',weight:i+1}))

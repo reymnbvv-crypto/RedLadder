@@ -71,8 +71,9 @@ export function presentEvent(d:Decision,c:Reader,book=index){
   if(question)event.question=fill(question,v)
   const background=variant?.background??base?.background
   if(background)event.background=fill(background,v)
-  const title=variant?.title??base?.title
-  const decision:Decision={...d,event,title:title?fill(title,v):d.title,
+  const heading=variant?.title??base?.title
+  const title=heading?fill(heading,v)+(heading.includes('{標題}')?'':' · '+d.title):d.title
+  const decision:Decision={...d,event,title,
     body:row?fill(row.summary,v)+(row.summary.includes('{事由}')?'':' '+d.body):d.body,
     options:d.options.map(o=>{
       const action=eventAction(type,o.id)

@@ -565,10 +565,14 @@ export function stopForNotice(g:Game){
   return latest?.kind==='任務提醒'&&latest.date===date(g.w.t)||!!beforeAdvance(g,me(g).id)
 }
 // 資格與結算永遠依原始來文。選文只使用本人在本期可見的欄位與職務。
+export function eventReader(g:Game){
+  const p=me(g),post=inspectionPost(g,p.id),seat=dutySeat(g.w,p)
+  // 調入紀檢監察後仍保留編制座席，原行政業務已交接。
+  const office=post?[post.track]:seat?[seat.party?'黨務':'行政',seat.field]:['離任']
+  return {t:g.w.t,place:town(g),grade:p.grade,office,until:g.wording?.until}
+}
 export function delivery(g:Game,d:Decision){
-  const p=me(g),seat=dutySeat(g.w,p)
-  return presentEvent(d,{t:g.w.t,place:town(g),grade:p.grade,office:seat?[seat.party?'黨務':'行政',seat.field]:['離任'],
-    until:g.wording?.until})
+  return presentEvent(d,eventReader(g))
 }
 export function step(g:Game,a:Action){
   if(a.type==='after'){
