@@ -1,4 +1,4 @@
-import {createContext,useContext,useState} from 'react'
+import {createContext,useContext,useEffect,useState} from 'react'
 import {Bell,BookOpen,BriefcaseBusiness,ChevronRight,Clock3,House,Landmark,Network,UserRound} from 'lucide-react'
 import type {View} from '../../../packages/career/api.ts'
 import {Select,tabs,url,type Page} from './ui.tsx'
@@ -14,20 +14,34 @@ function signature(f:Received){
   return [sent.length,f.documents.length,sent[0]?.date,f.documents.at(-1)?.date].join('/')
 }
 export function useReading(){
-  const [level,change]=useState<Level>('重點親議')
+  const [narrow]=useState(()=>window.matchMedia('(max-width:840px)'))
+  const [compact,resize]=useState(narrow.matches)
+  useEffect(()=>{
+    const sync=()=>resize(narrow.matches)
+    sync()
+    narrow.addEventListener('change',sync)
+    return ()=>narrow.removeEventListener('change',sync)
+  },[narrow])
+  const [manual,change]=useState<Level>()
+  const level:Level=manual??(compact?'重點親議':'完整卷宗')
   const [discipline,showDiscipline]=useState('personal')
   const [seen,mark]=useState<Record<string,string>>({})
-  return {level,change,discipline,showDiscipline,clear:()=>mark({}),
+  return {level,change,automatic:manual===undefined,discipline,showDiscipline,clear:()=>mark({}),
     unread:(f:Received)=>f.log.length+f.documents.length>0&&seen[f.id]!==signature(f),
     read:(f:Received)=>mark(prev=>({...prev,[f.id]:signature(f)}))}
 }
 export const Reading=createContext<ReturnType<typeof useReading>|null>(null)
 export const useDisplay=()=>useContext(Reading)!
 export function ReadingLevel(){
-  const {level,change}=useDisplay()
+  const {level,change,automatic}=useDisplay()
   return <div className="st-reading">
     <Select label="簡報詳略" options={levels} value={level} onChange={change}/>
-    <small>只調整簡報、卷內摘要及紀事筆數。可隨時展開，辦理權限與發現機會不變。</small>
+    <div className="st-between">
+      <small>{automatic?'隨視窗寬度切換':'本次固定顯示'}</small>
+      <button type="button" className="st-text" onClick={()=>change(automatic?level:undefined)}>
+        {automatic?'固定目前詳略':'恢復自動'}
+      </button>
+    </div>
   </div>
 }
 

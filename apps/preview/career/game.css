@@ -425,10 +425,90 @@
 @media(max-width:480px){
   .st .st-question{font-size:14px;line-height:1.4;margin:6px 0}
 }
-/* 小螢幕先讀完決策依據與方案，次要附件接在方案後，避免底部選單遮住首項。 */
+
+/* 同一來文在桌面左右對讀。縮到單欄時，原始文件順序就是案情、答覆、附件。 */
+.st-pending-layout>.st-dispatch{grid-column:1/-1}
+.st-recent>.st-digest:first-child,.st-recent>.st-worklist:first-child,.st-recent>.st-reading:first-child{margin-top:0;border:0;padding-top:0}
+.st .st-dochead .st-available{color:var(--leaf);font:500 14px/1.5 "Noto Sans TC",sans-serif;letter-spacing:0;margin-left:auto;padding-inline:8px}
+.st-decision>*{min-width:0;overflow-wrap:anywhere}
+.st .st-decision .st-subject{line-height:1.85;font-size:16px;margin:10px 0}
+.st-decision :is(.st-basis,.st-positions){margin-top:15px}
+.st-decision :is(.st-basis,.st-positions)>h3{display:flex;align-items:center;gap:7px;font:600 15px/1.55 "Noto Sans TC",sans-serif;
+  margin:0 0 6px;letter-spacing:.04em;color:var(--leaf)}
+.st-decision .st-positions>h3{color:#8c4829}
+.st-decision :is(h3,summary)>svg{width:17px;height:17px;vertical-align:-.18em}
+.st-decision .st-facts{display:grid;gap:0;padding:3px 14px;background:#f2ecdd;margin:0;line-height:1.6;font-size:15px}
+.st-positions .st-facts{background:#f5eadd}
+.st .st-decision .st-facts>div{display:grid;min-width:0;grid-template-columns:minmax(5em,26%) minmax(0,1fr);
+  gap:12px;align-items:start;padding:7px 0;border:0}
+.st .st-decision .st-facts>div+div{border-top:1px solid #ae9c792f}
+.st .st-decision .st-facts dd{text-align:left;overflow-wrap:anywhere}
+.st .st-decision .st-facts dt{font-weight:500;color:#6b5638;white-space:normal}
+.st .st-papers>summary{cursor:pointer}
+.st .st-papers>summary svg{display:inline-block;margin:0 6px 0 3px}
+.st .st-papers .st-facts{background:transparent;padding:0;font-size:14px}
+.st .st-papers .st-facts dd{font-weight:400}
+.st .st-decision .st-papers p{margin-bottom:8px;line-height:1.7;color:var(--sub)}
+.st .st-decision .st-quick{justify-content:flex-start;margin:0}
+.st .st-decision .st-quick .st-text{font-size:14px}
+.st-decision .st-choices button>span:nth-child(2){min-width:0}
+.st .st-decision button:disabled .st-alert{color:#812917}
+.st .st-decision .st-question{line-height:1.5;margin:17px 0 12px;color:var(--jade);font-family:var(--serif);font-size:19px}
+.st .st-choices small:is(.st-next,.st-cost,.st-risk,.st-alert){margin-top:5px}
+.st .st-choices small:is(.st-next,.st-cost,.st-risk,.st-alert) b{font-size:.94em;letter-spacing:.05em}
+.st .st-choices button:focus-visible,.st .st-papers summary:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+@media(min-width:841px){
+  .st-spread{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);grid-template-rows:auto 1fr;
+    column-gap:clamp(21px,2.5vw,36px);padding-top:22px;align-items:start}
+  .st-spread .st-solutions{grid-column:2;grid-row:1/3;border-left:1px solid var(--guide);
+    padding-left:clamp(21px,2.5vw,36px);min-height:100%}
+  .st .st-spread .st-question,.st .st-spread h1{margin-top:0}
+  .st .st-spread h1{font-size:clamp(23px,2.05vw,29px);line-height:1.48;letter-spacing:.02em}
+  .st .st-spread .st-question{font-size:clamp(19px,1.6vw,22px);margin-bottom:16px}
+  .st-spread .st-supplement{grid-column:1;grid-row:2}
+  .st .st-spread .st-choices button{align-items:start;padding:14px;gap:12px}
+  .st .st-spread .st-choices button>svg{align-self:center}
+  .st .st-spread .st-choices strong{font-size:17px;line-height:1.65}
+  .st .st-spread .st-choices small{font-size:15px}
+  .st .st-spread .st-choices button>span:first-child{margin-top:1px}
+  .st .st-spread .st-papers{margin-top:18px}
+  .st .st-pending-layout>.st-summary{grid-column:2}
+}
+@media(max-width:840px){
+  .st .st-decision .st-facts{font-size:14px;padding-inline:11px}
+  .st .st-decision .st-question{font-size:17px;margin:13px 0 8px}
+  .st .st-decision .st-papers{margin:14px 0 6px}
+  .st .st-decision .st-quick{justify-content:space-between}
+  .st .st-dochead .st-available{font-size:13px;padding-inline:0}
+  .st-dispatch .st-dochead{flex-wrap:wrap;gap:5px}
+  .st .st-spread .st-choices button{scroll-margin-block:85px}
+}
 @media(max-width:480px){
-  .st-memo:has(>.st-question){display:flex;flex-direction:column}
-  .st .st-memo:has(>.st-question)>h1{margin-inline:0}
-  .st .st-memo:has(>.st-question)>.st-facts{margin-inline:0}
-  .st-memo>.st-papers,.st-memo>.st-papers~:is(.st-brief-names,.st-quick,.st-promise-digest){order:1}
+  .st .st-decision .st-subject{margin:6px 0;font-size:15px;line-height:1.6}
+  .st .st-decision .st-question{font-size:16px;margin:8px 0}
+  .st-decision :is(.st-basis,.st-positions){margin-top:8px}
+  .st-decision :is(.st-basis,.st-positions)>h3{font-size:14px;margin-bottom:3px;line-height:1.4}
+  .st .st-decision .st-facts{font-size:14px;padding:3px 9px}
+  .st .st-decision .st-facts>div{grid-template-columns:4.4em minmax(0,1fr);gap:8px;padding:4px 0}
+  .st .st-decision .st-positions .st-facts>div{display:block;padding:6px 0}
+  .st .st-decision .st-positions dt{font-weight:600}
+  .st .st-spread .st-choices small{font-size:14px;line-height:1.5}
+  .st .st-spread .st-choices small:is(.st-cost,.st-next,.st-risk){margin-top:3px}
+  .st .st-decision .st-brief-names{gap:2px 12px}
+}
+@media(max-width:389px){
+  .st .st-wrap:has(.st-pending-layout){--edge:8px}
+  .st .st-pending-layout .st-decision .st-basis .st-facts{padding-inline:7px}
+  .st .st-pending-layout .st-decision .st-subject{letter-spacing:0}
+  .st .st-spread .st-choices button{grid-template-columns:25px minmax(0,1fr);gap:4px 8px;padding:8px}
+  .st .st-spread .st-choices button>svg{display:none}
+  .st .st-spread .st-choices button>span:nth-child(2){display:contents}
+  .st .st-spread .st-choices button>span>span{grid-column:1/-1}
+  .st .st-decision .st-basis .st-facts{display:flex;flex-wrap:wrap;gap:3px 15px;line-height:1.55}
+  .st .st-decision .st-basis .st-facts>div{display:block;padding:1px 0;border:0}
+  .st .st-decision .st-basis .st-facts :is(dt,dd){display:inline}
+  .st .st-decision .st-basis .st-facts dt{margin-right:7px;font-weight:600}
+  .st .st-dochead .st-available{margin:auto;font-size:12px}
+  .st .st-pending-layout .st-dochead>span:first-child{font-size:15px}
+  .st .st-pending-layout .st-dochead .st-locate{padding-left:0}
 }

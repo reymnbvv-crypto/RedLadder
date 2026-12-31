@@ -1,8 +1,11 @@
-.st-promise-digest{margin:12px 0 16px;border-block:1px solid var(--guide);padding:0 0 2px}
-.st .st-promise-digest>a:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;min-height:46px;color:var(--leaf)}
-.st-promise-digest>a strong,.st-promise-digest>a span{display:inline-flex;gap:6px;align-items:center}
-.st-promise-digest>a span{font-size:14px}
-.st-promise-digest>p{font-size:14px;margin:0 0 12px}
+.st-promise-digest{margin:10px 0;border-block:1px solid var(--guide)}
+.st-promise-line{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:16px}
+.st-promise-line button{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;column-gap:10px;
+  text-align:left;min-height:44px;color:var(--leaf);font-size:14px}
+.st-promise-line button.is-due{color:var(--rust)}
+.st-promise-line button[aria-expanded=true] svg{transform:rotate(180deg)}
+.st-promise-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st .st-promise-line a,.st .st-promise-refund{min-height:44px}
 .st-promises,.st-promise,.st-promise-digest,.st-promise-tools{min-width:0;overflow-wrap:anywhere}
 .st-promises .st-heading{display:flex;gap:4px 15px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
 .st-promise-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 18px;flex-wrap:wrap}
@@ -46,8 +49,10 @@
   .st .st-promise-digest .st-promise{padding:10px}
   .st .st-section-links{flex-wrap:wrap;column-gap:6px}
 }
-@media(max-width:390px){
-  .st .st-promise-digest>a span{font-size:13px;gap:2px}
-  .st .st-promise-digest>a strong{gap:4px;font-size:15px}
-  .st .st-promise-digest>a svg{width:16px}
+@media(max-width:540px){
+  .st-promise-line{gap:8px}
+  .st-promise-line button{grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px;padding:5px 0}
+  .st-promise-line button svg{grid-area:1/3/3/4}
+  .st-promise-title{grid-area:2/1/3/3;font-size:13px}
+  .st .st-promise-line a{gap:2px}
 }

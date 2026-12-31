@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {ArrowRight,CalendarClock,ChevronRight,ClipboardList,History,UserRound} from 'lucide-react'
+import {ArrowRight,CalendarClock,ChevronDown,ChevronRight,History,UserRound} from 'lucide-react'
 import {stages,sources,type Commitment} from '../../../packages/career/commitments.ts'
 import {date} from '../../../packages/career/time.ts'
 import {Modal,Receipt,Select,type Play} from './ui.tsx'
@@ -37,7 +37,7 @@ function FulfillVisit({play}:{play:Play}){
   </>
 }
 
-function Controls({play,r,compact=false}:{play:Play;r:Commitment;compact?:boolean}){
+function Controls({play,r}:{play:Play;r:Commitment}){
   const {view,busy,inspect,act}=play
   const [plan,show]=useState(false)
   const order=r.order?view.relations.orders.find(o=>o.key===r.order):undefined
@@ -51,11 +51,11 @@ function Controls({play,r,compact=false}:{play:Play;r:Commitment;compact?:boolea
       {order&&r.plan&&view.relations.orders.filter(o=>o.done<6).length>1&&<button className="st-text" disabled={busy}
         onClick={()=>void act({type:'priority',key:order.priority?'':order.key},order.priority?'已恢復依交卷期限安排。':'下個主持時段優先辦理「'+order.title+'」。')}>
         {order.priority?'改回依期限安排':'優先辦理這件'}</button>}
-      {!compact&&r.people?.[0]!==undefined&&!deal&&r.people[0]!==view.me.id&&
+      {r.people?.[0]!==undefined&&!deal&&r.people[0]!==view.me.id&&
         <button className="st-text" disabled={busy} onClick={()=>inspect(r.people![0])}><UserRound/>查閱當事人</button>}
     </div>
     {deal&&<DealActions play={play} row={deal}/>}
-    {order&&!compact&&order.task==='主持工作'&&r.plan&&order.partner===undefined&&
+    {order&&order.task==='主持工作'&&r.plan&&order.partner===undefined&&
       <details className="st-notes"><summary>邀請協辦 · {order.assistants.length} 位人選</summary>
         <p>從同地可合作的人選打開檔案，選「邀請協辦」。交卷時須分功，主持時段仍須排足。接洽另受時段和精力限制。</p>
         <div className="st-actions">{order.assistants.map(a=><button className="st-text" disabled={busy} key={a.id}
@@ -65,41 +65,51 @@ function Controls({play,r,compact=false}:{play:Play;r:Commitment;compact?:boolea
   </>
 }
 
-function Entry({play,r,compact=false}:{play:Play;r:Commitment;compact?:boolean}){
+function Entry({play,r}:{play:Play;r:Commitment}){
   const {view}=play,urgent=priority(play,r),near=r.due!==undefined&&r.due<=view.t+1
   const deal=r.deal?view.deals.rows.find(d=>d.id===r.deal):undefined
   const first=r.order&&view.relations.orders.find(o=>o.key===r.order)?.priority
   return <article className={'st-promise'+(near||urgent?' is-due':'')} aria-label={r.title}>
     <header><span>{r.group} · {r.status}{first?' · 優先':''}</span><time>{when(r,view.t)||event(r)}</time></header>
     <h3>{r.title}</h3>
-    {compact?deal&&<p>{deal.target}</p>:<p>{r.detail}</p>}
+    <p>{r.detail}</p>
     {deal&&<p className="st-promise-money">{deal.offer} · {deal.recipient} · {deal.paid}
-      {deal.open&&(!compact||r.due===undefined||date(r.due)!==deal.until)&&<> · 原約至 {deal.until}</>}</p>}
+      {deal.open&&<> · 原約至 {deal.until}</>}</p>}
     {deal?.advance&&<p>{deal.advance}</p>}
     {deal?.refund&&!deal.advance&&<p>{deal.refund}</p>}
     {!!r.next&&<p className="st-promise-next">{r.next}</p>}
     {urgent&&<p className="st-alert">{urgent.reason}</p>}
     {deal?.warning&&<p className="st-alert">{deal.warning}</p>}
-    <Controls play={play} r={r} compact={compact}/>
+    <Controls play={play} r={r}/>
   </article>
 }
 
-// 日常只露出最需本人動手的一件。多筆原件的處理各自獨立。
+// 排入日程的差事保留進度。等待開票、交卷及他人回信時，只在往來簿留存。
 export function PromiseDigest({play}:{play:Play}){
   const {view}=play
-  const open=view.commitments.filter(r=>r.status!=='已結束'),own=open.filter(important)
-  const refunds=view.deals.rows.filter(d=>d.status==='已結束'&&d.refund)
-  const head=open.find(r=>priority(play,r))??own.find(r=>r.status==='待我辦理'&&r.deal)??own[0]??
-    open.find(r=>r.deal&&view.deals.rows.some(d=>d.id===r.deal&&d.agreed))
+  const [expanded,expand]=useState<string>()
+  const receipt=<Receipt play={play} match={a=>a.type==='deal'||a.type==='visit'}/>
+  const rows=view.commitments.filter(r=>r.status!=='已結束'&&(important(r)||r.order&&r.plan||priority(play,r)))
+  if(!rows.length)return receipt
+  const near=(r:Commitment)=>r.due!==undefined&&r.due<=view.t+1
+  const head=rows.find(r=>priority(play,r))??rows.find(near)??rows.find(r=>r.status==='待我辦理'&&r.deal)??rows[0]
+  const order=head.order&&view.relations.orders.find(o=>o.key===head.order)
+  const care=view.homePromises.find(o=>o.key===head.id)
+  const status=order?order.done+'／6 格':care?care.done+'／'+care.need+' 格':
+    head.deal&&head.status==='待我辦理'?'尚未經手':head.status
+  const urgent=priority(play,head)||near(head),open=expanded===head.id
   return <section className="st-promise-digest" aria-label="履約摘要">
-    <a className="st-between" href={promisesUrl}>
-      <strong><ClipboardList/>承諾與請託</strong>
-      <span>{view.deadlines.length?'臨期 '+view.deadlines.length+' 件':own.length?'待辦 '+own.length+' 件':open.length?'未結 '+open.length+' 件':'查看紀錄'}<ChevronRight/></span>
-    </a>
-    {!view.decision&&head&&<Entry key={head.id} r={head} play={play} compact/>}
-    {!view.decision&&!head&&open.length>0&&<p className="st-muted">{open[0].title} · {open[0].status}{open[0].due!==undefined?' · '+when(open[0],view.t):''}</p>}
-    {!!refunds.length&&<a className="st-text" href={promisesUrl+'/refund'}>已結束的請託仍可退還利益 · {refunds.length} 筆</a>}
-    <Receipt play={play} match={a=>a.type==='deal'||a.type==='visit'}/>
+    <div className="st-promise-line">
+      <button type="button" aria-expanded={open} onClick={()=>expand(open?undefined:head.id)} className={urgent?'is-due':undefined}>
+        <b>提醒 {rows.length} 件</b>
+        <span>{status}</span>
+        <span className="st-promise-title">{urgent?'臨期 · ':''}{head.title}</span>
+        <ChevronDown/>
+      </button>
+      <a className="st-text" href={promisesUrl}>承諾與請託<ChevronRight/></a>
+    </div>
+    {open&&<Entry key={head.id} r={head} play={play}/>}
+    {receipt}
   </section>
 }
 
@@ -122,8 +132,9 @@ export function Commitments(play:Play){
   const [count,more]=useState(12)
   const [, , ,mode,person]=location.hash.split('/')
   const all=view.commitments
+  const refunds=new Set(view.deals.rows.filter(d=>d.refund).map(d=>d.id))
   const subset=mode==='person'?all.filter(r=>match(r,Number(person))):mode==='urgent'?all.filter(r=>priority(play,r)):
-    mode==='refund'?all.filter(r=>view.deals.rows.some(d=>d.id===r.deal&&d.refund)):all
+    mode==='refund'?all.filter(r=>r.deal&&refunds.has(r.deal)):all
   const grouped=subset.filter(r=>group==='全部'||r.group===group)
   const current=grouped.filter(r=>stage==='全部'||stage===r.status)
   const open=current.filter(r=>r.status!=='已結束')
@@ -132,6 +143,7 @@ export function Commitments(play:Play){
   const next=(n:number)=>n>count&&<button className="st-quiet" onClick={()=>more(count+12)}>再看 {Math.min(12,n-count)} 筆</button>
   return <div className="st-promises">
     <div className="st-heading"><h1>承諾與請託</h1><p>本期可用 {3-view.visits} 個時段 · 精力 {view.energy}</p></div>
+    {subset===all&&refunds.size>0&&<a className="st-text st-promise-refund" href={promisesUrl+'/refund'}>仍可退還利益 · {refunds.size} 筆<ChevronRight/></a>}
     {subset!==all&&<div className="st-between st-note">
       <b>{mode==='person'?'與此人有關':mode==='refund'?'仍可退還':'本期履約提醒'}</b>
       <a className="st-text" href={promisesUrl}>顯示全部承諾 <ArrowRight/></a></div>}

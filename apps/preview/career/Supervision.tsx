@@ -1,8 +1,9 @@
+import {DecisionSheet} from './Decision.tsx'
 import {useState} from 'react'
 import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,Network,NotebookPen,Users} from 'lucide-react'
 import {date} from '../../../packages/career/time.ts'
 import type {Action} from '../../../packages/career/api.ts'
-import {Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import {Facts,Modal,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {rankedDuties,rankedVisits} from './Worklist.tsx'
 import './supervision.css'
 
@@ -227,7 +228,7 @@ export function Assignments(play:Play){
     </div>
     <div className="st-register">
       {d?<section className="st-sheet st-answer"><h2><BookMarked/>{d.title}</h2>
-        <p>{d.body}</p><Facts facts={d.facts}/><Options question={d.event?.question} items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+        <DecisionSheet play={play} embedded/>
       </section>:<section className="st-sheet"><h2><Landmark/>權限提示</h2>
         <p>{file?'僅可處理現有委派的程序，未分工的事項交相應機關。':dispatchOnly?
           '本期可依收件登記分配工作。核准閱卷後，才會顯示材料與當事人答覆。':'先在紀檢仕途核對職前訓練、轉任及當期資格。'}巡視來件與案件調查須另行分工，法院獨立裁判。</p>

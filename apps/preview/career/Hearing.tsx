@@ -1,7 +1,8 @@
+import {DecisionSheet} from './Decision.tsx'
 import {useState} from 'react'
 import {BookMarked,Gavel,Landmark,MessageSquareText,Signature} from 'lucide-react'
 import type {RightAction} from '../../../packages/career/justice.ts'
-import {Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
+import {Modal,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {pendingReply} from './Worklist.tsx'
 import './hearing.css'
 
@@ -107,9 +108,7 @@ export function Hearing({file,...props}:Play&{file:string}){
     {decision&&<section className="st-sheet st-answer">
       <h2><BookMarked/>辦公桌待答覆</h2>
       <h3>{decision.title}</h3>
-      <p>{decision.body}</p>
-      {decision.facts.map((f,i)=><p key={i} className="st-note">{f.label}　{f.value}</p>)}
-      <Options question={decision.event?.question} items={decision.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+      <DecisionSheet play={props} embedded/>
     </section>}
   </div>
 }

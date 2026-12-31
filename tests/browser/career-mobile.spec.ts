@@ -73,6 +73,7 @@ test.describe('窄螢幕生涯操作',()=>{
     await button(p,'確認報到').click()
     const memo=p.locator('.st-memo')
     await expect(memo).toBeVisible({timeout:60000})
+    await expect(memo.locator('.st-promise-digest')).toHaveCount(0)
     const tabs=p.getByRole('navigation',{name:'生涯選單'})
     const check=async()=>{
       for(const width of widths){
@@ -88,6 +89,22 @@ test.describe('窄螢幕生涯操作',()=>{
     await button(p,'推進至下一件事').click()
     await ready(p)
     await expect(memo.locator('h1')).toHaveText('包產試點的名額')
+    await expect(memo.locator('.st-promise-digest')).toHaveCount(0)
+    await expect(memo.locator('.st-question')).toContainText('春荒口糧')
+    await expect(memo.locator('.st-cost').first()).toContainText('預算 2、精力 4')
+    for(const width of [1366,841,840,320]){
+      await fit(p,width)
+      const brief=await memo.locator('.st-brief').boundingBox()
+      const choices=await memo.locator('.st-solutions').boundingBox()
+      const papers=await memo.locator('.st-supplement').boundingBox()
+      if(width>840){
+        expect(choices!.x).toBeGreaterThan(brief!.x+brief!.width)
+        expect(papers!.x).toBe(brief!.x)
+      }else{
+        expect(choices!.y).toBeGreaterThanOrEqual(brief!.y+brief!.height)
+        expect(papers!.y).toBeGreaterThanOrEqual(choices!.y+choices!.height)
+      }
+    }
     await check()
     const level=p.getByLabel('簡報詳略')
     await expect(level).toHaveValue('重點親議')
