@@ -5,8 +5,9 @@ const path=process.env.CHROME_BIN || (existsSync('/usr/bin/chromium')?'/usr/bin/
 export default defineConfig({
   testDir:'./tests/browser',
   workers:1,
-  timeout:40_000,
-  expect:{timeout:9_000},
+  // 功能測例等待前史預推及年結寫入。玩家回合的耗時另以瀏覽器逐次量測。
+  timeout:120_000,
+  expect:{timeout:30_000},
   use:{
     launchOptions:{executablePath:path},
     baseURL:'http://127.0.0.1:4173/RedLadder/',

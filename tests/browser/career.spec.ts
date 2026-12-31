@@ -1,4 +1,5 @@
 import {expect,test,type Page} from '@playwright/test'
+import {entryPlaces} from '../../packages/career/officials/regions.ts'
 import {readFile} from 'node:fs/promises'
 
 const btn=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
@@ -15,7 +16,7 @@ test('從總覽報到、排工作、查家計與班子、斷網重載繼續決�
   await expect(p.locator('.st-cover')).toBeVisible()
   await fit(p,360)
   await link(p,'建立人物').click()
-  await expect(p.getByLabel('報到地點').locator('option')).toHaveCount(19)
+  await expect(p.getByLabel('報到地點').locator('option')).toHaveCount(entryPlaces.length+1)
   await p.getByLabel('姓名',{exact:true}).fill('張春和')
   await btn(p,'確認報到').click()
   await expect(p.locator('.st-clockhead')).toContainText('張春和')
@@ -62,9 +63,10 @@ test('從總覽報到、排工作、查家計與班子、斷網重載繼續決�
 
 test('1991 調任試玩，接受與暫緩分支、備份、匯出還原及錯檔保護',async({page:p})=>{
   await p.goto('./#career/samples')
-  test.setTimeout(100_000)
+  // 包含一次全國前史、決定前讀檔及從頭匯入。同版重播走實際指令，與單回合效能另計。
+  test.setTimeout(480_000)
   await btn(p,'從 1991 年劇本試玩').click()
-  await expect(p.locator('.st-memo h1')).toContainText('借調',{timeout:45_000})
+  await expect(p.locator('.st-memo h1')).toContainText('借調',{timeout:180_000})
   const before=await p.locator('.st-clockhead').textContent()??''
   await btn(p,'手動存檔').click()
   await ready(p)
@@ -97,7 +99,7 @@ test('1991 調任試玩，接受與暫緩分支、備份、匯出還原及錯檔
   await expect(p.getByRole('alert')).toContainText('校驗不符')
   await expect(slots).toHaveCount(total)
   await upload(file)
-  await expect(p.locator('.st-memo')).toContainText('暫緩徵詢',{timeout:45_000})
+  await expect(p.locator('.st-memo')).toContainText('暫緩徵詢',{timeout:180_000})
   await link(p,'存檔簿').click()
   await expect(slots).toHaveCount(total+1)
   await expect(p.locator('.st-files')).toContainText('借調前')

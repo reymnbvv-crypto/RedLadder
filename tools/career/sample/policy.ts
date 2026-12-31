@@ -24,7 +24,7 @@ export const config=(p:Plan):Setup=>({...defaults,year:p.year,seed:p.seed,diffic
 export function world(p:Plan){
   if(p.route!=='無玩家')return start(config(p))
   if(p.years==='餘生')throw Error('無玩家場次請指定年數。')
-  const s=newSociety(p.seed)
+  const s=newSociety(p.seed,undefined,true)
   // 1991 報到前史沿用 start 的無玩家預推。抽樣窗口及難度均從報到日開始。
   if(p.year===1991)for(let i=1;i<=300;i++)societyStep(s,i)
   s.w.difficulty=p.difficulty

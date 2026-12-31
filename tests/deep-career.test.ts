@@ -116,7 +116,8 @@ test('實際徵詢的同版分支能因原卷核實翻盤，接受到任前仍�
 },45000)
 
 test('親自邀請同僚協辦，交卷分功與失約各留三方紀錄，不重複計算同次往來',()=>{
-  const g=begin(),p=me(g),lead=boss(g.w,p.id)!
+  // 在全國名冊中取雙方可共同交卷的一局，比對獨辦、分功與失約。
+  const g=begin({seed:1}),p=me(g),lead=boss(g.w,p.id)!
   const peer=index(g.w).byPlace[0].find(s=>s.grade===0&&s.field===p.field&&s.person!==null&&s.person!==p.id)!
   const id=peer.person!
   step(g,{type:'visit',id,intent:'請益'})

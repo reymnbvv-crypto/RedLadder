@@ -40,7 +40,7 @@ function contacts(s:Society,id:number){
 }
 function canRecommend(s:Society,p:Person,r:RequestTarget){
   const {w}=s,a=w.seats[r.seat!],c=a.opening!.contest!
-  return !businessExcluded(s,p.id,a.place,a.field)&&!conflictsInContest(w,c,p.id)&&committee(w,meetingPlace(a)).includes(p)
+  return !businessExcluded(s,p.id,a.place,a.field)&&!conflictsInContest(w,c,p.id)&&committee(w,meetingPlace(a),a).includes(p)
 }
 function equipment(s:Society,p:Person){
   const a=s.w.seats[p.seat!]
@@ -68,7 +68,7 @@ function authorized(s:Society,p:Person,r:RequestTarget){
   return a?.place===r.place&&a.field===r.field
 }
 export function targets(s:Society,actor:number){
-  const {w}=s,group=contacts(s,actor),rows:RequestTarget[]=[]
+  const {w}=s,group=contacts(s,actor).filter(p=>!w.national||p.supervision?.at!==s.w.t),rows:RequestTarget[]=[]
   if(!group.length)return rows
   const places=new Set(group.map(p=>w.seats[p.seat!].place))
   for(const v of s.works){

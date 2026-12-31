@@ -25,10 +25,10 @@ function letter(g:Game,type:string){
   return d
 }
 
-test('普通生涯從家事到跨地請託，承諾與經手各自結算，重讀和同版重播一致',()=>{
+test('皖閩原名冊普通生涯從家事到跨地請託，承諾與經手各自結算，重讀和同版重播一致',()=>{
   // 這局在借調後才收到外地的資源請託。沒有植入案源或更動權限。
   const opening={...defaults,party:true,married:true,seed:15}
-  const g=start(opening),trail:Action[]=[]
+  const g=start(opening,undefined,'皖閩對照'),trail:Action[]=[]
   function play(a:Action){step(g,a);trail.push(a)}
   play({type:'spend',id:'together'})
   const care=letter(g,'family.support').options.find(o=>o.action==='repair')!
@@ -62,7 +62,7 @@ test('普通生涯從家事到跨地請託，承諾與經手各自結算，重�
   expect(v.commitments.find(c=>c.deal===deal.id)).toMatchObject({status:'待我辦理',due:deal.due})
   play({type:'deal',id:deal.id,version:deal.version,mode:'關說'})
   expect(budget(g)).toEqual([before[0]-2,before[1]+1])
-  const replay=start(opening)
+  const replay=start(opening,undefined,'皖閩對照')
   for(const a of JSON.parse(JSON.stringify(trail)))step(replay,parseAction(a))
   for(const a of trail.slice(-2))step(reopened,a)
   const end=JSON.stringify(g)

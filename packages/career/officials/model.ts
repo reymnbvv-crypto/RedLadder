@@ -152,6 +152,8 @@ export interface Opening {
   priority?:string
 }
 export interface Seat {
+  /** 同在中央的職位按機關分開核驗主管與議事權。 */
+  agency?:string
   id:number
   key?:string
   place:number
@@ -193,6 +195,9 @@ export interface Supply {
   gaps:{place:number;grade:number;count:number}[]
 }
 export interface OfficeWorld {
+  /** 兩個正常開局共用全國名冊。隔離試玩保留原分區與任職前史。 */
+  national?:boolean
+  protectedCities?:string[]
   council?:import('../council.ts').CouncilState
   /** 只在當次任期及分工內生效。原件和企業持份仍各歸本帳。 */
   businessPlans?:import('../enterprise.ts').Arrangement[]

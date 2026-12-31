@@ -33,8 +33,8 @@ import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
 import {province,regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {presentEvent} from './eventText.ts'
-import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
-import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine} from './life.ts'
+import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,entryPlaces,places,title,type Hooks} from './officials.ts'
+import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine,orderAgenda,recallDecision} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
@@ -53,7 +53,7 @@ const setupSchema=z.strictObject({
   name:z.string().trim().min(1).max(12).regex(/^[^\u0000-\u001f<>]+$/),sex:z.enum(['男','女']),
   age:z.int().min(19).max(29),month:z.int().min(1).max(12),
   background:z.enum(backgrounds),education:z.enum(schools),major:z.enum(majors),
-  place:z.int().min(-1).max(places.length-1),party:z.boolean(),married:z.boolean(),
+  place:z.int().refine(n=>n===-1||entryPlaces.some(p=>p.id===n)),party:z.boolean(),married:z.boolean(),
   difficulty:z.enum(difficulties).default('標準'),spouseType:z.enum(spouseTypes).default('一般')
 })
 const actionSchema=z.discriminatedUnion('type',[
@@ -97,10 +97,10 @@ export function parseAction(raw:unknown):Action{
 // 1991 直開要重走 300 個半月。匯入或對照同一起局時只共用最後一份無玩家前史，
 // 本人、職權、家庭與之後的每個指令仍逐局建立。不同種子及史料保留席不得混用。
 let lastOpening:{key:string;json:string}|undefined
-function opening1991(seed:number,protectedCities?:readonly string[],audition?:Setup['audition']):ReturnType<typeof newSociety>{
-  const key=JSON.stringify([seed,protectedCities,audition])
+function opening1991(seed:number,protectedCities:readonly string[]|undefined,audition:Setup['audition'],national:boolean):ReturnType<typeof newSociety>{
+  const key=JSON.stringify([seed,protectedCities,audition,national])
   if(lastOpening?.key!==key){
-    const world=newSociety(seed,protectedCities)
+    const world=newSociety(seed,protectedCities,national&&!audition)
     for(let t=1;t<=300;t++)societyStep(world,t,undefined,undefined,audition?'1AB 試玩前史':undefined)
     lastOpening={key,json:JSON.stringify(world)}
   }
@@ -111,14 +111,16 @@ export function personalState(){
     kin:{people:[]},holdings:newHoldings(),enterprise:newEnterprise(),
     orders:Object.fromEntries(domains.map(k=>[k,'重點親議'])) as Orders,orderId:0}
 }
-export function start(raw:Setup,protectedCities?:readonly string[]):Game{
+// 隔離對照由驗收工具指定，玩家建局、版本辨識與匯入不接受範圍參數。
+export function start(raw:Setup,protectedCities?:readonly string[],scope:'全國'|'皖閩對照'='全國'):Game{
   let setup=parseSetup(raw)
   let {seed}=setup
-  const s=setup.mirror?mirrorWorld(protectedCities,setup.mirror):(setup.route||setup.scenario)?sceneWorld(protectedCities):setup.year===1991?opening1991(seed,protectedCities,setup.audition):newSociety(seed,protectedCities)
+  const s=setup.mirror?mirrorWorld(protectedCities,setup.mirror):(setup.route||setup.scenario)?sceneWorld(protectedCities):setup.year===1991?opening1991(seed,protectedCities,setup.audition,scope==='全國'):newSociety(seed,protectedCities,scope==='全國')
   const joined=s.w.t
   const role=setup.mirror?takeMirror(s,setup.mirror):setup.route?takeExitRole(s,setup.route):setup.scenario?takeRole(s,setup.scenario):null
   if(role){setup=setup.trial?{...role.setup,trial:setup.trial}:role.setup;seed=setup.seed}
-  const place=setup.place===-1?roll(seed,0,joined,41,places.length):setup.place
+  const counties=s.w.national?entryPlaces:places
+  const place=setup.place===-1?counties[roll(seed,0,joined,41,counties.length)].id:setup.place
   const birth=joined-(month(joined)-setup.month+12)%12*2-24*setup.age
   const education=setup.education,bg=setup.background
   const skill=52+schools.indexOf(education)*5+(bg==='知識分子'?4:0)
@@ -260,7 +262,7 @@ export function pending(g:Game):Decision|null{
           {...v,cost:balance('剩餘時段',3-g.visits.length,2-g.visits.length,'個時段')})}
     }
     if(g.agenda.length){
-      const entry=g.agenda[0]
+      const entry=recallDecision(g,g.agenda[0])
       if(entry.kind==='施政')return projectDecision(g,entry)
       if(entry.kind==='中期查驗'||entry.kind==='重大卷宗'||entry.kind==='舊案回訪')return workDecision(g,entry)
       if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
@@ -385,7 +387,7 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
 // 試點每地、每級每年一個在職進修名額。只比較仍缺課且可完成的同級人員。
 function courseOffer(g:Game){
   const w=g.w,p=me(g),t=w.t
-  if(g.course||p.grade<2||p.grade>=6||!mayHold(p,t)||p.assignment||w.offer||p.seat===null||t-p.inGrade<24)return
+  if(g.course||p.grade<2||p.grade>=(w.national?8:6)||!mayHold(p,t)||p.assignment||w.offer||p.seat===null||t-p.inGrade<24)return
   const target=trainingNeed(p,t,p.grade+1),left=6*(target-p.training)-(g.study??0)
   const key=p.grade+'-'+target+'-'+year(t)
   if(left<=0||p.retire<=t+Math.ceil(left/2)||g.offeredCourse===key)return
@@ -529,7 +531,7 @@ function tick(g:Game){
     if(current&&current.goal==='培養後進')g.appraisal+='可多向我請益，爭取下一輪後備培訓。'
     p.trust=limit(p.trust*.85+(p.merit>=75?11:9)+(current&&g.circle.some(c=>c.id===current.id&&c.respect>=62)?2:0))
     p.merit=limit(p.merit*.83+9)
-    const gap=p.grade<6?trainingNeed(p,t,p.grade+1)-p.training:0
+    const gap=p.grade<(w.national?8:6)?trainingNeed(p,t,p.grade+1)-p.training:0
     if(gap>0)g.appraisal+='下一級培訓尚缺 '+(gap*6-(g.study??0))+' 個時段，可在調整方針中自行排課。'
     note(g,'年評',g.appraisal,current?.id)
     courseOffer(g)
@@ -730,6 +732,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
         if(!g.ended){
           legacyTick(g)
           vitalityTick(g)
+          if(!g.ended)orderAgenda(g)
           if(!g.ended&&g.orders.施政==='委託日常'&&g.agenda[0]?.kind==='施政'&&
             !w.offer&&!rightsDecision(g)&&!personalDecision(g)&&!deskDecision(g)&&!hasMeeting(w)&&!reviewOptions(w).length)
             fileRoutine(g)

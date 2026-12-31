@@ -1,8 +1,8 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {pending,start,step} from '../packages/career/game.ts'
+import {pending,start,step,visiting} from '../packages/career/game.ts'
 import type {Game} from '../packages/career/life.ts'
-import {network,recordTie} from '../packages/career/network.ts'
+import {contactActions,network,recordTie} from '../packages/career/network.ts'
 import {boss,holder,index} from '../packages/career/officials.ts'
 import {home,me,town} from '../packages/career/society.ts'
 import {display} from '../packages/career/view.ts'
@@ -32,10 +32,14 @@ test('同一份六格工作在清單、日程和履約紀錄都有同樣的當�
 
 test('兩件臨期交辦只能保住一件，改排優先後各自保留完成日或不足的時段',()=>{
   const g=start({...defaults,party:true})
-  for(const name of ['許華山','呂解霞']){
-    const contact=g.w.people.find(o=>o.name===name&&o.seat!==null&&g.w.seats[o.seat].place===town(g))!
-    step(g,{type:'visit',id:contact.id,intent:'承接要務'})
-  }
+  const intent='承接要務'
+  const contacts=index(g.w).byPlace[town(g)].flatMap(seat=>{
+    const p=holder(g.w,seat,false)
+    return p&&p.grade>me(g).grade&&p.retire>g.w.t+6&&!visiting(g,p.id,intent)&&
+      contactActions(g,p.id).some(a=>a.id===intent&&!a.disabled)?[p.id]:[]
+  }).slice(0,2)
+  expect(new Set(contacts).size).toBe(2)
+  for(const id of contacts)step(g,{type:'visit',id,intent})
   const advance={type:'advance',ticks:24,watch:true} as const
   step(g,advance)
   step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})

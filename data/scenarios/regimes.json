@@ -1,8 +1,7 @@
 {
   "version": 1,
   "regions": [
-    "ah",
-    "fj"
+    "ah", "fj", "bj", "tj", "he", "sx", "nm", "ln", "jl", "hl", "sh", "js", "zj", "jx", "sd", "ha", "hb", "hn", "gd", "gx", "hi", "cq", "sc", "gz", "yn", "xz", "sn", "gs", "qh", "nx", "xj"
   ],
   "chapters": {
     "a57": {"from":"1957-10-26","before":"2006-01-01","title":"國家行政機關工作人員獎懲暫行規定","articles":"7～12、17 項"},

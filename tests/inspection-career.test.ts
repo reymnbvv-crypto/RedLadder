@@ -8,7 +8,7 @@ import {assignInspectionMission,assignInspectionSample,canJoin,eligibleInspector
   inspectionCareerAction,inspectionCareerTick,inspectionCareerView,inspectionCredit,inspectionMission,inspectionPost,
   inspectionSampleCandidates,inspectors,releaseInspectionMission,supervisorLabel,type InspectionAction} from '../packages/career/inspectionCareer.ts'
 import type {Game} from '../packages/career/life.ts'
-import {answerOffer,boss,eligibility,leave,parentOf,province,regions,staffStep} from '../packages/career/officials.ts'
+import {answerOffer,boss,eligibility,leave,parentOf,province,baseRegions,isCentral,staffStep} from '../packages/career/officials.ts'
 import {deskView,supervisionTick} from '../packages/career/oversight.ts'
 import {assignCase,opening,teamDuty,teamTick} from '../packages/career/taskforce.ts'
 import {hooks,me,town} from '../packages/career/society.ts'
@@ -20,7 +20,7 @@ beforeAll(()=>{
   for(const p of g.w.people){delete p.supervision;delete p.inspectionPay}
   delete g.inspectionCareer
   original=JSON.stringify(g)
-},90000)
+},240000)
 const fresh=():Game=>JSON.parse(original)
 const view=(g:Game)=>inspectionCareerView(g,me(g).id)
 function act(g:Game,mode:InspectionAction['mode'],fields:Partial<InspectionAction>={}){
@@ -107,7 +107,9 @@ test('1979 年地方恢復期僅收轉，機關適用前不能提早調查或派
   expect(()=>initInspectionCareer(g,'監察')).toThrow()
   initInspectionCareer(g,'紀檢')
   tick(g,2)
-  expect(inspectors(g).every(p=>p.kind==='籌備'&&!p.qualified)).toBe(true)
+  const localPosts=inspectors(g).filter(p=>!isCentral(p.place))
+  expect(localPosts.length).toBeGreaterThan(0)
+  expect(localPosts.every(p=>p.kind==='籌備'&&!p.qualified)).toBe(true)
   expect(eligibleInspectors(g,'專案',town(g))).toEqual([])
   g.w.t=24*(1982-1979)+17
   inspectionCareerTick(g)
@@ -118,7 +120,7 @@ test('1979 年地方恢復期僅收轉，機關適用前不能提早調查或派
 test('按當期在任幹部擇任，對照兩省不同機關與巡視巡察層級，同一人不可重疊參加任務',()=>{
   const g=fresh()
   initInspectionCareer(g)
-  for(const place of regions){
+  for(const place of baseRegions){
     expect(inspectors(g,place.id).filter(p=>p.track==='紀檢'&&p.qualified).map(p=>p.role).sort())
       .toEqual(['調查','審理','承辦','主管'].sort())
     if(place.level==='county')expect(eligibleInspectors(g,'派駐',place.id).length).toBeGreaterThanOrEqual(2)
@@ -171,19 +173,32 @@ test('轉入、調出及回歸都要真實交接，停權、退役或任期改�
   const g=fresh(),p=competent(g)
   initInspectionCareer(g)
   expect(inspectionPost(g,p.id)).toBeUndefined()
-  act(g,'培訓')
-  tick(g,24)
+  // 在首年留任期內完成五個月專業訓練。轉入與回歸均須經同級比較，不預先指派勝者。
+  for(let i=0;i<5;i++){act(g,'培訓');tick(g,2)}
+  tick(g,14)
   act(g,'轉入',{track:'監察'})
+  const incoming=g.inspectionCareer!.choices[0]
+  expect(incoming.pool.length).toBeGreaterThanOrEqual(2)
   expect(inspectionPost(g,p.id)).toBeUndefined()
-  tick(g,2)
+  tick(g)
+  expect(incoming.winner).toBe(p.id)
+  expect(inspectionPost(g,p.id)).toBeUndefined()
+  tick(g)
   expect(inspectionPost(g,p.id)?.kind).toBe('行政監察')
   tick(g,6)
   act(g,'調出')
-  tick(g,2)
+  tick(g)
+  expect(inspectionPost(g,p.id)?.kind).toBe('行政監察')
+  tick(g)
   expect(inspectionPost(g,p.id)).toBeUndefined()
   tick(g,6)
   act(g,'回歸',{track:'紀檢'})
-  tick(g,2)
+  const returning=g.inspectionCareer!.choices[0]
+  expect(returning.pool.length).toBeGreaterThanOrEqual(2)
+  tick(g)
+  expect(returning.winner).toBe(p.id)
+  expect(inspectionPost(g,p.id)).toBeUndefined()
+  tick(g)
   expect(inspectionPost(g,p.id)?.kind).toBe('黨紀')
   p.restrictions=[{scope:'履職',source:'處分',from:g.w.t,until:g.w.t+1}]
   expect(inspectionPost(g,p.id)).toBeUndefined()

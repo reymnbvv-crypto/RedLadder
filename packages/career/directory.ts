@@ -47,7 +47,7 @@ export type Directory={
 
 function forecast(g:Game){
   const w=g.w,p=me(g),s=dutySeat(w,p)
-  if(!s||p.grade>=6)return
+  if(!s||p.grade>=(w.national?8:6))return
   const party=w.preference==='爭取黨務'||s.party
   for(let place=requestedPlace(w)??s.place;;place=parentOf(place)){
     const seats=index(w).byPlaceGrade[place][p.grade+1]
@@ -81,9 +81,9 @@ function source(t:number,event:Encounter){
 export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Game,id:number)=>Option[],mutual:(o:Person)=>boolean):Directory{
   const w=g.w,t=w.t,p=me(g),here=town(g),n=g.network,lead=boss(w,p.id),sponsorId=sponsor(w,p,t)
   const review=underReview(w),goal=review??forecast(g),places=index(w).byPlace
-  const group=committee(w,here),board=goal?committee(w,meetingPlace(goal)):[]
+  const group=committee(w,here,dutySeat(w,p)),board=goal?committee(w,meetingPlace(goal),goal):[]
   const target=goal?(review?'考察中':'參考職務')+' · '+placeName(goal.place,t)+' '+title(goal,t)+'（'+gradeName(goal.grade,t)+'）':
-    p.seat===null?'已交接，回顧任內往來':p.grade>=6?'已達試點上限，仍可參與同級交流':'本地沒有下一級對應職務'
+    p.seat===null?'已交接，回顧任內往來':p.grade>=(w.national?8:6)?'已達開放上限，仍可參與同級交流':'本地沒有下一級對應職務'
   const evidence=(id:number)=>n?.ties[id]?.events??[]
   const appointment='現職名冊 · '+ym(t)
   const groups:Directory['groups']=[]

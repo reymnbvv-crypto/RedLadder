@@ -1,7 +1,8 @@
 import {expect,test} from 'vitest'
 import {firstDay} from '../packages/career/time.ts'
 import type {Society} from '../packages/career/society.ts'
-import {key,play,routes,world,type Move,type Plan} from '../tools/career/sample/policy.ts'
+import {start} from '../packages/career/game.ts'
+import {key,play,routes,config,type Move,type Plan} from '../tools/career/sample/policy.ts'
 import {plans} from '../tools/career/sample/plan.ts'
 import {decisionLedger,measure} from '../tools/career/sample/metrics.ts'
 import {engineeringAudit} from '../tools/career/engineering.ts'
@@ -226,7 +227,8 @@ test('剔除重複場次及來源分歧，委託差只用共同完整年份，�
 
 test('寫實紀檢種子 54 未證明關說的職務聯繫。原款不起訴後驗收補到，送原司法程序核對，不二次追繳',()=>{
   const [plan]=plans({year:'1979',seed:'54',route:'紀檢',difficulty:'寫實',orders:'重點親議',years:'5'})
-  const s=world(plan)
+  // 1511 與 968 是原皖閩名冊的個案當事人。全國名冊另驗自然長局。
+  const s=start(config(plan),undefined,'皖閩對照')
   play(s,plan,[])
   expect(s.w.t).toBe(120)
   const second=Object.values(s.cases.hearings).find(h=>h.prior&&h.person===1511)!
@@ -244,7 +246,8 @@ test('寫實紀檢種子 54 未證明關說的職務聯繫。原款不起訴後�
 },45000)
 test('種子 54 職務聯繫對照。斡旋依據待核，工程驗收補入後重審紀律，追繳仍只有一筆',()=>{
   const [plan]=plans({year:'1979',seed:'54',route:'紀檢',difficulty:'寫實',orders:'重點親議',years:'5'})
-  const s=world(plan)
+  // 1511 與 968 是原皖閩名冊的個案當事人。全國名冊另驗自然長局。
+  const s=start(config(plan),undefined,'皖閩對照')
   play(s,{...plan,years:2},[])
   // 受控分支僅在第 55 期關說前加入雙方共事經歷，沿用實際收付、驗收、交卷及處理。
   s.w.people[1511].links.push([s.w.t,'共事',968])

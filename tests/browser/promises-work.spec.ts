@@ -106,16 +106,26 @@ test('撞期略過第一次提醒後改排，優先件如期交卷，另一件�
   await p.getByLabel('政治面貌').selectOption({label:'中共黨員'})
   await button(p,'確認報到').click()
   await p.getByRole('link',{name:'人事',exact:true}).click()
-  for(const name of ['許華山','呂解霞']){
-    await p.getByLabel('查詢官員').fill(name)
-    await button(p,'搜尋').click()
-    const contact=p.locator('.st-roll button').filter({hasText:name}).filter({hasText:'鳳陽縣'})
-    await expect(contact).toHaveCount(1)
+  await p.getByLabel('查詢官員').fill('鳳陽縣')
+  await button(p,'搜尋').click()
+  await idle(p)
+  const names:string[]=[]
+  const staff=p.locator('.st-roll .st-contact').filter({hasText:/[正副]科級/})
+  await expect(staff.nth(1)).toBeVisible()
+  for(const contact of await staff.all()){
+    const name=await contact.locator('strong').innerText()
     await contact.click()
-    await button(p,'承接要務').click()
-    await idle(p)
+    const ask=button(p,'承接要務')
+    if(await ask.isEnabled()){
+      names.push(name)
+      await ask.click()
+      await idle(p)
+    }
     await button(p,'關閉').click()
+    if(names.length===2)break
   }
+  expect(new Set(names).size).toBe(2)
+  const [other,priority]=names
   await p.getByRole('link',{name:'回辦公桌',exact:true}).click()
   await button(p,'推進一年').click()
   await idle(p)
@@ -130,7 +140,7 @@ test('撞期略過第一次提醒後改排，優先件如期交卷，另一件�
   await expect(warning(p)).toContainText('取捨')
   await p.getByRole('link',{name:'前往處理'}).click()
   const request=(name:string)=>p.locator('.st-promise').filter({has:p.locator('h3').filter({hasText:name})})
-  const chosen=request('呂解霞')
+  const chosen=request(priority)
   await chosen.getByRole('button',{name:'優先辦理這件'}).click()
   await idle(p)
   await chosen.getByRole('button',{name:'安排主持工作'}).click()
@@ -138,7 +148,7 @@ test('撞期略過第一次提醒後改排，優先件如期交卷，另一件�
   await button(p,'確認安排').click()
   await idle(p)
   await expect(chosen).toContainText(/預計 .* 完成/)
-  await expect(request('許華山')).toContainText('預計只完成 0／6')
+  await expect(request(other)).toContainText('預計只完成 0／6')
   await p.getByRole('link',{name:'回辦公桌',exact:true}).click()
   await button(p,'推進一個月').click()
   await button(p,'仍然推進').click()
@@ -146,7 +156,7 @@ test('撞期略過第一次提醒後改排，優先件如期交卷，另一件�
   await p.goto('./#career/ties/promises')
   await p.getByRole('button',{name:/已結束/}).click()
   await expect(chosen).toContainText('6／6')
-  await expect(request('許華山')).toContainText('未履行')
+  await expect(request(other)).toContainText('未履行')
 })
 
 test('可以選擇略過最後的補救期，沿用原日程並只結算一次失約',async({page:p})=>{

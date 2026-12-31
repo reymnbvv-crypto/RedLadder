@@ -19,7 +19,7 @@
 - `packages/career/{inspectionCareer,taskforce,oversight,caseNetwork,visit,mirror}.ts`、`data/scenarios/inspectionCareer.json` — 紀檢分工與專業生涯、逐案委派、會商、巡視及同一案卷的多角色試玩。
 - `packages/career/{separation,vitality,legacy,ventures,mortality,estate,aftercare,biography}.ts` — 退離、健康、故舊、下海、死亡、繼承、關聯案件續核與傳記。參數見 `data/scenarios/{vitality,ventures}.json`。
 - `packages/career/{orders,orderScope,interests,proceeds,finality}.ts` — 七領域委託、知情與關聯、按款對帳、同款跨卷核對。驗收工具與指令見[1C 整合驗收](docs/validation/CAREER_1C_VALIDATION.md)。
-- `packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
+- `data/scenarios/national.json`、`packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
 - `packages/career/{scenes,reviewScenario,voices}.ts`、`data/scenarios/careerScenes.json` — 1995 年的接任、補件、施政及人事情境，保留原任家庭前史。
@@ -61,16 +61,16 @@
 
 ### 1D 執行進度
 
-**討論模式，六輪決策已定案，程式尚未開工，已驗收 0／8 批。** 使用者明確啟動後連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
+**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 1／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
 
-- **下一步**　開工後核對工作樹、GitHub `main` 與 Actions，在改動前留存 1C.8.6 [兩開局實測基準](DECISIONS.md#1d-跨批驗收)，再做 1D.1。精簡 [1D.0](DECISIONS.md#1d0-納入首批)隨首批驗收。
-- **待驗與差異**　尚無 1D 實測。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
-- **效能**　尚未執行 1D 優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
+- **下一步**　核對 1D.1 遠端流程，整合 1D.2 的職缺、年限、交接與家計。先複查高階職缺，再試薪俸、合法財富與不法所得的長期支出。
+- **待驗與差異**　各批以[獨立審查](docs/reviews/REVIEW_1D.md)與[驗收紀錄](docs/validation/CAREER_1D_VALIDATION.md)為據，隔離並行開發項目未經整合驗證不列為已交付。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
+- **效能**　[1991 直開前史](docs/validation/CAREER_1D_VALIDATION.md#1991-直開前史)名冊初篩一輪已複測，停止優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
 
 | 里程碑 | 狀態 | 已驗範圍、提交與 Actions、審查及驗收連結 |
 | --- | --- | --- |
-| 1D.1 全國官場與事件基礎 | 未開始 | — |
-| 1D.2 完整仕途與家計 | 未開始 | — |
+| 1D.1 全國官場與事件基礎 | 本機通過，待核 Actions | [兩年代 22 縣與分層官場](docs/validation/CAREER_1D_VALIDATION.md#1d1-可報到與可調入)，含精簡 1D.0，873 項 Vitest、81 項瀏覽器 |
+| 1D.2 完整仕途與家計 | 待整合 | 追蹤高階缺額、職務與待遇及高消費帳目 |
 | 1D.3 省級治理 | 未開始 | — |
 | 1D.4 中央施政與交流 | 未開始 | — |
 | 1D.5 人際、派系與自治 | 未開始 | — |
@@ -88,6 +88,7 @@
 
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
+- 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [審查紀錄](docs/reviews/REVIEW_1D.md)
 - 1D 執行 · [正式開發計畫](DECISIONS.md#1d-正式開發計畫) · [持續模式接手](HANDOFF.md#1d-持續模式接手) · [跨批驗收](DECISIONS.md#1d-跨批驗收) · [效能與停止條件](DECISIONS.md#1d-效能與停止條件) · [GitHub 交付](DECISIONS.md#1d-開發與-github-交付)
 - 1D 設計 · [官場規模與開放範圍](DECISIONS.md#1d-第一輪-官場規模與開放範圍) · [完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷) · [省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政) · [派系、政治鬥爭、自治與人事](DECISIONS.md#1d-第四輪-派系政治鬥爭自治官員與人事權力) · [中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧) · [開局與整體平衡](DECISIONS.md#1d-第六輪-開局與整體平衡)
 - [文件總索引](docs/README.md) · [交接](HANDOFF.md) · [1D.0 納入首批](DECISIONS.md#1d0-納入首批) · [1C 與 1D 範圍](DECISIONS.md#1c-與-1d-討論範圍) · [1D 平衡基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)

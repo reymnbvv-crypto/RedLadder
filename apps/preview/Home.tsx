@@ -30,8 +30,8 @@ export function Home(){
         </div></div>
     </section>
     <section className="sim-invite career-invite">
-      <Landmark size={28}/><div><h2>仕途 · 皖閩篇</h2>
-        <p>從 1979 或 1991 年報到。與同僚競逐職缺，在調令和家計之間做決定。</p></div>
+      <Landmark size={28}/><div><h2>仕途 · 全國篇</h2>
+        <p>從 1979 或 1991 年在縣裡報到。與同僚競逐職缺，在跨省調令和家計之間做決定。</p></div>
       <a href="#career/files">生涯存檔</a><a href="#career">進入仕途 <ArrowRight size={16}/></a>
     </section>
     <section className="canal-invite">
@@ -58,14 +58,15 @@ export function Home(){
 }
 export function Guide(){
   return <>
-    <div className="page-head"><div><h1>驗收指南</h1><p>第一階段 · 1A 與 1B　／　第零階段回顧</p></div></div>
+    <div className="page-head"><div><h1>驗收指南</h1><p>第一階段 · 政治生涯　／　第零階段回顧</p></div></div>
     <section className="panel second-guide">
-      <h2>仕途 · 皖閩篇</h2>
+      <h2>仕途 · 全國篇</h2>
       <ol className="instructions">
-        <li><a href="#career">建立人物</a>，選擇 1979 年或 1991 年。安徽、福建各開放九個縣，可指定地點或隨機分配。</li>
+        <li><a href="#career">建立人物</a>，選擇 1979 年或 1991 年，在安徽、福建或其他省份的代表縣報到。可指定地點或隨機分配。</li>
+        <li>報到後可調往其他地區。從「調整方針」選擇「爭取交流」，有合適的職缺時也能同級平調。史料待核的席位不作空缺。</li>
         <li><a href="#career/samples">直接試調任</a>，在第一次徵詢前手動存檔。比較接受和暫緩後的履歷、分居開支與工作交接。</li>
         <li>推進至下一件事。用人事名冊查上司的去向，從履歷找下一級的條件。紀事可按年查考察結果和原經手的施政案。</li>
-        <li>先試十至十五年。這批開放到正廳級，官員與任免均為劇本模擬。<a href="#career/files">生涯存檔簿</a>獨立於鳳陽案，換裝置前請先匯出。</li>
+        <li>官員與任免均為劇本模擬。<a href="#career/files">生涯存檔簿</a>獨立於鳳陽案，換裝置前請先匯出。舊版進度可保留和匯出。</li>
       </ol>
     </section>
     <section className="panel second-guide">
@@ -77,7 +78,7 @@ export function Guide(){
         <li>等頁尾顯示「離線就緒」後斷網重新整理，從<a href="#play/saves">存檔簿</a>接續。試讀手動檔另開新局。存檔只在本機，清除網站資料前請匯出。</li>
         <li><a href="#play/checks">查看回歸結果</a>，可以直接讀取兩份交接前進度。史料截至 1992 年底，其後只結算本局至 1993 年 1 月下半月。</li>
       </ol>
-      <p>鳳陽隸屬參照 1980、1991 年底名錄推定。事件和幹部為虛構，完整生涯、全國選任與大規模收集尚未開放。</p>
+      <p>鳳陽隸屬參照 1980、1991 年底名錄推定。事件和幹部為虛構。水渠案是獨立短篇，另可從<a href="#career">生涯劇本</a>體驗跨省調任。</p>
     </section>
     <section className="panel second-guide">
       <h2>第二批 · 一場任免，兩種結果</h2>
@@ -107,7 +108,7 @@ export function Guide(){
         <h2>閱讀提示</h2>
         <p className="note">已核實指當期資料有出處可核。推定會附理由，待查表示證據仍有缺口。待查的席位不代表已出缺。</p>
         <p className="note">地圖只顯示駐地示意與已收錄的隸屬快照。地理試點共五地，名冊限十九與二十屆。公開頁只供查閱，匯入和審核留在本機。</p>
-        <p className="note">這次先看能否順利查到人、時間和地點，以及是否容易辨別證據精度。生涯模擬留待後續階段。</p>
+        <p className="note">查閱史料時請核對人物、時間、地點及證據精度。生涯中模擬的任職經歷不會寫入史料。</p>
         <More to="home">回到資料總覽</More>
       </section>
     </div>

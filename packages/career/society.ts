@@ -12,7 +12,7 @@ import {sanctionTick} from './sanctions.ts'
 import {newCases,casesTick,type CaseWorld} from './cases.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
-  createOffices,staffStep,index,parentOf,dutySeat,boss,regions,placeName,title,
+  createOffices,staffStep,index,baseRegions,parentOf,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
 } from './officials.ts'
 import {household,settle,pressure,type Household} from './family.ts'
@@ -117,9 +117,9 @@ export function updateCircle(s:Society){
   s.detail=[...new Set([player.id,...s.contacts,...involved(s),...nearby,...recent.map(c=>c.id),...extended,...regional])]
     .filter(id=>w.people[id].seat!==null).slice(0,90)
 }
-export function newSociety(seed:number,protectedCities?:readonly string[]):Society{
-  const w=createOffices(seed,protectedCities)
-  const locals=regions.map(({id})=>{
+export function newSociety(seed:number,protectedCities?:readonly string[],national=false):Society{
+  const w=createOffices(seed,protectedCities,national)
+  const locals=(national?regions:baseRegions).map(({id})=>{
     const value=(c:number)=>42+roll(seed,id,0,c,22)
     return {budget:value(101),work:value(102),service:value(103),safety:value(104),support:value(105),economy:value(106),debt:roll(seed,id,0,107,22),stability:value(108)}
   })
@@ -144,6 +144,7 @@ export function hooks(s:Society,event:Hooks['event']):Hooks{
 function localWork(s:Society,t:number){
   const {w}=s
   for(const [i,seats] of index(w).byPlace.entries()){
+    if(!seats.length)continue
     if(t%12===0)localDelegation(s,i)
     const rng=(channel:number)=>roll(w.seed,i,t,channel,seats.length)
     const first=seats[rng(26)].person

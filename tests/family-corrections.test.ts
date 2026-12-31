@@ -6,7 +6,7 @@ import {officer,record,unit} from '../packages/career/events.ts'
 import {estimate,expenses,maintenance,rates,schooling,settle,spend} from '../packages/career/family.ts'
 import {financeView} from '../packages/career/finance.ts'
 import {start,step} from '../packages/career/game.ts'
-import {familyResolve,livingParent,syncHousehold} from '../packages/career/household.ts'
+import {livingParent,syncHousehold} from '../packages/career/household.ts'
 import {kinAction,kinCash,kinTick,kinView,syncKin} from '../packages/career/kin.ts'
 import {death} from '../packages/career/mortality.ts'
 import {checkRetirements} from '../packages/career/separation.ts'
@@ -22,20 +22,28 @@ function fresh(){
   const k=g.kin.people.find(k=>k.role==='配偶')!,child=g.kin.people.find(k=>k.role==='子女')!
   return {g,p,f,a:f.arrangement!,k,child}
 }
-function divorce(){
-  const state=fresh(),{g,a}=state
-  familyResolve(g,'divorce-away')
-  syncKin(g)
+function divorce(payRate?:number){
+  const state=fresh(),{g,f,a}=state
+  if(payRate!==undefined)f.spouse!.rate=payRate
+  step(g,{type:'spend',id:'separate'})
+  step(g,{type:'choose',id:'divorce-away'})
   const ex=a.previous[0]
   return {...state,ex}
 }
-test('1979／7 分戶，滿 18 歲扶養停止、教育續至 22 歲，短缺列未付，日後收入補繳',()=>{
-  const {g,f,p,ex,k}=divorce()
+// 全國名冊會改變配偶的初始薪資。固定為基準的九成，可付生活費但最後一個在學月仍有缺口。
+function studentHome(){
+  const state=divorce(90),{g,ex,child}=state
   ex.balance=0
-  const t=g.w.t=595,[base,living]=rates(t),pay=Math.round(base*ex.partner.rate/100)
+  g.w.t=child.birth+22*24-2
+  return state
+}
+test('1979／7 分戶，滿 18 歲扶養停止、教育續至 22 歲，短缺列未付，日後收入補繳',()=>{
+  const {g,f,p,ex,k,child}=studentHome()
+  const t=g.w.t,[base,living]=rates(t),pay=Math.round(base*ex.partner.rate/100)
   const tuition=schooling(ex.children,t)
-  expect(maintenance(ex,500)).toBeGreaterThan(0)
-  expect(maintenance(ex,501)).toBe(0)
+  const adult=child.birth+18*24
+  expect(maintenance(ex,adult-1)).toBeGreaterThan(0)
+  expect(maintenance(ex,adult)).toBe(0)
   expect(tuition).toBeGreaterThan(0)
   const short=living+tuition-pay
   expect(short).toBeGreaterThan(0)
@@ -49,7 +57,7 @@ test('1979／7 分戶，滿 18 歲扶養停止、教育續至 22 歲，短缺列
   const letter=kinView(g).people.find(p=>p.id===k.id)!.letters[0].text
   expect(letter).toContain('教育')
   expect(letter).toContain('未付')
-  g.w.t=597
+  g.w.t+=2
   expect(schooling(ex.children,g.w.t)).toBe(0)
   syncHousehold(g);kinTick(g)
   expect(ex.balance-ex.unpaid).toBe(pay-living-short)
@@ -108,10 +116,10 @@ test('一般配偶先亡，先析夫妻共有，原配偶私帳只入遺產一�
   expect(estimate(p,f,73,town(g)).spouse).toBe(0)
 })
 test('分戶教育費有欠款，本人先亡時獨立帳不倒扣，不把負現金重算一次',()=>{
-  const {g,ex,k,p}=divorce()
-  ex.balance=0
-  const t=g.w.t=595,[base,living]=rates(t)
+  const {g,ex,k,p}=studentHome()
+  const t=g.w.t,[base,living]=rates(t)
   const short=living+schooling(ex.children,t)-Math.round(base*ex.partner.rate/100)
+  expect(short).toBeGreaterThan(0)
   syncHousehold(g);kinTick(g)
   expect(ex.unpaid).toBe(short)
   record(g,{id:'證明',kind:'臨終診斷',at:t,subject:p.id,actors:[unit('醫院')],text:'經搶救無效。'})
@@ -167,4 +175,4 @@ test('幹部配偶交職前另案拘束，終止隨遷和辭職，不影響本�
   expect(q.seat).toBe(seat)
   expect(estimate(p,f,t,town(g))).toMatchObject({pay:own,spouse:0})
   expect(partnerIncome(q,s,t+1,f.home)).toBeGreaterThan(0)
-})
+},30000)

@@ -1,6 +1,6 @@
 import {balance} from './api.ts'
 import type {Candidate,Contest,Hooks,OfficeWorld,Person,Seat} from './officials/model.ts'
-import {committee,conflicts,holder,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
+import {committee,isCentral,conflicts,holder,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
 import {shortlist} from './officials/review.ts'
 import {clamp,eligibility,pick,sponsor} from './officials/appointments.ts'
 import {date,ym} from './time.ts'
@@ -62,7 +62,7 @@ const seatOf=(w:OfficeWorld,p:Person)=>w.seats[p.seat!]
 const label=(w:OfficeWorld,s:Seat)=>placeName(s.place,w.t)+' '+title(s,w.t)
 function roles(w:OfficeWorld,s:Seat,c:Contest){
   const place=meetingPlace(s)
-  const all=committee(w,place),board=all.filter(p=>!conflictsInContest(w,c,p.id)&&
+  const all=committee(w,place,s),board=all.filter(p=>!conflictsInContest(w,c,p.id)&&
     !businessExcluded({w},p.id,s.place,s.field)&&!businessExcluded({w},p.id,place,s.field))
   const secretary=board.find(p=>seatOf(w,p).chief&&seatOf(w,p).party)
   const mayor=board.find(p=>seatOf(w,p).chief&&!seatOf(w,p).party)
@@ -143,14 +143,14 @@ export function hasMeeting(w:OfficeWorld){
 }
 export function setMode(w:OfficeWorld,mode:Mode,h:Hooks){
   const member=w.people[w.player??-1]
-  if(!member||member.seat===null||!committee(w,seatOf(w,member).place).includes(member))throw Error('目前沒有議事權。')
+  if(!member||member.seat===null||!committee(w,seatOf(w,member).place,seatOf(w,member)).includes(member))throw Error('目前沒有議事權。')
   ledger(w).mode=mode
   for(const {s,c} of docket(w))openMeeting(w,s,c,h)
 }
 // 可預先交代上任後希望親議的範圍。此處不取得議事權，不替本人作任何表決。
 export function planMeetings(w:OfficeWorld,mode:Mode,h:Hooks){
   const p=w.people[w.player??-1]
-  if(p?.seat!=null&&committee(w,seatOf(w,p).place).includes(p))setMode(w,mode,h)
+  if(p?.seat!=null&&committee(w,seatOf(w,p).place,seatOf(w,p)).includes(p))setMode(w,mode,h)
   else ledger(w).mode=mode
 }
 // 補提使用同一份當期名冊，不能把本人、配偶或另案已占用的幹部插入表決。
@@ -625,7 +625,7 @@ export function councilStep(w:OfficeWorld,h:Hooks,reserved:Set<number>){
   }
   for(const item of state.promises){
     const origin=w.people[item.by],seat=w.seats[origin.seat??origin.terms.at(-1)!.seat]
-    const group=committee(w,item.place)
+    const group=committee(w,item.place,seat)
     const source=item.pendingFrom===undefined?undefined:w.seats[item.pendingFrom].opening?.contest
     const post=item.seat===undefined?undefined:w.seats[item.seat].opening
     if(![item.by,item.peer].every(id=>group.some(p=>p.id===id))||
@@ -694,11 +694,11 @@ export function councilView(w:OfficeWorld):CouncilView|null{
   const p=w.people[w.player??-1]
   if(!p||p.seat===null)return null
   const seat=seatOf(w,p),place=seat.place,state=w.council
-  const group=committee(w,place)
+  const group=committee(w,place,seat)
   if(!group.includes(p))return null
   const r=state?.conflict[place]
   const warning=r?.warning!==undefined?r.change!==undefined?'上級物色交流人選中，任職安排可能改變。':'上級已約談兩名主官，須盡快協調。':r&&r.level>=2?'黨政主官屢有分歧。':''
-  const position=provincial(place)?'省直部務會商 · 不代行省委職權':
+  const position=isCentral(place)?'中央機關 · 依本部門分工會商':provincial(place)&&w.national?'省級班子 · 依幹部管理權參與議事':provincial(place)?'省直部務會商 · 不代行省委職權':
     (local(place)?'縣管科級':'地市管理處級及所轄縣班子')+' · '+(seat.chief&&seat.party?'主持議程':'參與提議與表決')
   return {mode:state?.mode??'重點親議',position,warning,
     members:group.filter(a=>a!==p).map(a=>({id:a.id,name:title(seatOf(w,a),w.t)+' '+a.name})),

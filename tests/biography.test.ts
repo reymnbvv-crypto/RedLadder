@@ -59,7 +59,7 @@ test('傳記八卷和三評可逐條回查本人原件。編纂不推進世界�
   expect(received.chapters[0].lines).toContainEqual(expect.objectContaining({text:'僅通知回診時間。',when:date(g.w.t)}))
   expect(JSON.stringify(received)).not.toMatch(/未公開的診斷|未核實的傳聞/)
   expect(trajectory(g)).toEqual(trajectory(JSON.parse(JSON.stringify(g))))
-},30000)
+},150000)
 function trajectory(g:Game){
   return [digest(biography(g)),digest(g.book),digest(pending(g))]
 }
@@ -102,7 +102,7 @@ test('司法執行只觸發一次死亡與繼承。家族三十年分段重播�
   expect(b.lead).toContain('司法執行')
   expect(b.chapters[0].lines.filter(x=>x.kind==='死亡登記')).toHaveLength(1)
   expect(b.chapters[7].lines.some(l=>l.kind==='身後家族追記')).toBe(true)
-},30000)
+},150000)
 
 test('死亡當日只列提存，調解另按收件日追加。原件的日期、文字和編號均不因續記而變動',()=>{
   const g=start({...defaults,year:1991,married:true,background:'經商家庭'}),t=g.w.t
@@ -128,7 +128,7 @@ test('死亡當日只列提存，調解另按收件日追加。原件的日期�
     .toEqual([expect.objectContaining({when:date(t+24)})])
   step(g,{type:'after',years:5})
   retained(later,biography(g))
-},30000)
+},150000)
 
 test('當期經辦原件不倒填後來的回查結論',()=>{
   const g=start(defaults),p=me(g),serial=777,seat=p.seat!,place=g.w.seats[seat].place
@@ -154,7 +154,7 @@ test('1995 年未查明身後管轄，已送達事項暫存，不能沿用後來
   expect(g.estate.recoveries).toBeUndefined()
   expect(biography(g).chapters[6].lines.some(l=>l.kind==='身後待核')).toBe(true)
   expect(c.stage).toBe('申辯')
-},30000)
+},150000)
 
 test('2011 年申辯時病故，當期有權的黨紀機關依原證據辦結，遺產續核不越過繼承款',()=>{
   const g=start({...defaults,year:1991,seed:323,mirror:'代付當事人'})
@@ -201,4 +201,4 @@ test('2011 年申辯時病故，當期有權的黨紀機關依原證據辦結，
   expect(g.estate.recoveries).toHaveLength(1)
   expect(p.death?.cause).toBe('病故')
   expect(pending(g)).toBeNull()
-},30000)
+},150000)

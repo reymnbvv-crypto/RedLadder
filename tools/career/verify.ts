@@ -111,7 +111,7 @@ function inject(w:OfficeWorld,kind:Exclude<Stress,boolean>):Shock{
 function simulate(seed:number,start:number,stress:Stress){
   const begin=performance.now()
   const stop=start?1500:1344
-  let s=newSociety(seed)
+  let s=newSociety(seed,undefined,!process.argv.includes('--pilot'))
   // 1991 年直開使用相同的前史。驗證計時前重讀完整開局。
   for(let t=1;t<=start;t++)societyStep(s,t)
   if(start)s=JSON.parse(JSON.stringify(s))

@@ -1,5 +1,5 @@
 import data from '../../data/scenarios/regimes.json' with {type:'json'}
-import {districtName,local,parentOf,placeName,province,provincial,regionKey,regions} from './officials/regions.ts'
+import {districtName,local,parentOf,placeName,province,provincial,regionKey,regions,regionActive,isCentral} from './officials/regions.ts'
 import {mayServe,type Person,type Seat} from './officials/model.ts'
 import type {Society} from './society.ts'
 import {civilDay,dayLabel,firstDay,periodOf} from './time.ts'
@@ -109,6 +109,8 @@ export function officeAt(r:Regime,kind:Kind,place:number,entries:readonly Office
         row.handoverDay<row.fromDay||row.handoverDay<civilDay(rules.pilot17.from)))return {state:'待核'}
     return {state:row.state,source:row.source,handoverDay:row.handoverDay,name:row.name}
   }
+  if(place!==central&&!regionActive(place,r.t))return {state:'未載入'}
+  if(place!==central&&isCentral(place))return officeAt(r,kind,central,entries)
   if(place!==central&&!data.regions.includes(regionKey(province[place])))return {state:'未載入'}
   if(kind==='黨紀'&&!since(iso,'p82')&&place!==central||
     kind==='行政監察'&&(!since(iso,'a90')||oldDistrict(place,r.t))||
@@ -252,7 +254,9 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   const add=(kind:Kind,base:number,power:Authority['power'],basis:Source[],approval:string[]=[])=>{
     const d=ctx.designation
     const transfer=d?.kind===kind&&authorizedTransfer(r,d,kind,base,ctx)
-    const target=transfer?d!.to:base
+    // 人事名冊的中央辦公地與案件原有的中央管轄碼分開。不得由省級規則補出中央調查權。
+    const destination=transfer?d!.to:base
+    const target=isCentral(destination)?central:destination
     const office=officeAt(r,kind,target,ctx.offices)
     const level:Authority['level']=target===central?'中央':provincial(target)?'省':local(target)?'縣':'地市'
     const name=officeName(kind,target,r,office)

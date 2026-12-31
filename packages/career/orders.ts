@@ -1,7 +1,7 @@
 import type {Domain,Orders} from './api.ts'
 import {officer,record,type Actor} from './events.ts'
 import type {Game} from './life.ts'
-import {conflicts,holder,index} from './officials/regions.ts'
+import {conflicts,holder,index,sameAgency} from './officials/regions.ts'
 import {date,firstDay} from './time.ts'
 
 export const orderText=(area:Domain,mode:Orders[Domain])=>area+'改為「'+mode+'」。保留個人必決事項和已收到的通知。'
@@ -23,7 +23,7 @@ export function officeAssistant(g:Game,exclude?:(id:number)=>boolean){
   const seat=w.seats[p.seat]
   if(holder(w,seat,false)!==p)return
   return index(w).byPlace[seat.place]
-    .filter(s=>s.field===seat.field&&s.grade<=p.grade&&!s.chief&&!!s.party===!!seat.party)
+    .filter(s=>sameAgency(s,seat)&&s.field===seat.field&&s.grade<=p.grade&&!s.chief&&!!s.party===!!seat.party)
     .map(s=>holder(w,s,false))
     .find(v=>v&&v!==p&&!v.supervision&&!conflicts(w,v.id,p.id)&&!exclude?.(v.id))
 }

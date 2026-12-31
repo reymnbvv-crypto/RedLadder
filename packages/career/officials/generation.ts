@@ -1,7 +1,7 @@
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import type {Entry,OfficeWorld,Person,Seat} from './model.ts'
 import {clamp,pick,retireTick} from './appointments.ts'
-import {buildPosts,fields,index,local,places,regionKey,yearAt} from './regions.ts'
+import {buildPosts,entryPlaces,fields,index,local,places,postFrom,regionKey,yearAt} from './regions.ts'
 
 const names=new WeakMap<OfficeWorld,Set<string>>()
 function fullName(w:OfficeWorld,id:number,t:number,sex:Person['sex'],birth:number){
@@ -31,10 +31,11 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   const id=w.people.length
   const draw=(channel:number,n:number)=>pick(w.seed,id,t,channel+60,n)
   const sex=entry?.sex??(draw(0,100)<(s.grade>=3?19:33)?'女':'男')
-  const home=entry?.home??(!initial||!s.chief||!local(s.place)?draw(1,3)===0&&local(s.place)?s.place:draw(2,places.length):
-    (s.place+1+draw(1,places.length-1))%places.length)
+  const counties=w.national?entryPlaces:places
+  const home=entry?.home??(!initial||!s.chief||!local(s.place)?draw(1,3)===0&&local(s.place)?s.place:counties[draw(2,counties.length)].id:
+    counties[(counties.findIndex(r=>r.id===s.place)+1+draw(1,counties.length-1))%counties.length].id)
   const tenure=initial?draw(3,6*24):0
-  const from=t-tenure
+  const from=initial&&w.national?Math.max(t-tenure,postFrom(s)):t-tenure
   const minimum=20+3*s.grade
   const maxAge=(sex==='男'?59:54)-Math.ceil(tenure/24)
   const age=initial?minimum+draw(4,1+maxAge-minimum):20+draw(4,5)
@@ -69,19 +70,21 @@ export function enroll(w:OfficeWorld,t:number,s:Seat,initial=false,entry?:Entry)
   return p
 }
 
-export function initialize(seed:number,at:number,protectedCities?:readonly string[]):OfficeWorld{
+export function initialize(seed:number,at:number,protectedCities?:readonly string[],national=false):OfficeWorld{
   const w:OfficeWorld={
-    seed,t:at,seats:buildPosts(protectedCities),people:[],player:null,offer:null,nextOffer:0,departures:{},pending:[],
+    seed,t:at,national,...(national&&protectedCities?{protectedCities:[...protectedCities]}:{}),seats:buildPosts(protectedCities,national,at),people:[],player:null,offer:null,nextOffer:0,departures:{},pending:[],
     totals:{hired:0,retired:0,promoted:0,moved:0,crossed:0,exchanges:0,vacancies:[],maxActing:0,gaps:0},
     supply:{demand:0,matched:0,qualified:0,gaps:[]},shortage:{}
   }
   for(const s of w.seats)enroll(w,at,s,true)
   // 對外調的初始班子，從當時確有空窗的縣級業務席補建基層任期。
   // 每個席位只有一條向前延伸的時間線，後任起日以前才可能接入前任。
-  const countySeats=w.seats.filter(s=>s.grade===0&&!s.party)
+  const countySeats=w.seats.filter(s=>local(s.place)&&s.grade===0&&!s.party)
   const next=countySeats.map(s=>w.people[s.person!])
-  for(const p of w.people){
-    if(local(w.seats[p.seat!].place))continue
+  // 全國局先排資歷較短、可用時間最少的人選，保留試玩劇本原有排序。
+  const officials=national?w.people.toSorted((a,b)=>b.entered-a.entered):w.people
+  for(const p of officials){
+    if(local(w.seats[p.seat!].place)||!p.grade)continue
     const current=p.terms[0]
     const remaining=p.entered+2*24
     const offset=drawOffset(p.id)
@@ -95,6 +98,7 @@ export function initialize(seed:number,at:number,protectedCities?:readonly strin
       latest=end
       if(end===current.from)break
     }
+    if(choice<0&&national&&p.grade<3)continue
     if(choice<0)throw Error('前史缺少不衝突的基層席位 '+p.id)
     const seat=countySeats[choice]
     p.terms.unshift({seat:seat.id,from:latest-2*24,to:latest,reason:'基層鍛鍊（虛構前史）'})
@@ -105,7 +109,7 @@ export function initialize(seed:number,at:number,protectedCities?:readonly strin
   return w
 }
 export function addPlayer(w:OfficeWorld,t:number,entry:Entry){
-  if(t!==w.t||w.player!==null||!places[entry.home]||t-entry.birth<18*24)throw Error('入職時間或地點無法安排')
+  if(t!==w.t||w.player!==null||!(w.national?entryPlaces:places).some(p=>p.id===entry.home)||t-entry.birth<18*24)throw Error('入職時間或地點無法安排')
   const rows=index(w).byPlace[entry.home].filter(s=>s.grade===0&&!s.party)
   const base=rows.find(s=>entry.field===s.field)??rows[0]
   // 劇本預留的一名報到員額，只在此局加入玩家時啟用。此後交回一般補缺程序。

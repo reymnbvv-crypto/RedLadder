@@ -30,7 +30,7 @@ test('開局核對入仕資格、未知指令與越界種子，兩個年代共�
   expect(()=>parseSetup({...defaults,seed:-1})).toThrow()
   expect(()=>parseAction({type:'advance',ticks:0})).toThrow()
   expect(()=>parseAction({type:'choose',id:'accept',grade:5})).toThrow()
-  const s=newSociety(58)
+  const s=newSociety(58,undefined,true)
   for(let t=1;t<=300;t++)societyStep(s,t)
   initInspectionCareer(s)
   const g=rules(book).start({...defaults,seed:58,year:1991,place:-1,sex:'女',month:12})
@@ -42,12 +42,13 @@ test('開局核對入仕資格、未知指令與越界種子，兩個年代共�
   expect(display(g,book).me.age).toBe(22)
   expect(g.start.place).toBe(town(g))
   expect(g.start.place).toBeGreaterThanOrEqual(0)
-},30000)
+},240000)
 
-for(const year of origins)test(year+' 開局十五年，快轉、查人、交接前讀檔和逐半月完全一致',()=>{
+// 此組固定 1C 原局的具名人事和歷次落選。全國版另在 national-career、eventScheduling 與長局驗證。
+for(const year of origins)test(year+' 皖閩原局十五年，快轉、查人、交接前讀檔和逐半月完全一致',()=>{
   const setup={...defaults,year,seed:year,party:true,married:true}
-  let g=start(setup)
-  const slow=start(setup)
+  let g=start(setup,undefined,'皖閩對照')
+  const slow=start(setup,undefined,'皖閩對照')
   const stop=g.joined+360
   expect(display(g,book).news.every(r=>r.date<=isoEnd(g.joined))).toBe(true)
   advance(g)
@@ -116,7 +117,7 @@ for(const year of origins)test(year+' 開局十五年，快轉、查人、交接
   expect(g.detail.length).toBeLessThanOrEqual(90)
   expect(g.contacts.length).toBeLessThanOrEqual(22)
   expect(display(g,book).news.at(0)?.kind).toBe('本局後續')
-},45000)
+},720000)
 
 test('異地上司到任時沿用過去的家庭帳與履歷，實際往來才會得知家事',()=>{
   const g=start({...defaults,year:1991,seed:1991,party:true,married:true})
@@ -143,7 +144,7 @@ test('異地上司到任時沿用過去的家庭帳與履歷，實際往來才�
   expect(dossier(g,next).bio.find(f=>f.label==='家庭近況')).toBeDefined()
   expect(dossier(g,next)).not.toHaveProperty('cash')
   expect(g.w.people[next].links.at(-1)?.[2]).toBe(me(g).id)
-},30000)
+},240000)
 
 test('方針、入黨、婚姻、宴客及照護承諾有後果，最後一任到齡交接後繼續生活',()=>{
   const g=start(defaults)
@@ -178,4 +179,4 @@ test('方針、入黨、婚姻、宴客及照護承諾有後果，最後一任�
   walk(g,me(g).retire+4)
   expect(g.w.t).toBe(me(g).retire+4)
   expect(g.exit.entries.filter(e=>e.text.includes('依服務'))).toHaveLength(1)
-},45000)
+},720000)

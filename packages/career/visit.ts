@@ -9,7 +9,7 @@ import {
   assignInspectionMission,eligibleInspectors,inspectionCredit,inspectionMission,inspectionPost,releaseInspectionMission,
   type InspectionKind,type InspectionPost
 } from './inspectionCareer.ts'
-import {holder,index,local,placeName,prefecture,province,provincial,regionKey,regions} from './officials/regions.ts'
+import {holder,index,local,placeName,prefecture,province,provincial,regionKey,activeRegions} from './officials/regions.ts'
 import {regime,supervisionPlan} from './regimes.ts'
 import type {Game} from './life.ts'
 import type {Society} from './society.ts'
@@ -187,7 +187,7 @@ function proposals(s:Society,post?:InspectionPost){
     }
     if(kind==='派駐'||local(sender)){
       for(const field of fields)propose(sender,false,field)
-    }else for(const {id} of regions){
+    }else for(const {id} of activeRegions(s.w)){
       if(id===sender||(kind==='巡視'?province[id]:prefecture[id])!==sender)continue
       propose(id,false)
       propose(id,true)
@@ -548,7 +548,7 @@ export function visitTick(s:Society){
   })
   if(t<0||t%12!==4)return
   const turn=Math.floor(t/12)
-  const area=regions.filter(x=>turn%3===0?provincial(x.id):turn%3===1?!local(x.id)&&!provincial(x.id):local(x.id))
+  const area=activeRegions(s.w).filter(x=>turn%3===0?provincial(x.id):turn%3===1?!local(x.id)&&!provincial(x.id):local(x.id))
   const sender=area[roll(s.w.seed,turn,t,951,area.length)]?.id
   if(sender===undefined)return
   const preferred=turn%3===0?'巡視':turn%3===1?'巡察':'派駐'

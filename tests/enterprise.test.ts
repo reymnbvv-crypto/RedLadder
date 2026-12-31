@@ -1,4 +1,4 @@
-import {expect,test} from 'vitest'
+import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {businessAction,businessConflict,enterpriseTick,enterpriseValue,enterpriseView,syncEnterprise,type BusinessAction} from '../packages/career/enterprise.ts'
 import {family,inform,known,officer,unit} from '../packages/career/events.ts'
@@ -10,10 +10,8 @@ import type {Game} from '../packages/career/life.ts'
 import {home,me} from '../packages/career/society.ts'
 
 let opening:string
-function fresh(){
-  opening??=JSON.stringify(start({...defaults,married:true,background:'經商家庭'}))
-  return JSON.parse(opening) as Game
-}
+beforeAll(()=>{opening=JSON.stringify(start({...defaults,married:true,background:'經商家庭'}))},60000)
+const fresh=():Game=>JSON.parse(opening)
 const kin=(g:Game,role:string)=>g.kin.people.find(k=>k.role===role)!
 const ask=(g:Game,role='父親')=>step(g,{type:'business',mode:'商議創業',id:kin(g,role).id})
 const choice=(g:Game,mode:BusinessAction['mode'])=>enterpriseView(g).firms[0].choices.find(o=>o.action.mode===mode)!
@@ -64,7 +62,8 @@ test('先詢問有意願的創業人。出資須另議，保留共同帳、配�
 test('親屬自行開業，傳聞與信任改變均不公開報表。實際告知時只能看當時的餘額',()=>{
   const g=fresh(),p=officer(me(g).id),k=kin(g,'父親')
   const prior=financeView(g).history
-  tick(g,35)
+  // 按每年的自主開業窗口推進，不把特定名冊中的開店月份當作收到通知的日期。
+  for(let t=11;t<5*24&&!g.enterprise.firms.some(c=>c.manager===k.id);t+=24)tick(g,t)
   const c=g.enterprise.firms.find(c=>c.manager===k.id)!
   const report=c.statements[0].id,amount=c.cash
   expect(enterpriseView(g).firms).toEqual([])
@@ -80,7 +79,7 @@ test('親屬自行開業，傳聞與信任改變均不公開報表。實際告�
   expect(initial.asOf).not.toBe(initial.heard)
   expect(initial.choices).toEqual([])
   k.trust=20
-  tick(g,59)
+  tick(g,c.since+24)
   expect(c.cash).not.toBe(amount)
   expect(enterpriseView(g).firms[0]).toEqual(initial)
   expect(known(g,p,c.statements.at(-1)!.id)).toEqual([])
@@ -141,12 +140,15 @@ test('親屬自有資金合夥可以拒絕，拒絕後舊邀請失效。本人�
 
 test('追加分紅按當期週轉需求留底，分出可分配部分，沒有餘款不能再提',()=>{
   const g=joint(),c=g.enterprise.firms[0],f=home(g)
+  // 隔離當地旺市，讓年報實際產生大於週轉需求的現金，不直接填寫盈餘或報價。
+  g.locals[c.place].economy=90
   for(let t=24;t<=24*10;t+=24)tick(g,t)
   const [base]=rates(g.w.t)
   const before=f.cash,amount=c.cash-base,retained=c.retained
   expect(c.cash-retained).toBe(9000)
   expect(base).toBe(11900)
   expect(amount).toBeGreaterThan(0)
+  expect(amount).toBeLessThan(retained)
   const o=choice(g,'商議分紅')
   expect(o.detail).toContain(money(amount))
   expect(o.forecast).toContain('同意後共同帳 +'+money(Math.floor(amount/3)))

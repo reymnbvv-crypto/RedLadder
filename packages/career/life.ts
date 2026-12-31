@@ -1,11 +1,12 @@
 import {civicLabels as metrics,balance,type Decision,type RecordLine,type Setup,type View} from './api.ts'
 import type {Original} from './works.ts'
 import {type Civic,type Society,me,town,meet,civicTrend} from './society.ts'
-import {date,limit,roll,year,ym} from './time.ts'
-import {mayJoin,detained} from './officials/model.ts'
+import {date,firstDay,limit,roll,year,ym} from './time.ts'
+import {mayJoin,mayServe,detained} from './officials/model.ts'
+import {businessExcluded} from './interests.ts'
 import {inspectionPost} from './inspectionCareer.ts'
-import {boss,holder,placeName,recordResult} from './officials.ts'
-import {officer} from './events.ts'
+import {boss,holder,placeName,recordResult,regionKey,title} from './officials.ts'
+import {drawEvent,dueWork,inform,officer,openWindow,record,schedule,tenure,type Tenure,unit,unschedule} from './events.ts'
 import {delegated,officeAssistant} from './orders.ts'
 import {type Mandate,agendaField,policyStep,resolvePolicy} from './policy.ts'
 import {type Network,recordTie} from './network.ts'
@@ -28,7 +29,7 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
   orders:import('./api.ts').Orders
   orderId:number
   insight:number;exhaustion:number;health:number
-  joined:number;agenda:(Decision & {file?:number;original?:Original})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
+  joined:number;agenda:(Decision & {file?:number;original?:Original;assigned?:Tenure})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
   mandates?:Mandate[];network?:Network;study?:number
   course?:{target:number;due:number};offeredCourse?:string
   appraisal:string;partyReview:number;exam:number;documents:number;reputation:number
@@ -45,6 +46,20 @@ export function note(g:Game,kind:string,text:string,person?:number,at=g.w.t){
 }
 export function enqueue(g:Game,kind:string,title:string,body:string,options:Decision['options'],facts:Decision['facts']=[],file?:number){
   g.agenda.push({kind,title,body,options,facts,...(file===undefined?{}:{file})})
+}
+// 只重排同一半月已送達的來文。不同階段的申辯、任命生效等先後關係仍由 pending 和 tick 處理。
+function urgency(d:Decision){
+  const id=d.options[0]?.id
+  if(id?.startsWith('rescue-'))return 0
+  if(['紀律','舊案','舊案回訪','中期查驗'].includes(d.kind))return 1
+  if(['任免','回任','交流','交接','重大卷宗','班子議事','任內分工','任中評議'].includes(d.kind))return 2
+  if(id==='ack-result'||id==='reviewed-work')return 4
+  return 3
+}
+export function orderAgenda(g:Game){
+  if(!g.w.national||g.agenda.length<2)return
+  // 同層保留已排定的送達順序。到期舊卷在日曆中已按期限、立卷次序排列。
+  g.agenda.sort((a,b)=>urgency(a)-urgency(b))
 }
 // 同一手段可用在不同案上，但得失由案情決定，壓力標籤不進評分。
 const routes={
@@ -115,10 +130,20 @@ function projectOptions(g:Game,i:number){
       forecast:trend(plan.gain,gain)+' · '+trend(plan.risk,loss),risk:risk||undefined}
   })
 }
+function canFile(g:Game,id:number,assigned?:Tenure){
+  const p=me(g),{w}=g
+  if(p.seat===null||!dossiers[id]||businessExcluded(g,p.id,town(g),dossiers[id].field))return false
+  if(!w.national)return true
+  const now=tenure(w,p)
+  return !!assigned&&!!now&&assigned.holder===now.holder&&assigned.seat===now.seat&&assigned.from===now.from&&
+    assigned.region===now.region&&assigned.tour===now.tour&&w.seats[p.seat].person===p.id&&p.retire>w.t&&
+    mayServe(p,w.t)&&p.supervision?.at!==w.t&&!inspectionPost(g,p.id)
+}
 // 來文待答時仍可拜訪同僚或支出。重核成本與限制，不重抽題目、不再扣調研線索。
-export function projectDecision(g:Game,d:Decision):Decision{
+export function projectDecision(g:Game,{assigned,...d}:Game['agenda'][number]):Decision{
   const i=Number(d.topic?.split('.')[1])
-  if(!dossiers[i]||me(g).seat===null)return d
+  if(!canFile(g,i,assigned))return {...d,options:[{id:'notice-expired-work-'+i,title:'交回原單位另辦',
+    detail:'本案須迴避或經辦分工已變，本人不再簽辦，不動支地方財力。'}]}
   const options=projectOptions(g,i)
   const facts=d.facts.filter(f=>f.key!=='fatigue').map(f=>f.key==='budget'?{...f,value:g.locals[town(g)].budget+' 點'}:f)
   if(g.energy<30)facts.push({key:'fatigue',label:'精力不濟',value:'材料容易漏項，本案執行品質受影響。'})
@@ -131,7 +156,7 @@ function newProject(g:Game,t:number){
   const seen=g.projects.map(row=>row.id)
   const priority=agendaField(g)
   const available=dossiers.flatMap((d,i)=>{
-    if(year(t)<d.fromYear||year(t)>d.toYear)return []
+    if(year(t)<d.fromYear||year(t)>d.toYear||businessExcluded(g,p.id,place,d.field))return []
     const choices=plans(i)
     const deficit=Math.max(0,...choices.map(x=>50-footing(q,x.gain)))
     const exposed=choices[fault(g,i,place,t)]
@@ -140,10 +165,36 @@ function newProject(g:Game,t:number){
       (suited?9:0)+Math.round(deficit/2)+(g.insight>0&&footing(q,exposed.needs)<45?12:0)+roll(g.w.seed,i,t,54,23)
     return [{d,i,score}]
   }).sort((a,b)=>b.score-a.score||a.i-b.i)
+  // 兩次機會相隔 29～46 個半月，沒有可辦的卷宗也不在次期立刻補抽。
+  g.nextWork=t+29+roll(g.w.seed,p.id,t,51,18)
   if(!available.length)return
   const first=g.projects.length===0
-  const opening=first?(g.start.year===1991&&place<=2?8:g.start.year===1979&&p.field==='農業'?0:-1):-1
-  const {i,d}=available.find(row=>row.i===opening)??available.find(row=>!seen.slice(-7).includes(row.i))??available[0]
+  const opening=first?(g.start.year===1991&&['ah-fengyang','ah-dingyuan','ah-laian'].includes(regionKey(place))?8:
+    g.start.year===1979&&p.field==='農業'?0:-1):-1
+  function select(){
+    // 皖閩試玩沿用指定前史的派案次序。全國局以業務分族，新增同業務題目只影響族內選擇。
+    if(!g.w.national)return available.find(row=>!seen.slice(-7).includes(row.i))??available[0]
+    const recent=seen.slice(-7),last=seen.at(-1)
+    const groups=new Map<string,typeof available>()
+    for(const row of available){
+      const group=groups.get(row.d.field)??[]
+      group.push(row)
+      groups.set(row.d.field,group)
+    }
+    return drawEvent(g.w,p.id,4111,[...groups].map(([field,items])=>{
+      const fresh=items.filter(row=>!seen.includes(row.i)),rest=items.filter(row=>!recent.includes(row.i))
+      const pool=fresh.length?fresh:rest.length?rest:items
+      const weight=24+(priority===field?36:0)+(seat.field===field?14:0)-(last!==undefined&&dossiers[last].field===field?18:0)
+      return {id:field,weight,items:pool.map(row=>{
+        // 同一題自立卷起兩年不再選入，不影響原案到期回查。
+        const previous=g.projects.findLast(v=>v.id===row.i)
+        return {id:row.d.id,weight:1+row.score,readyAt:previous&&previous.from+48,value:row}
+      })}
+    }))
+  }
+  const choice=available.find(row=>row.i===opening)??select()
+  if(!choice)return
+  const {i,d}=choice
   const role=p.assignment?'提供交流組意見':p.grade===0?'擬具報告送核':p.grade<=2?'擬定執行方案':
     seat.chief?(seat.party?'主持班子協商':'統籌預算並提案'):p.grade<=4?'協調承辦單位':'召集跨區會商'
   const head=leader?leader.name+'請你'+role:'由你'+role
@@ -162,15 +213,26 @@ function newProject(g:Game,t:number){
   if(priority===d.field)facts.push({key:'priority',label:'任期分工',value:'與正在推進的任期目標對口，可沿用現有安排。'})
   enqueue(g,'施政',d.title,head+'。'+d.body,options,facts)
   g.agenda.at(-1)!.topic=d.id
-  g.nextWork=t+29+roll(g.w.seed,p.id,t,51,18)
+  if(g.w.national)g.agenda.at(-1)!.assigned=tenure(g.w,p)
 }
+const projectKey=(v:Project)=>'portfolio/'+v.owner+'/'+String(v.serial).padStart(6,'0')
 function file(g:Game,id:number,method:number){
+  if(!canFile(g,id,g.agenda[0]?.assigned))throw Error('本案須迴避或經辦分工已變。')
   const {w}=g,t=w.t,p=me(g),place=town(g),who=boss(w,p.id),q=g.locals[place]
   const task=dossiers[id],{cost,energy,quality:capacity,plan,joint,gain,loss,short,fits}=estimate(g,id,method)
   const initialFunds=q.budget,initialEnergy=g.energy
   const lead=!p.assignment&&p.grade>=2
   const due=t+27+roll(w.seed,place,t,56,17)
-  g.projects.push({id,serial:g.projects.length+1,from:t,due,place,seat:p.seat!,owner:p.id,host:p.assignment?.seat,supervisor:who?.id??null,method,capacity,lead})
+  const v:Project={id,serial:g.projects.length+1,from:t,due,place,seat:p.seat!,owner:p.id,host:p.assignment?.seat,supervisor:who?.id??null,method,capacity,lead}
+  if(w.national){
+    const key=projectKey(v),person=officer(p.id),region=regionKey(place)
+    const role=p.assignment?p.assignment.kind+'協辦':title(w.seats[v.seat],t)
+    const text=date(t)+'，'+placeName(place,t)+' · '+role+'。經手「'+task.title+'」，採用「'+task.plans[method].title+'」。'
+    record(g,{id:key,kind:'施政立卷',at:t,office:tenure(w,p),subject:p.id,place:region,
+      actors:[person,unit(region)],text},[person])
+    schedule(g,{id:key+'/review',subject:String(v.serial),kind:'施政回查',day:firstDay(due)})
+  }
+  g.projects.push(v)
   q.budget=limit(q.budget-cost)
   const benefit=change(q,plan.gain,gain)
   const sacrifice=change(q,plan.risk,loss)
@@ -198,7 +260,7 @@ export function fileRoutine(g:Game){
   if(!agent)return
   for(const opt of a.options){
     const [,id,method]=/^work-(\d+)-(\d+)$/.exec(opt.id)??[]
-    if(!id||opt.disabled)continue
+    if(!id||opt.disabled||!canFile(g,+id,a.assigned))continue
     const {plan,fits,need,short,cost}=estimate(g,+id,+method)
     if((plan.route!=='核查'&&plan.route!=='分期')||!fits||need<40||short||cost>3||
       a.facts.some(f=>f.key==='finding_'+method))continue
@@ -211,15 +273,27 @@ export function fileRoutine(g:Game){
 }
 function canCorrectHere(g:Game,v:Project){
   const p=me(g)
-  return v.owner===p.id&&p.seat===v.seat&&v.host===undefined&&
-    holder(g.w,g.w.seats[v.seat],false)===p&&!inspectionPost(g,p.id)
+  return v.owner===p.id&&p.seat===v.seat&&v.host===undefined&&town(g)===v.place&&p.supervision?.at!==g.w.t&&
+    holder(g.w,g.w.seats[v.seat],false)===p&&!inspectionPost(g,p.id)&&!businessExcluded(g,p.id,v.place,dossiers[v.id].field)
+}
+const receipt=()=>({id:'file-receipt',title:'簽收來函，交現任處理',detail:'無權調度原單位。未補交材料，當年責任按原卷核對。'})
+// 送達時可協調，答覆前卻可能已卸任或受限。保留本人說明義務，不沿用來文時的權限。
+export function recallDecision(g:Game,entry:Game['agenda'][number]){
+  if(entry.kind!=='舊案'||!entry.options.some(o=>o.id==='field'))return entry
+  const v=g.projects.find(row=>row.serial===entry.file)
+  if(v&&canCorrectHere(g,v))return entry
+  const options=entry.options.filter(o=>o.id!=='field')
+  if(!detained(me(g),g.w.t)&&!options.some(o=>o.id==='file-receipt'))options.push(receipt())
+  return {...entry,options}
 }
 function review(g:Game,v:Project,t:number){
   const p=me(g),q=g.locals[v.place],d=dossiers[v.id]
   const plan=plans(v.id)[v.method]
   const local=(footing(q,plan.needs)+footing(q,plan.gain))/2
   const pass=v.capacity+Math.round((local-50)/6)>=43+roll(g.w.seed,v.place,v.from,62,38)
-  const now=holder(g.w,g.w.seats[v.host??v.seat])?.id
+  const successor=holder(g.w,g.w.seats[v.host??v.seat])
+  const now=successor&&successor.supervision?.at!==t&&!inspectionPost(g,successor.id)&&
+    !businessExcluded(g,successor.id,v.place,d.field)?successor.id:undefined
   const next=town(g)!==v.place||p.seat!==v.seat||p.assignment?.seat!==v.host
   const manager=now===undefined?'原單位':g.w.people[now].name
   const lead=next?(p.assignment&&p.seat===v.seat&&v.host===undefined?'你正在外交流，原單位代為跟進。':'你已調離，由'+manager+'接卷。'):''
@@ -231,24 +305,48 @@ function review(g:Game,v:Project,t:number){
   const effects=[...new Set<Metric>([metric,'support','budget'])].map(k=>impact(q,k,before[k])).join('、')
   const result=lead+ym(v.from)+'「'+d.title+'」回查'+d.review+'。'+finding+
     (pass?'成果達標，列入考核。':'未達承諾，原經手人須說明。')+(next?'原任地':'當地')+effects+'。'
+  const facts:Decision['facts']=[{key:'origin',label:'原任地',value:placeName(v.place,v.from)},
+    {key:'registered',section:'attachment',label:'登記時間',value:date(t)}]
+  if(g.w.national){
+    const key=projectKey(v),id=key+'/review',place=regionKey(v.place),owner=officer(v.owner)
+    record(g,{id,kind:'施政復核',at:t,subject:v.owner,place,links:[key],
+      actors:now===undefined?[unit(place)]:[unit(place),officer(now)],text:result})
+    inform(g,id,owner,'通知',result)
+    facts.push({key:'signed',section:'attachment',label:'原始經手紀錄',value:g.book.facts[key].text})
+    if(!pass){
+      schedule(g,{id:key+'/answer',subject:id,kind:'原經手人說明',day:firstDay(t+1)-1,personal:owner})
+      facts.push({key:'deadline',label:'答覆期限',value:date(t)+' 內由本人答覆'})
+    }
+  }
   p.merit=limit(p.merit+(pass?4:-7));p.trust=limit(p.trust+(pass?2:-4))
   recordResult(p,t,d.field,pass,v.lead)
   note(g,'復核',result,now??undefined)
   if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d.title+'」查驗結果',result,[
     {id:'reviewed-work',title:'收悉查驗結果',detail:'留存原案及查驗結果，不另占用主動時段。'}
-  ],[],v.serial)
+  ],g.w.national?facts:[],v.serial)
   if(!pass)enqueue(g,'舊案','「'+d.title+'」的來函',result,[
     {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，組織評價回升。',cost:'精力 8'},
     ...(canCorrectHere(g,v)?[{id:'field',title:'聯繫原班子一起補救',detail:'以現職協調受影響的一方，爭取挽回民意。',forecast:civicTrend('support',q.support,limit(q.support+4))}]:
-      !detained(p,t)?[{id:'file-receipt',title:'簽收來函，交現任處理',detail:'無權調度原單位。未補交材料，當年責任按原卷核對。'}]:[])
-  ],[{key:'origin',label:'原任地',value:placeName(v.place,v.from)},
-    {key:'registered',section:'attachment',label:'登記時間',value:date(t)}],v.serial)
+      !detained(p,t)?[receipt()]:[])
+  ],facts,v.serial)
 }
 export function reviewProjects(g:Game){
-  for(const v of g.projects)if(!v.result&&v.due===g.w.t)review(g,v,g.w.t)
+  if(!g.w.national){
+    for(const v of g.projects)if(!v.result&&v.due===g.w.t)review(g,v,g.w.t)
+    return
+  }
+  for(const task of dueWork(g)){
+    if(task.kind!=='施政回查')continue
+    const v=g.projects[Number(task.subject)-1]
+    if(!v||v.owner!==me(g).id||task.id!==projectKey(v)+'/review'||firstDay(v.due)!==task.day)
+      throw Error('回查與原始經手紀錄不符。')
+    if(!v.result)review(g,v,g.w.t)
+    unschedule(g,task.id)
+  }
 }
 export function scheduleEvents(g:Game){
   const p=me(g),t=g.w.t
+  if(g.w.national&&!openWindow(g,'routine'))return
   policyStep(g)
   reviewProjects(g)
   if(!p.supervision&&t>=g.nextWork)newProject(g,t)
@@ -288,6 +386,16 @@ export function resolve(g:Game,id:string){
       const v=g.projects.find(a=>a.serial===g.agenda[0]?.file)
       if(!v||v.owner!==p.id||v.amendment||v.result!=='限期整改')throw Error('舊卷已處理或案號不符。')
       if(id==='field'&&!canCorrectHere(g,v))throw Error('原任業務已交接，須由現任處理。')
+      if(g.w.national){
+        const key=projectKey(v),answer=key+'/answer',owner=officer(v.owner),place=regionKey(v.place)
+        const due=g.book.calendar.find(task=>task.id===answer)
+        if(!due||due.personal!==owner||due.subject!==key+'/review'||due.day!==firstDay(t+1)-1)throw Error('本期沒有這項答覆義務。')
+        if(id==='correct'&&g.energy<8)throw Error('精力不足，無法補交材料。')
+        const text=id==='correct'?'附原始材料說明責任。':id==='field'?'以現職聯繫原班子補救。':'僅簽收來函，按原卷核對。'
+        record(g,{id:answer,kind:'舊案答覆',at:t,subject:v.owner,place,actors:[owner,unit(place)],links:[due.subject],
+          ...(id==='field'?{office:tenure(g.w,p)}:{}),text},[owner])
+        unschedule(g,answer)
+      }
       v.amendment={at:t,action:id}
       if(id==='file-receipt'){
         note(g,'舊案','已簽收「'+dossiers[v.id].title+'」來函，未補交材料，按原卷核對。')

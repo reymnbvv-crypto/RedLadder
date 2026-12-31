@@ -1,10 +1,10 @@
 import {meetingPlace} from './council.ts'
 import {propose,requestedAmount,type Deal,type Proposal} from './deals.ts'
-import {family,officer,relative} from './events.ts'
+import {drawEvent,family,officer,relative} from './events.ts'
 import {pressure,rates} from './family.ts'
 import {contractor,contractorId} from './finance.ts'
 import {targets,type RequestTarget} from './influence.ts'
-import {committee,conflicts,holder,index,local,regions,type Person} from './officials.ts'
+import {activeRegions,committee,conflicts,holder,index,local,regionKey,type Person} from './officials.ts'
 import type {Society} from './society.ts'
 import {roll,year} from './time.ts'
 
@@ -34,6 +34,7 @@ function colleague(s:Society,p:Person,avoid?:number){
     if(colleague)return colleague
   }
   const seats=index(w).byPlace[seat.place]
+  if(!seats.length)return
   const id=seats[roll(w.seed,p.id,t,930,seats.length)].person
   return id===null?undefined:available(id)
 }
@@ -80,15 +81,56 @@ function contact(s:Society,p:Person,target:RequestTarget,prior?:Deal){
   propose(s,proposal)
 }
 
+// 接洽只追加。依原件建立當事人索引，重讀時從原有往來重建，不另存一套人物記憶。
+const histories=new WeakMap<Deal[],{size:number;byActor:Map<number,Deal[]>}>()
+function history(rows:Deal[],id:number){
+  let ix=histories.get(rows)
+  if(!ix){
+    ix={size:0,byActor:new Map()}
+    histories.set(rows,ix)
+  }
+  for(;ix.size<rows.length;ix.size++){
+    const d=rows[ix.size],list=ix.byActor.get(d.actor)
+    if(list)list.push(d)
+    else ix.byActor.set(d.actor,[d])
+  }
+  return ix.byActor.get(id)??[]
+}
+// 工程與同輪人事各按原案去重。設備可另年再借，已拒絕或撤回的當年請求不換人選重送。
+function instance(q:RequestTarget,t:number){
+  if(q.kind==='工程驗收')return 'work/'+q.work
+  if(q.kind==='人事推薦')return 'seat/'+q.seat+'/'+q.since
+  return 'equipment/'+regionKey(q.place)+'/'+q.field+'/'+year(t)
+}
+function preference(s:Society,p:Person,choices:RequestTarget[],past:Deal[]){
+  const {w}=s
+  const tried=new Set(past.filter(d=>d.at<=w.t).map(d=>instance(d.target,d.at)))
+  const kinds=['工程驗收','人事推薦','資源分配'] as const
+  return drawEvent(w,p.id,4113,kinds.map(kind=>{
+    const weight=kind==='工程驗收'||kind==='人事推薦'&&p.goal==='培養後進'?2:1
+    const items=choices.filter(q=>q.kind===kind).flatMap(q=>{
+      const key=instance(q,w.t)
+      if(tried.has(key))return []
+      const field=q.seat===undefined?q.field:w.seats[q.seat].field
+      return [{id:key+'/'+(q.person??''),weight:p.goal==='專業深耕'&&field===p.field?2:1,value:q}]
+    })
+    return {id:kind,weight,items}
+  }))
+}
 function consider(s:Society,p:Person,vacancy?:number){
   const {w}=s,t=w.t
-  if(p.id===w.player)return
-  const prior=s.deals.rows.findLast(d=>d.actor===p.id&&d.at<=t)
+  if(!current(s,p.id))return
+  const past=history(s.deals.rows,p.id),prior=past.findLast(d=>d.at<=t)
   if(prior&&occupied(prior,t))return
   // 同一人可同時出現在兩份名冊，按實際出缺席位選案，不能透過熟人替自己推薦。
   const choices=targets(s,p.id).filter(q=>q.person!==w.player&&q.person!==p.id&&
     (vacancy===undefined||q.seat===vacancy))
   if(!choices.length)return
+  if(w.national){
+    const target=preference(s,p,choices,past)
+    if(target)contact(s,p,target,prior)
+    return
+  }
   const work=choices.filter(q=>q.kind==='工程驗收')
   const pool=work.length&&roll(w.seed,p.id,t,942,100)<50?work:choices
   const target=pool[roll(w.seed,p.id,t,943,pool.length)]
@@ -98,6 +140,7 @@ function consider(s:Society,p:Person,vacancy?:number){
 // 每地每年輪到一季，從機關內分散抽數席。抽到空缺、無權、未受理均不補足件數。
 function localOpportunity(s:Society,place:number){
   const {w}=s,t=w.t,seats=index(w).byPlace[place]
+  if(!seats.length)return
   const offset=roll(w.seed,place,t,944,seats.length)
   const count=Math.min(8,seats.length)
   let lead:Person|undefined,best=-Infinity
@@ -122,14 +165,14 @@ function appointmentOpportunity(s:Society){
   if(!vacancies.length)return
   const seat=w.seats[vacancies[roll(w.seed,0,t,947,vacancies.length)]]
   const candidates=seat.opening!.contest!.candidates.map(c=>c.id)
-  const voters=committee(w,meetingPlace(seat)).filter(p=>p.id!==w.player&&
+  const voters=committee(w,meetingPlace(seat),seat).filter(p=>p.id!==w.player&&
     !candidates.some(id=>id===p.id||conflicts(w,p.id,id)))
   if(voters.length)consider(s,voters[roll(w.seed,seat.id,t,948,voters.length)],seat.id)
 }
 export function autonomousDeals(s:Society){
   const {w,deals}=s,t=w.t
   if(deals.autonomyAt!==undefined&&deals.autonomyAt>=t)return
-  if(t%6===1)for(const district of regions){
+  if(t%6===1)for(const district of activeRegions(w)){
     if(roll(w.seed,district.id,year(t),949,4)===Math.floor(t%24/6))localOpportunity(s,district.id)
   }
   appointmentOpportunity(s)

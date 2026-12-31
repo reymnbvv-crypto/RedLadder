@@ -147,7 +147,10 @@ function contact(g:Game,large=false){
 test('人際委託小額可婉拒，不能代收或代為承諾。達重要門檻仍須停下',()=>{
   const g=fresh()
   step(g,{type:'order',area:'人際',mode:'委託日常'})
-  const boss=g.w.seats.find(s=>s.place===0&&s.grade===2&&!s.party&&s.field==='農業'&&holder(g.w,s,false))!
+  // 在任幹部也可能已調紀檢分工，只有仍經手設備的部門主管能接到這一案。
+  const boss=g.w.seats.find(s=>s.place===0&&s.grade===2&&!s.party&&holder(g.w,s,false)&&
+    !g.w.people[s.person!].supervision&&s.field==='農業')??g.w.seats.find(s=>s.place===0&&s.grade===2&&!s.party&&
+      holder(g.w,s,false)&&!g.w.people[s.person!].supervision)!
   me(g).links.push([0,'共事',boss.person!])
   const large=copy(g),solo=copy(g)
   const d=contact(g),receipt=delegated(g)[0]

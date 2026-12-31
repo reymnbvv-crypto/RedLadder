@@ -4,7 +4,7 @@ import stories from '../../data/scenarios/works.json' with {type:'json'}
 import {committee,conflicts,holder,index,local,provincial,parentOf,recordResult,type Person} from './officials.ts'
 import {jointWork,speaker} from './network.ts'
 import {officer,record,tenure,unit} from './events.ts'
-import {regionKey} from './officials/regions.ts'
+import {baseRegions,isCentral,regionActive,regionKey} from './officials/regions.ts'
 import {businessExcluded} from './interests.ts'
 import type {Civic,Society} from './society.ts'
 import {civicLabels,balance} from './api.ts'
@@ -171,6 +171,8 @@ function propose(s:Society,place:number,preset:boolean){
     if(score>best||score===best&&author&&p.id<author.id){author=p;best=score}
   }
   if(!author)return
+  const proposer=author.id
+  if(!localTeam(s,place).some(p=>p.id!==w.player&&!conflicts(w,proposer,p.id)))return
   const i=selectTopic(s,place,author)
   if(i===undefined)return
   const mode=q.debt>52||q.budget<14?2:author.goal==='爭取主政'||author.ambition>74?0:
@@ -350,7 +352,10 @@ export function advanceWorks(s:Society,preset=false){
       if(t>=v.done+48)followUp(s,v)
     }
   }
+  const player=s.w.player===null?null:s.w.people[s.w.player]
+  const here=player?.assignment?.place??(player?.seat!=null?s.w.seats[player.seat].place:undefined)
   for(const [i,q] of s.locals.entries()){
+    if(isCentral(i)||!regionActive(i,t))continue
     if(t%12===0){
       const pay=Math.min(q.debt,q.budget>15?2:1)
       q.debt-=pay
@@ -359,6 +364,8 @@ export function advanceWorks(s:Society,preset=false){
       for(const k of ['economy','budget','safety','support','work','service','stability'] as const)
         q[k]=limit(q[k]+Math.round((46-q[k])*.14))
     }
-    if(t%24===6*(i%4)&&active(s,i).length<3)propose(s,i,preset)
+    // 外地保留跨任期重點工程；任職地、核心區與基層仍按年度提案。
+    const interval=i<baseRegions.length||local(i)||here===i?24:96
+    if(t%interval===6*(i%(interval/6))&&active(s,i).length<3)propose(s,i,preset)
   }
 }

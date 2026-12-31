@@ -3,7 +3,7 @@ import settings from '../../data/scenarios/inspectionCareer.json' with {type:'js
 import {duty,officer,withdraw} from './events.ts'
 import {allowedDestination} from './officials/appointments.ts'
 import {mayHold,mayLead,mayServe,mayVote,payGrade,paySeniority,type Person} from './officials/model.ts'
-import {conflicts,familyConflict,holder,index,local,placeName,province,provincial,regions} from './officials/regions.ts'
+import {conflicts,familyConflict,holder,index,local,placeName,province,provincial,regions,activeRegions} from './officials/regions.ts'
 import {recordResult} from './officials/review.ts'
 import {officeAt,regime,supervisionPlan,type Regime} from './regimes.ts'
 import type {Society} from './society.ts'
@@ -356,7 +356,7 @@ export function inspectionCareerTick(s:Society){
   const first=w.last<0,advance=w.last<t,r=calendar(s).r
   const era=[r.party,r.administration,r.transition,r.stationed,year(t)>=2022].join('/')
   const changes=new Set<number>()
-  if(first||w.era!==era||advance&&t%24===0)for(const region of regions)changes.add(region.id)
+  if(first||w.era!==era||advance&&t%24===0)for(const region of activeRegions(s.w))changes.add(region.id)
   w.era=era
   if(advance)w.courses=w.courses.filter(id=>graduate(s,id))
   for(const post of Object.values(w.active)){

@@ -1,5 +1,7 @@
 import {activeAt,mandate} from '../../domain/authority.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
+import nationalMap from '../../../data/scenarios/national.json' with {type:'json'}
+import {civilDay,periodOf} from '../time.ts'
 import {mayServe,mayVote,type OfficeWorld,type Person,type Seat} from './model.ts'
 
 // 數字編號只供同版陣列索引。事件、區劃親子關係及史料保留席以劇本識別碼銜接。
@@ -13,12 +15,30 @@ export const places=districts.flatMap(({province,city,key,counties,countyKeys})=
   const keys:Record<string,string|undefined>=countyKeys
   return counties.map(county=>({key:keys[county]??'',level:'county' as const,parentKey:key,province,city,county}))
 }).map((r,id)=>({...r,id}))
-export const regions=[
+export const baseRegions=[
   ...places,
   ...districts.map(({key,provinceKey,province,city},i)=>({
     id:places.length+i,key,level:'prefecture' as const,parentKey:provinceKey,province,city,county:''})),
   ...[...provinces].map(([key,province],i)=>({
     id:places.length+districts.length+i,key,level:'province' as const,parentKey:key,province,city:'',county:''}))
+]
+
+// 保留皖閩劇本的編號。全國開局的縣在新增區域中，不能用名冊中的行號當作地區編號。
+const added=nationalMap.districts
+const countyEntries=added.flatMap(({province,city,key,county,countyKey})=>{
+  if(!county&&!countyKey)return []
+  if(!county||!countyKey)throw Error('報到縣須有名稱與識別碼')
+  return [{key:countyKey,level:'county' as const,parentKey:key,province,city,county}]
+}).map((r,i)=>({...r,id:baseRegions.length+i}))
+export const entryPlaces=[...places,...countyEntries]
+const extraStart=baseRegions.length+countyEntries.length
+export const regions=[
+  ...baseRegions,...countyEntries,
+  ...added.map(({key,provinceKey,province,city},i)=>({
+    id:extraStart+i,key,level:'prefecture' as const,parentKey:provinceKey,province,city,county:''})),
+  ...added.map(({provinceKey:key,province},i)=>({
+    id:extraStart+added.length+i,key,level:'province' as const,parentKey:key,province,city:'',county:''})),
+  {id:extraStart+added.length*2,key:'central',level:'province' as const,parentKey:'central',province:'中央',city:'',county:''}
 ]
 const ids=new Map<string,number>()
 for(const {id,key} of regions){
@@ -38,7 +58,19 @@ export function regionId(key:string){
 }
 export const prefecture=regions.map(r=>r.level==='county'?regionId(r.parentKey):r.id)
 export const province=prefecture.map(p=>regionId(regions[p].parentKey))
-const districtById=new Map(districts.map(d=>[regionId(d.key),d]))
+const allDistricts=[...districts,...added.map(d=>({...d,old:d.old??d.city,change:d.change??Infinity}))]
+const districtById=new Map(allDistricts.map(d=>[regionId(d.key),d]))
+const introduced=(date?:string)=>date?periodOf(civilDay(date+'-01')):-Infinity
+const available=new Map(added.map(d=>[regionId(d.provinceKey),introduced(d.from)]))
+const openings=(dates:Record<string,string>)=>new Map(Object.entries(dates).map(([key,date])=>[regionId(key),introduced(date)]))
+const secretaryFrom=openings(nationalMap.leadershipFrom.secretary)
+const deputyFrom=openings(nationalMap.leadershipFrom.deputy)
+const governorFrom=openings(nationalMap.leadershipFrom.governor)
+const central=regionId('central')
+export const isCentral=(place:number)=>place===central
+export const sameAgency=(a:Seat,b:Seat)=>a.agency===b.agency
+export const regionActive=(place:number,t:number)=>!!regions[place]&&t>=(available.get(province[place])??-Infinity)
+export const activeRegions=(w:Pick<OfficeWorld,'national'|'t'>)=>w.national?regions.filter(r=>regionActive(r.id,w.t)):baseRegions
 export const yearAt=(t:number)=>1979+Math.floor(t/24)
 export const local=(place:number)=>region(place).level==='county'
 export const provincial=(place:number)=>region(place).level==='province'
@@ -59,14 +91,50 @@ export function gradeName(grade:number,t:number){
   if(grade===0&&yearAt(t)>=2019)return '一級科員'
   return config.grades[grade]??'未定級'
 }
-export const regionalReforms=(t:number)=>districts.flatMap(d=>t===(d.change-1979)*24?[{place:regionId(d.key),...d}]:[])
+export const regionalReforms=(t:number,national=false)=>(national?allDistricts:districts).flatMap(d=>
+  t===(d.change-1979)*24?[{place:regionId(d.key),...d}]:[])
+
+const agencies=nationalMap.agencies.map(a=>({...a,at:introduced(a.from),chiefAt:introduced(a.directorFrom),
+  names:a.names?.map(n=>({name:n.name,at:introduced(n.from),director:'director' in n?n.director:a.director}))??[]}))
+const byAgency=new Map(agencies.map(a=>[a.key,a]))
+const newDates=new Set([...available.values(),...secretaryFrom.values(),...deputyFrom.values(),...governorFrom.values(),
+  ...agencies.flatMap(a=>[a.at,a.chiefAt])])
+
+// 史料只列年份或月份時，該年或該月完整留出。後來開局也不可讓虛構前史倒填已知任期。
+export function postFrom(s:Seat){
+  if(s.agency){
+    const a=byAgency.get(s.agency)!
+    return s.chief?Math.max(a.at,a.chiefAt):a.at
+  }
+  const area=available.get(province[s.place])??-Infinity
+  if(!provincial(s.place)||s.grade<7)return area
+  if(s.chief)return Math.max(area,(s.party?secretaryFrom:governorFrom).get(s.place)??-Infinity)
+  return s.party&&s.field==='綜合'?Math.max(area,deputyFrom.get(s.place)??-Infinity):area
+}
+
+// 同一業務線沿用席位鍵。查舊任期時仍依當年稱謂顯示，案件授權由紀檢制度另核。
+export function agencyName(key:string,t:number){
+  const a=byAgency.get(key)
+  if(!a||t<a.at)return undefined
+  return a.names.findLast(n=>n.at<=t)?.name??a.name
+}
+function centralTitle(agency:string,grade:number,t:number){
+  const a=byAgency.get(agency)!
+  const era=a.names.findLast(n=>n.at<=t)
+  const prefix=era?.name??a.name
+  if(grade>=7)return prefix+(grade===7?'副':'')+(era?.director??a.director)
+  const head=a.unit.endsWith('室')?'主任':a.unit.slice(-1)+'長'
+  return prefix+a.unit+(grade>=5?(grade===5?'副':'')+head:grade===4?'處長':'副處長')
+}
 
 // 試點席次與史料席次隔離。同級別的黨務與行政班子分開登記。
-export function buildPosts(protectedCities:readonly string[]=config.reservedFirstSecretary):Seat[]{
+export function buildPosts(protectedCities:readonly string[]=config.reservedFirstSecretary,national=false,at=0):Seat[]{
   const seats:Seat[]=[]
   const protectedKeys=new Set([...config.reservedFirstSecretary,...protectedCities])
   for(const key of protectedKeys)if(regions[regionId(key)].level!=='prefecture')throw Error('保留席須對應地市識別碼')
-  for(const {id:place,key} of regions){
+  for(const {id:place,key,province:label} of national?regions:baseRegions){
+    if(!regionActive(place,at))continue
+    const compact=place>=baseRegions.length
     const ordinals=new Map<string,number>()
     function postKey(field:string,post:string){
       const unit=field+'/'+post
@@ -74,22 +142,32 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
       ordinals.set(unit,n)
       return key+'/'+unit+'/'+n
     }
-    function add(field:string,grade:number,post:string,chief=false){
-      seats.push({id:seats.length,key:postKey(field,post),field,grade,title:post,place,chief,person:null})
+    function add(field:string,grade:number,post:string,chief=false,committee=false){
+      seats.push({id:seats.length,key:postKey(field,post),field,grade,title:post,place,chief,person:null,...committee&&{committee}})
     }
     function party(field:string,grade:number,post:string,committee=false,chief=false){
       seats.push({id:seats.length,key:postKey(field,post),field,grade,title:post,place,chief,party:true,committee,person:null})
     }
-    if(local(place)){
+    if(isCentral(place)){
+      for(const a of agencies){
+        if(a.at>at)continue
+        const head=a.director?8:6
+        for(let grade=a.limited?4:3;grade<=head;grade++){
+          if(grade===head&&a.chiefAt>at)continue
+          seats.push({id:seats.length,key:key+'/'+a.key+'/'+grade,place,grade,field:a.field,agency:a.key,
+            title:centralTitle(a.key,grade,at),party:!!a.party,committee:grade>=head-1,chief:grade===head,person:null})
+        }
+      }
+    }else if(local(place)){
       for(const field of fields){
         const office=field==='綜合'?'縣府辦':'縣'+field+'部門'
-        for(let i=0;i<4;i++)add(field,0,office+'辦事員')
-        add(field,1,office+'副主任')
+        for(let i=0;i<(compact?2:4);i++)add(field,0,office+'辦事員')
+        if(!compact)add(field,1,office+'副主任')
         add(field,1,office+'副主任')
         add(field,2,office+'主任')
       }
       // 較小的民政與商業單位各編一組，不套用七席的業務單位架構。
-      for(const field of config.smallFields){
+      for(const field of compact?[]:config.smallFields){
         const office='縣'+field+'部門'
         add(field,0,office+'辦事員')
         add(field,1,office+'副主任')
@@ -107,6 +185,30 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
       party('綜合',3,'縣委副書記',true)
       party('綜合',4,'縣委書記',true,true)
     }else if(provincial(place)){
+      if(national){
+        const unit=label.endsWith('市')?'市':label.endsWith('自治區')?'自治區':'省'
+        const partyName=unit==='自治區'?'自治區黨委':unit+'委'
+        const post=unit==='自治區'?'主席':unit+'長'
+        if(at>=(secretaryFrom.get(place)??-Infinity))party('綜合',8,partyName+'書記',true,true)
+        if(at>=(deputyFrom.get(place)??-Infinity))party('綜合',7,partyName+'副書記',true)
+        if(unit!=='自治區'&&at>=(governorFrom.get(place)??-Infinity))add('綜合',8,post,true)
+        party('組織',7,partyName+'常委、組織部部長',true)
+        add('綜合',7,'常務副'+post,false,true)
+        if(compact){
+          const focus=added.find(d=>d.provinceKey===key)!.field
+          for(const field of ['綜合',focus]){
+            const office=unit+'直'+field
+            add(field,4,office+'處處長')
+            add(field,5,office+'部門副職')
+            add(field,6,office+'部門正職',true)
+          }
+          add(focus,2,unit+'直'+focus+'業務科科長')
+          add(focus,3,unit+'直'+focus+'處副處長')
+          party('組織',4,partyName+'組織部業務處處長')
+          party('組織',5,partyName+'組織部副部長')
+          continue
+        }
+      }
       for(const field of fields){
         add(field,2,'省直'+field+'業務科科長')
         add(field,3,'省直'+field+'處副處長')
@@ -124,10 +226,24 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
         party(field,2,office+'業務科科長')
         party(field,3,office+'業務處副處長')
         party(field,4,office+'業務處處長')
-        party(field,5,office+'分管副職',true)
+        party(field,5,office+'分管副職',!national)
       }
-      // 省級常委與副省級部長留到後續版本。此處僅設廳局級黨務職位。
-      party('綜合',6,'省直機關工委常務副書記',true)
+      party('綜合',6,'省直機關工委常務副書記',!national)
+    }else if(compact){
+      const unit=label.endsWith('市')?'區':'市'
+      const focus=added.find(d=>d.key===key)!.field
+      add('綜合',0,'政府辦辦事員')
+      add('綜合',1,'政府辦業務科副科長')
+      add('綜合',2,'政府辦業務科科長')
+      add(focus,3,focus+'部門副職')
+      add(focus,4,focus+'部門正職')
+      add('綜合',5,'副'+unit+'長（綜合）')
+      add('綜合',6,unit+'長',true)
+      party('組織',3,unit+'委組織部副處長')
+      party('組織',4,unit+'委組織部副部長')
+      party('組織',5,unit+'委組織部部長',true)
+      party('綜合',5,unit+'委副書記',true)
+      if(!protectedKeys.has(key))party('綜合',6,unit+'委書記',true,true)
     }else{
       for(const field of fields.slice(0,5)){
         add(field,2,field+'部門業務科科長')
@@ -151,8 +267,21 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
   }
   return seats
 }
+// 僅在啟用日建立新席，從當前陣列尾端編號。保留所有歷任、已撤銷席和玩家的額外報到員額。
+export function newRegionalPosts(w:OfficeWorld,t:number,protectedCities:readonly string[]|undefined=w.protectedCities){
+  if(!w.national||!newDates.has(t))return []
+  const known=new Set(w.seats.map(s=>s.key))
+  const fresh=buildPosts(protectedCities,true,t).filter(s=>!known.has(s.key)&&postFrom(s)===t)
+  return fresh.map((s,i)=>({...s,id:w.seats.length+i}))
+}
 export function title(s:Seat,t:number){
   const y=yearAt(t)
+  if(s.agency)return centralTitle(s.agency,s.grade,t)
+  if(provincial(s.place)&&s.grade>=7&&y<1981){
+    if(s.chief&&s.party)return s.title.replace('書記','第一書記')
+    if(!s.party)return (regions[s.place].province.endsWith('市')?'市':regions[s.place].province.endsWith('自治區')?'自治區':'省')+
+      '革委會'+(s.chief?'主任':'副主任')
+  }
   if(s.party){
     if(!local(s.place)&&!provincial(s.place)&&districtName(s.place,t).endsWith('地區'))return s.title.replace('市委','地委')
     return s.title
@@ -166,7 +295,8 @@ export function title(s:Seat,t:number){
   if(!local(s.place)&&!provincial(s.place)&&districtName(s.place,t).endsWith('地區')){
     if(s.chief)return '行署專員'
     if(s.grade===5)return '行署副專員（'+s.field+'）'
-    return '行署'+s.title
+    const post='行署'+s.title.replace('政府辦','辦公室')
+    return s.grade===0&&y>=1993?post.replace('辦事員','科員'):post
   }
   if(local(s.place)&&s.field==='財政'&&s.grade===2)return '縣財政局局長'
   if(s.grade===0&&y>=1993)return s.title.replace('辦事員','科員')
@@ -206,7 +336,7 @@ export function holder(w:OfficeWorld,s:Seat,allowActing=true){
   const term=p.terms.at(-1)
   if(!term||term.seat!==p.seat||!activeAt(w.t,term.from,term.to)||w.seats[p.seat].person!==id)return undefined
   if(s.person!==null&&p.seat!==s.id||s.party&&!p.party)return undefined
-  if(s.person===null&&(w.seats[p.seat].place!==s.place||p.grade!==s.grade-1||
+  if(s.person===null&&(w.seats[p.seat].place!==s.place||!sameAgency(w.seats[p.seat],s)||p.grade!==s.grade-1||
     !!w.seats[p.seat].party!==!!s.party||familyConflict(w,id,s,w.t)))return undefined
   return p
 }
@@ -224,9 +354,9 @@ export function boss(w:OfficeWorld,id:number){
     let found:Person|undefined
     let best=Infinity
     for(const s of byPlace[place]){
-      if(s.grade<=work.grade||!!s.party!==!!work.party)continue
+      if(s.grade<=work.grade||!!s.party!==!!work.party||!sameAgency(work,s))continue
       // 同權重沿用名冊第一位。不能優於已核定人選的席位，無須再查現任與代理資格。
-      const weight=s.grade+(s.field===work.field||s.chief&&!provincial(place)?0:4)
+      const weight=s.grade+(s.field===work.field||s.chief&&(!provincial(place)||s.grade>=7)?0:4)
       if(weight>=best)continue
       const manager=holder(w,s)
       if(!manager||manager===p||conflicts(w,id,manager.id))continue
@@ -239,10 +369,13 @@ export function boss(w:OfficeWorld,id:number){
 }
 
 // 班子以當時在任者為準。借調、代理或掛職本身不授予議事權。
-// 省直只形成部務協調組，不推定省委常委身分。
-export function committee(w:OfficeWorld,place:number):Person[]{
+// 全國推演按省級班子或本機關議事。皖閩隔離測例的省直只形成部務協調組。
+export function committee(w:OfficeWorld,place:number,subject?:Seat):Person[]{
   const board:Person[]=[]
+  if(isCentral(place)&&(!subject?.agency||subject.place!==place))return board
   for(const seat of index(w).byPlace[place]){
+    if(isCentral(place)&&!sameAgency(seat,subject!))continue
+    if(w.national&&provincial(place)&&!isCentral(place)&&seat.grade<7)continue
     const government=!seat.party&&(seat.chief||!provincial(place)&&seat.field==='綜合'&&seat.grade===(local(place)?3:5))
     if(!seat.committee&&!government)continue
     const officer=holder(w,seat,false)
@@ -257,6 +390,8 @@ export function conflicts(w:OfficeWorld,a:number,b:number){
 // 這是虛構試點的職務衝突範圍。僅有個案利害關係時另查個案迴避。
 export function conflictsInPost(_w:OfficeWorld,a:Seat,b:Seat,t:number){
   if(a.place!==b.place)return false
+  if(isCentral(a.place))return sameAgency(a,b)
+  if(provincial(a.place)&&(a.grade>=7||b.grade>=7))return true
   // 縣市主官管轄全地。省直部門正職僅管本部門，組織線仍另查。
   if(!provincial(a.place)&&(a.chief||b.chief))return true
   if(yearAt(t)>=1995&&(a.field==='組織'||b.field==='組織'))return true

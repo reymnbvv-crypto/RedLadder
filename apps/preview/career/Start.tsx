@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
 import {lifeRoutes,mortalities,mirrors,trials,backgrounds,defaults,difficulties,reviewCost,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import scenes from '../../../data/scenarios/careerScenes.json'
-import type {Scenario} from '../../../packages/career/api.ts'
+import type {Place,Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
 import {Back,Modal,Select,numbers,url,type Session} from './ui.tsx'
 
@@ -28,7 +28,7 @@ export function Start({data,busy,run}:Session){
     <div className="st-cover-content">
       <section>
         <p className="st-overline"><i/>歷史官場模擬<i/></p>
-        <h1>仕途<em className="st-stamp">皖閩篇</em></h1>
+        <h1>仕途<em className="st-stamp">全國篇</em></h1>
         <p className="st-quote">一紙調令，半生去留。</p>
         <div className="st-entry">
           {(last||data.view)&&<button type="button" className="st-resume" disabled={busy} onClick={()=>{
@@ -49,7 +49,7 @@ export function Start({data,busy,run}:Session){
     </div>
     {guide&&<Modal close={()=>read(false)} title="第一次入仕">
       <div className="st-explanation">
-        <h3>報到</h3><p>選擇入仕年代和第一個縣。出身帶來不同的家計與牽掛，晉升還要看職缺、年資和實績。想先試一次抉擇，可以從「情境試玩」進入。</p>
+        <h3>報到</h3><p>選擇入仕年代和第一個縣。安徽、福建有較多縣可選，其他省份也有代表縣。入仕後還能調往報到名單以外的地區。換省不必先升級，仍要有實缺並通過任用程序。</p>
         <h3>辦公桌</h3><p>訂下長期方針，或自行安排三個時段。每回合半個月。推進至下一件事，遇到需要你表態的要緊事就會停下。</p>
         <h3>精力和調研</h3><p>主持工作消耗較大，持續過勞會壓低健康上限。安排一格休養，或調整整個半月的方針。實地調研能帶回線索，用來查閱卷宗原件。</p>
         <h3>地方專案</h3><p>交接簿保留原議、借款和歷次分工。掌握職權後可親自督辦或選派下屬，異常來文要看清責任。離任後只能透過熟悉的舊部表達意見。驗收兩年後再查成效。</p>
@@ -70,7 +70,8 @@ export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>情境試玩</h1>
-      <p>每段試玩另開一局，可從存檔簿回到「決定前」比較選擇。案件與談話均為虛構。手機從「政務」查承辦卷宗，從「個人」查本人案件。</p></div>
+      <p>每段試玩另開一局，可從存檔簿回到「決定前」比較選擇。皖閩篇的接任和案件情境保留原有前史。</p>
+      <p>案件與談話均為虛構。手機從「政務」查承辦卷宗，從「個人」查本人案件。</p></div>
     <h2 className="st-sample-title">任前與任後 · 兩封來函</h2>
     <div className="st-scenes st-cases st-pair">
       {scenes.letters.map(({id,name,hint})=>
@@ -178,6 +179,9 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
   const canMarry=form.age>=(form.year===1979?20:22)-(form.sex==='女'?2:0)
   const blocked=busy||!form.name.trim()||!data.places.length
   const selectedPlace=data.places.find(p=>p.id===form.place)
+  const provinces=[...new Set(data.places.map(p=>p.province))].map(province=>
+    ({province,counties:data.places.filter(p=>p.province===province)}))
+  const locationName=(p:Place)=>[p.province,form.year===1991?p.city1991??p.city:p.city,p.county].join(' · ')
   const difficulty=form.difficulty??'標準'
   const birth=form.year-form.age-(form.month>(index?7:1)?1:0)
   function randomize(){
@@ -206,7 +210,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <p>{letters[index]}</p>
           <button className="st-text" type="button" onClick={()=>edit({year:origins[index?0:1],education:index&&form.education==='研究生'?'大學':form.education})}><RefreshCw/>改從 {origins[index?0:1]} 年開始</button>
         </div>
-        <div className="st-fine"><MapPinned/>安徽、福建兩省試點。地名按年代推定，人物與機關職缺均為劇本模擬。</div>
+        <div className="st-fine"><MapPinned/>地名按年代推定。人物和任免均為劇本模擬，史料待核的席位不作空缺。</div>
       </div>
       <div className="st-fields">
         <header className="st-dochead"><h1>幹部履歷表</h1><ScrollText/></header>
@@ -227,15 +231,26 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <Select label="婚姻狀況" value={+(canMarry&&form.married)} disabled={!canMarry} options={[0,1]} format={v=>v?'已婚':'未婚'} onChange={v=>edit({married:!!v})}/>
           {canMarry&&form.married&&<Select label="配偶職業" value={form.spouseType??'一般'} options={spouseTypes}
             format={v=>v==='一般'?'一般職業':v==='幹部'?'在職幹部':v} onChange={spouseType=>edit({spouseType})}/>}
-          <label className="st-input st-wide"><span>報到地點</span><span>
-            <select name="place" aria-label="報到地點" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
+          <div className="st-entry-sites" role="group" aria-label="報到省份">
+            <div className="st-between"><small>報到省份</small><small>{data.places.length?
+              '可選 '+provinces.length+' 省 '+data.places.length+' 縣':'正在核對報到名冊…'}</small></div>
+            <div className="st-filters">{provinces.map(({province,counties})=>
+              <button type="button" key={province} disabled={busy} aria-pressed={selectedPlace?.province===province}
+                onClick={()=>{if(selectedPlace?.province!==province)edit({place:counties[0].id})}}>{province}</button>
+            )}</div>
+            <small id="entry-area">安徽、福建可另選縣。報到後還可按職缺與資格平調到其他省份。</small>
+          </div>
+          <div className="st-input st-wide"><span><label htmlFor="entry-place">報到地點</label></span><span>
+            <select id="entry-place" name="place" aria-describedby="entry-area" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
               <option value="-1">隨機分配</option>
-              {data.places.map(p=><option key={p.id} value={p.id}>{[p.province,form.year===1991?p.city1991??p.city:p.city,p.county].join(' · ')}</option>)}
+              {provinces.map(({province,counties})=><optgroup key={province} label={province}>
+                {counties.map(p=><option key={p.id} value={p.id}>{locationName(p)}</option>)}
+              </optgroup>)}
             </select><ChevronDown/><button type="button" title="隨機選一縣" aria-label="隨機選一縣"
               onClick={()=>edit({place:pick(data.places)?.id??-1})}><Shuffle/></button>
           </span>
-            {selectedPlace&&<small aria-live="polite">{[selectedPlace.province,form.year===1991?selectedPlace.city1991??selectedPlace.city:selectedPlace.city,selectedPlace.county].join(' · ')}</small>}
-          </label>
+            <small aria-live="polite">{selectedPlace?locationName(selectedPlace):form.place===-1?'報到時依世界種子從全部可選縣分配。':''}</small>
+          </div>
           <label className="st-input"><span>世界種子</span><input name="seed" type="number" min="0" max="999999" step="1" required
             inputMode="numeric" value={seed} onChange={e=>text(e.target.value)}/></label>
         </div>

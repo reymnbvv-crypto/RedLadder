@@ -2,7 +2,7 @@ import {ym} from '../time.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import {mayHold,mayLead,mayServe,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
-import {boss,conflicts,familyConflict,gradeName,index,local,prefecture,province,provincial,regions,yearAt} from './regions.ts'
+import {boss,conflicts,familyConflict,gradeName,index,local,prefecture,province,provincial,regions,sameAgency,yearAt} from './regions.ts'
 
 // 人事抽籤獨立於家庭事件、姓名和介面查詢。引數包含任免發生時間和席位。
 export function pick(seed:number,id:number,t:number,channel:number,n:number){
@@ -39,6 +39,7 @@ export function recommendReason(w:OfficeWorld,id:number,t:number,by=w.player){
   if(me.assignment||target.assignment)return '交流期間不可代原單位推薦'
   if(me.grade<=target.grade)return '只能推薦較低職級的後輩'
   if(w.seats[me.seat].place!==w.seats[target.seat].place)return '只限本地任職的幹部'
+  if(!sameAgency(w.seats[me.seat],role))return '只限同一機關任職的幹部'
   if(!mayServe(me,t))return '推薦人履職受限'
   if(!mayHold(target,t))return '任用資格受限'
   if(target.recommend&&t-target.recommend.at<48)return '已列培養名單，'+ym(target.recommend.at+48)+' 後再議'
@@ -215,7 +216,7 @@ export function recordSetback(w:OfficeWorld,p:Person,s:Seat,focus:string){
 export function careerGuidance(w:OfficeWorld,p:Person,t:number){
   const grade=p.grade+1,hints:{label:string;value:string}[]=[]
   if(p.seat===null||p.retire<=t)return {goal:'已到齡交接',need:0,hints}
-  if(!index(w).byGrade[grade]?.length)return {goal:'已達地方試點開放的最高層級。',need:0,hints}
+  if(!index(w).byGrade[grade]?.length)return {goal:w.national?'已達正省部級，仍可參與同級交流。':'已達地方試點開放的最高層級。',need:0,hints}
   const party=w.preference==='爭取黨務'
   const missing:string[]=[]
   qualifications(w,p,t,grade,party,true,missing)
@@ -241,7 +242,7 @@ export function careerGuidance(w:OfficeWorld,p:Person,t:number){
 export function develop(w:OfficeWorld,t:number,h:Hooks){
   const groups=new Map<number,{person:Person;value:number}[]>()
   for(const s of w.seats){
-    if(s.person===null||s.grade>=6)continue
+    if(s.person===null||s.grade>=(w.national?8:6))continue
     const p=w.people[s.person]
     if(p.retire<=t+24||p.assignment||!mayHold(p,t))continue
     const last=p.results?.at(-1)
@@ -352,11 +353,36 @@ function reunionCandidates(w:OfficeWorld,s:Seat,reserved:Set<number>){
   })
 }
 
+// 同期各缺共用初篩，保留原順序及抽樣起點。只跳過整期都不可能到任者。
+// 當期新調入或新報到者仍在留任期。資格、意願與重複提名逐職複核。
+function screened(w:OfficeWorld,pool:Seat[],grade:number,t:number,cache:Map<number,number[]>){
+  const key=grade*2+Number(pool[0].grade===grade)
+  let rows=cache.get(key)
+  if(rows)return rows
+  rows=[]
+  const start=t+2
+  for(let i=0;i<pool.length;i++){
+    const id=pool[i].person
+    if(id===null)continue
+    const p=w.people[id]
+    if(p.retire<=start+24||p.holdUntil>start||p.terms.at(-1)!.from>t-(p.grade===grade?72:24))continue
+    if(!qualifications(w,p,start,grade,false,false))rows.push(i)
+  }
+  cache.set(key,rows)
+  return rows
+}
 // 先由所在地推薦，再從同省及跨省交流名冊補入。其他地區也能爭取該缺。
 // 每個職位的候選人獨立判定，正式生效前再核一次當時的任職資格。
-export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<number>,alternates?:Candidate[]){
+export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<number>,alternates?:Candidate[],cache?:Map<number,number[]>){
   const family=w.reunion?reunionCandidates(w,s,reserved):undefined
-  if(s.grade===0&&!family?.length)return []
+  const applicant=w.player===null?undefined:w.people[w.player]
+  // 科員也能異地平調。本人選擇爭取交流時，接收地先查對口實缺，騰出的原職留待正常增補。
+  const requested=requestedPlace(w)
+  const lateral=s.grade===0&&w.national&&w.preference==='爭取交流'&&applicant?.grade===0&&
+    (requested===undefined?applicant.field===s.field:s.place===requested)&&!s.opening?.viaExchange&&
+    !reserved.has(applicant.id)&&!family?.includes(applicant.id)&&!reunionWait(w,applicant,s.place)&&
+    !rejection(w,applicant.id,s.id,t+2)
+  if(s.grade===0&&!family?.length&&!lateral)return []
   const ix=index(w)
   const interested:Candidate[]=[]
   const start=t+2
@@ -367,7 +393,23 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
     row.reason='申請夫妻團聚平調，'+row.reason
     interested.push(row)
   }
-  if(s.grade===0)return interested.sort((a,b)=>b.score-a.score||a.id-b.id)
+  if(lateral&&applicant){
+    const row=evaluate(w,applicant,s,t,focus)
+    row.reason='爭取異地平調，'+row.reason
+    interested.push(row)
+    // 另看有意調入的現任科員，復用正常的跨區意願與資格。相同職缺只排一份名冊。
+    const pool=ix.byGrade[0],offset=pick(w.seed,s.id,t,901,pool.length)
+    for(let i=0;i<pool.length&&interested.length<3;i++){
+      const source=pool[(i+offset)%pool.length],id=source.person
+      if(id===null||id===w.player||id===w.spouse||reserved.has(id)||source.place===s.place||source.field!==s.field)continue
+      const other=w.people[id]
+      if(other.goal!=='跨省歷練'&&other.home!==s.place||
+        !reaches(exchangeScope(other,t,h.family(id)),source.place,other.home,s.place)||
+        reunionWait(w,other,s.place)||rejection(w,id,s.id,start))continue
+      interested.push(evaluate(w,other,s,t,focus))
+    }
+  }
+  if(s.grade===0)return interested.sort((a,b)=>b.score-a.score||a.id-b.id).slice(0,3)
   const openToPlayer=w.nextOffer<=t&&!w.offer&&!w.pendingTour
   const allowTransfer=!s.opening?.viaExchange&&s.grade>0&&pick(w.seed,s.id,t,44,5)===0
   const cross=pick(w.seed,s.id,t,42,5)===0
@@ -397,8 +439,15 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
   if(allowTransfer)for(const old of ix.byPlaceGrade[s.place][s.grade])consider(old)
   const reach=(grade:number,n:number)=>{
     const pool=ix.byGrade[grade],offset=pick(w.seed,s.id,t,grade,pool.length)
-    for(let k=0;k<pool.length&&(k<n||interested.length===0);k++){
-      const old=pool[(k+offset)%pool.length]
+    // 仍按抽樣前的原始位置計算名額，不能讓初篩改變誰獲得考察機會。
+    const rows=cache&&pool.length&&(broad||s.grade>=5)?screened(w,pool,s.grade,t,cache):undefined
+    let pivot=0
+    if(rows)while(pivot<rows.length&&rows[pivot]<offset)pivot++
+    for(let k=0;k<(rows?.length??pool.length);k++){
+      const pos=rows?rows[(pivot+k)%rows.length]:(k+offset)%pool.length
+      const distance=pos>=offset?pos-offset:pos+pool.length-offset
+      if(distance>=n&&interested.length)break
+      const old=pool[pos]
       if(old.place===s.place)continue
       if(!cross&&province[old.place]!==province[s.place]&&interested.length)continue
       consider(old)

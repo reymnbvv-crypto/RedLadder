@@ -33,7 +33,7 @@ function fixture(){
 test('省直行政正職參與部務會商，綜合部門副職不代替正職列席',()=>{
   const w=initialize(338,0)
   for(const [place,seats] of index(w).byPlace.entries()){
-    if(!provincial(place))continue
+    if(!provincial(place)||!seats.length)continue
     const board=committee(w,place)
     const heads=seats.filter(s=>!s.party&&s.grade===6)
     expect(heads).toHaveLength(2)

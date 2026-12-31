@@ -148,7 +148,7 @@ export function policyView(g:Game,waiting=false){
   const cases=g.projects.toReversed().map(v=>({
     name:dossiers[v.id].title,date:ym(v.from),place:placeName(v.place,v.from),
     action:dossiers[v.id].plans[v.method].title,result:(v.result??ym(v.due)+' 回查')+
-      (v.amendment?' · '+ym(v.amendment.at)+(v.amendment.action==='field'?' 補救':' 說明'):'')
+      (v.amendment?' · '+ym(v.amendment.at)+(v.amendment.action==='field'?' 補救':v.amendment.action==='file-receipt'?' 簽收':' 說明'):'')
   }))
   return {
     role:scope(seat),advice:jurisdiction(g,seat),blocked,collective,funds,history,cases,

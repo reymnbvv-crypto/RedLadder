@@ -28,7 +28,7 @@ const menu=[
   {href:'people',label:'人物檔案',Icon:UsersRound},
   {href:'map',label:'歷史地圖',Icon:Map},
   {href:'roster',label:'中央名冊',Icon:Landmark},
-  {href:'career',label:'仕途 · 皖閩篇',Icon:Landmark},
+  {href:'career',label:'仕途 · 全國篇',Icon:Landmark},
   {href:'play',label:'鳳陽水渠案',Icon:BookOpen},
   {href:'replay',label:'雙局推演',Icon:GitFork},
   {href:'team',label:'班子職權',Icon:Scale},
@@ -92,7 +92,7 @@ function App(){
     window.addEventListener('keydown',key)
     return ()=>{window.removeEventListener('hashchange',navigate);window.removeEventListener('keydown',key)}
   },[])
-  useEffect(()=>{document.title=page==='career'?'仕途 · 皖閩篇':page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
+  useEffect(()=>{document.title=page==='career'?banner(page):page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
   if(page==='career')return <Suspense fallback={<p className="empty">正在調閱幹部名冊…</p>}><Career/></Suspense>
   if(history==='loading')return <p className="empty" role="status">正在載入史料…</p>
   if(history!=='ready')return <div className="empty"><h1>暫時無法開啟資料庫</h1><p>{history.message}</p>
@@ -122,7 +122,7 @@ function App(){
             <Icon size={20}/><span>{label}</span></a>
         </div>)}</nav>
       <div className="mountains" aria-hidden="true"/>
-      <div className="release"><BookOpen size={19}/><div>皖閩篇 · {edition}<small>史料與短篇　v0.9</small></div></div>
+      <div className="release"><BookOpen size={19}/><div>全國篇 · {edition}<small>史料與短篇　v0.9</small></div></div>
     </aside>
     <div className="workspace">
       <header className="topbar">

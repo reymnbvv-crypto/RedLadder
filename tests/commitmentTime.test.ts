@@ -1,9 +1,9 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {atRisk} from '../packages/career/commitmentTime.ts'
-import {parseAction,pending,start,step} from '../packages/career/game.ts'
+import {parseAction,pending,start,step,visiting} from '../packages/career/game.ts'
 import type {Game} from '../packages/career/life.ts'
-import {network,workFor,workOrders} from '../packages/career/network.ts'
+import {contactActions,network,workFor,workOrders} from '../packages/career/network.ts'
 import {boss,holder,index} from '../packages/career/officials.ts'
 import {home,me,town} from '../packages/career/society.ts'
 
@@ -66,7 +66,7 @@ test('略過工作臨界點後，已來不及完成的同一件不再次中斷�
   step(replay,parseAction(JSON.parse(JSON.stringify(watch))))
   expect([replay.w.t,replay.log,replay.network?.ties[q.person],atRisk(replay)])
     .toEqual([g.w.t,g.log,g.network?.ties[q.person],atRisk(g)])
-})
+},30000)
 
 test('公開支持在最後可接洽期提醒，履約後保留排他承諾但不再提示出面',()=>{
   const g=open(),{id,rival,due}=visitors(g)
@@ -152,12 +152,19 @@ test('已工作六格、照護已足或只是等待對方時，不因交卷日�
   expect(atRisk(g)).toEqual([])
 })
 
+let party:Game
 function twoJobs(){
-  const g=start({...defaults,party:true})
-  for(const name of ['許華山','呂解霞']){
-    const contact=g.w.people.find(o=>o.name===name&&o.seat!==null&&g.w.seats[o.seat].place===town(g))!
-    step(g,{type:'visit',id:contact.id,intent:'承接要務'})
-  }
+  party??=start({...defaults,party:true})
+  const g=structuredClone(party)
+  // 全國名冊的在任者隨編制而變。由當地實任、可接洽且可委辦的兩位上級分別交辦。
+  const intent='承接要務'
+  const contacts=index(g.w).byPlace[town(g)].flatMap(seat=>{
+    const p=holder(g.w,seat,false)
+    return p&&p.grade>me(g).grade&&p.retire>g.w.t+6&&!visiting(g,p.id,intent)&&
+      contactActions(g,p.id).some(a=>a.id===intent&&!a.disabled)?[p.id]:[]
+  }).slice(0,2)
+  expect(new Set(contacts).size).toBe(2)
+  for(const id of contacts)step(g,{type:'visit',id,intent})
   step(g,watch)
   step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
   step(g,watch)

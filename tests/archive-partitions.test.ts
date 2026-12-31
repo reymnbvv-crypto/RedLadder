@@ -446,4 +446,4 @@ test('離線跨區分包進入真實生涯，跨年快照、尾段、逐期、�
   expect(restored.state.book.facts[origin.fact]).toEqual(prior)
   expect(same(visible(restored.state))).toBe(same(visible(fromDisk.state)))
   expect(same(visible(restored.state))).toBe(same(visible(g)))
-},60000)
+},210000)

@@ -1,7 +1,7 @@
 import {balance,civicLabels,type Action,type Decision,type Fact,type Option} from './api.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {me,town,meet,civicTrend,type Civic} from './society.ts'
-import {conflicts,dutySeat,local,placeName,provincial,title,reviewOptions} from './officials.ts'
+import {conflicts,dutySeat,isCentral,local,placeName,provincial,title,reviewOptions} from './officials.ts'
 import {hasMeeting} from './council.ts'
 import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
@@ -40,6 +40,7 @@ function role(g:Game){
   if(me(g).supervision)return '紀檢監察分工，地方專案由原單位接辦'
   const a=seatOf(g)
   if(me(g).assignment)return '工作組調研，向接收單位建議'
+  if(isCentral(a.place))return '依機關職掌協調地方與對口部門'
   if(provincial(a.place))return a.chief?'統籌省直部門，協調各地執行':'彙整地市方案，擬具省直會簽意見'
   if(a.chief)return a.party?'召集班子定方向，政府負責執行':'編列預算提案，按班子意見執行'
   if(me(g).grade<(local(a.place)?2:4))return '核實現場，呈報建議'
@@ -390,9 +391,10 @@ export function workStep(g:Game,last:number){
       if(a.follow&&g.agenda.length>1)g.agenda.unshift(g.agenda.pop()!)
     }
   }
-  if(p.supervision||g.agenda.length||w.offer||active(g,place).length>=4)return
+  if(p.supervision||g.agenda.length||w.offer||isCentral(place)||active(g,place).length>=4)return
   const count=g.works.filter(v=>v.player?.consulted).length
   if(g.projects.length<2*(count+1))return
+  if(!localTeam(g,place).some(member=>member!==p&&!conflicts(w,p.id,member.id)))return
   const i=selectTopic(g,place,p,true,agendaField(g))
   if(i!==undefined&&g.energy>=submissionCost(g))counsel(g,i,count+1)
 }

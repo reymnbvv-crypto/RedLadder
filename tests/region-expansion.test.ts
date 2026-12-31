@@ -116,7 +116,7 @@ async function fixture(count:number){
     p.training=12
     return p
   }
-  expect(api.regions).toHaveLength(count)
+  expect(api.baseRegions).toHaveLength(count)
   return {w,t,api,seat,officer}
 }
 

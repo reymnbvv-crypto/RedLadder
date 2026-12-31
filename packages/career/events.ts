@@ -2,7 +2,7 @@ import type {OfficeWorld,Person} from './officials/model.ts'
 import {mayServe} from './officials/model.ts'
 import {regionKey} from './officials/regions.ts'
 import {visitGrantCurrent} from './visit.ts'
-import {firstDay,periodOf} from './time.ts'
+import {firstDay,periodOf,roll} from './time.ts'
 
 // 本局人物使用獨立命名空間。史料的人名、名冊編號及現職者不能替換舊案的當事人。
 export type Actor=`officer:${number}`|`kin:${number}:${string}`|`firm:${string}`|`house:${number}`|`unit:${string}`
@@ -48,6 +48,8 @@ export type Book={
   files:Record<string,Folder>
   signals:string[]
   calendar:Appointment[]
+  /** 只記各類例行機會已處理到哪一期。實際簽辦、知情與結果仍各有原件。 */
+  windows?:Record<string,number>
 }
 export type Realm={w:OfficeWorld;book:Book}
 export const newBook=():Book=>({facts:{},heard:{},files:{},calendar:[],signals:[]})
@@ -191,4 +193,40 @@ export function dueWork(s:Realm){
     if(!task.personal)result.push({...task})
   }
   return result
+}
+
+// 一個固定範圍只存最新窗口。即使本次沒有候選，也不能因另一個來源再喚起而補抽。
+export function openWindow(s:Realm,key:string,period=s.w.t){
+  if(!validKey(key)||!Number.isSafeInteger(period))throw invalid()
+  const windows=s.book.windows??={}
+  if(windows[key]!==undefined&&windows[key]>=period)return false
+  windows[key]=period
+  return true
+}
+
+type Weighted={id:string;weight:number;readyAt?:number}
+export type EventFamily<T>=Weighted&{items:readonly (Weighted&{value:T})[]}
+
+// 只用在已出現的一次可選機會。先排除不合資格及冷卻未到的項目，再分兩層抽選。
+// 兩個獨立亂數通道依次給事件族、族內實例。文稿數量、陣列次序不改變抽選。
+export function drawEvent<T>(w:Pick<OfficeWorld,'seed'|'t'>,actor:number,channel:number,families:readonly EventFamily<T>[]):T|undefined{
+  const ready=(x:Weighted)=>x.weight>0&&(x.readyAt===undefined||x.readyAt<=w.t)
+  function pick<R extends Weighted>(rows:R[],stream:number){
+    rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
+    let total=0
+    for(const [i,row] of rows.entries()){
+      if(!row.id||rows[i-1]?.id===row.id||!Number.isSafeInteger(row.weight))throw invalid()
+      total+=row.weight
+    }
+    if(!total)return
+    if(total>2**32)throw invalid()
+    let n=roll(w.seed,actor,w.t,stream,total)
+    for(const row of rows){
+      n-=row.weight
+      if(n<0)return row
+    }
+  }
+  const choices=families.filter(ready).map(group=>({...group,items:group.items.filter(ready)})).filter(g=>g.items.length)
+  const family=pick(choices,channel)
+  return family&&pick(family.items,channel+1)?.value
 }

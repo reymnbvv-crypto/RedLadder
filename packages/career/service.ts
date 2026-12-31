@@ -11,7 +11,7 @@ import {trialNext} from './trial.ts'
 import {lifeRoutes,type LifeRoute,mirrors,type Mirror,trials,type Trial,defaults,edition,scenarios,type Scenario,type Action,type Request,type Result,type Setup} from './api.ts'
 import {parseAction,parseSetup,start,step,summary,pending,preflight} from './game.ts'
 import {type Game} from './life.ts'
-import {districtName,places} from './officials.ts'
+import {districtName,entryPlaces} from './officials.ts'
 import type {compress} from './storage/codec.ts'
 import {makeStorage,type ReplayProgress,type Session} from './storage.ts'
 import {display,dossier,findPeople} from './view.ts'
@@ -19,6 +19,7 @@ import type {Bundle} from '../runtime/world.ts'
 import {protection} from './history.ts'
 import policy from '../../data/scenarios/policy.json' with {type:'json'}
 import history from '../../data/scenarios/careerHistory.json' with {type:'json'}
+import national from '../../data/scenarios/national.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
 import costs from '../../data/scenarios/livelihood.json' with {type:'json'}
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
@@ -31,14 +32,14 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
   const config={...rules(bundle),packSnapshot,afterReply}
   const library=makeStorage(config)
   let game:Session<Game,Setup,Action>|undefined
-  const counties=places.map(p=>({...p,city:districtName(p.id,0),city1991:districtName(p.id,300)}))
+  const counties=entryPlaces.map(p=>({...p,city:districtName(p.id,0),city1991:districtName(p.id,300)}))
   async function audition(year:1979|1991,scene?:'policy'|'review'|'family'|Scenario|Trial|Mirror|LifeRoute){
     if(scene&&lifeRoutes.includes(scene as LifeRoute)){
       return library.scenario({...defaults,seed:scenes.seed,year:1991,route:scene as LifeRoute},()=>null,1)
