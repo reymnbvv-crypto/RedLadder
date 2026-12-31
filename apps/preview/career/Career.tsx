@@ -128,7 +128,9 @@ export function Career(){
         const ticks=Math.min(until-previous.t,24)
         if(previous.t>view.t)report('已推演至 '+previous.date)
         else if(span==='餘生'||!view.active&&span>24)report('正在逐年推演…')
-        const next=await send({type:'act',action:{type:'advance',ticks,watch:true}})
+        // 單步沒有中間停點。起步提醒已在上方處理，保留單步原本的存檔指令。
+        const action:Action=ticks===1?{type:'advance',ticks}:{type:'advance',ticks,watch:true}
+        const next=await send({type:'act',action})
         const current=next.view
         publish(next)
         if(next.error)throw Error(next.error)
