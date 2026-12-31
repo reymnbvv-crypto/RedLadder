@@ -13,11 +13,11 @@ npm run events -- .local/來稿.jsonl --book .local/試讀.json --write
 npm run events -- --book .local/試讀.json --check
 ```
 
-核對差異後以 `npm run events -- .local/來稿.jsonl --write` 合併至 [正式庫](data/scenarios/eventBook.json)。既有 ID 須加 `--update` 才能整列替換，省略的欄位會清除。同一批內 ID 重複一律中止。先驗完整批再以同目錄暫存檔換入，出錯時舊檔不變。正式 JSON 是唯一發布來源，隨生涯模組打包，在存檔世界摘要內比對。更改正式資料後重新建置並以新局驗收。
+核對差異後以 `npm run events -- .local/來稿.jsonl --write` 合併至 [正式庫](../../data/scenarios/eventBook.json)。既有 ID 須加 `--update` 才能整列替換，省略的欄位會清除。同一批內 ID 重複一律中止。先驗完整批再以同目錄暫存檔換入，出錯時舊檔不變。正式 JSON 是唯一發布來源，隨生涯模組打包，在存檔世界摘要內比對。更改正式資料後重新建置並以新局驗收。
 
 - JSON 檔用 `{"version":1,"rows":[…]}`。JSONL 每個非空行一列物件，使用 UTF-8。
 - UTF-8 CSV 或 Excel .xlsx 以首列為欄名，欄序不限。一張工作表，貼值，勿用公式或合併儲存格。空格留白視為省略。`tags`、`options` 儲存格填合法 JSON，CSV 的雙引號須按標準轉義。錯誤報告含來源行或列號、ID 和問題欄位。
-- 所有欄位名見 [eventBook.ts](packages/career/eventBook.ts) 的 eventColumns。可用分類和行動見 [eventTypes.ts](packages/career/eventTypes.ts)，同一行動可對應多位候選人。
+- 所有欄位名見 [eventBook.ts](../../packages/career/eventBook.ts) 的 eventColumns。可用分類和行動見 [eventTypes.ts](../../packages/career/eventTypes.ts)，同一行動可對應多位候選人。
 - 文稿一次匯入可跨類型。下面是一筆 JSONL，另存為 UTF-8 純文字即可試算。
 
 ```json
@@ -32,11 +32,11 @@ npm run events -- --book .local/試讀.json --check
 | role、stage、source | 必填。角色、階段須與 type 相符。試點對話與情境只接受「本局虛構」。 |
 | summary | 必填。以 {事由} 插入原來文。省略此變數時仍會附上原案，避免遺失動態金額、權限和時點。 |
 | title、question、background | 可選。標題、抉擇問題與隨文背景。標題不含 {標題} 時自動附上原題，保留案名及人名。勿把決策必讀資訊只放進附件。 |
-| dialogue、channel | 成對提供發言與場合。未提供時沿用原有 [場合對話](data/scenarios/careerVoices.json)。 |
-| from、to、region | 年份含兩端，預設 1979 至 2200。地區用 [officials.json](data/scenarios/officials.json) 的穩定 key，省、地區包含轄下地點。省略即不限。 |
+| dialogue、channel | 成對提供發言與場合。未提供時沿用原有 [場合對話](../../data/scenarios/careerVoices.json)。 |
+| from、to、region | 年份含兩端，預設 1979 至 2200。地區用 [officials.json](../../data/scenarios/officials.json) 的穩定 key，省、地區包含轄下地點。省略即不限。 |
 | office、minGrade、maxGrade | 依本人當期分工。一般席位用黨務、行政或業務名稱，轉入紀檢、監察時只使用該線別，離任用離任。職級 0 至 6 依劇本序號。 |
 | topic、action、tags | topic 限接洽或事後知情的工程驗收、人事推薦、資源分配，徵詢的交流、任職，或施政題庫的 portfolio.N。action 要求該行動目前可用。tags 為編輯索引，最多 20 個，無觸發效果。 |
-| chapter、reference | 制度鍵連到 [regimes.json](data/scenarios/regimes.json) chapters，按當期首日篩選時間，排除皖閩不適用的 pilot16。reference 連到 [核定事件](data/approved/events.json) id，起年不得早於史料。僅知年月或年份時到該期間最後一天才可引用。年代、制度及引用日期須同時涵蓋至少一個半月首日。這些索引不授予辦案權，也不把史實人物接入虛構案件。 |
+| chapter、reference | 制度鍵連到 [regimes.json](../../data/scenarios/regimes.json) chapters，按當期首日篩選時間，排除皖閩不適用的 pilot16。reference 連到 [核定事件](../../data/approved/events.json) id，起年不得早於史料。僅知年月或年份時到該期間最後一天才可引用。年代、制度及引用日期須同時涵蓋至少一個半月首日。這些索引不授予辦案權，也不把史實人物接入虛構案件。 |
 | weight、cooldown | 正整數權重 1 至 10000，預設 1。冷卻 0 至 1200 個月，預設 0。只在成功答覆後記錄所用文字的冷卻。 |
 | options | 以註冊的行動碼為鍵，值為下方文案欄位。省略的行動沿用規則輸出。變體按行動逐欄繼承底稿。 |
 
@@ -71,7 +71,7 @@ npm run events -- --book .local/試讀.json --check
 
 ## 既有題庫與畫面
 
-[施政案](data/scenarios/portfolios.json) 的 id 與 plans[].slot 保留原始案號與三個方案的位置，標題 title、敘事 story、執行方式 route、現況依據 needs、得益 gain、代價 risk、調研發現 finding 分欄。地方指標統一由 civicLabels 供應，使用 0 到 100 點的尺度。預期按實際增減方向顯示，達邊界時標持平。債務的負擔下降同樣畫向下箭頭。地方財力與精力的已知扣減由同一份試算供顯示與結算，未核准的工程或議案另列條件。未揭示的調研原件和最終品質不進預期。增加施政變體可用 policy.work 與指定 topic，無須複製方案。新增三選一政務題須在題庫尾端按順序加入，填寫適用起訖年、業務、壓力、查驗與每個方案所需的指標。[專項差事](data/scenarios/assignments.json) 依業務分組，具備 id、title 和 summary。這兩份規則資料隨同世界校驗，四種格式的文稿匯入器只更新 eventBook。
+[施政案](../../data/scenarios/portfolios.json) 的 id 與 plans[].slot 保留原始案號與三個方案的位置，標題 title、敘事 story、執行方式 route、現況依據 needs、得益 gain、代價 risk、調研發現 finding 分欄。地方指標統一由 civicLabels 供應，使用 0 到 100 點的尺度。預期按實際增減方向顯示，達邊界時標持平。債務的負擔下降同樣畫向下箭頭。地方財力與精力的已知扣減由同一份試算供顯示與結算，未核准的工程或議案另列條件。未揭示的調研原件和最終品質不進預期。增加施政變體可用 policy.work 與指定 topic，無須複製方案。新增三選一政務題須在題庫尾端按順序加入，填寫適用起訖年、業務、壓力、查驗與每個方案所需的指標。[專項差事](../../data/scenarios/assignments.json) 依業務分組，具備 id、title 和 summary。這兩份規則資料隨同世界校驗，四種格式的文稿匯入器只更新 eventBook。
 
 來文資料以 key 識別欄位。section 預設 basis（決策依據），position 表示相關立場與承諾，attachment 限次要附件，reason 用於說明為何要本人答覆。未分類資訊預設可見。改 label 不改分類。選項的 detail 是行動說明，cost 是規則計算的代價，next 記後續，risk 僅列當前可知的風險，disabled 保留即時限制。新增行動時先核對相同資料在辦公桌、卷宗與確認視窗是否一致。
 
@@ -79,6 +79,6 @@ npm run events -- --book .local/試讀.json --check
 
 先按原規則產生一份已交付的決定，依類別與全組可見行動定位類型。未知事件原樣顯示。類型索引內先篩適用條件和可見欄位，再依穩定 ID 順序及權重選一個變體。沒有合適變體時用底稿或原文。重讀、切換裝置、改變資料列順序均不消耗亂數或改變事件頻率。資料列只改文字，新增職權、處置或數值規則需另寫遊戲機制並登記。
 
-1C.8.4 正式庫包含 59 份底稿、5 份情境變體，共 64 份文稿，對應 210 個註冊行動。註冊測試遍歷每組編號，批量測試會在獨立副本寫入和選取 100 份試稿。這些試稿不隨遊戲發布。實際路線另測家庭、請託、議事、承辦與本人案件，操作步驟見[驗收紀錄](CAREER_1C_VALIDATION.md#1c84-試玩順序)。
+1C.8.4 正式庫包含 59 份底稿、5 份情境變體，共 64 份文稿，對應 210 個註冊行動。註冊測試遍歷每組編號，批量測試會在獨立副本寫入和選取 100 份試稿。這些試稿不隨遊戲發布。實際路線另測家庭、請託、議事、承辦與本人案件，操作步驟見[驗收紀錄](../validation/CAREER_1C_VALIDATION.md#1c84-試玩順序)。
 
 執行 `npm test -- tests/eventBook.test.ts tests/eventImport.test.ts tests/eventTypes.test.ts tests/eventIntegration.test.ts tests/deskCommitments.test.ts`。新增類型需補足行動清單、角色隔離、舊文退回與實際路線。再跑 `npm run check`、`npm test`、`npm run build` 與 `npm run e2e`。自動驗證可阻止非法參照與越權插值，無法辨識所有自然語言中的年代錯置、偽造人名及誤導性說法，正式發布前須審稿。大規模史料採集另議。

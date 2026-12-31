@@ -2,7 +2,7 @@
 
 > 此處保存 1AB.1 的測量。新版請看 [1AB.2 深化版驗收紀錄](CAREER_DEEP_VALIDATION.md)。
 
-[開始生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [試玩步驟](README.md#皖閩篇驗收) · [規則與交接](HANDOFF.md)
+[開始生涯](https://reymnbvv-crypto.github.io/RedLadder/#career) · [調任試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples) · [試玩步驟](../../README.md#皖閩篇驗收) · [規則與交接](../../HANDOFF.md)
 
 ## 本批能驗什麼
 
@@ -59,6 +59,6 @@
 
 ## 回歸入口
 
-- [人事](tests/officials.test.ts)與[家庭](tests/household.test.ts)檢查席位、前後任、名額、代理、任期、週期、分帳與調動。
-- [生涯](tests/career.test.ts)比較逐半月、快轉、查閱及交接前重載，另查外地上司的舊帳、家庭承諾及退休。試玩用固定種子 1979 和 1991，兩個範例均已婚並為黨員。
-- [網頁](tests/browser/career.spec.ts)及[儲存](tests/browser/storage.spec.ts)檢查斷網重載、關頁中斷壓縮、檔案損毀、備份分支、分頁競寫與容量不足。另保留[鳳陽回歸](tests/browser/canal.spec.ts)及[歷史查閱](REVIEW_0_9.md#皖閩篇複驗)。
+- [人事](../../tests/officials.test.ts)與[家庭](../../tests/household.test.ts)檢查席位、前後任、名額、代理、任期、週期、分帳與調動。
+- [生涯](../../tests/career.test.ts)比較逐半月、快轉、查閱及交接前重載，另查外地上司的舊帳、家庭承諾及退休。試玩用固定種子 1979 和 1991，兩個範例均已婚並為黨員。
+- [網頁](../../tests/browser/career.spec.ts)及[儲存](../../tests/browser/storage.spec.ts)檢查斷網重載、關頁中斷壓縮、檔案損毀、備份分支、分頁競寫與容量不足。另保留[鳳陽回歸](../../tests/browser/canal.spec.ts)及[歷史查閱](../reviews/REVIEW_0_9.md#皖閩篇複驗)。
