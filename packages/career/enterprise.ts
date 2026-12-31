@@ -205,11 +205,12 @@ export function businessAnswer(g:Game,id:string):'accept'|'refuse'|'pending'|und
       record(g,{id,at,actors:parties,kind:'業務調整',text,links:[last(c).id]},parties)
       c.relocation={from:at,through:at+48,source:id,market}
       ;(c.adjustments??=[]).push(id)
+      reviewLocalDuties(g,c,id)
       delete c.offer
       links.push(id)
     }
   }
-  const text='就「'+names+'」選擇'+mode+'，正式交接後才重核分工。'
+  const text='就「'+names+'」選擇'+mode+'，擬任職務的分工須在正式交接後核定。'
   const witnesses=mode==='隱瞞'?[who]:actors
   record(g,{id:key,at,actors:witnesses,text,kind:'任前取捨',links},witnesses)
   const plan:Arrangement={source:key,start:o.start,seat:o.seat,tour:o.kind==='掛職'||o.kind==='借調',mode,
@@ -439,10 +440,24 @@ function voluntary(g:Game,c:Company):Choice[]{
   return choices
 }
 
-function register(g:Game,c:Company,id:string,retained:boolean){
+// 外地協議即日生效。只結束該企業在原任期內已不重疊的行業迴避，保留原件和其他分工。
+function reviewLocalDuties(g:Game,c:Company,id:string){
+  const p=me(g),t=g.w.t,market=orderMarket(c,t)
+  if(stake(g,c)||visitBusinessBarred(g,p.id,market,c.field))return
+  for(const retained of p.assignment?[false,true]:[false]){
+    const post=posting(g,retained)
+    if(post.seat===null||overlaps(c,g.w.seats[post.seat],market))continue
+    const plans=g.w.businessPlans?.filter(a=>a.mode==='申報迴避'&&matches(a,post,t,c))
+    if(!plans?.length)continue
+    for(const plan of plans)for(const d of plan.duties)
+      if(d.firm===c.id&&(d.through===undefined||d.through>=t))d.through=t-1
+    register(g,c,id,retained,'協商退出')
+  }
+}
+function register(g:Game,c:Company,id:string,retained:boolean,mode:'申報迴避'|'協商退出'='申報迴避'){
   const {seat,start,tour}=posting(g,retained)
   if(seat===null||start===undefined)return
-  const plan:Arrangement={source:id,seat,start,tour,mode:'申報迴避',duties:[duty(c,g.w.seats[seat],g.w.t,'申報迴避')]}
+  const plan:Arrangement={source:id,seat,start,tour,mode,duties:[duty(c,g.w.seats[seat],g.w.t,mode)]}
   ;(g.w.businessPlans??=[]).push(plan)
   if(!retained)confirmPlan(g,plan)
 }

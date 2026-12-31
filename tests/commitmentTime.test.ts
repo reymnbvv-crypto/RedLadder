@@ -151,3 +151,99 @@ test('已工作六格、照護已足或只是等待對方時，不因交卷日�
   network(g).backed={id,rival,action:'公開支持',due:g.w.t+1}
   expect(atRisk(g)).toEqual([])
 })
+
+function twoJobs(){
+  const g=start({...defaults,party:true})
+  for(const name of ['許華山','呂解霞']){
+    const contact=g.w.people.find(o=>o.name===name&&o.seat!==null&&g.w.seats[o.seat].place===town(g))!
+    step(g,{type:'visit',id:contact.id,intent:'承接要務'})
+  }
+  step(g,watch)
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
+  step(g,watch)
+  return g
+}
+
+test('一般報到同時承接兩件工作，略過全保期後仍可選擇保住其中一件，重播與逐期結算一致',()=>{
+  const g=twoJobs(),jobs=workOrders(g,false)
+  expect(jobs.map(q=>q.due)).toEqual([6,6])
+  expect(g.w.t).toBe(2)
+  expect(atRisk(g).map(d=>d.id)).toEqual(jobs.map(q=>q.key))
+  const slow=structuredClone(g)
+  step(g,watch)
+  expect(g.w.t).toBe(4)
+  expect(atRisk(g).map(d=>d.id)).toEqual(jobs.map(q=>q.key))
+  expect(atRisk(g).every(d=>d.reason.includes('取捨'))).toBe(true)
+  step(slow,{type:'advance',ticks:1})
+  expect(atRisk(slow)).toHaveLength(2)
+  step(slow,{type:'advance',ticks:1})
+  const replay:Game=JSON.parse(JSON.stringify(g))
+  for(const world of [g,slow,replay]){
+    step(world,{type:'priority',key:jobs[1].key})
+    step(world,{type:'plan',focus:'主持工作',schedule:[]})
+    const advance={...watch,ticks:world===slow?1:2}
+    step(world,parseAction(advance))
+    if(world===slow)step(world,advance)
+    expect(world.w.t).toBe(6)
+    expect(jobs.map(q=>network(world).ties[q.person].events.filter(e=>['失約','履約'].includes(e.kind))
+      .map(e=>e.kind))).toEqual([['失約'],['履約']])
+    expect(atRisk(world)).toEqual([])
+  }
+  expect(slow.log).toEqual(g.log)
+  expect(replay.log).toEqual(g.log)
+},60000)
+
+test('兩件工作加照護，略過超載後仍提醒能同時保住兩件的最後機會',()=>{
+  const g=twoJobs()
+  g.promise=6
+  g.care=0
+  home(g).arrangement!.careNeed=6
+  g.w.difficulty='寫實'
+  const ids=new Set(atRisk(g).map(r=>r.id))
+  expect(ids.size).toBe(3)
+  // 此時十二格可保兩件，錯過三格就只剩一件，雖然單看每件都還有餘裕。
+  expect(atRisk(g,ids)).toHaveLength(3)
+  step(g,{type:'plan',focus:'主持工作',schedule:[]})
+  expect(atRisk(g,ids)).toEqual([])
+},60000)
+
+test('只差一格的工作不被同日另一件六格要務遮蔽，最後一期不重報已來不及的工作',()=>{
+  const g=twoJobs()
+  network(g).pledges[0].done=5
+  const [near,other]=workOrders(g,false)
+  step(g,watch)
+  expect(g.w.t).toBe(3) // 本期投入一格仍能兼顧兩件。
+  step(g,watch)
+  expect(g.w.t).toBe(4)
+  expect(atRisk(g).map(d=>d.id)).toEqual([near.key,other.key])
+  step(g,watch)
+  expect(g.w.t).toBe(5)
+  expect(atRisk(g).map(d=>d.id)).toEqual([near.key])
+  step(g,{type:'plan',focus:'實地調研',schedule:['主持工作','實地調研','實地調研']})
+  expect(atRisk(g)).toEqual([])
+},60000)
+
+test('照護與主持工作同時超載或錯期，分別提醒可辦的事項，不重列已排足的照護',()=>{
+  const g=pair(3),a=home(g).arrangement!
+  g.w.difficulty='寫實'
+  a.careNeed=6
+  a.repair=-1
+  step(g,{type:'visit',id:boss(g.w,me(g).id)!.id,intent:'承接要務'})
+  const q=network(g).pledges[0]
+  q.due=g.promise
+  q.done=1
+  step(g,watch)
+  if(pending(g))step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
+  const id=workOrders(g,false)[0].key
+  expect(g.w.t).toBe(1)
+  expect(atRisk(g).map(r=>r.id)).toEqual(['elder',id])
+  q.done=0
+  a.careNeed=g.care+2
+  g.promise=g.w.t+1
+  step(g,{type:'plan',focus:'實地調研',schedule:['照顧家庭','照顧家庭','實地調研']})
+  expect(atRisk(g).map(r=>r.id)).toEqual([id])
+  a.repair=g.w.t+1
+  a.careAt=3
+  step(g,{type:'plan',focus:'實地調研',schedule:[]})
+  expect(atRisk(g).map(r=>r.id)).toEqual(['elder','company',id])
+})

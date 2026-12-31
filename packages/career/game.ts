@@ -719,6 +719,8 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
       }else caseAction(g,a)
       return
     case 'advance':{
+      // 從提醒繼續推進時，只略過這次已看過且仍有餘裕的撞期組合。
+      const skipped=a.watch?new Set(atRisk(g).map(r=>r.id)):undefined
       for(let i=0;i<a.ticks&&!g.ended;i++){
         const n=home(g).major.length
         const incapacity=p.vital?.disability?.source
@@ -736,7 +738,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
         if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
-          reviewOptions(w).length||beforeAdvance(g,p.id)||a.watch&&atRisk(g).length)break
+          reviewOptions(w).length||beforeAdvance(g,p.id)||skipped&&atRisk(g,skipped).length)break
       }
       return
     }

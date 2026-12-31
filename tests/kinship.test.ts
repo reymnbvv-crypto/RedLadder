@@ -2,7 +2,7 @@ import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {blocsTick,blocsView} from '../packages/career/blocs.ts'
 import {dealsView,progressDeals,propose} from '../packages/career/deals.ts'
-import {businessAction,businessOffer,enterpriseTick,enterpriseView,orderMarket,syncEnterprise} from '../packages/career/enterprise.ts'
+import {businessAction,businessOffer,enterpriseTick,enterpriseView,orderMarket,representationBarred,syncEnterprise} from '../packages/career/enterprise.ts'
 import {estateTick} from '../packages/career/estate.ts'
 import {family,known,knownOriginal,officer,relative,unit} from '../packages/career/events.ts'
 import {cashOf,contractor,contractCapacity,medicalCost,paymentCapacity,tradeTick} from '../packages/career/finance.ts'
@@ -85,6 +85,45 @@ test('同一份提拔徵詢完成考察後才核定分工，五種選擇分別�
     }
   }
 },30000)
+test('退資外遷後落選，原職仍可辦一般政務，保留自家企業迴避，期滿只重核一次',()=>{
+  const g=fresh(),p=me(g),c=g.enterprise.firms[0],seat=p.seat,original=g.w.businessPlans![0]
+  const filed=g.book.facts[original.confirmed!]!.text
+  const barred=()=>['商業','水利'].map(field=>businessExcluded(g,p.id,c.place,field))
+  expect(barred()).toEqual([true,true])
+  choose(g,'interest-exit')
+  expect(barred()).toEqual([false,false])
+  choose(g,'review-pass')
+  step(g,{type:'advance',ticks:2})
+  expect(p.seat).toBe(seat)
+  expect(p.grade).toBe(3)
+  expect(g.w.businessPlans!.at(-1)!.confirmed).toBeUndefined()
+  expect(barred()).toEqual([false,false])
+  expect(representationBarred(g,c)).toBe(true)
+  const view=enterpriseView(g).firms[0]
+  expect(view).toMatchObject({exited:true,reported:true,conflict:undefined})
+  expect(view.assigned).toContain('外地接單期間可辦一般政務')
+  expect(view.history.some(h=>h.text===filed)).toBe(true)
+  expect(g.book.facts[original.confirmed!]!.text).toBe(filed)
+  const move=c.relocation!
+  g.w.t=move.through
+  syncEnterprise(g)
+  expect(barred()).toEqual([false,false])
+  g.w.t++
+  syncEnterprise(g)
+  syncEnterprise(g)
+  expect(barred()).toEqual([true,true])
+  expect(g.w.businessPlans!.filter(a=>a.source===move.returned)).toHaveLength(1)
+  expect(enterpriseView(g).firms[0].assigned).toContain('已核定迴避')
+})
+test('同職多項分工，退出只終止該企業的行業迴避，其他企業及另行調整的分工不變',()=>{
+  const g=fresh(),p=me(g),c=g.enterprise.firms[0],old=g.w.businessPlans![0]
+  old.duties.push({firm:'firm:other',places:[c.place],fields:['商業']})
+  g.w.businessPlans!.push({...old,mode:'調整分工',duties:[{firm:c.id,places:[c.place],fields:['財政']}]})
+  choose(g,'interest-exit')
+  expect(businessExcluded(g,p.id,c.place,'水利')).toBe(false)
+  expect(businessExcluded(g,p.id,c.place,'商業')).toBe(true)
+  expect(businessExcluded(g,p.id,c.place,'財政')).toBe(true)
+})
 test('經營人不同意退出時不移轉持份，不接受任用，仍可改選申報',()=>{
   const g=fresh(),c=g.enterprise.firms[0],balance=c.cash,p=me(g)
   g.kin.people.find(k=>k.id===c.manager)!.trust=20

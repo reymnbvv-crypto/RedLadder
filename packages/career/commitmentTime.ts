@@ -7,8 +7,25 @@ import {dealAlerts} from './deals.ts'
 import {canDirect} from './works.ts'
 
 export type Deadline={id:string;title:string;reason:string}
+// 依期限逐一放入，超出容量時取走耗時最多的一件，算出最多還能履行幾件。
+// 只在略過超載提醒時比較「現在重排」和「照原日程推進」。
+function keepable(tasks:{left:number;next:number;due:number}[],t:number,free:number,planned:boolean){
+  const kept:number[]=[]
+  let total=0
+  for(const q of tasks){
+    const count=q.left-(planned?q.next:0)
+    total+=count
+    kept.push(count)
+    if(total>3*(q.due-t)+(planned?0:free)){
+      const largest=Math.max(...kept)
+      total-=largest
+      kept.splice(kept.indexOf(largest),1)
+    }
+  }
+  return kept.length
+}
 // 快轉只核對本人知情的未結清事項。預告不修改合約、不預演未知人事，略過後仍按實際結果結算。
-export function atRisk(g:Game):Deadline[]{
+export function atRisk(g:Game,skipped?:ReadonlySet<string>):Deadline[]{
   const p=me(g),t=g.w.t
   if(g.ended||p.death||detained(p,t))return []
   const rows:Deadline[]=[],active=p.seat!==null&&mayServe(p,t)
@@ -46,19 +63,30 @@ export function atRisk(g:Game):Deadline[]{
   if(active&&g.network?.pledges.length)for(const o of workOrders(g,false)){
     if(o.done<6&&!o.paused)tasks.push({id:o.key,title:o.name+' · '+o.title,left:6-o.done,next:o.next,due:o.due-1})
   }
-  const possible=tasks.filter(item=>item.left<=3*(item.due-t+1)).sort((a,b)=>a.due-b.due)
-  let left=0,scheduled=0
+  // 已用時段不能重排。只排除單獨也無法完成的項目，不能因為整組超載就略過每一件。
+  const free=3-used
+  const possible=tasks.filter(item=>item.left<=free+3*(item.due-t)).sort((a,b)=>a.due-b.due)
+  let left=0,scheduled=0,shortfall=0
+  const listed=new Set<string>()
   for(const [i,item] of possible.entries()){
     left+=item.left
     scheduled+=item.next
     if(possible[i+1]?.due===item.due)continue
     const missing=left-3*(item.due-t)
-    if(missing<=scheduled||missing>3)continue
-    for(const task of possible.slice(0,i+1))if(task.next<task.left&&!rows.some(r=>r.id===task.id)){
-      rows.push({id:task.id,title:task.title,reason:'尚差 '+task.left+' 個時段，本期預計投入 '+task.next+' 個時段。'+
-        (missing>3-used?'剩餘時間可能已不足，請核對安排。':'按目前安排推進將無法如期完成。')})
+    // 較晚的期限只有多出缺口才會帶入新事項，不重複計算前一組的缺額。
+    if(missing-scheduled<=shortfall)continue
+    shortfall=missing-scheduled
+    const prefix=possible.slice(0,i+1),group=prefix.filter(q=>q.next<q.left)
+    const clash=missing>free
+    // 略過只在這一次快轉內生效。若下一步將連其中一件也救不回來，仍須停下讓玩家取捨。
+    if(clash&&skipped&&group.every(q=>skipped.has(q.id)&&q.left-q.next<=3*(q.due-t))&&
+      keepable(prefix,t,free,false)===keepable(prefix,t,free,true))continue
+    for(const task of group)if(!listed.has(task.id)){
+      listed.add(task.id)
+      const warning=clash?'多項承諾的剩餘時段不足以全部完成，請取捨並調整順序或日程。':
+        '按目前安排推進將無法如期完成。'
+      rows.push({id:task.id,title:task.title,reason:'尚差 '+task.left+' 個時段，本期預計投入 '+task.next+' 個時段。'+warning})
     }
-    break
   }
   return rows
 }

@@ -103,8 +103,8 @@
 - 1C.6 完成[紀檢監察任職、辦案、巡視與同案分工](tests/oversight.test.ts)。交接、型別、406 項 Vitest、建置、36 項 Playwright 和本機發布核對通過。
 - 1C.7 完成[退離與晚年](LIFE_SOURCES.md)、經商、健康、家族及[人生傳記](tests/biography.test.ts)。交接、型別、489 項 Vitest、建置、38 項 Playwright 和本機發布核對通過。
 - 1C.8 完成[整合與試玩入口](CAREER_1C_VALIDATION.md)。七項委託、案件回溯及分工、分包與離線存讀接通。補核代理撤銷及司法管轄，生活紀事分開日常與長程快轉。另補拘束下的照護與分帳、配偶進修、停復職和年度通知。交接、型別、629 項 Vitest、建置、49 項 Playwright 和本機發布核對通過。
-
 ## 進行中與待辦事項
+**[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　A 已整合多件承諾撞期提醒與企業外遷後原職迴避重核。待 B 手機操作與 C 文稿、整合驗收。只在三批完成後集中發布。見[外審複核與各批紀錄](HANDOFF.md#1c86-開發與驗證)。
 **[1C.8.5 決策文字與方案比較](DECISIONS.md#1c85-決策文字與方案比較)**　A 已擴充[正式文稿與批量規格](EVENT_DATABASE_SPEC.md)、`api.ts`、`eventBook.ts`、`eventText.ts` 和選項呈現。B 已統一 45 案 135 個施政方案、班子提案、工程、巡視整改的條件及財力結算，保留行動敘事。C 已核對家計、晚年、請託、人情、議事和案件，區分當下收付、預估與後續辦理。D 已整合[桌機與手機比較](CAREER_1C_VALIDATION.md#1c85-試玩順序)。四批驗證均通過，僅 [D 575dce3](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52972623967) 集中部署，837 項 Vitest、75 項 Playwright 與公開站核對通過。待玩家驗收。見[各批紀錄](HANDOFF.md#1c85-開發與驗證)。
 **[1C.8.4 四批安排](DECISIONS.md#1c84-事件文稿與辦公桌)**　A 已建立[事件文稿規格與批量指令](EVENT_DATABASE_SPEC.md)、`eventBook.json`、`packages/career/{eventTypes,eventBook,eventText}.ts`，支援四種格式、59 類來文、角色及行動驗證。B 已接入 59 類來文、64 份文稿，45 份施政卷宗及 24 份專項工作保留原順序改用具名欄位。C 已共用決策版面，桌機雙欄展開、手機先看重點。一般提醒移至推進之後，無待辦隱藏。D 已補匯入選文、同案兩身分、存讀與跨裝置驗證，見[試玩順序](CAREER_1C_VALIDATION.md#1c84-試玩順序)及[四批紀錄](HANDOFF.md#1c84-開發與驗證)。[D 0b7ca5a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198) 已通過 827 項 Vitest、73 項 Playwright、建置及線上核對，集中發布至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)，待玩家驗收。請另開新局，舊檔可匯出。
 **[1C.8.3 承諾、請託與履約](DECISIONS.md#1c83-承諾請託與履約)**　第一批處理人情履約、時段分配與公務交接。見 `assignments.ts`、`data/scenarios/assignments.json`、`Schedule.tsx`。第二批串接往來簿、原案與人物，分列辦理窗口及收付。第三批整合議事交換、同案衝突與結算回執，建立跨系統索引及快轉停點。第四批接入辦公桌、手機與原件操作。見 [四條試玩路線](CAREER_1C_VALIDATION.md#1c83-試玩順序)及 [分批驗證](HANDOFF.md#1c83-開發與驗證)。單步推進保留原匯出格式。[aed14c2](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52917375611) 通過 792 項 Vitest、72 項 Playwright、建置與線上核對。已部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)。舊局可匯出，新版另開新局。
@@ -113,11 +113,11 @@
 1. [雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)和[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)已由 GitHub Actions 發布。[0.7 首次線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52328420806)已通過。待使用者驗收，最新提交和資料摘要以網站頁尾及部署紀錄為準。正定 1983 年轉職月、改隸實際交接日及代碼歧異待複核。
 2. 待逐職核對屆中補選、遞補與任命規則，正式玩法改版時補做相容測試。修憲議題範圍另議。
 3. 兩開局按報刊索引提供時代背景。全國歷史行政區、精確機構交接、紙本文獻、特殊地區與實名高層任免仍待查證及設計。
-4. [1C 集中驗收](CAREER_1C_VALIDATION.md)與[1AB.4.1 對照](CAREER_LOCAL_VALIDATION.md)均保留。1D 接續完整生涯、省部級、中央交流及高層路徑，合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。
+4. [1C 集中驗收](CAREER_1C_VALIDATION.md)與[1AB.4.1 對照](CAREER_LOCAL_VALIDATION.md)均保留。1D 接續完整生涯、省部級、中央交流及高層路徑，合併檢視升遷、精力、調研、家計、議事、派系與自治官員的平衡。正常生涯死刑可達性留到 1D。
 5. 第三批[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)與[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks)保留為試點。按[複核清單](REVIEW_0_9.md)追蹤 1A、1B。大規模史料收集及持續採集留到第一個可玩版本完成後另議。
 
 ## 活躍文件導航
-- [1C.8.5 試玩順序](CAREER_1C_VALIDATION.md#1c85-試玩順序) · [設計決議](DECISIONS.md#1c85-決策文字與方案比較) · [事件文稿規格](EVENT_DATABASE_SPEC.md) · [1C.8.4 四批](DECISIONS.md#1c84-事件文稿與辦公桌)
+- [1C.8.6 共識](DECISIONS.md#1c86-收尾修正) · [1C.8.5 試玩順序](CAREER_1C_VALIDATION.md#1c85-試玩順序) · [設計決議](DECISIONS.md#1c85-決策文字與方案比較) · [事件文稿規格](EVENT_DATABASE_SPEC.md) · [1C.8.4 四批](DECISIONS.md#1c84-事件文稿與辦公桌)
 - [1C.8.2 四批安排](DECISIONS.md#1c82-四批安排) · [1C.8.1 兩階段更新計畫](HANDOFF.md#1c81-兩階段更新計畫) · [1C.8.1 外審複核](HANDOFF.md#1c81-外部審查複核) · [十八項共識](DECISIONS.md#1c81-修正範圍) · [手機操作複核](HANDOFF.md#1c81-手機操作複核) · [大案運算及操作負擔](HANDOFF.md#1c81-大案與操作負擔) · [金額與重案對照](HANDOFF.md#1c81-金額與重案對照) · [1C.8 第一輪審查與獨立複核](REVIEW_1C.md) · [十局選項複核與敘事試點提案](HANDOFF.md#敘事與重玩試點)
 - [1C 集中試玩及驗收](CAREER_1C_VALIDATION.md) · [200 局及 66 局對照](CAREER_1C_SAMPLES.md#1c81-原清單重測) · [等待時間與存讀](CAREER_1C_PERFORMANCE.md#1c81-生涯與集中事件) · [1D 平衡基準](CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
 - [歷代監督制度與辦案來源](DISCIPLINE_SOURCES.md) · [退離、待遇及人生模型](LIFE_SOURCES.md) · [1C 分批證據與限制](HANDOFF.md#1c-里程碑與並行分工)
