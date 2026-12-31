@@ -337,6 +337,27 @@ export function owesCare(g:Game){
   return g.promise>=g.w.t&&g.care<(a.careNeed??carePolicy.elder)||
     a.repair>=g.w.t&&a.careAt<carePolicy.companionship
 }
+// 到期的那一期會先執行日程，再做結算。畫面上的「最晚安排」因此是前一個半月。
+export function homePromises(g:Game){
+  const a=plan(g),t=g.w.t,held=detained(me(g),t)
+  const rows:{key:string;title:string;due:number;need:number;done:number;advice:string;automatic:boolean}[]=[]
+  if(g.ended)return rows
+  function add(key:string,title:string,due:number,need:number,done:number,elder:boolean){
+    const automatic=!hasSchedule(g)||g.w.difficulty==='寬鬆'||!elder&&g.w.difficulty!=='寫實'
+    const advice=held?'人身受限，暫時不能親自照護。':done>=need?'時段已足，屆時由家人確認。':
+      careAdvice(g,elder)+(automatic?'其他接洽會占用空閒時段。':'每格「照顧家庭」計一個時段。')
+    rows.push({key,title,due:due-1,need,done:Math.min(need,done),advice,automatic})
+  }
+  if(g.promise>t)add('elder','長輩照護',g.promise,a.careNeed??carePolicy.elder,g.care,true)
+  if(a.repair>t)add('company',a.task??'陪伴家人',a.repair,carePolicy.companionship,a.careAt,false)
+  rows.sort((x,y)=>x.due-y.due)
+  if(a.visits&&home(g).home!==town(g)){
+    const due=t+(10-t%6)%6
+    rows.push({key:'trip',title:'兩地探親',due,need:1,done:0,automatic:true,
+      advice:held?'人身受限期間暫停探親。':'季末自動預留一個空閒時段探親。若都被占用，家人會記下失約。'})
+  }
+  return rows
+}
 export function careWarning(g:Game){
   const t=g.w.t+1,a=plan(g),needed=careSlots(g,t)
   if(g.ended||!needed)return ''

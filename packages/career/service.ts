@@ -1,3 +1,4 @@
+import assignments from '../../data/scenarios/assignments.json' with {type:'json'}
 import voices from '../../data/scenarios/careerVoices.json' with {type:'json'}
 import workRisk from '../../data/scenarios/workRisk.json' with {type:'json'}
 import {inquiryView} from './oversight.ts'
@@ -29,7 +30,7 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,voices,offices,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,voices,offices,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
@@ -96,7 +97,8 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
           case 'person':result.person=dossier(game.state,r.id);break
           case 'search':result.matches=findPeople(game.state,r.q);break
           case 'act':
-            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc','case','right','oversight','patrol','inspectionCareer','exit','vitality','ventures','estate','legacy','after'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack'))
+            await library.act(game,r.action,['spend','policy','works','finance','relative','business','asset','deal','bloc','case','right','oversight','patrol','inspectionCareer','exit','vitality','ventures','estate','legacy','after'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack')||
+              (r.action.type==='visit'&&['承接要務','培養後進','邀請協辦','公開支持','推薦'].includes(r.action.intent)))
             if(r.action.type==='visit')result.person=dossier(game.state,r.action.id)
             break
         }

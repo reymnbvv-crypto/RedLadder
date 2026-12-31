@@ -15,6 +15,12 @@ import {orderScope} from '../../../packages/career/orderScope.ts'
 
 export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;close:()=>void}){
   const [visited,mark]=useState(false)
+  const [confirming,confirm]=useState<string>()
+  const current=p.actions.find(o=>o.id===confirming&&o.confirm&&!o.disabled)
+  const visit=async(intent:Intent)=>{
+    confirm(undefined)
+    if(await act({type:'visit',id:p.id,intent}))mark(true)
+  }
   const roles=new Set(view.relations.directory.groups.flatMap(group=>group.rows.filter(row=>row.id===p.id).map(row=>row.role)))
   return <Modal title="人物檔案" close={close}>
     <div className="st-bio"><span className="st-id">{p.name.slice(0,1)}</span>
@@ -24,11 +30,16 @@ export function Person({person:p,act,busy,close,view}:Play & {person:Dossier;clo
     <p className="st-note">{p.relation}　{p.hint}</p>
     {view.active&&!!p.actions.length&&<>
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
+      {p.fulfillment&&!p.canVisit&&<p className="st-note">已約定的「{p.fulfillment}」可直接履行，其餘接洽仍須等候。</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
-        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||!p.canVisit||!!o.disabled} onClick={async()=>{
-          if(await act({type:'visit',id:p.id,intent:o.id as Intent}))mark(true)
-        }}>{o.title}</button>)}
+        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.title} disabled={busy||(!p.canVisit&&p.fulfillment!==o.id)||!!o.disabled}
+          onClick={()=>o.confirm?confirm(o.id):void visit(o.id as Intent)}>{o.id==='推薦'?'推薦後備培訓':o.title}</button>)}
       </div>
+      {current&&<Modal title="確認變更立場" close={()=>confirm(undefined)}>
+        <p>{current.detail}</p><p className="st-alert">{current.confirm}</p>
+        <div className="st-actions"><button type="button" className="st-quiet" onClick={()=>confirm(undefined)}>返回考慮</button>
+          <button type="button" className="st-primary" disabled={busy} onClick={()=>void visit(current.id as Intent)}>確認{current.title}</button></div>
+      </Modal>}
       {visited&&<p className="st-note" role="status"><strong>接洽回覆</strong>　{view.briefing}</p>}
       <p className="st-muted">每次接洽占一個時段和五點精力，還有 {3-view.visits} 個時段。</p>
       {p.actions.find(o=>o.id==='推薦')?.disabled&&<p className="st-muted">推薦受限 · {p.actions.find(o=>o.id==='推薦')?.disabled}</p>}

@@ -204,6 +204,8 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
   const former=add('老領導與舊識','調動保留過往合作與人情。工作地不同時可向舊上級表達交流意願，退休老領導仍可介紹同事。','沒有可追溯的舊識。')
   const dues=add('人情與承諾','先處理待履行事項，再回看已兌現的人情和失約紀錄。人事交換由議事實際表態結算。','目前沒有人情或待履行事項。')
   for(const q of promises)dues.push(card(w.people[q.person],'待履行',q.value,'雙方約定','有待辦'))
+  for(const q of n?.pledges??[])if(q.done>=6)dues.push(card(w.people[q.id],'已完成',
+    q.task+' 6／6 時段 · '+date(q.due)+' 交卷，無須再排時段。','雙方約定','等待交卷'))
   const backed=n?.backed
   if(backed&&backed.rival!==undefined)dues.push(card(w.people[backed.id],'已履行','至 '+date(backed.due)+' 前若轉而'+backed.action+w.people[backed.rival].name+'，仍算失約。','雙方約定','仍須守約'))
   for(const o of people.sort((a,b)=>(evidence(b.id).at(-1)?.at??-Infinity)-(evidence(a.id).at(-1)?.at??-Infinity))){
@@ -231,7 +233,7 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
         '先辦一件共同承擔的工作，確認對方是否願意繼續合作。'
       core.push(card(o,role,next,last?source(t,last):'本人履歷 · '+ym(lesson![0])+' '+lesson![1]))
     }
-    const receipt=events.findLast(e=>e.kind==='履約'||e.kind==='失約'||e.kind==='引薦'||e.kind==='提攜'||e.kind==='背書')
+    const receipt=events.findLast(e=>e.kind==='履約'||e.kind==='失約'||e.kind==='解除'||e.kind==='引薦'||e.kind==='提攜'||e.kind==='背書')
     if(receipt&&!dues.some(row=>row.id===o.id))dues.push(card(o,receipt.kind==='失約'?'曾有失約':'人情紀錄',receipt.detail,source(t,receipt)))
   }
   return {rank:p.grade,target,groups}

@@ -1,9 +1,10 @@
 import {mayServe} from './officials/model.ts'
 import {enqueue,note,type Game} from './life.ts'
 import {atWork,me,meet,personPost,town} from './society.ts'
-import {boss,canRecommend,conflicts,holder,type Person} from './officials.ts'
+import {boss,canRecommend,holder,type Person} from './officials.ts'
 import {hasMeeting} from './council.ts'
-import {network,outreach,recordTie} from './network.ts'
+import {network,outreach,recordTie,workload} from './network.ts'
+import {assignment,brief,recused} from './assignments.ts'
 import {date,roll} from './time.ts'
 
 // 上級請託要職、同僚約定互相作證、後輩爭取推薦。先有可履行的對象與條件，
@@ -14,7 +15,7 @@ export function approachStep(g:Game){
      p.assignment||p.seat===null||p.retire<=t+12||!mayServe(p,t)||hasMeeting(w))return
   const elapsed=t-(n?.lastVisit??g.joined-18)
   if(elapsed<48||t%6!==0||elapsed<66&&roll(w.seed,p.id,t,221,3)!==0)return
-  const available=(o:Person)=>o.id!==p.id&&!conflicts(w,p.id,o.id)&&o.retire>t+12&&
+  const available=(o:Person)=>o.id!==p.id&&!recused(g,o)&&o.retire>t+12&&
     o.seat!==null&&holder(w,w.seats[o.seat],false)===o&&atWork(w,o)===town(g)
   const nearby=g.contacts.map(id=>w.people[id]).filter(available)
   const first=boss(w,p.id)
@@ -48,8 +49,9 @@ export function approachStep(g:Game){
   }
   const decline={id:'approach-pass',title:'先不作承諾',detail:'聽過來意，這次不接下新工作。'}
   if(kind==='work'){
-    enqueue(g,'來訪',o.name+'請你主持專項工作','上級希望你接手一件需要連續跟進的差事。可邀同僚具名協辦，交卷時須分功。',[
-      decline,{id:'approach-work',title:'接下差事',detail:'在 '+date(t+6)+' 前投入六個「主持工作」時段，逾期損及信用。'}
+    const issue=brief(g,assignment(g,o,'主持工作'))
+    enqueue(g,'來訪',o.name+'請你主持專項工作「'+issue.title+'」',issue.detail+'可邀同僚具名協辦，交卷時須分功。',[
+      decline,{id:'approach-work',title:'接下差事',detail:'最遲 '+date(t+5)+' 排完六個「主持工作」時段，逾期損及信用。'+workload(g)}
     ],facts,o.id)
     return
   }
@@ -59,7 +61,7 @@ export function approachStep(g:Game){
   const proposal=(a:Person,b?:Person)=>({
     id:'approach-'+kind+'-'+a.id+(b?'-'+b.id:''),
     title:'答應'+a.name,
-    detail:'須在 '+date(t+12)+' 前接洽「'+action+'」。'+(b?'改替'+b.name+'出面或逾期':'逾期')+'會失信，組織評價下降。'
+    detail:'最遲 '+date(t+11)+' 至人物檔案接洽「'+action+'」，占一個時段和五點精力。'+(b?'改替'+b.name+'出面或逾期':'逾期')+'會失信，組織評價下降。'
   })
   if(rival)facts.push({label:'另有請託',value:rival.name+' · '+personPost(w,rival)})
   enqueue(g,'來訪',kind==='refer'?'後備培訓的請託':'同僚提議互相作證',o.name+ask+'。'+issue+'。'+
@@ -86,7 +88,7 @@ export function resolveApproach(g:Game,id:string){
   const action=kind==='refer'?'推薦':'公開支持',due=w.t+12,rival=other===undefined?undefined:+other
   if(network(g).promiseTo)throw Error('已有未完成的約定。')
   network(g).promiseTo={id:o.id,due,action,...(rival===undefined?{}:{rival})}
-  const text='答應在 '+date(due)+' 前接洽'+o.name+'並「'+action+'」。'+
+  const text='答應最遲 '+date(due-1)+' 到'+o.name+'的人物檔案「'+action+'」。本次履約不必等兩個月再約。'+
     (rival===undefined?'':'已婉拒'+w.people[rival].name+'，若改替他出面將失信。')
   meet(g,o.id,text);recordTie(g,o.id,'約定',text,rival)
   if(rival!==undefined){

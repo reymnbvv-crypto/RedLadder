@@ -3,40 +3,13 @@ import {ArrowRight,Banknote,CalendarClock,ChevronDown,ChevronRight,ChevronsRight
 import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
 import {Policy} from './Policy.tsx'
-import {domains,focuses,meetingModes,preferences,type Domain,type View} from '../../../packages/career/api.ts'
+import {domains,focuses,meetingModes,type Domain,type View} from '../../../packages/career/api.ts'
 import {orderScope,personalReason} from '../../../packages/career/orderScope.ts'
 import {detailsCount,ReadingLevel,useDisplay,Worklist} from './Worklist.tsx'
 import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Options,Select,Timeline,type Play} from './ui.tsx'
 
-const hints=['每格耗 3 精力，累積線索供查案。','每格耗 5 精力，督辦任期工作與承諾。','每格耗 3 精力，為下一次考察做準備。','每格耗 4 精力，爭取合作。','同住每格回復 1 精力，兩地奔波耗 2。','每格回復 7 精力。過勞解除後逐步恢復健康。']
-function Plan({view,act,busy,close}:{view:View;act:Play['act'];busy:boolean;close:()=>void}){
-  const [focus,prefer]=useState(view.focus)
-  const [destination,setDestination]=useState(view.preference)
-  const [schedule,edit]=useState(view.schedule)
-  return <Modal title="安排工作" close={close}>
-    <h3>長期方針</h3>
-    <div className="st-filters">{focuses.map(f=><button key={f} aria-pressed={focus===f} onClick={()=>prefer(f)}>{f}</button>)}</div>
-    <p className="st-muted">{hints[focuses.indexOf(focus)]}</p>
-    <p className="st-muted">{view.stamina}。半月自然回復約 5 至 11 點。精力低於 30 將影響工作與查核，持續過勞會降低精力上限。</p>
-    <h3>去向意願</h3>
-    <div className="st-filters">{preferences.map(value=><button key={value} aria-pressed={destination===value}
-      onClick={()=>setDestination(value)}>{value}</button>)}</div>
-    <p className="st-muted">{{服從安排:'依所在地和專業接受徵詢。',留在本地:'只考慮現職所在地的職缺。',
-      爭取交流:'願意赴外地交流和接任，仍須組織安排。',爭取黨務:'優先表達黨委工作意願，須滿足相應黨齡。',
-      主動爭取:'讓更多單位了解任職意願，仍按同一程序考察。'}[destination]} 已答應的暫緩期限仍有效。</p>
-    <h3>半月日程</h3>
-    <div className="st-filters"><button aria-pressed={!schedule.length} onClick={()=>edit([])}>沿用方針</button>
-      <button aria-pressed={!!schedule.length} onClick={()=>edit(schedule.length?schedule:[focus,focus,focus])}>自行分配</button></div>
-    <div className="st-jump">{schedule.map((value,i)=><Select key={i} label={'時段'+('一二三'[i])}
-      value={value} options={focuses} onChange={v=>edit(schedule.map((f,k)=>k===i?v:f))}/>)}</div>
-    <p className="st-muted">每次接洽會從第一個時段起依序占用時間。本半月已用 {view.visits} 個時段。每六格培訓累計一個月，上限 36 個月。</p>
-    <button className="st-primary" type="button" disabled={busy} onClick={async()=>{
-      if(destination!==view.preference&&!await act({type:'preference',value:destination}))return
-      if(await act({type:'plan',focus,schedule},'已更新工作安排。'))close()
-    }}>確認安排 <ArrowRight/></button>
-  </Modal>
-}
+import {hints,Plan} from './Schedule.tsx'
 function Orders({view,act,busy,close}:Play&{close:()=>void}){
   const [area,select]=useState<Domain|'全部'>('全部')
   const recent=view.log.filter(r=>r.kind==='委託'?(area==='全部'||r.text.startsWith(area)):

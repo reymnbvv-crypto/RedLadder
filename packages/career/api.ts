@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1C.8.2'
+export const edition='1C.8.3'
 export const meetingModes=['重點親議','逐案親議','委託日常'] as const
 export const domains=['人事','施政','家事','財產','企業','辦案','人際'] as const
 export type Domain=typeof domains[number]
@@ -61,6 +61,7 @@ export type Action=
   |{type:'order';area:Domain;mode:typeof meetingModes[number]}
   |{type:'advance';ticks:number} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
+  |{type:'priority';key:string}
   |{type:'plan';focus:typeof focuses[number];schedule:typeof focuses[number][]} // 0 或 3 個時段
   |{type:'budget';budget:typeof budgets[number]}
   |{type:'visit';id:number;intent:Intent} // 消耗本半月一個時段
@@ -71,10 +72,10 @@ export type Action=
   |{type:'policy';topic:string;lead:number;fund:number}
 export type Fact={label:string;value:string}
 export type Option={id:string;title:string;detail:string;disabled?:string;confirm?:string}
-export type Decision={people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
+export type Decision={dealIds?:string[];people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
   voice?:{id:string;source:string;channel:string;line:string}}
 export type Officer={id:number;name:string;age:number;place:string;post:string;grade:string;relation:string}
-export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;canRecommend:boolean;hint:string;actions:Option[]}
+export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;fulfillment?:Intent;canRecommend:boolean;hint:string;actions:Option[]}
 export type RecordLine={date:string;kind:string;text:string;person?:number;source?:string}
 export type FamilyView={
   spouse:string;spouseId?:number;children:string;note:string;budget:typeof budgets[number];harmony:number
@@ -105,6 +106,7 @@ export type View={
   decision:Decision|null;family:FamilyView;log:RecordLine[];news:RecordLine[]
   briefing:string;objective:string;preference:typeof preferences[number]
   careWarning:string
+  homePromises:ReturnType<typeof import('./household.ts').homePromises>
   council:import('./council.ts').CouncilView|null
   region:import('./leadership.ts').RegionView
   stamina:string

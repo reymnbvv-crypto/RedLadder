@@ -36,7 +36,7 @@ import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEven
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
-import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges} from './network.ts'
+import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
 import {proposePolicy,policyDecision,policyEvidence,workOnPolicy} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
@@ -62,6 +62,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200)}),
   z.strictObject({type:z.literal('choose'),id}),
   z.strictObject({type:z.literal('budget'),budget:z.enum(budgets)}),
+  z.strictObject({type:z.literal('priority'),key:z.string().max(64)}),
   z.strictObject({type:z.literal('plan'),focus:z.enum(focuses),schedule:z.array(z.enum(focuses)).refine(a=>!a.length||a.length===3)}),
   z.strictObject({type:z.literal('visit'),id:z.int().nonnegative(),intent:z.enum(intents)}),
   z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
@@ -327,7 +328,7 @@ export function gathering(g:Game){
     !guests.length?'工作圈內暫無可邀請的在任同事。':undefined
   return {guests,disabled}
 }
-export function visiting(g:Game,id:number){
+export function visiting(g:Game,id:number,intent?:typeof intents[number]){
   const p=g.w.people[id],t=g.w.t
   if(!p||id===g.w.player||g.ended||me(g).seat===null||!mayServe(me(g),t)||p.death||detained(p,t)||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
   if(g.visits.includes(id)||g.visits.length>=3)return '本半月已接洽或時段已滿'
@@ -336,11 +337,11 @@ export function visiting(g:Game,id:number){
   const past=g.circle.find(c=>c.id===id)
   const missing=access(g,id)
   if(missing)return missing
-  if(past?.times&&t-past.last<4)return '上次已談過，兩個月後再約'
+  if(past?.times&&t-past.last<4&&!fulfillsVisit(g,id,intent))return '上次已談過，兩個月後再約'
   return ''
 }
 function visit(g:Game,a:Extract<Action,{type:'visit'}>){
-  const reason=visiting(g,a.id)
+  const reason=visiting(g,a.id,a.intent)
   if(reason)throw Error(reason)
   const w=g.w,p=me(g),other=w.people[a.id],t=w.t
   const intent=contactActions(g,a.id).find(item=>item.id===a.intent)
@@ -369,7 +370,8 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
   if(other.id!==w.spouse&&!other.assignment&&!refer&&success&&relation&&relation.respect>=65&&other.grade>p.grade&&other.goal==='培養後進'&&offerRecommendation(g,other)){
     note(g,'推薦',other.name+'願意為你具名推薦，下次考察仍須達到任職資格。',other.id)
   }
-  recordTie(g,a.id,refer?'提攜':success?(train?'請益':'合作'):'分歧',reply)
+  const outcome=recordTie(g,a.id,refer?'提攜':success?(train?'請益':'合作'):'分歧',reply)
+  if(outcome)reply+=outcome
   meet(g,a.id,a.intent,refer?8:success?6:-2)
   p.links.push([t,refer?'推薦':train?'受教':'共事',other.id])
   other.links.push([t,refer?'獲薦':train?'指導':'共事',p.id])
@@ -484,6 +486,8 @@ function tick(g:Game){
     g.inspectionCareer?.profiles[p.id]?.terms.at(-1)?.until===tour.from){
     note(g,'紀檢監察','交流結束，專業履歷保留。可到「紀檢仕途」依現職資格申請回歸，原卷另核。')
   }
+  // 交接當期仍需交卷或解除，不能讓離開公職的人永遠背著待辦。
+  closePledges(g,(text,id)=>note(g,'履約',text,id))
   if(p.seat===null||!mayServe(p,t)){
     g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
       !a.options[0]?.id.startsWith('mandate-'))
@@ -502,7 +506,6 @@ function tick(g:Game){
     note(g,'培訓',p.training>=g.course.target?'進修結業，培訓已達本次選派目標。任用仍須另行考察。':'課程到期，已修時段保留，剩餘部分可自行排課。')
     delete g.course
   }
-  closePledges(g,(text,id)=>note(g,'履約',text,id))
   familyTick(g,last,personal)
   settleFamily(g)
   for(const [,text] of f.changes.slice(news))note(g,'家事',text)
@@ -564,8 +567,14 @@ export function step(g:Game,a:Action){
     return
   }
   const n=home(g).major.length
+  const seated=me(g).seat
   execute(g,a)
-  if(me(g).death){settleEstate(g);return}
+  if(me(g).death||a.type!=='advance'&&seated!==me(g).seat)
+    closePledges(g,(text,id)=>note(g,'履約',text,id))
+  if(me(g).death){
+    settleEstate(g)
+    return
+  }
   if(a.type!=='advance'){
     receipts(g,n)
     syncFamily(g)
@@ -588,7 +597,7 @@ export function preflight(g:Game,a:Action){
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
   if(detained(p,t)&&!['advance','choose','right','case','estate','vitality'].includes(a.type))throw Error('人身受限期間只能處理准許的家事、醫療與案件。')
-  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','preference','visit','plan'].includes(a.type)||
+  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','preference','visit','plan','priority'].includes(a.type)||
     a.type==='bloc'&&!personalBloc(a.mode)||
     a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
@@ -600,7 +609,7 @@ export function preflight(g:Game,a:Action){
     return choice
   }
   if(a.type==='visit'){
-    const reason=visiting(g,a.id)
+    const reason=visiting(g,a.id,a.intent)
     if(reason)throw Error(reason)
   }
   if(['exit','vitality','estate','ventures','legacy','finance','relative','business','asset','deal','bloc','patrol','inspectionCareer'].includes(a.type)){
@@ -759,6 +768,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>){
       note(g,'家計',text+'，可用存款剩 '+money(f.cash)+'。'+(a.id==='gather'?'宴客排場受到議論，保留自費紀錄。':''))
       return
     }
+    case 'priority':prioritize(g,a.key);return
     case 'plan':
       g.focus=a.focus;g.schedule=a.schedule.slice();g.briefing='工作採「'+g.focus+'」方針。';return
   }

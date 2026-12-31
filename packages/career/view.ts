@@ -22,7 +22,7 @@ import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
 import {policyView} from './policy.ts'
-import {livingParent,careWarning} from './household.ts'
+import {livingParent,careWarning,homePromises} from './household.ts'
 import {councilView} from './council.ts'
 import {careerGuidance,requestedPlace} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
@@ -92,8 +92,9 @@ export function dossier(g:Game,id:number):Dossier{
     (g.contacts.includes(other)&&g.contacts.includes(p.id)&&kind==='共事'&&at>=g.joined))).toReversed().map(([at,kind,other])=>({label:ym(at)+' · '+kind,value:w.people[other].name}))
   const memories=g.network?.ties[id]?.events??[]
   for(const event of memories.slice(-12))links.unshift({label:ym(event.at)+' · '+event.kind,value:event.detail})
-  const hint=visiting(g,id)
-  return {...card(g,p,lead),bio,links,terms:postHistory(w,p),canVisit:!hint,canRecommend:canRecommend(w,id,t),
+  const hint=visiting(g,id),promise=g.network?.promiseTo
+  const fulfillment=promise?.id===id&&!visiting(g,id,promise.action)?promise.action:undefined
+  return {...card(g,p,lead),bio,links,terms:postHistory(w,p),canVisit:!hint,fulfillment,canRecommend:canRecommend(w,id,t),
     actions:self||g.ended||me(g).seat===null||!mayServe(me(g),t)?[]:contactActions(g,id),hint:hint||(p.seat===null?'卸任後仍可透過舊識探詢消息，無正式任免權。':'請益可增進業務能力，合作會留下共事紀錄。')}
 }
 import {vitalityView} from './vitality.ts'
@@ -139,7 +140,7 @@ export function display(g:Game,b:Bundle):View{
     region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
-    careWarning:g.ended?'':careWarning(g),council:councilView(w),
+    homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
     relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),

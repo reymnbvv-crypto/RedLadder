@@ -1,0 +1,123 @@
+import assignments from '../../data/scenarios/assignments.json' with {type:'json'}
+import type {Game} from './life.ts'
+import {businessExcluded,inLawConflict} from './interests.ts'
+import {mayServe,type Person} from './officials/model.ts'
+import {conflicts,dutySeat,holder,placeName} from './officials/regions.ts'
+import {atWork,home,me,town} from './society.ts'
+import {reservedCare} from './household.ts'
+import {canDirect} from './works.ts'
+import {limit,roll} from './time.ts'
+
+export type Pledge={
+  id:number;due:number;task:'主持工作'|'帶教';done:number;start:number;partner?:number
+  place:number;issuer:number;field:string;priority?:boolean
+}
+export type WorkOrder={
+  key:string;person:number;name:string;task:Pledge['task'];title:string;detail:string;place:string
+  start:number;due:number;done:number;partner?:number;priority:boolean;paused:boolean
+  assistants:{id:number;name:string}[]
+  eta?:number;forecast:number;next:number
+}
+
+export function assignment(g:Game,o:Person,task:Pledge['task']){
+  const w=g.w,p=me(g),seat=dutySeat(w,p)
+  const field=p.supervision?'紀檢':seat?.field??p.field
+  return {id:o.id,due:w.t+6,task,done:0,start:w.t,place:town(g),issuer:atWork(w,o),field}
+}
+export function brief(g:Game,q:Pledge){
+  const entries=assignments[q.field as keyof typeof assignments]??assignments.綜合
+  const [title,summary]=entries[roll(g.w.seed,q.id,q.start,224,entries.length)]
+  return q.task==='帶教'?{title:'帶教 · '+title,detail:'帶後輩實地辦理，完成後檢閱其報告並分功。'+summary}:
+    {title,detail:summary}
+}
+const key=(q:Pledge)=>'work-'+q.start+'-'+q.id
+// 同一時段只給一件人情工作。按到期、承接先後排序，點名優先只持續到該件做完。
+function queue(g:Game){
+  return (g.network?.pledges??[]).toSorted((a,b)=>
+    Number(a.done>=6)-Number(b.done>=6)||Number(!!b.priority)-Number(!!a.priority)||a.due-b.due||a.start-b.start)
+}
+export function prioritize(g:Game,id:string){
+  const list=g.network?.pledges??[],p=me(g),t=g.w.t
+  const next=list.find(q=>key(q)===id&&q.done<6&&q.due>t)
+  if(g.ended||p.seat===null||!mayServe(p,t)||(!id?!list.some(q=>q.priority):!next))throw Error('查無可調整順序的工作。')
+  for(const q of list)delete q.priority
+  if(next)next.priority=true
+  g.briefing=next?'下個「主持工作」時段優先辦理「'+brief(g,next).title+'」。':'恢復依交卷期限安排主持工作。'
+}
+export function workFor(g:Game){
+  if(!g.network?.pledges.length||me(g).seat===null||!mayServe(me(g),g.w.t))return
+  const q=queue(g).find(q=>q.done<6&&q.due>g.w.t)
+  if(q&&++q.done===6)delete q.priority
+}
+
+export function recused(g:Game,o:Person){
+  const w=g.w,p=me(g),seat=dutySeat(w,o)
+  return conflicts(w,p.id,o.id)||inLawConflict(w,p.id,o.id)||!!seat&&businessExcluded(g,p.id,seat.place,seat.field)
+}
+export function transferReason(g:Game,q:Pledge){
+  const w=g.w,o=w.people[q.id],p=me(g)
+  if(p.death||g.ended)return '本人身故'
+  if(p.seat===null)return '本人已交職'
+  if(o.seat===null||o.death)return o.name+'已離任'
+  if(recused(g,o)||businessExcluded(g,p.id,q.place,q.field))return '須迴避該項分工'
+  if(town(g)!==q.place||atWork(w,o)!==q.issuer||!!p.supervision!==(q.field==='紀檢'))return '原任分工已交接'
+  if(q.task==='帶教'?(o.grade>=p.grade||o.assignment||p.assignment):o.grade<=p.grade)return '任職條件已改變'
+}
+export function sharedTask(g:Game,id:number){
+  if(!g.network?.pledges.length)return
+  const w=g.w,other=w.people[id],p=me(g)
+  if(!other||other===p||other.seat===null||holder(w,w.seats[other.seat],false)!==other||
+    other.grade>p.grade||atWork(w,other)!==town(g)||recused(g,other))return
+  return queue(g).find(q=>q.task==='主持工作'&&q.partner===undefined&&q.id!==id&&q.due>w.t&&q.done<6&&
+    q.issuer===town(g)&&!transferReason(g,q))
+}
+
+// 只按已知日程估計，沒有模擬未來人事與突發事件。交卷期限內，後一件不能搶用前一件的格數。
+function forecast(g:Game,rows:WorkOrder[]){
+  const start=g.w.t,p=me(g),f=home(g),plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
+  let energy=g.energy,study=(g.course?Math.max(0,g.course.target-p.training)*6:0)-(g.study??0)
+  for(let t=start+1;rows.some(r=>r.due>=t&&r.forecast<6&&!r.paused);t++){
+    let used=t===start+1?g.visits.length:0,classes=0
+    if(t%6===0&&!p.supervision)for(const v of g.works){
+      if(used>=3||energy<12)break
+      if(v.player?.direct&&v.manager===p.id&&!v.done&&v.end>=t&&canDirect(g,v,p)){used++;energy-=4}
+    }
+    for(let i=used;i<3;i++){
+      const task=i===used&&f.arrangement&&reservedCare(g,t)?'照顧家庭':
+        g.course&&t<=g.course.due&&study>0&&classes<2?'進修培訓':plan[i]
+      if(task==='休養調整')energy=limit(energy+7)
+      else if(task==='照顧家庭')energy=limit(energy+(f.apart>0?-2:1))
+      else if(energy<9)energy+=2
+      else if(task==='主持工作'){
+        energy-=5
+        const q=rows.find(r=>r.due>=t&&r.forecast<6&&!r.paused)
+        if(!q)break
+        if(t===start+1)q.next++
+        if(++q.forecast===6)q.eta=t
+      }else{
+        if(task==='進修培訓'){classes++;study--}
+        energy-=task==='經營人脈'?4:3
+      }
+    }
+    energy=Math.min(g.health,limit(energy+7+(energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)))
+  }
+}
+export function workOrders(g:Game,withAssistants=true):WorkOrder[]{
+  if(!g.network?.pledges.length||g.ended)return []
+  const w=g.w,paused=me(g).seat===null||!mayServe(me(g),w.t)
+  const list=queue(g)
+  const rows=list.map((q):WorkOrder=>({
+    key:key(q),person:q.id,name:w.people[q.id].name,task:q.task,place:placeName(q.place,q.start),...brief(g,q),
+    due:q.due,start:q.start,done:q.done,priority:!!q.priority,partner:q.partner,
+    assistants:[],paused,forecast:q.done,next:0
+  }))
+  if(withAssistants&&!paused&&list.some(q=>q.task==='主持工作'&&q.done<6&&q.partner===undefined)){
+    for(const [id,a] of Object.entries(g.network.ties)){
+      if(a.work<=0&&a.private<=0&&a.credit<=0&&!a.events.some(e=>e.kind==='共事'))continue
+      const q=sharedTask(g,+id)
+      if(q)rows[list.indexOf(q)].assistants.push({id:+id,name:w.people[+id].name})
+    }
+  }
+  forecast(g,rows)
+  return rows
+}
