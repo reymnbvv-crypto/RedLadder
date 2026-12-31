@@ -95,15 +95,21 @@ test.describe('窄螢幕生涯操作',()=>{
     await expect(memo.locator('.st-cost').first()).toContainText('地方財力 49 → 47 點 · 精力 84 → 80 點')
     for(const width of [1366,841,840,320]){
       await fit(p,width)
-      const brief=await memo.locator('.st-brief').boundingBox()
-      const choices=await memo.locator('.st-solutions').boundingBox()
-      const papers=await memo.locator('.st-supplement').boundingBox()
+      // 來文有整體滑入動畫。待字型和動畫就緒，在同一畫面中量三欄，避免混用不同時間的座標。
+      const [brief,choices,papers]=await memo.evaluate(async el=>{
+        await document.fonts.ready
+        await Promise.all(el.getAnimations().map(a=>a.finished))
+        return ['.st-brief','.st-solutions','.st-supplement'].map(selector=>{
+          const {top,bottom,left,right}=el.querySelector(selector)!.getBoundingClientRect()
+          return {top,bottom,left,right}
+        })
+      })
       if(width>840){
-        expect(choices!.x).toBeGreaterThan(brief!.x+brief!.width)
-        expect(papers!.x).toBe(brief!.x)
+        expect(choices.left).toBeGreaterThan(brief.right)
+        expect(papers.left).toBe(brief.left)
       }else{
-        expect(choices!.y).toBeGreaterThanOrEqual(brief!.y+brief!.height)
-        expect(papers!.y).toBeGreaterThanOrEqual(choices!.y+choices!.height)
+        expect(choices.top).toBeGreaterThanOrEqual(brief.bottom)
+        expect(papers.top).toBeGreaterThanOrEqual(choices.bottom)
       }
     }
     await check()

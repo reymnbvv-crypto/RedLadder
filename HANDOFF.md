@@ -2,7 +2,7 @@
 
 ## 新對話從這裡接續
 
-- **1C.8.6 三批已整合，待集中部署與線上核對。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](#1c86-開發與驗證)與[試玩順序](CAREER_1C_VALIDATION.md#1c86-試玩順序)。
+- **1C.8.6 已集中發布，待玩家驗收。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](#1c86-開發與驗證)與[試玩順序](CAREER_1C_VALIDATION.md#1c86-試玩順序)。1C 本輪開發收尾，正常生涯死刑可達性留到 1D 討論。
 
 1. 先讀 [AGENTS.md](AGENTS.md) 和 [PROGRESS.md](PROGRESS.md)，再核對 [已定案設計](DECISIONS.md)。以使用者最近確認的範圍為準。只開一個主寫入對話。
 2. 在專案內執行 `git status --short --branch`、`git log -1 --oneline`、`git ls-remote --heads origin main`。若有未提交修改，先確認歸屬。乾淨且只落後時以 `git pull --ff-only origin main` 更新。
@@ -29,6 +29,12 @@
 
 ## 1C.8.6 開發與驗證
 
+發布後先到[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)或[試玩情境](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)開新局。舊版生涯可匯出。同版且世界資料一致可讀取或重播。公開版本對應 C 批，後續只修測試與交接紀錄。
+
+- [A 50905cf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52992092043) 通過 843 項 Vitest、75 項 Playwright，未部署。
+- [B 6ba952a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52992833273) 已安排重跑版面測試所在的驗證工作，未部署。原因和修正見下文。
+- [C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright、建置、部署及[線上版本與分包核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642/job/164089436867)。正式文稿庫 64 筆通過。三批的候選資料交接查核均通過。
+
 以 6bb98b4 為基準。外部報告 REVIEW_1C_8_5_EXTERNAL.md 對應 1C.8.5 發布提交 575dce3。以下保留在專案內重現的結論與修正範圍，外審手機資料來自 Chrome 視窗模擬。
 
 - P1-A。1979 年種子 1979、黨員，向許華山與呂解霞承接要務。舊版第 2 期略過提醒後兩件一起失約。第 4 期改排仍可保住一件。另核對 5／6 與 0／6 同期、工作與家庭照護撞期。
@@ -40,6 +46,8 @@
 - C 批擴充共用[文稿規格](EVENT_DATABASE_SPEC.md)的預期欄校驗，保留質性用語、故事、確認和引文。在引文末尾標示「本局虛構」。交叉核對多件臨期的取捨、原職分工與量化預期的自然用語邊界。手機驗證使用 Chromium 模擬視窗，未涵蓋實機。
 
 長局抽查使用 `tools/career/sample.ts run` 及 `verify`，保留操作逐局重跑，比對操作及結果摘要。兩局選標準、重點親議。1979 年種子 1979 退休路線走完餘生，1,388 個半月、215 次操作，退休後自然死亡。1991 年種子 1011 紀檢路線推進 20 年，480 個半月、252 次操作。兩局重跑一致。抽查用於檢查推進與重播。機率分布與正常生涯死刑可達性留待 1D。
+
+**版面測試複核**　[B 首次驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52992833273/job/164081354908)的 844 項 Vitest 通過。Playwright 76 項通過，1 項在滑入來文時分次讀取欄位座標，因相差約 0.026 像素誤判重疊。用 Chromium 逐幀核對 840 與 320 像素寬度，簡報下緣和選項上緣在每個取樣畫面完全相接，混用第 216 和第 230 毫秒的座標則相差約 0.029 像素。測試改為等字型和滑入動畫就緒，再同時量取簡報、選項與附件。維持原本不重疊和點擊命中要求，未改遊戲版面及動畫。
 
 ## 1C.8.5 開發與驗證
 
