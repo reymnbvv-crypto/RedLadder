@@ -25,7 +25,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
   return <main className="st-wrap st-narrow">
     <div className="st-between"><Back active={!!view}/>
       <div className="st-actions">
-        <input type="file" hidden ref={file} accept=".json,application/json" aria-label="選擇生涯檔案"
+        <input name="careerFile" type="file" hidden ref={file} accept=".json,application/json" aria-label="選擇生涯檔案"
           onChange={e=>{void upload(e.target.files?.[0]);e.target.value=''}}/>
         <button className="st-quiet" disabled={busy} onClick={()=>file.current?.click()}><Upload/>匯入</button>
         {view&&<>
@@ -74,7 +74,7 @@ export function Files({data:{usage,slots,view,key,version,dirty},busy,run}:Sessi
         if(stale||busy)return
         if(await run({type:'rename',key:edit.key,label,stamp:edit.stamp},undefined,'已更新存檔名稱。'))rename(undefined)
       }}>
-        <label className="st-input"><span>存檔名稱</span><input placeholder={edit.name} maxLength={24} value={label} onChange={e=>type(e.target.value)}/></label>
+        <label className="st-input"><span>存檔名稱</span><input name="slotName" placeholder={edit.name} maxLength={24} value={label} onChange={e=>type(e.target.value)}/></label>
         {stale&&<p className="st-note">請關閉此視窗，核對最新存檔後再選擇改名。</p>}
         <button type="submit" className="st-primary" disabled={stale||busy}>儲存名稱</button>
       </form>

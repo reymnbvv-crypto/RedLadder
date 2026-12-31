@@ -30,6 +30,33 @@ test('同一份六格工作在清單、日程和履約紀錄都有同樣的當�
   expect(ready?.due).toBeUndefined()
 })
 
+test('兩件臨期交辦只能保住一件，改排優先後各自保留完成日或不足的時段',()=>{
+  const g=start({...defaults,party:true})
+  for(const name of ['許華山','呂解霞']){
+    const contact=g.w.people.find(o=>o.name===name&&o.seat!==null&&g.w.seats[o.seat].place===town(g))!
+    step(g,{type:'visit',id:contact.id,intent:'承接要務'})
+  }
+  const advance={type:'advance',ticks:24,watch:true} as const
+  step(g,advance)
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
+  step(g,advance)
+  step(g,advance)
+  expect(g.w.t).toBe(4)
+  step(g,{type:'plan',focus:'主持工作',schedule:[]})
+  const orders=read(g).filter(r=>r.order)
+  expect(orders).toHaveLength(2)
+  for(const order of orders){
+    step(g,{type:'priority',key:order.id})
+    const v=display(g,archive)
+    expect(v.deadlines).toHaveLength(2)
+    for(const r of v.commitments.filter(r=>r.order)){
+      expect(r.next).toMatch(r.id===order.id?/預計 .* 完成/:/預計只完成 0／6/)
+      expect(r.next).not.toContain('本期預計投入')
+      expect(v.deadlines.find(d=>d.id===r.id)?.reason).toContain('本期預計投入')
+    }
+  }
+},60000)
+
 test('公開支持履行後只保留排他效力，不會再要求接洽，也不會改成任用推薦',()=>{
   const g=structuredClone(g0),[id,rival]=index(g.w).byPlace[town(g)].flatMap(s=>
     s.person!==g.w.player&&s.grade===me(g).grade&&holder(g.w,s,false)?[s.person!]:[])

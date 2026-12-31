@@ -18,6 +18,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
   const rows:Commitment[]=[],desk='#career/desk',family='#career/family'
   const legacy='#career/life/legacy',business='#career/life/ventures'
   const add=(r:Commitment)=>{if(!v.ended||r.status==='已結束')rows.push(r)}
+  const risk=new Set(v.deadlines.map(d=>d.id))
   const d=v.decision
   if(d&&(d.kind==='來訪'||d.kind==='故舊'||d.kind==='辦案'&&d.options.some(o=>o.id.endsWith('-登記干預')))){
     add({id:'reply',group:d.kind==='來訪'?'人情':d.kind==='故舊'?'故舊':'紀檢',status:'待答覆',
@@ -70,7 +71,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
       people:o.partner===undefined?[o.person]:[o.person,o.partner],status:complete||late?'進行中':o.paused?'等待時機':o.eta===undefined?'待我辦理':'進行中',
       detail:o.place+' · '+o.task+partner+'。'+o.detail,
       next:complete?'已排足 6 個時段，待 '+date(o.due)+' 交卷。':o.paused?'暫停履職，待復職或交接時核對。':
-        '主持工作 '+o.done+'／6 個時段，本期預計投入 '+o.next+' 個時段。'+forecast+
+        '主持工作 '+o.done+'／6 個時段'+(risk.has(o.key)?'。':'，本期預計投入 '+o.next+' 個時段。')+forecast+
         (o.task==='帶教'?'結業時分功，逾期無法結業。':o.partner!==undefined?'交卷須分功，失約會連累協辦人。':'逾期會損及信用。'),
       due:complete?undefined:o.due-1,plan:complete||o.paused||late?undefined:'主持工作'})
   }
@@ -149,7 +150,6 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
   for(const [i,e] of v.log.entries())if(e.kind==='家庭履約'||e.kind==='家庭失約'){
     add({id:'care-'+i,group:'家庭',status:'已結束',title:e.kind+' · '+e.date,detail:e.text,next:'',link:family,cta:'查看家計'})
   }
-  const risk=new Set(v.deadlines.map(d=>d.id))
   return rows.sort((a,b)=>Number(risk.has(b.id))-Number(risk.has(a.id))||
     stages.indexOf(a.status)-stages.indexOf(b.status)||(a.due??Infinity)-(b.due??Infinity)||(b.at??0)-(a.at??0))
 }

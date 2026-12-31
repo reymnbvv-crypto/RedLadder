@@ -109,7 +109,7 @@ export function Team(props:Play){
           if(out){put(out.matches??[]);find(word)}
         }}>
           <Search/>
-          <input type="search" placeholder="搜尋姓名、地名或職務" aria-label="查詢官員" maxLength={36}
+          <input name="officer" type="search" placeholder="搜尋姓名、地名或職務" aria-label="查詢官員" maxLength={36}
             value={q} onChange={e=>{set(e.target.value);if(!e.target.value.trim()){put(undefined);find('')}}}/>
           <button className="st-primary" type="submit" disabled={busy}>搜尋</button>
         </form>
@@ -173,13 +173,13 @@ function Records({lines,inspect}:{lines:RecordLine[];inspect?:Play['inspect']}){
     &&(!q||l.text.includes(q.trim())))
   return <>
     <div className="st-log-tools">
-      <select aria-label="紀錄類別" value={kind} onChange={e=>choose(e.target.value)}>
+      <select name="recordType" aria-label="紀錄類別" value={kind} onChange={e=>choose(e.target.value)}>
         <option>全部</option>{kinds.map(v=><option key={v}>{v}</option>)}
       </select>
-      <select aria-label="紀錄年份" value={edition} onChange={e=>select(e.target.value)}>
+      <select name="recordYear" aria-label="紀錄年份" value={edition} onChange={e=>select(e.target.value)}>
         <option value="">歷年</option>{years.map(v=><option key={v}>{v}</option>)}
       </select>
-      <input type="search" placeholder="搜尋紀錄" aria-label="搜尋紀錄" value={q} onChange={e=>set(e.target.value)}/>
+      <input name="recordSearch" type="search" placeholder="搜尋紀錄" aria-label="搜尋紀錄" value={q} onChange={e=>set(e.target.value)}/>
     </div>
     <Timeline lines={filtered} inspect={inspect} key={kind+q+edition}/>
   </>
@@ -240,7 +240,7 @@ export function Family(props:Play){
           <h3>額外收支</h3>
           {guest&&dinner&&<div className="st-guests">
             <label className="st-input"><span>聚餐邀請對象</span>
-              <select value={guest.id} aria-label="聚餐邀請對象" disabled={busy||!!dinner.disabled} onChange={e=>invite(Number(e.target.value))}>
+              <select name="guest" value={guest.id} aria-label="聚餐邀請對象" disabled={busy||!!dinner.disabled} onChange={e=>invite(Number(e.target.value))}>
                 {guests.map(p=><option value={p.id} key={p.id}>{p.name} · {p.post}</option>)}
               </select>
             </label>

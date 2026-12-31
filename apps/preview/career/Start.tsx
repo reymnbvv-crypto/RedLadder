@@ -212,7 +212,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
         <header className="st-dochead"><h1>幹部履歷表</h1><ScrollText/></header>
         <div className="st-input-grid">
           <label className="st-input"><span>姓名</span>
-            <input required maxLength={12} value={form.name} onChange={e=>edit({name:e.target.value})} autoComplete="off"/></label>
+            <input name="character" required maxLength={12} value={form.name} onChange={e=>edit({name:e.target.value})} autoComplete="off"/></label>
           <Select label="性別" value={form.sex} options={['男','女']} onChange={sex=>edit({sex})}/>
           <Select label="入仕年齡" value={form.age} options={numbers(min,29)} format={v=>v+' 歲'} onChange={age=>edit({age})}/>
           <Select label="出生月份" value={form.month} options={numbers(1,12)} format={v=>v+' 月'} onChange={month=>edit({month})}/>
@@ -228,7 +228,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           {canMarry&&form.married&&<Select label="配偶職業" value={form.spouseType??'一般'} options={spouseTypes}
             format={v=>v==='一般'?'一般職業':v==='幹部'?'在職幹部':v} onChange={spouseType=>edit({spouseType})}/>}
           <label className="st-input st-wide"><span>報到地點</span><span>
-            <select aria-label="報到地點" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
+            <select name="place" aria-label="報到地點" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
               <option value="-1">隨機分配</option>
               {data.places.map(p=><option key={p.id} value={p.id}>{[p.province,form.year===1991?p.city1991??p.city:p.city,p.county].join(' · ')}</option>)}
             </select><ChevronDown/><button type="button" title="隨機選一縣" aria-label="隨機選一縣"
@@ -236,7 +236,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           </span>
             {selectedPlace&&<small aria-live="polite">{[selectedPlace.province,form.year===1991?selectedPlace.city1991??selectedPlace.city:selectedPlace.city,selectedPlace.county].join(' · ')}</small>}
           </label>
-          <label className="st-input"><span>世界種子</span><input type="number" min="0" max="999999" step="1" required
+          <label className="st-input"><span>世界種子</span><input name="seed" type="number" min="0" max="999999" step="1" required
             inputMode="numeric" value={seed} onChange={e=>text(e.target.value)}/></label>
         </div>
         <div className="st-difficulty">

@@ -87,7 +87,7 @@ function Terms({play,row,done,back}:{play:Play;row?:Row;done:()=>void;back?:()=>
       {!!benefit&&<Select label="受益人" options={people.map(k=>k.id)} value={benefit.id} onChange={setRecipient}
         format={id=>people.find(k=>k.id===id)!.label}/>}
       {!locked?<label className="st-input"><span>{form==='實物'?'收藏品價值（元）':'金額（元）'}</span>
-        <input inputMode="decimal" value={raw} onChange={e=>input(e.target.value)}/></label>:
+        <input name="counteroffer" inputMode="decimal" value={raw} onChange={e=>input(e.target.value)}/></label>:
         <p className="st-note">{form==='代付'?('住院費 '+amount(cents/100)):'引薦一位當地在任官員，不涉及現金。'}</p>}
       {form!=='承諾'&&<Select label="給付條件" options={form==='現金'?['先付款','事成酬謝','離任後給付'] as const:['先付款','事成酬謝'] as const} value={demand} onChange={when}/>}
     </div>

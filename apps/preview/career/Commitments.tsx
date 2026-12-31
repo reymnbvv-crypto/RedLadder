@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {ArrowRight,CalendarClock,ChevronDown,ChevronRight,History,UserRound} from 'lucide-react'
 import {stages,sources,type Commitment} from '../../../packages/career/commitments.ts'
+import type {Action} from '../../../packages/career/api.ts'
 import {date} from '../../../packages/career/time.ts'
 import {Modal,Receipt,Select,type Play} from './ui.tsx'
 import {DealActions} from './DealLinks.tsx'
@@ -8,6 +9,7 @@ import {Plan} from './Schedule.tsx'
 import './commitments.css'
 
 export const promisesUrl='#career/ties/promises'
+export const commitmentAction=(a:Action)=>a.type==='deal'||a.type==='visit'||a.type==='plan'||a.type==='priority'
 const states=['全部',...stages] as const,groups=['全部',...sources] as const
 const match=(r:Commitment,person:number)=>r.people?.includes(person)
 const priority=(play:Play,r:Commitment)=>play.view.deadlines.find(d=>d.id===r.id)
@@ -88,7 +90,7 @@ function Entry({play,r}:{play:Play;r:Commitment}){
 export function PromiseDigest({play}:{play:Play}){
   const {view}=play
   const [expanded,expand]=useState<string>()
-  const receipt=<Receipt play={play} match={a=>a.type==='deal'||a.type==='visit'}/>
+  const receipt=<Receipt play={play} match={commitmentAction}/>
   const rows=view.commitments.filter(r=>r.status!=='已結束'&&(important(r)||r.order&&r.plan||priority(play,r)))
   if(!rows.length)return receipt
   const near=(r:Commitment)=>r.due!==undefined&&r.due<=view.t+1
@@ -119,7 +121,7 @@ export function RelatedPromises({play,person,close}:{play:Play;person:number;clo
   return <section className="st-related"><h3>與此人有關的承諾</h3>
     {rows.map(r=><div className="st-note" key={r.id}>
       <b>{r.title} · {r.status}</b>{r.due!==undefined&&<small>{when(r,play.view.t)}</small>}
-      <p>{r.next||r.detail}</p>
+      <p>{r.next||r.detail}{r.order&&priority(play,r)?.reason}</p>
       <a href={r.link??promisesUrl+'/person/'+person} onClick={close} className="st-text">{r.cta??'查閱與安排履約'} <ChevronRight/></a>
     </div>)}
   </section>
@@ -141,21 +143,30 @@ export function Commitments(play:Play){
   const past=current.filter(r=>r.status==='已結束')
   const list=(rows:Commitment[])=>rows.slice(0,count).map(r=><Entry key={r.id} r={r} play={play}/>)
   const next=(n:number)=>n>count&&<button className="st-quiet" onClick={()=>more(count+12)}>再看 {Math.min(12,n-count)} 筆</button>
-  return <div className="st-promises">
-    <div className="st-heading"><h1>承諾與請託</h1><p>本期可用 {3-view.visits} 個時段 · 精力 {view.energy}</p></div>
-    {subset===all&&refunds.size>0&&<a className="st-text st-promise-refund" href={promisesUrl+'/refund'}>仍可退還利益 · {refunds.size} 筆<ChevronRight/></a>}
-    {subset!==all&&<div className="st-between st-note">
-      <b>{mode==='person'?'與此人有關':mode==='refund'?'仍可退還':'本期履約提醒'}</b>
-      <a className="st-text" href={promisesUrl}>顯示全部承諾 <ArrowRight/></a></div>}
-    <div className="st-promise-tools">
+  const tools=<div className="st-promise-tools">
       <nav aria-label="依辦理狀態篩選" className="st-filters">{states.map(s=>
         <button type="button" key={s} aria-pressed={s===stage} onClick={()=>{setStage(s);more(12)}}>
           {s} <b>{s==='全部'?grouped.length:grouped.filter(r=>r.status===s).length}</b>
         </button>)}</nav>
       <Select label="事項來源" value={group} options={groups} onChange={s=>{setGroup(s);setStage('全部');more(12)}}/>
     </div>
-    <Receipt play={play} match={a=>a.type==='deal'||a.type==='visit'}/>
-    {!current.length&&<p className="st-note">{subset!==all&&!subset.length?'目前沒有符合的項目。可回到全部承諾查看最新進展。':all.length?'這一類目前沒有紀錄。':'尚無承諾。接下工作、答應請託或約定交換支持後，這裡會列出下一步。'}</p>}
+  const urgent=mode==='urgent'
+  const showAll=<a className="st-text" href={promisesUrl}>顯示全部承諾 <ArrowRight/></a>
+  return <div className={'st-promises'+(urgent?' is-urgent':'')}>
+    <div className="st-heading"><h1>{urgent?'本期履約提醒':'承諾與請託'}</h1><p>本期可用 {3-view.visits} 個時段 · 精力 {view.energy}</p></div>
+    {subset===all&&refunds.size>0&&<a className="st-text st-promise-refund" href={promisesUrl+'/refund'}>仍可退還利益 · {refunds.size} 筆<ChevronRight/></a>}
+    {subset!==all&&!urgent&&<div className="st-between st-note">
+      <b>{mode==='person'?'與此人有關':'仍可退還'}</b>{showAll}</div>}
+    {urgent?<div className="st-promise-filter">
+      <details>
+        <summary>篩選 · {current.length} 件{group!=='全部'&&' · '+group}{stage!=='全部'&&' · '+stage}</summary>
+        {tools}
+      </details>
+      {showAll}
+    </div>:tools}
+    <Receipt play={play} match={commitmentAction}/>
+    {!current.length&&<p className="st-note">{urgent&&!subset.length?'本期已無臨期提醒。實際進度待推進後結算。':
+      subset!==all&&!subset.length?'目前沒有符合的項目。可回到全部承諾查看最新進展。':all.length?'這一類目前沒有紀錄。':'尚無承諾。接下工作、答應請託或約定交換支持後，這裡會列出下一步。'}</p>}
     {!!open.length&&<div className="st-promise-list">{list(open)}</div>}{next(open.length)}
     {!!past.length&&(stage==='已結束'||mode==='refund'||!open.length?<div className="st-promise-list">{list(past)}{next(past.length)}</div>:
       <details className="st-promise-history"><summary><History/> 已結束 · {past.length} 筆</summary>

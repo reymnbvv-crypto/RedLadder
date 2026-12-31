@@ -492,7 +492,8 @@
   .st-decision :is(.st-basis,.st-positions){margin-top:8px}
   .st-decision :is(.st-basis,.st-positions)>h3{font-size:14px;margin-bottom:3px;line-height:1.4}
   .st .st-decision .st-facts{font-size:14px;padding:3px 9px}
-  .st .st-decision .st-facts>div{grid-template-columns:4.4em minmax(0,1fr);gap:8px;padding:4px 0}
+  .st .st-decision .st-facts>div{grid-template-columns:6.2em minmax(0,1fr);gap:8px;padding:4px 0}
+  .st .st-decision .st-facts dt{text-wrap:balance}
   .st .st-decision .st-positions .st-facts>div{display:block;padding:6px 0}
   .st .st-decision .st-positions dt{font-weight:600}
   .st .st-decision .st-choices small{font-size:14px;line-height:1.5}

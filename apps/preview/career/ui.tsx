@@ -27,7 +27,7 @@ export const amount=yuan
 export const numbers=(first:number,last:number)=>Array.from({length:last-first+1},(_,i)=>i+first)
 // 只讀執行後仍有權看到的回執。主動支出以同一次指令實際消耗的差額為準。
 export function outcome(before:View,next:View,action:Action,confirmation?:string){
-  if(before.t!==next.t||!['finance','relative','case','right','oversight','inspectionCareer','patrol','deal','visit','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
+  if(before.t!==next.t||!['finance','relative','case','right','oversight','inspectionCareer','patrol','deal','visit','plan','priority','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
   const used=next.visits-before.visits
   const spent=before.energy-next.energy
   const changes=(['personal','joint','debt'] as const).filter(key=>before.finance[key]!==next.finance[key])
@@ -35,6 +35,12 @@ export function outcome(before:View,next:View,action:Action,confirmation?:string
   const cost=(used>0?'用去 '+used+' 個時段':'不占時段')+' · '+(spent>0?'用去 '+spent+' 點精力':spent<0?'回復 '+(-spent)+' 點精力':'不耗精力')+
     ' · 尚餘 '+(3-next.visits)+' 個時段 · 精力 '+next.energy+' 點'+(changes.length?'。'+changes.join('、'):'')
   let text=next.log.length>before.log.length||next.briefing!==before.briefing?next.briefing:confirmation
+  if(action.type==='priority')text=next.briefing
+  if(action.type==='plan'){
+    const first=next.relations.orders.find(o=>o.priority)
+    text=(next.schedule.length?'已更新半月日程 · '+next.schedule.join(' ／ ')+'。':'已改按「'+next.focus+'」方針安排。')+
+      (first?'主持時段優先辦理「'+first.title+'」。':'')
+  }
   if(action.type==='oversight'&&action.mode==='申請迴避'&&!next.duty.files.some(f=>f.id===action.file))
     text='已登記迴避，交回本案閱卷和處理權。'
   if(action.type==='ventures'||action.type==='exit'||action.type==='vitality'||action.type==='estate'||action.type==='legacy'){
@@ -64,8 +70,9 @@ export function Back({active}:{active?:boolean}){
 export function Select<T extends string|number>({label,value,options,format=String,onChange,disabled=false}:{
   label:string;value:T;options:readonly T[];format?:(v:T)=>string;onChange:(v:T)=>void;disabled?:boolean
 }){
-  return <label className="st-input"><span>{label}</span>
-    <span><select value={value} aria-label={label} onChange={e=>onChange(options[e.target.selectedIndex])} disabled={disabled}>
+  const id=useId()
+  return <label className="st-input" htmlFor={id}><span>{label}</span>
+    <span><select id={id} value={value} aria-label={label} onChange={e=>onChange(options[e.target.selectedIndex])} disabled={disabled}>
       {options.map(v=><option key={v} value={v}>{format(v)}</option>)}
     </select><ChevronDown/></span>
   </label>
@@ -118,7 +125,7 @@ function Comparison({items,close}:{items:Option[];close:()=>void}){
       <caption>{canSwap?'點選欄首可換方案。':''}比較時不會送出答覆。</caption>
       <thead><tr>{shown.map((i,col)=><th key={col} scope="col" aria-label={heading(i)}>
         {canSwap?<label><span aria-hidden="true">{heading(i)}</span><ChevronDown aria-hidden="true"/>
-          <select aria-label={'比較第 '+(col+1)+' 欄'} value={i} onChange={e=>swap(col,Number(e.target.value))}>
+          <select name={'comparison'+col} aria-label={'比較第 '+(col+1)+' 欄'} value={i} onChange={e=>swap(col,Number(e.target.value))}>
             {items.map((item,j)=><option key={item.id} value={j}>{heading(j)}</option>)}
           </select>
         </label>:<span>{heading(i)}</span>}

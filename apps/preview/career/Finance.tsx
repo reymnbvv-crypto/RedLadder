@@ -6,6 +6,7 @@ import {amount,Facts,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import './finance.css'
 
 const modes=['借款','還款','轉入家計','定存','贈與','請求資助'] as const
+const effort='占 1 個時段 · 消耗 2 點精力'
 export function FinancePanel(play:Play){
   const {view,busy,act}=play
   const v=view.finance
@@ -54,7 +55,7 @@ export function FinancePanel(play:Play){
           <div className="st-finance-inputs">
             <Select label="收付事由" options={modes} value={mode} onChange={m=>{choose(m);input('')}}/>
             <label className="st-input"><span>金額（元）</span>
-              <input inputMode="decimal" maxLength={11} placeholder="0.00" value={raw} onChange={e=>input(e.target.value.trim())}/>
+              <input name="amount" inputMode="decimal" maxLength={11} placeholder="0.00" value={raw} onChange={e=>input(e.target.value.trim())}/>
             </label>
             {relative&&!!k&&<Select label="往來親屬" options={v.people.map(c=>c.id)} value={k.id}
               onChange={setRecipient} format={id=>v.people.find(c=>c.id===id)!.label}/>}
@@ -64,7 +65,7 @@ export function FinancePanel(play:Play){
           {relative&&!k?<p className="st-muted">本年已沒有其他可洽談的親屬。</p>:mode==='請求資助'&&!k.adult?
             <p className="st-alert">對方尚未成年，不能要求資助。</p>:<>
             {cap!==null&&<p className="st-muted">本次上限 {amount(cap)}</p>}
-            {changed&&<p role="status" className="st-note">{changed}</p>}
+            {changed&&<p role="status" className="st-note">{changed}<br/>{effort}{mode==='請求資助'?'，對方拒絕也會扣除。':''}</p>}
             {!!raw&&invalid&&<p className="st-alert">請輸入額度內的正數，最多兩位小數。</p>}
             <button type="submit" className="st-primary" disabled={blocked}>確認{mode}{!invalid?' '+amount(cents/100):''}</button>
           </>}
@@ -73,12 +74,14 @@ export function FinancePanel(play:Play){
         <h3><Landmark/>一年期存單</h3>
         {v.deposits.map(d=><div className="st-note" key={d.id}>
           <div>{d.end} 到期 · {amount(d.principal)} · 年利率 {d.rate}% · 解約退回本人帳</div>
+          <small>解約{effort}</small>
           <button className="st-text" disabled={paused} onClick={()=>void send({mode:'解約',id:d.id})}>提前解約，放棄利息</button>
         </div>)}
         {!v.deposits.length&&<p className="st-muted">目前沒有未到期存單。</p>}
       </section>
       <section className="st-sheet">
         <h2><Coins/>大額開支</h2>
+        <p className="st-muted">每筆{effort}</p>
         <Receipt play={play} match={a=>a.type==='finance'&&!modes.some(m=>a.mode===m)}/>
         {v.care&&<>
           <h3>{v.care.name}的住院療養</h3>

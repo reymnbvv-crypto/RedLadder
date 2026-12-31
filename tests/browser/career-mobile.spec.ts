@@ -50,6 +50,7 @@ test.describe('窄螢幕生涯操作',()=>{
       await p.getByLabel('婚姻狀況').selectOption({label:status})
       await expect(p.getByLabel('配偶職業')).toHaveCount(status==='已婚'?1:0)
       const fields=p.locator('.st-input-grid :is(select,input,button):enabled')
+      await expect(p.locator('.st :is(input,select,textarea):not([name]):not([id])')).toHaveCount(0)
       for(const width of widths){
         await fit(p,width)
         const order=await fields.evaluateAll(rows=>{

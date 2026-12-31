@@ -36,6 +36,14 @@ test.describe('利益、工程與專案承辦',()=>{
       await expect(quote).toContainText('本局虛構')
       await expect(facts).toBeVisible()
       for(const text of ['擬任業務重疊','江紅勁布品商行','商業','水利','20／100'])await expect(facts).toContainText(text)
+      if(width===390){
+        const label=facts.locator('dt').filter({hasText:'擬任業務重疊'}).first()
+        await expect.poll(()=>label.evaluate(el=>{
+          const range=document.createRange()
+          range.selectNodeContents(el)
+          return range.getClientRects().length
+        })).toBe(1)
+      }
     }
     await button(p,'固定目前詳略').click()
     await p.setViewportSize({width:1366,height:844})

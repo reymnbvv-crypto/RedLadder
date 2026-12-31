@@ -56,3 +56,21 @@
   .st-promise-title{grid-area:2/1/3/3;font-size:13px}
   .st .st-promise-line a{gap:2px}
 }
+.st-promise-filter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.st-promise-filter details[open]{width:100%}
+.st-promise-filter summary{cursor:pointer;font-size:15px;color:var(--leaf);padding:10px 0;min-height:44px}
+.st-promise-filter .st-promise-tools{margin-bottom:0}
+.st .st-promise-filter>a{min-height:44px}
+@media(max-width:840px){
+  .st-promises.is-urgent .st-heading{gap:0 8px;margin:6px 0 0}
+  .st-promises.is-urgent .st-heading h1{font-size:21px}
+  .st-promises.is-urgent .st-heading p{margin:0}
+  .st-promises.is-urgent .st-promise{padding:10px 12px}
+  .st-promises.is-urgent .st-promise>p{line-height:1.55}
+  .st .st-promise :is(a,button,summary),.st-promises .st-receipt,.st-promise-digest .st-receipt{
+    scroll-margin-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .st-modal:has(.st-plan-submit){scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .st-plan-submit{position:sticky;bottom:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));
+    background:var(--ivory);border-top:1px solid var(--guide)}
+  .st-modal-content .st-plan-submit .st-primary{margin:0}
+}

@@ -10,7 +10,7 @@ import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Receipt,Select,Timeline,type Play} from './ui.tsx'
 
 import {DecisionSheet} from './Decision.tsx'
-import {PromiseDigest} from './Commitments.tsx'
+import {commitmentAction,PromiseDigest} from './Commitments.tsx'
 import {hints,Plan} from './Schedule.tsx'
 function Orders({view,act,busy,close}:Play&{close:()=>void}){
   const [area,select]=useState<Domain|'全部'>('全部')
@@ -142,7 +142,7 @@ export function Desk(props:Play){
             {view.objective&&<div className="st-note">{view.objective}</div>}
           </>}
         </article>
-        {d&&<Receipt play={props} match={a=>a.type==='deal'||a.type==='visit'}/>}
+        {d&&<Receipt play={props} match={commitmentAction}/>}
         {!d&&digest}
       </section>
       {d&&<section className="st-sheet st-recent">{digest}</section>}
@@ -170,7 +170,6 @@ export function Desk(props:Play){
         <Policy {...props}/></>}
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
-          {view.duty.career.post&&<strong>{view.boss?.relation??'主管'}</strong>}
           {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有主管資料。</p>}
           {view.active&&(view.duty.career.lead||view.duty.career.returnHint)&&<>
             <p className="st-note">{view.duty.career.lead??view.duty.career.returnHint}</p>

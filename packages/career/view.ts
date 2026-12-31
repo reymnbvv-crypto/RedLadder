@@ -126,7 +126,7 @@ export function display(g:Game,b:Bundle):View{
   }
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??carePolicy.elder)+' 個時段，已完成 '+g.care+' 個。':
-    !g.ended&&relations.promises.length?'承諾待辦 · '+relations.promises[0].value:g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
+    g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
     '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
   const result:View={commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
     active,confined:detained(p,t),stopForNotice:stopForNotice(g),

@@ -3,17 +3,35 @@ import {expect,test,type Page} from '@playwright/test'
 const button=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
 const idle=(p:Page)=>expect(p.locator('.st-content')).toHaveAttribute('aria-busy','false',{timeout:30000})
 const warning=(p:Page)=>p.getByRole('dialog',{name:'履約期限提醒'})
-async function acceptWork(p:Page){
-  await p.setViewportSize({width:320,height:800})
+// Playwright 預設會把按鈕滾入畫面。點擊前先驗證整個按鈕在首屏，且上下緣和中心都能點到。
+async function firstScreen(p:Page,name:string){
+  const target=button(p,name)
+  await expect(target).toBeVisible({timeout:30000})
+  await p.evaluate(()=>document.fonts.ready.then(()=>true))
+  await expect.poll(()=>target.evaluate(el=>{
+    const box=el.getBoundingClientRect(),dialog=el.closest('dialog')
+    const bottom=dialog?innerHeight:document.querySelector('.st-tabs')!.getBoundingClientRect().top
+    return (dialog?dialog.scrollTop:window.scrollY)===0&&box.top>=0&&box.bottom<=bottom&&
+      [box.top+4,box.top+box.height/2,box.bottom-4].every(y=>el.contains(document.elementFromPoint(box.left+box.width/2,y)))
+  })).toBe(true)
+}
+async function startWork(p:Page,viewport:{width:number;height:number},count=1){
+  await p.setViewportSize(viewport)
   await p.goto('./#career/new/1979')
   await button(p,'確認報到').click()
   await p.getByRole('link',{name:'人事',exact:true}).click()
-  await p.locator('.st-roll button').first().click()
-  await button(p,'承接要務').click()
-  await idle(p)
-  await button(p,'關閉').click()
+  for(let i=0;i<count;i++){
+    await p.locator('.st-roll button').nth(i).click()
+    await button(p,'承接要務').click()
+    await idle(p)
+    await button(p,'關閉').click()
+  }
+}
+async function acceptWork(p:Page,viewport={width:320,height:720}){
+  await startWork(p,viewport)
   await p.getByRole('link',{name:'回辦公桌',exact:true}).click()
   await expect(p.locator('.st-promise-digest')).toContainText('0／6')
+  await expect(p.locator('.st-memo')).not.toContainText('承諾待辦')
   await button(p,'推進一年').click()
   await idle(p)
   await p.locator('.st-choices button:enabled').first().click()
@@ -22,19 +40,33 @@ async function acceptWork(p:Page){
   await idle(p)
   await expect(warning(p)).toContainText('尚差 6 個時段')
   await expect(p.locator('.st-clockhead')).toContainText('1979 年 3 月上半月')
-  await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+  await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth)).toBe(viewport.width)
 }
 
-test('快轉停在可補足六格的半月，重載後可改排主持工作並交卷',async({page:p})=>{
+for(const viewport of [{width:390,height:844},{width:320,height:720}])
+test(viewport.width+'px 快轉停在可補足六格的半月，首屏可改排主持工作並交卷',async({page:p})=>{
   test.setTimeout(100_000)
-  await acceptWork(p)
+  await acceptWork(p,viewport)
   await p.getByRole('link',{name:'前往處理'}).click()
   await expect(p.locator('.st-promise-list')).toContainText('0／6')
+  await expect(p.locator('.st-promise-list p').filter({hasText:'本期預計投入'})).toHaveCount(1)
+  await firstScreen(p,'安排主持工作')
+  await expect(p.getByLabel('事項來源')).toBeHidden()
+  await p.locator('.st-promise-filter summary').click()
+  await p.getByLabel('事項來源').selectOption('公務')
+  await expect(p.locator('.st-promise-list')).toContainText('0／6')
   await p.reload()
-  await button(p,'安排主持工作').click({timeout:30000})
+  await firstScreen(p,'安排主持工作')
+  await button(p,'安排主持工作').click()
+  await firstScreen(p,'每半月排 3 個時段')
   await button(p,'每半月排 3 個時段').click()
+  await firstScreen(p,'確認安排')
   await button(p,'確認安排').click()
   await idle(p)
+  await expect(p.locator('.st-promises .st-receipt')).toContainText('主持工作 ／ 主持工作 ／ 主持工作')
+  await expect(p.locator('.st-promises .st-receipt')).toContainText('不占時段 · 不耗精力')
+  await expect(p.locator('.st-promises')).toContainText('本期已無臨期提醒')
+  await expect(p.locator('.st-promise-list')).toHaveCount(0)
   await p.getByRole('link',{name:'顯示全部承諾'}).click()
   await expect(p.locator('.st-promise-list').first()).toContainText('本期預計投入 3 個時段')
   await p.getByRole('link',{name:'回辦公桌',exact:true}).click()
@@ -46,7 +78,25 @@ test('快轉停在可補足六格的半月，重載後可改排主持工作並�
   await p.getByLabel('事項來源').selectOption('公務')
   await p.getByRole('button',{name:/已結束/}).click()
   await expect(p.locator('.st-promise-list')).toContainText('6／6')
-  await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+  await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth)).toBe(viewport.width)
+})
+
+test('兩件交辦可指定優先與恢復期限順序，回執留在當前頁面',async({page:p})=>{
+  test.setTimeout(80_000)
+  await startWork(p,{width:320,height:720},2)
+  await p.goto('./#career/ties/promises')
+  const claim=p.getByRole('button',{name:'優先辦理這件'})
+  await expect(claim).toHaveCount(2)
+  await claim.last().click()
+  await idle(p)
+  const receipt=p.locator('.st-promises .st-receipt')
+  await expect(receipt).toContainText('下個「主持工作」時段優先辦理')
+  await expect(receipt).toBeInViewport()
+  await button(p,'改回依期限安排').click()
+  await idle(p)
+  await expect(receipt).toContainText('恢復依交卷期限安排主持工作')
+  await expect(receipt).toContainText('不占時段 · 不耗精力')
+  await expect(claim).toHaveCount(2)
 })
 
 test('可以選擇略過最後的補救期，沿用原日程並只結算一次失約',async({page:p})=>{

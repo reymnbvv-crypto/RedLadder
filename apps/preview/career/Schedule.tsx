@@ -47,10 +47,10 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
       value={value} options={focuses} onChange={v=>edit(schedule.map((f,k)=>k===i?v:f))}/>)}</div>
     <p className="st-note">本期日程　{draft.map((v,i)=>i<view.visits?'已占用':v).join(' ／ ')}{schedule.length?'。自訂日程優先於方針。':''}</p>
     <p className="st-muted">每次接洽會從第一個時段起依序占用時段。本半月已用 {view.visits} 個時段。每 6 個培訓時段累計一個月，上限 36 個月。</p>
-    <button className="st-primary" type="button" disabled={busy} onClick={async()=>{
+    <div className="st-plan-submit"><button className="st-primary" type="button" disabled={busy} onClick={async()=>{
       if(priority!==(view.relations.orders.find(o=>o.priority)?.key??'')&&!await act({type:'priority',key:priority}))return
       if(destination!==view.preference&&!await act({type:'preference',value:destination}))return
       if(await act({type:'plan',focus,schedule},'已更新工作安排。'))close()
-    }}>確認安排 <ArrowRight/></button>
+    }}>確認安排 <ArrowRight/></button></div>
   </Modal>
 }
