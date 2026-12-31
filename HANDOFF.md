@@ -2,7 +2,7 @@
 
 ## 新對話從這裡接續
 
-- **1C.8.5 四批已整合，D 批通過完整驗證後集中發布。** [四批範圍](DECISIONS.md#1c85-決策文字與方案比較)及[正式文稿規格](EVENT_DATABASE_SPEC.md)。先看[試玩順序](CAREER_1C_VALIDATION.md#1c85-試玩順序)。每批 Actions 見下方[開發與驗證](#1c85-開發與驗證)。
+- **1C.8.5 四批已完成並集中發布，待玩家驗收。** [四批範圍](DECISIONS.md#1c85-決策文字與方案比較)及[正式文稿規格](EVENT_DATABASE_SPEC.md)。先看[試玩順序](CAREER_1C_VALIDATION.md#1c85-試玩順序)。每批 Actions 見下方[開發與驗證](#1c85-開發與驗證)。
 
 1. 先讀 [AGENTS.md](AGENTS.md) 和 [PROGRESS.md](PROGRESS.md)，再核對 [已定案設計](DECISIONS.md)。以使用者最近確認的範圍為準。只開一個主寫入對話。
 2. 在專案內執行 `git status --short --branch`、`git log -1 --oneline`、`git ls-remote --heads origin main`。若有未提交修改，先確認歸屬。乾淨且只落後時以 `git pull --ff-only origin main` 更新。
@@ -15,6 +15,7 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
+- **1C.8.5 已集中發布。** [D 575dce3](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52972623967) 通過 837 項 Vitest、75 項 Playwright、建置、部署與[線上確認](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52972623967/job/164016479389)。先從[1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)另開新局。舊版生涯保留匯出。後續交接文件更新不另部署，公開站的版本檔對應 D 批。
 - **1C.8.4 已集中發布。** [D 0b7ca5a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198) 通過 827 項 Vitest、73 項 Playwright、建置、部署及[線上確認](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198/job/163946638012)。[1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)或[試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)請另開新局。舊檔可獨立匯出。
 - **1C.8.3 已集中發布。** [aed14c2 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52917375611)通過 792 項 Vitest、72 項 Playwright、建置與線上核對。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)另開新局。先看[四批紀錄](#1c83-開發與驗證)及[驗收路線](CAREER_1C_VALIDATION.md#1c83-試玩順序)。
 - **1C.8.2 四批已集中發布。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。先看[四批驗證](#1c82-開發與驗證)及[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。後續只補交接紀錄，線上程式版號以發布提交為準。
@@ -31,8 +32,9 @@
 - [四批共識](DECISIONS.md#1c85-決策文字與方案比較)與[文稿契約](EVENT_DATABASE_SPEC.md)。基準為 4396017，使用 Node 24。子代理分隔副本開發施政與工程、家計與晚年、介面比較，主工作區整合及交叉審查。驗證與集中發布沿用原有工作流程。
 - [A 4189453](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52968853320) 通過 828 項 Vitest、73 項 Playwright，未部署。新增故事和預期欄位並測試匯入、舊 effect 繼承、動態行動與回執隔離。64 份正式稿通過，另匯入獨立百筆試稿。
 - [B 121c997](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52970564633) 通過 832 項 Vitest、73 項 Playwright，未部署。135 個選項以 story 保留正文，其他欄位供規則試算。地方指標升降看實際方向，地方債務下降表示負擔減輕。已到上下限標示持平。審查補上整改送件與真正動支的時間差。320 像素寬的來文將日期與職務並排，避免首題第一個選項被固定底欄遮擋。
-- [C b6f9852](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52971441553) 核對家計、親屬、經商、離任、身後、請託、履約、議事及案件。審查修正醫療費不足時的實付紀錄、既付代付款的時點、餘額不足時的退款說明及調卷回執。本人可讀的差額只附在本人紀事和操作回報，不將資產餘額寫入可調閱的原件。
-- D 沿用已送達的選項。窄螢幕任兩案、桌機最多三案。已在表內的方案互換位置，返回後才可答覆。複查修正比較時「本人須答」的焦點和換欄的朗讀標題。整合測試涵蓋 320、390、840、841 和 1366 像素、原文、費用、換欄、鍵盤返回、救濟確認與單選交接。文稿匯入也攔截常見的中文機率和金額寫法。
+- [C b6f9852](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52971441553) 通過 837 項 Vitest、73 項 Playwright，未部署。核對家計、親屬、經商、離任、身後、請託、履約、議事及案件。審查修正醫療費不足時的實付紀錄、既付代付款的時點、餘額不足時的退款說明及調卷回執。本人可讀的差額只附在本人紀事和操作回報，不將資產餘額寫入可調閱的原件。
+- [D 575dce3](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52972623967) 通過 837 項 Vitest、75 項 Playwright。沿用已送達的選項。窄螢幕任兩案、桌機最多三案。已在表內的方案互換位置，返回後才可答覆。複查修正比較時「本人須答」的焦點和換欄的朗讀標題。整合測試涵蓋 320、390、840、841 和 1366 像素、原文、費用、換欄、鍵盤返回、救濟確認與單選交接。文稿匯入也攔截常見的中文機率和金額寫法。
+- 四批驗證與資料交接查核均通過。只有 D 批執行[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52972623967/job/164016362292)和[公開站核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52972623967/job/164016479389)，讀回生涯 1C.8.5、提交 `575dce3e2266764d3ff4d344becc89db4f3ef6d2` 和資料版 `85b41e61c979`，入口、模組、離線快取及史料分包一致。瀏覽器測試採 Chromium 模擬螢幕尺寸與觸控，尚未在手機實機驗收。
 
 ## 1C.8.4 開發與驗證
 
