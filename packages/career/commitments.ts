@@ -21,7 +21,7 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
   const d=v.decision
   if(d&&(d.kind==='來訪'||d.kind==='故舊'||d.kind==='辦案'&&d.options.some(o=>o.id.endsWith('-登記干預')))){
     add({id:'reply',group:d.kind==='來訪'?'人情':d.kind==='故舊'?'故舊':'紀檢',status:'待答覆',
-      title:d.title,detail:d.body,people:d.people?.map(p=>p.id)??(d.kind==='來訪'&&g.agenda[0]?.kind==='來訪'&&g.agenda[0].file!==undefined?[g.agenda[0].file]:[]),
+      title:d.title,detail:d.kind==='辦案'?d.facts.find(f=>f.key==='pressure')?.value??d.body:d.body,people:d.people?.map(p=>p.id)??(d.kind==='來訪'&&g.agenda[0]?.kind==='來訪'&&g.agenda[0].file!==undefined?[g.agenda[0].file]:[]),
       next:d.kind==='辦案'?'本次答覆記入案件，後續以承辦卷宗為準。':'須本人決定。答覆前尚未承諾。',
       link:desk,cta:'回辦公桌答覆'})
   }

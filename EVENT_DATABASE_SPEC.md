@@ -31,11 +31,11 @@ npm run events -- --book .local/試讀.json --check
 | id、type | 必填。id 為 3 至 80 字的小寫英文開頭識別碼，可含數字、句點、底線、連字號。type 連到已註冊的遊戲事件。id 等於 type 時為該型共用底稿，其餘為情境變體。 |
 | role、stage、source | 必填。角色、階段須與 type 相符。試點對話與情境只接受「本局虛構」。 |
 | summary | 必填。以 {事由} 插入原來文。省略此變數時仍會附上原案，避免遺失動態金額、權限和時點。 |
-| title、background | 可選。標題與隨文背景。保留可辨識的標的與人名，勿把決策必讀資訊只放進附件。 |
+| title、question、background | 可選。標題、抉擇問題與隨文背景。保留可辨識的標的與人名，勿把決策必讀資訊只放進附件。 |
 | dialogue、channel | 成對提供發言與場合。未提供時沿用原有 [場合對話](data/scenarios/careerVoices.json)。 |
 | from、to、region | 年份含兩端，預設 1979 至 2200。地區用 [officials.json](data/scenarios/officials.json) 的穩定 key，省、地區包含轄下地點。省略即不限。 |
 | office、minGrade、maxGrade | 本人當期黨務、行政、離任或實際業務分工，職級 0 至 6 依劇本序號。不是擬任職務。 |
-| topic、action、tags | topic 限接洽或事後知情的工程驗收、人事推薦、資源分配，或徵詢的交流、任職。action 要求該行動目前可用。tags 為編輯索引，最多 20 個，無觸發效果。 |
+| topic、action、tags | topic 限接洽或事後知情的工程驗收、人事推薦、資源分配，徵詢的交流、任職，或施政題庫的 portfolio.N。action 要求該行動目前可用。tags 為編輯索引，最多 20 個，無觸發效果。 |
 | chapter、reference | 制度鍵連到 [regimes.json](data/scenarios/regimes.json) chapters，按當期首日篩選時間，排除皖閩不適用的 pilot16。reference 連到 [核定事件](data/approved/events.json) id，起年不得早於史料。僅知年月或年份時到該期間最後一天才可引用。這些索引不授予辦案權，也不把史實人物接入虛構案件。 |
 | weight、cooldown | 正整數權重 1 至 10000，預設 1。冷卻 0 至 1200 個月，預設 0。只在成功答覆後記錄所用文字的冷卻。 |
 | options | 以註冊的行動碼為鍵，值為下方文案欄位。省略的行動沿用規則輸出。變體按行動逐欄繼承底稿。 |
@@ -56,6 +56,12 @@ npm run events -- --book .local/試讀.json --check
 | policy.recall | {原任地} |
 
 選項可用 {選項} 與 {說明}。title 必須保留 {選項}，以免漏掉姓名、約定或失約標記。effect 插入或追加在原說明後。next、risk、confirm 分別追加後續、風險與確認，不可覆蓋規則警告。result 僅可引用 {結果}。只在答覆成功且產生本人紀事時包住第一筆 {結果}，不改原始紀錄。禁止預告代價不明的結果、把事後給付寫成即時入帳或把送件寫成勝出。金額、消耗、失效原因、權限及實際行動集合由遊戲給定。
+
+## 既有題庫與畫面
+
+[施政案](data/scenarios/portfolios.json) 的 id 與 plans[].slot 保留原始案號與三個方案的位置，方案名稱和效果、查核發現同列。增加施政變體可用 policy.work 與指定 topic，無須複製方案。新增三選一政務題須在題庫尾端按順序加入，填寫適用起訖年、業務、壓力、查驗與每個方案所需的指標。[專項差事](data/scenarios/assignments.json) 依業務分組，具備 id、title 和 summary。這兩份規則資料隨同世界校驗，四種格式的文稿匯入器只更新 eventBook。
+
+來文資料以 key 識別欄位。section 預設 basis（決策依據），position 表示相關立場與承諾，attachment 限次要附件，reason 用於說明為何要本人答覆。未分類資訊預設可見。改 label 不改分類。選項的 detail 是行動說明，cost 是規則計算的代價，next 記後續，risk 僅列當前可知的風險，disabled 保留即時限制。新增行動時先核對相同資料在辦公桌、卷宗與確認視窗是否一致。
 
 ## 選文及驗收
 

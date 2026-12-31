@@ -416,3 +416,19 @@
   .st .st-memo>.st-facts dt{margin-right:7px;font-weight:600}
   .st .st-memo .st-papers{margin:6px 0}
 }
+
+.st .st-question{font-size:16px;line-height:1.5;color:var(--ink);margin:10px 0}
+.st-confirm-selection small{display:block;line-height:1.65;margin-bottom:5px;font-size:15px}
+.st .st-cost,.st .st-next{color:var(--jade)}
+.st .st-risk{color:#984022}
+.st-choices small b,.st-confirm-selection small b{font-weight:600}
+@media(max-width:480px){
+  .st .st-question{font-size:14px;line-height:1.4;margin:6px 0}
+}
+/* 小螢幕先讀完決策依據與方案，次要附件接在方案後，避免底部選單遮住首項。 */
+@media(max-width:480px){
+  .st-memo:has(>.st-question){display:flex;flex-direction:column}
+  .st .st-memo:has(>.st-question)>h1{margin-inline:0}
+  .st .st-memo:has(>.st-question)>.st-facts{margin-inline:0}
+  .st-memo>.st-papers,.st-memo>.st-papers~:is(.st-brief-names,.st-quick,.st-promise-digest){order:1}
+}

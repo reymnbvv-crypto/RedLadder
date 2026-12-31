@@ -309,17 +309,17 @@ function reply(g:Game){
   const q=g.exit.request
   if(!q||q.stage!=='駁回'||me(g).death)return
   const options=rights(g,q)
-  const choice:Decision['options']=options.map(mode=>({id:mode==='申請復核'?'review':mode==='再申訴'?'last':'appeal',title:mode,detail:
-    mode==='申請復核'?'請原機關核對決定及年資。':'交有權機關受理，不停止原決定。'}))
-  choice.push({id:'keep',title:'接受本次答覆',detail:'維持目前身分，不再就這份文書提出異議。'})
+  const choice:Decision['options']=options.map(mode=>({id:mode==='申請復核'?'review':mode==='再申訴'?'last':'appeal',title:mode,
+    detail:mode==='申請復核'?'請原機關核對決定及年資。':'交有權機關受理。',next:'等待核定期間，原決定繼續有效。'}))
+  choice.push({id:'keep',title:'接受本次答覆',detail:'維持目前身分。',next:'不再就這份文書提出異議。'})
   return {q,choice,options}
 }
 export function exitDecision(g:Game):Decision|null{
   const item=reply(g)
   if(!item)return null
   const {q,choice}=item
-  return {kind:'退離',title:q.mode+'未獲准',body:q.why!,facts:[{label:'送達',value:date(q.at)},
-    ...(choice.length>1?[{label:'提出期限',value:dayLabel(q.deadline!)}]:[])],
+  return {kind:'退離',title:q.mode+'未獲准',body:q.why!,facts:[{key:'served',label:'送達',value:date(q.at)},
+    ...(choice.length>1?[{key:'deadline',label:'提出期限',value:dayLabel(q.deadline!)}]:[])],
     options:choice.map(v=>({...v,id:'exit-'+q.at+'-'+v.id}))}
 }
 export function answerExit(g:Game,id:string){

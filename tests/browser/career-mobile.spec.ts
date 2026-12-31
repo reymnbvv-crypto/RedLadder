@@ -97,7 +97,8 @@ test.describe('窄螢幕生涯操作',()=>{
       await expect(memo.locator('.st-papers')).toHaveJSProperty('open',value==='完整卷宗')
     }
     await memo.locator('summary').click()
-    await expect(memo.locator('.st-papers p')).toBeVisible()
+    await expect(memo.locator('.st-papers').getByText(/這份施政來文/)).toBeVisible()
+    await expect(memo.locator('.st-papers').getByText(/地方財力用於這份方案/)).toBeVisible()
     await memo.locator('.st-choices button:enabled').first().click()
     await ready(p)
     await check()

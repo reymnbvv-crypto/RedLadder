@@ -199,16 +199,18 @@ export function vitalityDecision(g:Game):Decision|null{
   const prefix=key(ill),cost=price(t,ill),confined=custody(p,t)
   const options:Decision['options']=[{id:prefix+'basic',title:'接受基本診療',detail:'依現有醫療條件安排治療，不另支出。'}]
   if(confined){
-    options.push({id:prefix+'consult',title:'申請院內會診',detail:'由院內醫療人員進一步評估。刑期與羈押仍依司法程序處理。'})
+    options.push({id:prefix+'consult',title:'申請院內會診',detail:'由院內醫療人員進一步評估。刑期與羈押仍依司法程序處理。',
+      risk:ill.severity<85?'評估後可能維持基本診療。':undefined})
   }else{
-    options.push({id:prefix+'rest',title:'集中休養配合治療',detail:'暫將精力留給休養，本期可用精力降到至多 35，減少過勞負擔。'})
+    options.push({id:prefix+'rest',title:'集中休養配合治療',detail:'暫將精力留給休養，減少過勞負擔。',
+      cost:g.energy>35?'本期可用精力由 '+g.energy+' 降至 35。':undefined})
     const available=cashOf(g,family(p.id))
-    options.push({id:prefix+'hospital',title:'自費轉診住院',detail:'家庭帳支付 '+money(cost)+'，接受進一步治療。',
+    options.push({id:prefix+'hospital',title:'自費轉診住院',detail:'接受進一步治療。',cost:'家庭帳 '+money(cost),
       ...(available<cost?{disabled:'家庭可用餘額不足。'}:{})})
   }
   return {kind:'健康',title:ill.condition+'的治療安排',body:'醫療人員建議儘快決定後續治療。治療可能改善病況，仍有失能或惡化的風險。',
-    facts:[{label:'評估時間',value:ym(ill.decision)},{label:'病況',value:ill.severity>=85?'危重':'較重'},
-      {label:'所在情況',value:confined??(p.seat===null?'離任後':'任職期間')}],options}
+    facts:[{key:'assessment',label:'評估時間',value:ym(ill.decision)},{key:'condition',label:'病況',value:ill.severity>=85?'危重':'較重'},
+      {key:'situation',label:'所在情況',value:confined??(p.seat===null?'離任後':'任職期間')}],options}
 }
 export function answerVitality(g:Game,id:string):void{
   const q=vitalityDecision(g),choice=q?.options.find(o=>o.id===id)

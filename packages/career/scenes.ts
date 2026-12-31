@@ -156,8 +156,8 @@ function brief(g:Game,scene:Scenario){
     note(g,'情境試玩',text)
     enqueue(g,'交接','接過前任的帳本',text+' 先簽收，在「地方專案」查核、親辦或委派。下半月承辦人會來請示。',[
       {id:'ack',title:'簽收交接清冊',detail:'可在辦公桌手動存檔，比較不同分工的結果。'}
-    ],[{label:'現任',value:placeName(place,t)+' · '+title(player,t)},{label:'原議人',value:w.people[v.author].name},
-      {label:'累計借款',value:String(v.loan)},{label:'原定方案',value:d.plans[v.plan]},{label:'進度',value:v.progress+'%'}])
+    ],[{key:'current',section:'basis',label:'現任',value:placeName(place,t)+' · '+title(player,t)},{key:'author',section:'position',label:'原議人',value:w.people[v.author].name},
+      {key:'loan',section:'basis',label:'累計借款',value:String(v.loan)},{key:'plan',section:'basis',label:'原定方案',value:d.plans[v.plan]},{key:'progress',section:'basis',label:'進度',value:v.progress+'%'}])
     return
   }
   const info=scenes.samples.find(v=>v.id===scene)!
@@ -173,7 +173,7 @@ function brief(g:Game,scene:Scenario){
     recordTie(g,lead.id,'引薦',lead.name+'曾以原單位名義推薦你。')
     enqueue(g,'交接','老領導退休',lead.name+'下半月提前退休。原推薦隨職權交還而失效，曾經共事和指導的事實仍然保留。可先在人事名冊請益，再結束交接。',[
       {id:'ack',title:'送別老領導',detail:'回到辦公桌，推進半個月查看交接與接班。'}
-    ],[{label:'推薦人',value:title(w.seats[lead.seat!],t)+' '+lead.name}])
+    ],[{key:'sponsor',section:'position',label:'推薦人',value:title(w.seats[lead.seat!],t)+' '+lead.name}])
     g.agenda.at(-1)!.people=[{id:lead.id,name:lead.name}]
     return
   }

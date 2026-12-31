@@ -16,7 +16,7 @@ const tests={
   查明:/^contact-.+-check$/,拒收:/^contact-.+-decline$/,原件:/^sendcopy-/,檢修:/^maintain-/,救援:/^rescue-/,
   補救:/^field$/,說明:/^correct$/,推薦:/^approach-refer-/,背書:/^approach-back-/
 }
-const fields={交接日:'預定交接',原任地:'原任地',來訪人:'來訪人'}
+const fields={交接日:'handover',原任地:'origin',來訪人:'visitor'}
 const date=z.int().min(1979).max(2200)
 const row=z.strictObject({
   id:z.string().regex(/^[a-z][a-z0-9-]{1,48}$/),stage:z.enum(Object.keys(stages) as Stage[]),
@@ -39,9 +39,9 @@ const book=readVoices(voices)
 function stage(d:Decision,has:(a:keyof typeof tests)=>boolean):Stage|undefined{
   switch(d.kind){
     case '組織徵詢':
-      return has('利益處理')?'迴避':has('延後')&&d.facts.some(f=>f.label==='照護承諾')?'照護':
-        d.facts.some(f=>f.label==='原有意願')?'意願有效':/^(借調|掛職)/.test(d.title)?'交流':'接任'
-    case '利益往來':return has('拒收')?'離職給付':has('查明')?'事後知情':'接洽'
+      return has('利益處理')?'迴避':has('延後')&&d.facts.some(f=>f.key==='care')?'照護':
+        d.facts.some(f=>f.key==='prior')?'意願有效':d.topic==='交流'?'交流':'接任'
+    case '利益往來':return has('拒收')?'離職給付':d.notified||has('查明')?'事後知情':'接洽'
     case '舊案回訪':return has('原件')?'交回原件':has('救援')?'救援':'維護'
     case '舊案':return has('補救')?'整改':'說明'
     case '來訪':return has('推薦')?'推薦':'作證'
@@ -54,7 +54,7 @@ export function voiced(d:Decision|null,t:number,region:string,data=book):Decisio
   const scene=stage(d,has)
   if(!scene)return d
   const y=year(t)
-  const value=(k:keyof typeof fields)=>d.facts.find(f=>f.label===fields[k])?.value
+  const value=(k:keyof typeof fields)=>d.facts.find(f=>f.key===fields[k])?.value
   const matches=data.rows.filter(r=>r.stage===scene&&r.from<=y&&y<=r.to&&(!r.region||r.region===region)&&
     has(r.action)&&r.requires.every(k=>value(k)))
   const pool=matches.some(r=>r.region)?matches.filter(r=>r.region):matches

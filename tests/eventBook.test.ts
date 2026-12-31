@@ -63,3 +63,18 @@ test('百筆文稿在同一來文上選出一筆，排列與重讀不影響抽�
   expect(variants.size).toBeGreaterThan(10)
   expect(presentEvent({...letter,kind:'辦案'},reader,first).decision.event).toBeUndefined()
 })
+
+test('正式請託共用底稿與工程變體，已知代付或失效不能重用初談的承諾說法',()=>{
+  const before=structuredClone(letter)
+  const {decision}=presentEvent(letter,reader)
+  expect(decision.event).toMatchObject({type:'deal.contact',variant:'deal.contact.work',question:'是否答應這筆利益交換？'})
+  expect(decision.options[0]).toMatchObject({action:'agree',risk:expect.stringContaining('查核')})
+  const after=presentEvent({...letter,notified:true},reader).decision
+  expect(after.event?.type).toBe('deal.notice')
+  expect(after.voice).toBeUndefined()
+  expect(after.options[0].risk).toContain('家人')
+  const ended=presentEvent({...letter,options:[{id:'notice-expired-contact-a-no',title:'已失效',detail:'本案不再辦理。'}]},reader)
+  expect(ended.decision.event?.type).toBe('notice.expired')
+  expect(ended.decision.options[0].action).toBe('close')
+  expect(letter).toEqual(before)
+})

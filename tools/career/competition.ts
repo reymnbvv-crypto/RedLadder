@@ -33,7 +33,7 @@ export function simulate(job:Job){
     if(d){
       const {id,plan}=choose(g,d,strategy,lapse(choices++))
       if(plan!==id)count(d.kind)
-      if(d.kind==='施政'&&d.facts.some(f=>f.label==='實地調研 · 已核實'))checkedDaily++
+      if(d.kind==='施政'&&d.facts.some(f=>f.key?.startsWith('finding_')))checkedDaily++
       const o=w.offer
       if(o&&(o.kind==='提拔'||o.kind==='平調')){
         const rank=o.candidates.indexOf(p.id)+1

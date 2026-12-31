@@ -32,8 +32,9 @@ export function stageHazard(g:Game){
   note(g,'情境試玩',text)
   enqueue(g,'交接','下游的停水通知',text+' 下半月決定是否停工複驗。完工後仍須追蹤實際運轉情形。',[
     {id:'ack',title:'調閱工程清冊',detail:'可在辦公桌存檔，比較停工與先行使用的結果。'}
-  ],[{label:'主責',value:placeName(place,t)+' · '+title(seatOf(g),t)},{label:'標段',value:g.book.facts[v.contract.source].text},
-    {label:'原議',value:d.plans[v.plan]},{label:'財力',value:String(g.locals[place].budget)}])
+  ],[{key:'authority',label:'主責',value:placeName(place,t)+' · '+title(seatOf(g),t)},
+    {key:'contract',section:'attachment',label:'標段',value:g.book.facts[v.contract.source].text},
+    {key:'plan',label:'原議',value:d.plans[v.plan]},{key:'budget',label:'財力',value:String(g.locals[place].budget)}])
 }
 function role(g:Game){
   if(me(g).supervision)return '紀檢監察分工，地方專案由原單位接辦'
@@ -46,15 +47,16 @@ function role(g:Game){
 }
 export function briefingAt(g:Game,place:number):Fact[]{
   const q=g.locals[place],rows=active(g,place)
-  const result=[{label:'公開季報',value:'財力 '+q.budget+' · 債務 '+q.debt+' · 在辦 '+rows.length+' 件'}]
+  const result:Fact[]=[{key:'quarterly',section:'attachment',label:'公開季報',value:'財力 '+q.budget+' · 債務 '+q.debt+' · 在辦 '+rows.length+' 件'}]
   const contact=g.circle.find(c=>c.times>0&&inOffice(g,c.id,place)&&c.id!==g.w.spouse)
   const v=rows.find(v=>v.warned)??rows[0]
-  if(v&&contact)result.push({label:who(g,contact.id)+'轉述',value:story(v).name+(v.warned?'曾有異常，成因待查。':'尚在執行，未經交接核實。')})
-  else if(v)result.push({label:'公示項目',value:story(v).name+' · 原定 '+ym(v.end)+' 驗收，內情待赴任查核。'})
+  if(v&&contact)result.push({key:'hearsay',section:'position',label:who(g,contact.id)+'轉述',value:story(v).name+(v.warned?'曾有異常，成因待查。':'尚在執行，未經交接核實。')})
+  else if(v)result.push({key:'public_project',label:'公示項目',value:story(v).name+' · 原定 '+ym(v.end)+' 驗收，內情待赴任查核。'})
   return result
 }
-export function assignmentReport(g:Game,place:number){
-  return active(g,place).map(v=>({label:'交接 · '+story(v).name,value:'原議 '+who(g,v.author)+'，承辦 '+who(g,v.executor)+
+export function assignmentReport(g:Game,place:number):Fact[]{
+  return active(g,place).map(v=>({key:'assigned_project',section:v.warned?'basis':'attachment',
+    label:'交接 · '+story(v).name,value:'原議 '+who(g,v.author)+'，承辦 '+who(g,v.executor)+
     ' · 進度 '+v.progress+'% · 原借款 '+v.loan+(v.warned?' · 有異常紀錄':'')}))
 }
 function engage(g:Game,v:Work){
@@ -68,18 +70,21 @@ export const submissionCost=(g:Game)=>seatOf(g).chief&&!me(g).assignment?8:4
 function counsel(g:Game,i:number,serial:number){
   const place=town(g),q={...g.locals[place]},topic=topics[i],data=stories[topic.id as keyof typeof stories]
   const original:Original={serial,at:g.w.t,place,topic:i,seat:seatOf(g).id,local:q,fault:hiddenRisk(g,place,i)}
-  const facts=[{label:'收文',value:ym(original.at)+' · 第 '+serial+' 號'},{label:'你的分工',value:role(g)},
-    {label:'收文時現況',value:'財力 '+q.budget+' · 債務 '+q.debt+' · '+topic.risk},
-    {label:'追蹤至',value:data.after+'，驗收兩年後回查'}]
+  const facts:Fact[]=[
+    {key:'received',section:'attachment',label:'收文',value:ym(original.at)+' · 第 '+serial+' 號'},
+    {key:'authority',label:'你的分工',value:role(g)},
+    {key:'resources',label:'收文時現況',value:'財力 '+q.budget+' · 債務 '+q.debt+' · '+topic.risk},
+    {key:'follow_up',label:'追蹤至',value:data.after+'，驗收兩年後回查'}]
   const a=seatOf(g),p=me(g)
   const tips=['先帶動就業，安全薄弱的地方工期吃緊','留時間把關，就業不足時難讓工人久等','分攤成本，民意低落時協調困難']
-  facts.push({label:'基礎條件',value:'就業 '+q.work+' · 生態安全 '+q.safety+' · 民意 '+q.support})
+  facts.push({key:'conditions',label:'基礎條件',value:'就業 '+q.work+' · 生態安全 '+q.safety+' · 民意 '+q.support})
   const sign=p.assignment||p.grade<(local(a.place)?2:4)?'呈報建議，須經主管簽發':a.chief&&a.party?'主持議案，協調相左立場':
     a.chief?'編列經費，承擔執行責任':'提請部門會簽，對口業務可增強執行'
-  facts.push({label:'送議代價',value:sign+' · '+submissionCost(g)+' 精力'})
+  facts.push({key:'submission',label:'送議代價',value:sign+' · '+submissionCost(g)+' 點精力'})
+  facts.push({key:'vote',label:'核定條件',value:'財力缺口轉借款，未獲過半支持須調整方案。'})
   const options:Decision['options']=data.plans.map((title,k)=>({id:'major-'+i+'-'+k+'-0',title,
-    detail:tips[k]+'。擬支 '+planCost(k)+'、舉債 '+planDebt(k)+'。財力缺口轉借款，未獲過半支持須縮編。'}))
-  options.push({id:'survey-'+i,title:'暫不表態，先查原件',detail:'精力須達 30。用一條調研線索與 5 精力，核實隱情後再選方案。'})
+    detail:tips[k]+'。',cost:'擬支 '+planCost(k)+' 點財力、舉債 '+planDebt(k)+' 點'}))
+  options.push({id:'survey-'+i,title:'暫不表態，先查原件',detail:'精力須達 30。核實隱情後再選方案。',cost:'1 條調研線索、5 點精力'})
   g.agenda.push({kind:'重大卷宗',title:data.name,body:placeName(place,g.w.t)+' · '+data.issue,options,facts,original})
 }
 function decide(g:Game,original:Original,plan:number){
@@ -116,25 +121,27 @@ function alert(g:Game,v:Work){
   a.alert=g.w.t
   const warning=v.warned?'有異常報告':'進入中期查驗'
   const options:Decision['options']=[
-    {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:'追加 5 財力，不足舉債。工期延長一季，補救風險。耗 8 精力。'},
-    {id:'convene-'+v.id,title:here?'由承辦召集協調':'整理證詞，請主管協調',detail:'短期減少用工，成效視承辦人的組織評價而定。耗 3 精力。'},
-    {id:'retain-'+v.id,title:here?'維持原定期限':'按原案覆文',detail:'保住眼前進度和用工，已收到的警報與處置會一併存卷。'+
-      (v.contract&&v.warned?(here?'你將批准':'若建議獲採，主管將批准')+'先行使用，複驗前可能帶險運轉。':''),
+    {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:(here?'':'如獲採納，')+'工期延長一季，補救風險。',
+      cost:'8 點精力，'+(here?'':'核准後')+'追加 5 點財力，不足舉債'},
+    {id:'convene-'+v.id,title:here?'由承辦召集協調':'整理證詞，請主管協調',detail:'短期減少用工，成效視承辦人的組織評價而定。',cost:'3 點精力'},
+    {id:'retain-'+v.id,title:here?'維持原定期限':'按原案覆文',detail:'保住眼前進度和用工，已收到的警報與處置會一併存卷。',
+      ...(v.contract&&v.warned?{risk:(here?'你將批准':'若建議獲採，主管將批准')+'先行使用，複驗前可能帶險運轉。'}:{}),
       ...(v.contract&&v.warned&&here?{confirm:'警報已簽收。複驗前先行使用可能造成事故，放行決定會留在工程原卷。'}:{})}
   ]
   if(here){
     const a=seatOf(g)
     if(a.chief&&a.party)options.unshift({id:'consult-'+v.id,title:'請班子逐一表態，爭取部門支援',
-      detail:'耗 6 精力。支持者願意分攤，反對者多時只能維持原案，留下協商紀錄。'})
+      detail:'支持者願意分攤，留下協商紀錄。',cost:'6 點精力',risk:'未過半數只能維持原案。'})
     else if(a.chief)options.unshift({id:'reserve-'+v.id,title:provincial(v.place)?'調整省直專項撥款':'調用預備費，增派現場人手',
-      detail:'耗 6 精力和 8 財力，不延後驗收。'})
-    else options.unshift({id:'technical-'+v.id,title:'以部門名義出具專項覆驗報告',detail:'耗 6 精力。對口經驗能抵銷更多施工風險。'})
+      detail:'增派人手，不延後驗收。',cost:'6 點精力、8 點財力'})
+    else options.unshift({id:'technical-'+v.id,title:'以部門名義出具專項覆驗報告',detail:'對口經驗能抵銷更多施工風險。',cost:'6 點精力'})
   }
   if(a.checked===undefined)options.push({id:'auditwork-'+v.id,title:'請人覆核原始報告',
-    detail:'精力須達 30。用 1 條調研線索、1 個時段和 5 精力，核實後再決定。'})
+    detail:'精力須達 30。核實後再決定。',cost:'1 條調研線索、1 個時段、5 點精力'})
   enqueue(g,'中期查驗',d.name+' · '+warning,d.turn+' 原定採「'+d.plans[v.plan]+'」。'+(here?'你能主持調整。':'你可建議處置，由主管核定。'),options,
-    [{label:'承辦',value:who(g,v.executor)+' · 進度 '+v.progress+'%'},{label:'財力',value:String(g.locals[v.place].budget)},
-      {label:'查核',value:a.checked!==undefined?concern(v):'尚未查驗原件。'}])
+    [{key:'lead',section:'position',label:'承辦',value:who(g,v.executor)+' · 進度 '+v.progress+'%'},
+      {key:'budget',label:'財力',value:String(g.locals[v.place].budget)},
+      {key:'inspection',label:'查核',value:a.checked!==undefined?concern(v):'尚未查驗原件。'}])
 }
 // 閱卷期間仍能往來。畫面與提交共用此判斷，不把舊的禁用理由寫回原件。
 function checkFile(g:Game,command:string,file?:Original,v?:Work){
@@ -173,7 +180,7 @@ export function workDecision(g:Game,entry:Game['agenda'][number]):Decision{
     ...o,disabled:checkFile(g,o.id.split('-')[0],original,v)
   }))
   if(options.every(o=>o.disabled))options.push({id:'return-file',title:'將來文退回辦公室',detail:'交回現任單位處理，不代簽也不動用經費。'})
-  const facts=v?visible.facts.map(f=>f.label==='財力'?{...f,value:String(g.locals[v.place].budget)}:f):visible.facts
+  const facts=v?visible.facts.map(f=>f.key==='budget'?{...f,value:String(g.locals[v.place].budget)}:f):visible.facts
   return {...visible,options,facts}
 }
 export function answerWork(g:Game,id:string){
@@ -215,7 +222,7 @@ export function answerWork(g:Game,id:string){
     const data=stories[topics[original.topic].id as keyof typeof stories]
     const finding=original.fault?data.find:data.clear
     const options=entry.options.filter(o=>o.id.startsWith('major-')).map(o=>({...o,id:o.id.replace(/-0$/,'-1')}))
-    const facts=[...entry.facts,{label:'查核筆錄',value:finding}]
+    const facts=[...entry.facts,{key:'finding',label:'查核筆錄',value:finding}]
     g.insight--;g.energy-=5
     g.agenda.splice(1,0,{...entry,original,options,facts})
     return true
@@ -276,26 +283,27 @@ export function oldWorkStep(g:Game){
     if(c.damage){
       const a=c.damage
       if(current&&!a.rescue)enqueue(g,'舊案回訪',name+' · '+a.severity+'事故',g.book.facts[a.source].text,[
-        {id:'rescue-'+v.id,title:'增派救援，安排臨時安置',detail:'追加 6 財力，不足舉債。縮短服務中斷期，緩解民怨。'},
+        {id:'rescue-'+v.id,title:'增派救援，安排臨時安置',detail:'縮短服務中斷期，緩解民怨。',cost:'追加 6 點財力，不足舉債'},
         {id:'relief-'+v.id,title:'啟動現場預案',detail:'動用既有救援人手，維持原定搶修工期。'}
-      ],[{label:where,value:g.book.facts[a.reaction].text},{label:'搶修',value:'預估 '+a.days+' 天。救援與原決策責任分開調查。'}])
+      ],[{key:'reaction',section:'position',label:where,value:g.book.facts[a.reaction].text},
+        {key:'repair',label:'搶修',value:'預估 '+a.days+' 天。救援與原決策責任分開調查。'}])
       else if(v.player)minute(g,v,'收到事故通報。'+g.book.facts[a.source].text+'救援由現任單位負責。')
       continue
     }
     if(c.service)continue
     if(current)enqueue(g,'舊案回訪',name+' · 投用後複測',g.book.facts[c.defect!].text,[
-      {id:'maintain-'+v.id,title:'停用檢修後再開放',detail:'追加 5 財力，不足舉債。就業短期減少，排除已知隱患。'},
-      {id:'restrict-'+v.id,title:'限制使用，加密巡檢',detail:'追加 2 財力，不足舉債。降低負荷，仍有未修復的部分。'},
+      {id:'maintain-'+v.id,title:'停用檢修後再開放',detail:'排除已知隱患。',cost:'追加 5 點財力，不足舉債',risk:'就業短期減少。'},
+      {id:'restrict-'+v.id,title:'限制使用，加密巡檢',detail:'降低負荷。',cost:'追加 2 點財力，不足舉債',risk:'仍有未修復的部分。'},
       {id:'continuework-'+v.id,title:'照常運轉',detail:'不追加支出。維持現有負荷，簽收與決定分別存卷。',
-        confirm:'已收到不合格的複測報告，繼續運轉可能擴大損失。'}
-    ],[{label:where,value:'現有財力 '+g.locals[v.place].budget+'。'+g.book.facts[c.opening].text},
-      {label:'當時警報',value:story(v).turn}])
+        risk:'未排除的隱患可能擴大損失。',confirm:'已收到不合格的複測報告，繼續運轉可能擴大損失。'}
+    ],[{key:'opening',label:where,value:'現有財力 '+g.locals[v.place].budget+'。'+g.book.facts[c.opening].text},
+      {key:'warning',label:'當時警報',value:story(v).turn}])
     else{
       const copy=earlierWarning(g,v,p)
       if(copy)enqueue(g,'舊案回訪',name+' · 來函核對舊卷',where+'複測發現缺口，請核對當年警報。你可轉交留存的原件，現任才有權決定停用或檢修。',[
         {id:'sendcopy-'+v.id,title:'附上警報回執，建議檢修',detail:'將當時簽收的原件送回，有助接任者決定停用檢修。'},
         {id:'archivecopy-'+v.id,title:'答覆請調閱原卷',detail:'由現任單位按檔案核對，不另付證件，也不變更舊紀錄。'}
-      ],[{label:'本人留存 · '+ym(g.book.facts[copy].at),value:g.book.facts[copy].text}])
+      ],[{key:'receipt',label:'本人留存 · '+ym(g.book.facts[copy].at),value:g.book.facts[copy].text}])
     }
   }
 }

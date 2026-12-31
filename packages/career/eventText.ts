@@ -32,7 +32,7 @@ function eligible(r:EventRow,d:Decision,c:Reader,values:Values){
     const law=chapters[r.chapter],day=dayLabel(firstDay(t))
     if(day<law.from||law.before&&day>=law.before)return false
   }
-  return [r.title,r.summary,r.background,r.dialogue,...Object.values(r.options??{}).flatMap(o=>Object.values(o))]
+  return [r.title,r.summary,r.question,r.background,r.dialogue,...Object.values(r.options??{}).flatMap(o=>Object.values(o))]
     .every(s=>!s||variables(s).every(k=>['選項','說明','結果'].includes(k)||!!values[k]))
 }
 function draw(rows:EventRow[],key:string){
@@ -67,6 +67,8 @@ export function presentEvent(d:Decision,c:Reader,book=index){
   const variant=draw(candidates.filter(r=>r!==base),[c.t,c.place,type,d.title,...d.options.map(o=>o.id)].join('/'))
   const row=variant??base
   const event:NonNullable<Decision['event']>={type,stage,role,variant:row?.id}
+  const question=variant?.question??base?.question
+  if(question)event.question=fill(question,v)
   const background=variant?.background??base?.background
   if(background)event.background=fill(background,v)
   const title=variant?.title??base?.title

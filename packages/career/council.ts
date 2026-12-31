@@ -199,7 +199,7 @@ function markCommitment(w:OfficeWorld,options:Option[],q:Consultation,target:num
     }else if(choice||o.id==='meeting-yield'){
       const proposed=choice?Number(choice[2]):q.other
       o.title+=proposed===target?'〔約定人選〕':'〔另提人選〕'
-      o.detail+=' 履約看最後一票。'
+      o.next='履約看最後一票。'
     }else if(o.id==='meeting-auto'){
       o.detail='表決時優先支持'+supportName(w,target)+'履約，不記為你個人提名。'
     }
@@ -222,36 +222,37 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
     promise.name??prefer(w,s,w.people[promise.peer],available,h).id:undefined
   const batch=docket(w)
   const facts:Fact[]=[
-    {label:'本次身分',value:title(seatOf(w,v),w.t)+(preside?' · 主持議程':' · 可另提人選')},
-    {label:'考察重點',value:c.priority+' · '+date(c.decision)+' 決定'},
-    {label:'參與範圍',value:board.length+' 人具資格，'+recused+' 人迴避。三分之二出席，贊成須過應到半數。'}]
-  if(batch.length>1)facts.push({label:'本批逐案議決',value:batch.map(a=>title(a.s,w.t)+(a.c.consult?.stage==='已議'?'（已表態）':'')).join('、')})
-  if(first)facts.push({label:'首案約定',value:'你與'+w.people[first.peer].name+'約好共同支持'+supportName(w,q.nominee)+
+    {key:'authority',label:'本次身分',value:title(seatOf(w,v),w.t)+(preside?' · 主持議程':' · 可另提人選')},
+    {key:'deadline',label:'考察重點',value:c.priority+' · '+date(c.decision)+' 決定'},
+    {key:'quorum',label:'參與範圍',value:board.length+' 人具資格，'+recused+' 人迴避。三分之二出席，贊成須過應到半數。'}]
+  if(batch.length>1)facts.push({key:'batch',section:'attachment',label:'本批逐案議決',value:batch.map(a=>title(a.s,w.t)+(a.c.consult?.stage==='已議'?'（已表態）':'')).join('、')})
+  if(first)facts.push({key:'exchange',section:'position',label:'首案約定',value:'你與'+w.people[first.peer].name+'約好共同支持'+supportName(w,q.nominee)+
     '。雙方均投給此人，才須回報。即使人選落選，也算支持。'})
-  if(expected!==undefined)facts.push({label:'先前承諾',value:'曾答應'+w.people[promise!.peer].name+'支持'+supportName(w,expected)+'。'+
+  if(expected!==undefined)facts.push({key:'promise',section:'position',label:'先前承諾',value:'曾答應'+w.people[promise!.peer].name+'支持'+supportName(w,expected)+'。'+
     (promise!.pendingFrom!==undefined?'首案雙方均支持原提議才生效。':'')+
     (available.some(r=>r.id===expected)?'以最後一票核對，改投或保留意見可能失約。':'原人選未列入本輪，若無法參評將解除。')})
-  else if(promise)facts.push({label:'先前承諾',value:'約定對象無法參與本次表決，待正式核對資格。'})
+  else if(promise)facts.push({key:'promise',section:'position',label:'先前承諾',value:'約定對象無法參與本次表決，待正式核對資格。'})
   const options:Option[]=[]
-  const add=(id:string,title:string,detail:string,disabled?:string)=>options.push({id:'meeting-'+id,title,detail,disabled})
+  const add=(id:string,title:string,detail:string,extra:Pick<Option,'cost'|'next'|'risk'|'disabled'>={})=>
+    options.push({id:'meeting-'+id,title,detail,...extra})
   let body=''
   if(q.stage==='會前'){
     body=(available.length>1?'組織部門提出差額名單。':'補徵後仍僅一人入圍，須審議是否適任。')+(preside?'由你安排討論順序，也可請班子先談。':'你可以提出不同意見，主持人將綜合各方看法。')+'每一席各自表決。'
     for(const row of available)add('name-'+row.id,(preside?'提議 ':'建議 ')+w.people[row.id].name,caseText(w,row))
     for(const row of additional(w,s,c))add('extra-'+row.id,'補提 '+w.people[row.id].name,
-      '你曾推薦的幹部，資格及調任意願已核。補入差額名單須承擔用人責任。'+caseText(w,row))
+      '你曾推薦的幹部，資格及調任意願已核。'+caseText(w,row),{risk:'補入差額名單須承擔用人責任。'})
     add('auto','依組織意見辦理','按考察與班子意見表態。本案不記為你個人提名。')
   }else{
     const main=available.find(r=>r.id===q.nominee)!
     const opposed=!!peer&&q.other!==q.nominee
     const proposed=supportName(w,q.nominee)
     const principal=w.people[main.id],old=seatOf(w,principal)
-    facts.unshift({label:'提議人選',value:proposed+' · '+(principal.grade===s.grade?'同級調整':'提拔')+'，到任後須接補'+title(old,w.t)+'。'})
-    if(peer)facts.push({label:title(seatOf(w,peer),w.t)+' '+peer.name,value:opposed?'對人選有異議，主張改議'+favored+'，'+available.find(row=>row.id===q.other)!.reason+'。':'認同'+favored+'的經歷，願意在會上說明。'})
+    facts.unshift({key:'nominee',label:'提議人選',value:proposed+' · '+(principal.grade===s.grade?'同級調整':'提拔')+'，到任後須接補'+title(old,w.t)+'。'})
+    if(peer)facts.push({key:'stance',section:'position',label:title(seatOf(w,peer),w.t)+' '+peer.name,value:opposed?'對人選有異議，主張改議'+favored+'，'+available.find(row=>row.id===q.other)!.reason+'。':'認同'+favored+'的經歷，願意在會上說明。'})
     const other=board.find(p=>p!==peer&&p!==v)
     if(other){
       const alt=prefer(w,s,other,available,h)
-      facts.push({label:title(seatOf(w,other),w.t)+' '+other.name,value:(alt.id===main.id?'願聽取說明，':'建議一併討論'+w.people[alt.id].name+'，')+alt.reason+'。'})
+      facts.push({key:'stance',section:'position',label:title(seatOf(w,other),w.t)+' '+other.name,value:(alt.id===main.id?'願聽取說明，':'建議一併討論'+w.people[alt.id].name+'，')+alt.reason+'。'})
     }
     // 用同一批會前材料彙整傾向，不揭露個人票、內部評分或複核結果。
     const rest=board.filter(p=>p!==peer&&p!==v)
@@ -259,17 +260,19 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
     const signal=rest.length<2?'可供參考的意見還少。':
       (aligned+2)*2<=board.length?'其餘成員多另有人選。即使兩人都支持，照目前傾向仍難過半。':
       aligned*2>rest.length?'其餘成員多傾向這項提議，仍須核實材料。':'其餘成員意見分散，補核分工可能影響結果。'
-    facts.push({label:'會前徵詢彙整',value:signal+'會前意見不等於表決結果。'})
+    facts.push({key:'consensus',section:'position',label:'會前徵詢彙整',value:signal+'會前意見不等於表決結果。'})
     if(q.stage==='協調'){
       body=opposed?'兩邊的意見還沒有談攏。直接送會可能遭到擱置，反覆僵持會引來上級過問。':'會前先交換意見。發言不等同最後一票。'
-      add('press','按原提議送會','以現有材料公開主張，須為提議人選任內表現負責。')
-      add('verify','補核分工再送會','用一個時段查核近三年的工作。只有原卷能佐證的成果有效。',used>=3?'本半月時段已用完':!main.record?.file?'沒有可核對的近期成果':undefined)
+      add('press','按原提議送會','以現有材料公開主張。',{risk:'須為提議人選任內表現負責。'})
+      add('verify','補核分工再送會','查核近三年的工作。只有原卷能佐證的成果有效。',
+        {cost:'1 個時段',disabled:used>=3?'本半月時段已用完':!main.record?.file?'沒有可核對的近期成果':undefined})
       if(opposed){
         add('yield','改議 '+favored,'採納對方提議，由對方承擔提名責任。原人選仍在名單內。')
-        add('deal','與'+peer.name+'交換支持','你承諾'+counterText(w,counter(w,s,c,h))+'。雙方本案都投給'+proposed+'才須回報，落選仍算支持。複核差距過大，對方可能反悔。',
-          w.council?.promises.some(p=>p.by===v.id)?'前一次承諾尚未結算':undefined)
+        add('deal','與'+peer.name+'交換支持','約好本案共同支持'+proposed+'。',{
+          next:'雙方都投給此人才須回報，落選仍算支持。你承諾'+counterText(w,counter(w,s,c,h))+'。',
+          risk:'複核差距過大，對方可能反悔。',disabled:w.council?.promises.some(p=>p.by===v.id)?'前一次承諾尚未結算':undefined})
       }
-      if(preside)add('delay','暫緩上會','退回補查，原職繼續出缺。未表決不判失約，原約待再議。久懸由上級協調。')
+      if(preside)add('delay','暫緩上會','退回補查，原職繼續出缺。未表決不判失約，原約待再議。',{risk:'久懸由上級協調。'})
     }else{
       body=(first?'你承諾'+counterText(w,returnTarget(first))+'。':q.method==='核實'?'已調閱原卷。':'')+
         '聽取意見後逐人表態。最後只公布合計票數，再依職務辦理任命或提名。'
@@ -308,7 +311,7 @@ export function meetingBrief(g:Game,decision:Decision,h?:Hooks):Decision{
     const conflict=pledge!==undefined&&pledge!==r.person
     const why=conflict?(planned&&!here?'若交換支持，回報時須':'你已答應')+'支持'+supportName(w,pledge)+'。':''
     const next=d.intervention?'已經手，等待任用結果。':'先答覆來文，推進前到往來簿依職權簽辦或請人過問。'
-    facts.push({label:conflict?'約定衝突':'同案請託',value:why+enterprise+'請你'+r.label+'。'+next+'提名或投票無法代替遞交推薦意見。'})
+    facts.push({key:conflict?'conflict':'related_deal',section:'position',label:conflict?'約定衝突':'同案請託',value:why+enterprise+'請你'+r.label+'。'+next+'提名或投票無法代替遞交推薦意見。'})
     dealIds.push(d.id)
     for(const o of options){
       if(!here){

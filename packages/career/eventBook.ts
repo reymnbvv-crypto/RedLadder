@@ -2,6 +2,7 @@
 import {z} from 'zod'
 import {eventTypes} from './eventTypes.ts'
 import {regions} from './officials/regions.ts'
+import portfolios from '../../data/scenarios/portfolios.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
 import laws from '../../data/scenarios/regimes.json' with {type:'json'}
 import history from '../../data/approved/events.json' with {type:'json'}
@@ -29,7 +30,7 @@ const schema=z.strictObject({
   minGrade:grade.optional(),maxGrade:grade.optional(),chapter:short.optional(),reference:short.optional(),
   action:short.optional(),topic:short.optional(),tags:z.array(short).max(20).optional(),
   weight:z.int().min(1).max(10000).optional(),cooldown:z.int().min(0).max(1200).optional(),
-  title:short.optional(),summary:text,background:text.optional(),dialogue:text.optional(),channel:short.optional(),
+  title:short.optional(),summary:text,question:short.optional(),background:text.optional(),dialogue:text.optional(),channel:short.optional(),
   options:z.record(z.string().regex(/^[a-z][a-z0-9_]*$/),copy).optional()
 })
 export const eventColumns=Object.keys(schema.shape)
@@ -37,7 +38,7 @@ export type EventRow=z.infer<typeof schema>
 export type EventBook={version:1;rows:EventRow[]}
 const topics:Record<string,string[]>={
   'deal.contact':['工程驗收','人事推薦','資源分配'],'deal.notice':['工程驗收','人事推薦','資源分配'],
-  'career.offer':['交流','任職']
+  'career.offer':['交流','任職'],'policy.work':portfolios.map(d=>d.id)
 }
 // 以下欄位必須由該角色的來文提供。不能從人物名冊、案件原卷或其他人的帳戶取得。
 export const factTokens={
@@ -105,7 +106,7 @@ export function readEventBook(raw:unknown,locations?:string[]):EventBook{
       if(/[{}]/.test(s.replace(/\{[^{}]+\}/g,'')))fail(key,'變數括號不完整')
       for(const token of variables(s))if(!fields.has(token)&&!extras.includes(token))fail(key,'不能使用 {'+token+'}')
     }
-    for(const key of ['title','summary','background','dialogue'] as const)check(key,r[key])
+    for(const key of ['title','summary','question','background','dialogue'] as const)check(key,r[key])
     if(r.channel&&/[{}]/.test(r.channel))fail('channel','場合不可引用變數')
     for(const [action,o] of Object.entries(r.options??{})){
       const name='options.'+action

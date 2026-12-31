@@ -75,7 +75,7 @@ export type Option={id:string;title:string;detail:string;disabled?:string;confir
   action?:string;cost?:string;next?:string;risk?:string}
 export type Decision={dealIds?:string[];people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
   topic?:string;notified?:boolean;values?:Partial<Record<'企業名稱'|'請託標的',string>>
-  event?:{type:string;role:string;stage:string;variant?:string;background?:string}
+  event?:{type:string;role:string;stage:string;variant?:string;question?:string;background?:string}
   voice?:{id:string;source:string;channel:string;line:string}}
 export type Officer={id:number;name:string;age:number;place:string;post:string;grade:string;relation:string}
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;fulfillment?:Intent;canRecommend:boolean;hint:string;actions:Option[]}

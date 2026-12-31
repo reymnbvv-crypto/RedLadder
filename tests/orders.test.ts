@@ -93,8 +93,8 @@ test('已通知才調低親議範圍、無可用代理人、財力不足或已�
   const solo=copy(g),poor=copy(g),warned=copy(g)
   for(let p=officeAssistant(solo);p;p=officeAssistant(solo))p.discipline=solo.w.t+1
   poor.locals[0].budget=0
-  const plans=dossiers[0][10] as {finding:string}[]
-  for(const plan of plans)warned.agenda[0].facts.push({label:'實地調研 · 已核實',value:plan.finding+'。'})
+  const plans=dossiers[0].plans as {finding:string}[]
+  for(const [k,plan] of plans.entries())warned.agenda[0].facts.push({key:'finding_'+k,label:'實地調研 · 已核實',value:plan.finding+'。'})
   for(const branch of [solo,poor,warned]){
     const decision=pending(branch)
     fileRoutine(branch)
@@ -255,7 +255,7 @@ test.each([['1991-11-27','1991-12-07'],['1991-12-27','1992-01-06']])('十日上�
   for(const area of domains)step(g,{type:'order',area,mode:'委託日常'})
   const h=serve(g,iso),onFile=JSON.stringify(g.book.facts[h.court!.judgments[0].source])
   expect(dayLabel(h.court!.deadline!)).toBe(end)
-  expect(pending(g)?.facts).toEqual([{label:'本次送達',value:iso},{label:'最遲提出',value:end}])
+  expect(pending(g)?.facts).toEqual([{key:'served',section:'basis',label:'本次送達',value:iso},{key:'deadline',section:'basis',label:'最遲提出',value:end}])
   const ask=pending(g)!
   const saved=copy(g)
   for(const branch of [g,saved]){

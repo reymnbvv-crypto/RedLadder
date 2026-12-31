@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {budgets,type Option} from './api.ts'
 import {orderLinks} from './orders.ts'
 import {family,firm,knownOriginal,newBook,officer,record,relative,tenure,unit,type Actor,type Fact} from './events.ts'
 import {refundBlock,refundSource,trackRefund,type Adjustment} from './proceeds.ts'
@@ -217,6 +218,14 @@ function redeem(g:Game,d:Deposit,early:boolean){
   d.closed=g.w.t
   note(g,'財產',text)
 }
+export function ledgerChoices(g:Game):Option[]{
+  const f=home(g),t=g.w.t,p=me(g),here=town(g)
+  return [f.budget,...budgets.filter(b=>b!==f.budget)].map(b=>{
+    const delta=estimate(p,{...f,budget:b},t,here).delta
+    return {id:'ledger-'+b,title:(b===f.budget?'照舊，':'改為')+b,detail:'估計每月'+(delta<0?'短缺 ':'結餘 ')+money(Math.abs(delta)),
+      next:'下次月結生效。'}
+  })
+}
 export function financeTick(g:Game){
   for(const d of g.finance.deposits)if(d.closed===undefined&&d.end<=g.w.t)redeem(g,d,false)
   const t=g.w.t,f=home(g),p=me(g)
@@ -224,10 +233,7 @@ export function financeTick(g:Game){
     const forecast=estimate(p,f,t,town(g))
     if(g.orders.家事==='逐案親議'){
       enqueue(g,'家計','年末核對家用','討論下一年的日常用度。個人積蓄和已約定的扶養另計。',
-        [f.budget,...(['節儉','適中','寬裕'] as const).filter(x=>x!==f.budget)].map(b=>{
-          const delta=estimate(p,{...f,budget:b},t,town(g)).delta
-          return {id:'ledger-'+b,title:(b===f.budget?'照舊，':'改為')+b,detail:'估計每月'+(delta<0?'短缺 ':'結餘 ')+money(Math.abs(delta))}
-        }),[{label:'現有共同存款',value:money(f.cash)}])
+        ledgerChoices(g),[{key:'jointCash',label:'現有共同存款',value:money(f.cash)}])
     }else if(forecast.delta<0&&f.budget!=='節儉'){
       const actor=officer(p.id),agent=f.spouse?partnerId(p.id,f.spouse):family(p.id)
       const text=(f.spouse?.name??'家庭帳')+'依年末家事委託，將入不敷出的日常預算改為節儉。可隨時在家庭帳重訂。'

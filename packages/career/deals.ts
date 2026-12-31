@@ -299,7 +299,7 @@ function invitation(g:Game,d:Deal){
     g.orders.人際==='委託日常'?'本期沒有可代為婉拒的合資格同事。':'你選擇了人際往來逐案親議。'
   const after=notice?[
     {id:key+'check',title:'找家人核對經過',detail:'查明是誰開口、是否有人借用你的名義。暫不接受，日後可從往來簿答覆。'},
-    {id:key+'return',title:'婉拒並退還代付款',detail:'從共同帳退還 '+money(d.cents)+'，保留收據、退款日和來往紀錄。',
+    {id:key+'return',title:'婉拒並退還代付款',detail:'退還原付款人，保留收據、退款日和來往紀錄。',cost:'共同帳支出 '+money(d.cents),
       confirm:'立即從共同帳退還 '+money(d.cents)+' 並拒絕這次請託。'},
     {id:key+'tacit',title:'默許家人保留利益',detail:'向家人表明可以留下這筆代付。你沒有承諾替對方辦事，表態仍有紀錄。',
       confirm:'本人將留下知情後同意保留代付款的紀錄，日後可另行查核。'}
@@ -312,10 +312,12 @@ function invitation(g:Game,d:Deal){
     {id:key+'report',title:'報告並迴避',detail:'向主管說明本次接洽，退出這項公務。'},
     ...after,
     {id:key+'wait',title:'保留談話，稍後再議',detail:notice?'可從往來簿查明經過、反映線索或依權限退款。':'打開「往來」可還價、反映線索或拒絕。'},
-    {id:key+'yes',title:'答應條件',confirm:'答應後即記下雙方約定。事後拒絕或退款，仍保留已作的承諾。',detail:'留下雙方約定，未替你辦理。'+(route?'可在辦公桌或往來簿「'+route+'」，須 1 時段及 2 精力。':'暫無可行途徑。')}
-  ],[{key:'offer',label:'利益條件',value:offer(d)},{key:'beneficiary',label:'受益人',value:beneficiary(g,d)},
+    {id:key+'yes',title:'答應條件',confirm:'答應後即記下雙方約定。事後拒絕或退款，仍保留已作的承諾。',
+      detail:'留下雙方約定，尚未經手公務。'+(notice?'已受益的部分另行處理。':d.demand==='先付款'?'當場核對能否交付。':d.demand==='離任後給付'?'原職交接後才核對給付。':'事成後才核對給付。'),
+      next:route?'到辦公桌或往來簿「'+route+'」，辦理時需 1 時段及 2 精力。':'暫無可行途徑。'}
+  ],[{key:'offer',label:'利益條件',value:offer(d)},{key:'beneficiary',section:'position',label:'受益人',value:beneficiary(g,d)},
     {key:'authority',label:'辦理權限',value:a.label},{key:'deadline',label:'辦理期限',value:timing.due===undefined?timing.closed!:
-      '最晚於 '+date(timing.due)+' 經手 · '+timing.limit},{label:'親答原因',value:why}])
+      '最晚於 '+date(timing.due)+' 經手 · '+timing.limit},{key:'reason',section:'reason',label:'親答原因',value:why}])
   const letter=g.agenda.at(-1)!
   letter.topic=d.target.kind
   if(notice)letter.notified=true
@@ -426,8 +428,8 @@ function presentAfterExit(s:Society,d:Deal){
     {id:key+'decline',title:'拒絕收款',detail:'撤回約定，企業不付款。原先在職時的經手紀錄保留。'},
     {id:key+'receive',title:'按原約收下',detail:'留下退離後實際收付的憑證。原職權並未恢復。',
       confirm:'按在職時的約定收下 '+money(d.cents)+'，付款憑證可與原約及簽辦紀錄相互核對。'}
-  ],[{label:'原案',value:d.target.label},{key:'offer',label:'利益條件',value:offer(d)},
-    {key:'beneficiary',label:'受益人',value:beneficiary(s,d)},{label:'交接日期',value:date(p.departure.at)}])
+  ],[{key:'original',label:'原案',value:d.target.label},{key:'offer',label:'利益條件',value:offer(d)},
+    {key:'beneficiary',section:'position',label:'受益人',value:beneficiary(s,d)},{key:'handover',label:'交接日期',value:date(p.departure.at)}])
   s.agenda.at(-1)!.values={企業名稱:c.name}
 }
 function decide(s:Society,d:Deal){

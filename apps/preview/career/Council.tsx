@@ -14,7 +14,7 @@ export function Council({view,act,inspect,busy}:Play){
   if(!board)return visible?<Modal title="人事議事簿" close={close}>
     <p className="st-muted">目前無權查閱議事簿。</p>
   </Modal>:null
-  const exchange=view.decision?.facts.some(f=>f.label==='先前承諾'||f.label==='首案約定')
+  const exchange=view.decision?.facts.some(f=>f.key==='promise'||f.key==='exchange')
   const modes={
     '重點親議':'要職、分歧與有約在先的個案送到桌前。其餘由班子照常辦理。',
     '逐案親議':'本期尚未議決的案件和往後的任免都送到桌前。',

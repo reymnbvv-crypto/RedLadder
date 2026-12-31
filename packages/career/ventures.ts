@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {delegated} from './orders.ts'
 import data from '../../data/scenarios/ventures.json' with {type:'json'}
-import type {Decision} from './api.ts'
+import type {Decision,Option} from './api.ts'
 import {propose} from './deals.ts'
 import {orderMarket,representationBarred} from './enterprise.ts'
 import {beforeDeath,estateBusinessRecord,estateCredit,estateKin,estateLiving,estateSuccessors} from './estate.ts'
@@ -49,7 +49,8 @@ type ReviewResult={risk:Risk;reason:string;until?:number;report?:boolean}
 type PastWork={employer:Actor;source:string}
 type Offer=Industry&{label:string;mode:Mode;affiliate?:number;caseWork?:boolean;manager?:Actor;company?:Actor;former?:PastWork}
 type Contact={id:number;target:RequestTarget}
-type Plan=Choice&{offer?:Offer;company?:Company;contact?:Contact;next?:Kin}
+type Reply=Pick<Option,'detail'|'cost'|'next'|'risk'>
+type Plan=Choice&{offer?:Offer;company?:Company;contact?:Contact;next?:Kin;reply?:Reply}
 export type VenturesView={summary:string;detail:string[];records:Entry[];options:Choice[]}
 const invalid=()=>Error('請重新核對手上資金、任職狀態及本次企業提案。')
 const mine=(g:Game)=>officer(me(g).id)
@@ -303,15 +304,20 @@ function plans(g:Game){
   for(const c of active(g)){
     const self=mine(g),cash=wallet(g,c).cash
     if(!units(c,self))continue
-    const one=(mode:Mode,text:string)=>add(mode,c.id,c.name+' · '+mode,text,{company:c})
+    const one=(mode:Mode,detail:string,terms:Omit<Reply,'detail'>={})=>{
+      const text=detail+(terms.cost?'支出'+terms.cost+'。':'')+(terms.next??'')+(terms.risk??'')
+      add(mode,c.id,c.name+' · '+mode,text,{company:c,reply:{detail,...terms}})
+    }
     if(c.manager===self){
       for(const next of adults(g).slice(0,3))add('交棒',c.id+'/'+next.id,'請'+next.name+'接掌「'+c.name+'」',
         '須由接班人同意，只移交經營權，本人的出資與債務仍按約保留。',{company:c,next})
-      for(const next of ['守成','技改','擴張'] as const)if(c.direction!==next&&cash>=(next==='守成'?0:base))
-        one(next,next==='守成'?'減少風險，保留週轉。':'動用 '+money(base)+' 改變營運方向，年度成本和競爭結果可能變動。')
+      for(const next of ['守成','技改','擴張'] as const)if(c.direction!==next&&cash>=(next==='守成'?0:base)){
+        if(next==='守成')one(next,'減少風險，保留週轉。')
+        else one(next,'改變營運方向。',{cost:'企業現金 '+money(base),risk:'年度成本和競爭結果可能變動。'})
+      }
       if(bidReady(t,c.lastBid,cash,c.order))one('競標',bidTerms(base)+'交貨收入和成本列入下期年報。'+
         ventureRestriction(g,{mode:'競標',place:c.place,field:c.field}).reason)
-      if(!c.debt)one('借款','借入 '+money(base*2)+' 供營業週轉，按年計息，退出時先清償。')
+      if(!c.debt)one('借款','借入 '+money(base*2)+' 供營業週轉。',{next:'年息按 6% 試算，獨資退出時先清償。'})
       if(c.lastContact!==t&&cash>=base){
         one('公開接洽','付費參加當地產銷對接會，不附帶交換公務決定的條件。')
         const request=!c.request&&counterpart(g,c)
@@ -324,11 +330,11 @@ function plans(g:Game){
     }
     // 交棒只移交經營職權。獨資人仍可補虧、清償；合夥及有限責任股東不能擅用其他出資人的錢。
     if(c.kind==='獨資'&&cashOf(g,spendFrom(g,base))>=base)
-      one('增資','自資投入 '+money(base)+' 補足週轉金，企業負債仍按原帳清償。')
+      one('增資','補足週轉金。',{cost:(spendFrom(g,base)===self?'本人帳 ':'家庭帳 ')+money(base),next:'企業負債仍按原帳清償。'})
     if(c.debt&&cash&&(c.manager===self||c.kind==='獨資'))
-      one('還本','以企業現金優先清償借款，不動用家屬的帳戶。')
+      one('還本','優先清償借款，不動用家屬的帳戶。',{cost:'企業現金 '+money(Math.min(cash,c.debt))})
     if(!c.request&&value(g,c)>=0&&(!c.order||c.owners.length>1))
-      one('退出','按淨資產結算本人持份。獨資先清償公司債務，合夥由其餘股東接續。')
+      one('退出','按淨資產結算本人持份。',{next:c.owners.length===1?'先清償公司債務。':'由其餘股東接續。'})
   }
   return options
 }
@@ -820,17 +826,18 @@ export function ventureDecision(g:Game):Decision|null{
   if(y!==undefined){
     const deferred=book(g).deferredReports?.[0]===y
     return {kind:'企業',title:y+' 年度從業申報',body:deferred?'交接或拘束期間暫緩，現可補報該年度的從業情況。':
-      '原機關請你在本年度結束前申報任職、出資與經營情況。',facts:[{label:'親答原因',value:'從業資料由本人確認，經營人不能代為申報。'}],
-      options:[{id:'venture-report-'+y,title:'據實申報',detail:'將本年度紀錄送原機關，是否合規另行核實。'},
-        {id:'venture-skip-'+y,title:'先不申報',detail:deferred?'補報期限屆滿，交由原機關核查。':'本期仍可從企業頁自行申報，到期未報將留待核查。'}]}
+      '原機關請你在本年度結束前申報任職、出資與經營情況。',facts:[{key:'reason',section:'reason',label:'親答原因',value:'從業資料由本人確認，經營人不能代為申報。'}],
+      options:[{id:'venture-report-'+y,title:'據實申報',detail:'將 '+y+' 年度紀錄送原機關。',next:'是否合規另行核實。'},
+        {id:'venture-skip-'+y,title:'先不申報',detail:deferred?'補報期限屆滿。':'本期仍可從企業頁自行申報。',
+          risk:deferred?'交由原機關核查。':'到期未報將留待核查。'}]}
   }
   const item=currentReview(g)
   if(!item)return null
   const {q,c,options}=item
   return {kind:'企業',title:c.name+' · 年度經營檢討',body:q.reason,
-    facts:[{label:'現金',value:money(wallet(g,c).cash)},{label:'債務',value:money(c.debt)},{label:'方向',value:c.direction}],
+    facts:[{key:'firmCash',label:'現金',value:money(wallet(g,c).cash)},{key:'firmDebt',label:'債務',value:money(c.debt)},{key:'direction',section:'position',label:'方向',value:c.direction}],
     options:[{id:q.id+'/keep',title:'維持現況',detail:'依原方向經營，暫不動用額外資金。'},
-      ...options.map(p=>({id:q.id+'/'+p.action.mode,title:p.label,detail:p.description}))]}
+      ...options.map(p=>({id:q.id+'/'+p.action.mode,title:p.label,...(p.reply??{detail:p.description})}))]}
 }
 export function answerVenture(g:Game,id:string){
   const y=reportNotice(g)

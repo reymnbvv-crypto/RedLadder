@@ -205,8 +205,8 @@ test('後期連續二十份日常卷宗優先派未見題目，年代外的開�
     const signed=g.projects.at(-1)!
     signed.result='達標'
     const year=1979+Math.floor(g.w.t/24)
-    expect(Number(dossiers[signed.id][0])).toBeLessThanOrEqual(year)
-    expect(Number(dossiers[signed.id][1])).toBeGreaterThanOrEqual(year)
+    expect(dossiers[signed.id].fromYear).toBeLessThanOrEqual(year)
+    expect(dossiers[signed.id].toYear).toBeGreaterThanOrEqual(year)
     g.w.t=g.nextWork
   }
   expect(new Set(g.projects.map(row=>row.id)).size).toBe(20)
@@ -216,11 +216,11 @@ test('全題庫在各自年代皆能派案，三種具體作法、代價及現�
   const findings=new Set<string>()
   expect(dossiers.length).toBeGreaterThanOrEqual(45)
   for(const [id,d] of dossiers.entries()){
-    g.w.t=g.nextWork=Math.max(1,(Number(d[0])-1979)*24)
+    g.w.t=g.nextWork=Math.max(1,(d.fromYear-1979)*24)
     // 把其餘題目記為已見，使目標成為唯一未見題目，不改選案規則。
     g.projects=dossiers.flatMap((_,i)=>i===id?[]:[{id:i,serial:i+1,seat:me(g).seat!,place:0,owner:me(g).id,
       from:0,due:0,result:'達標',supervisor:null,method:0,capacity:60,lead:true}])
-    const plans=d[10]
+    const plans=d.plans
     if(!Array.isArray(plans))throw Error('缺少三項處置')
     expect(plans).toHaveLength(3)
     for(const plan of plans){
@@ -232,7 +232,7 @@ test('全題庫在各自年代皆能派案，三種具體作法、代價及現�
     scheduleEvents(g)
     expect(g.insight).toBe(1)
     const item=g.agenda.shift()!
-    expect(item.title).toBe(d[2])
+    expect(item.title).toBe(d.title)
     expect(item.options.map(o=>o.id)).toEqual([0,1,2].map(k=>'work-'+id+'-'+k))
     expect(item.options.every((o,k)=>!o.disabled&&o.detail.includes(plans[k].effect))).toBe(true)
     expect(plans.some(x=>item.facts.some(f=>f.value.includes(x.finding)))).toBe(true)
@@ -278,7 +278,7 @@ test('實地調研先查明本案隱患，無情報仍遇同一事實，低精�
   expect(informed.insight).toBe(0)
   expect(blind.agenda[0].facts.at(-1)?.value).toContain('尚未核實')
   expect(tired.agenda[0].facts.at(-1)?.label).toBe('精力不濟')
-  const hints=dossiers[0][10]
+  const hints=dossiers[0].plans
   if(!Array.isArray(hints))throw Error('缺案情')
   const hazard=hints.findIndex(x=>informed.agenda[0].facts.at(-1)?.value.includes(x.finding))
   expect(hazard).toBeGreaterThanOrEqual(0)

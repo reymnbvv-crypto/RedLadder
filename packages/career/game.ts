@@ -34,7 +34,7 @@ import {province,regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,places,title,type Hooks} from './officials.ts'
-import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,fileRoutine} from './life.ts'
+import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine} from './life.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
 import {estimate,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
@@ -218,7 +218,7 @@ function notify(g:Game,last=town(g)):Hooks['event']{
     if(['回任','任免','交流'].includes(e.kind)){
       const t=g.w.t,place=town(g)
       const options:Decision['options']=[{id:'ack',title:'辦理交接',detail:'確認分工、生效日期及原職去向。'}]
-      const facts=[{label:'現職',value:personPost(g.w,player)},{label:'職務層次',value:gradeName(player.grade,t)}]
+      const facts:Decision['facts']=[{key:'currentPost',label:'現職',value:personPost(g.w,player)},{key:'grade',label:'職務層次',value:gradeName(player.grade,t)}]
       facts.push(...assignmentReport(g,place))
       enqueue(g,e.kind,'任職通知 · '+placeName(place,t),e.text,options,facts)
     }
@@ -254,12 +254,13 @@ export function pending(g:Game):Decision|null{
       if(!entry)throw Error('未找到待核的職缺。')
       const c=entry.opening!.contest!
       return {kind:'考察核實',title:'考察補件 · '+title(entry,g.w.t),body:'本次重視「'+c.priority+'」。可請人查證一項既有紀錄。其他人也有機會主動補件。',
-        facts:[{label:'擬任地',value:placeName(entry.place,g.w.t)},{label:'比較日期',value:date(c.decision)},
-          {label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
+        facts:[{key:'place',label:'擬任地',value:placeName(entry.place,g.w.t)},{key:'deadline',label:'比較日期',value:date(c.decision)},
+          {key:'remaining',label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
         options:options.map(v=>v.id!=='review-pass'&&g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:v)}
     }
     if(g.agenda.length){
       const entry=g.agenda[0]
+      if(entry.kind==='施政')return projectDecision(g,entry)
       if(entry.kind==='中期查驗'||entry.kind==='重大卷宗'||entry.kind==='舊案回訪')return workDecision(g,entry)
       if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
       if(entry.kind==='舊案'||entry.kind==='組織'){
@@ -279,10 +280,10 @@ export function pending(g:Game):Decision|null{
   const tour=o.kind==='掛職'||o.kind==='借調'
   const grade=tour?p.grade:s.grade
   const stay=estimate(p,f,t,town(g)),go=estimate(p,f,t,s.place,'current',grade)
-  const facts=[
-    {label:'現職月餘',value:money(stay.delta)},
-    {label:'赴任月餘',value:money(go.delta)},
-    {label:'預定交接',value:date(o.start)}]
+  const facts:Decision['facts']=[
+    {key:'hereBalance',label:'現職月餘',value:money(stay.delta)},
+    {key:'thereBalance',label:'赴任月餘',value:money(go.delta)},
+    {key:'handover',label:'預定交接',value:date(o.start)}]
   const contest=tour&&g.inspectionCareer?.choices.find(c=>c.person===p.id)
   const post=inspectionPost(g,p.id)
   if(contest||post){
@@ -290,17 +291,17 @@ export function pending(g:Game):Decision|null{
     const handover=!post?'':!tour?'獲選到任時交回現有分工與授權，保留專業履歷。可依新職資格申請延續或回歸。':
       g.inspectionCareer?.travel?'專業交流到任時交回原卷授權，期滿複核原分工。兩地個案另核。':
       '一般交流到任時交回紀檢監察分工與個案授權。期滿可依資格申請回歸，保留專業履歷。'
-    facts.push({label:'紀檢監察分工',value:warning+handover})
+    facts.push({key:'mandate',label:'紀檢監察分工',value:warning+handover})
   }
   facts.push(...briefingAt(g,s.place))
   offerFacts(g,s.place,grade,facts)
   const origin=town(g),away=origin!==s.place,cross=province[origin]!==province[s.place]
   const prior=g.w.deferred
   const restricted=prior&&prior.until>t?prior:undefined
-  if(restricted)facts.push({label:'原有意願',value:date(restricted.until)+' 前'+
+  if(restricted)facts.push({section:'position',key:'prior',label:'原有意願',value:date(restricted.until)+' 前'+
     (restricted.scope==='local'?'只考慮本地':'不跨省')+'，這次仍在範圍內。'})
   const care=owesCare(g),moving=away&&f.home!==s.place&&!!f.spouse
-  if(care)facts.push({label:'照護承諾',value:'交接期間原有照護與陪伴約定照常計算。'})
+  if(care)facts.push({section:'position',key:'care',label:'照護承諾',value:'交接期間原有照護與陪伴約定照常計算。'})
   const business=businessOffer(g)
   if(business)facts.push(...business.facts)
   // 紀檢跨區協查另有核准期間，不能自行推遲。正式職缺的署理到期也不能延長。
@@ -313,13 +314,12 @@ export function pending(g:Game):Decision|null{
       detail:(tour?'保留交流名額，回任日一併順延。':'照常參加考察，獲選才生效。')+
         '延至 '+date(o.start+2)+' 交接，屆時再核資格。'})
   }
-  options.push({id:'defer',title:'申請暫緩',detail:'退出本次，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')+
-    '長期不便調動，可在「調整方針」選擇留在本地。'})
+  options.push({id:'defer',title:'申請暫緩',detail:'退出本次，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')})
   if(away&&restricted?.scope!=='local')options.push({id:'local',title:'兩年內只考慮本地',detail:'退出本次徵詢，保留任職地內的升遷與調整。'})
   if(cross&&!restricted)options.push({id:'province',title:'兩年內暫不跨省',detail:'退出本次徵詢，仍接受同省不同地區的安排。'})
-  options.push({id:'refuse',title:'婉拒調動',detail:'留下完成手頭工作，一年三個月內不再徵詢，組織評價下降。'})
+  options.push({id:'refuse',title:'婉拒調動',detail:'留任完成手頭工作，一年三個月內不再徵詢。'})
   return {
-    kind:'組織徵詢',title:o.kind+' · '+placeName(s.place,t),body:(tour?s.field+'工作組':title(s,t)+'（'+gradeName(s.grade,t)+'）')+'。'+o.reason,
+    kind:'組織徵詢',topic:tour?'交流':'任職',title:o.kind+' · '+placeName(s.place,t),body:(tour?s.field+'工作組':title(s,t)+'（'+gradeName(s.grade,t)+'）')+'。'+o.reason,
     facts,options
   }
 }
@@ -400,7 +400,7 @@ function courseOffer(g:Game){
   enqueue(g,'培訓','年度在職進修選派','本地同級有一個進修名額，按本年實績、評價和任職時間比較。接下後每半月優先用兩個空閒時段上課，原工作、家庭與承諾仍要照辦。',[
     {id:'course-attend',title:'參加在職進修',detail:'最快 '+ym(t+Math.ceil(left/2))+' 完成。接洽或照護占用時段會推遲結業，期限內只按實際出席認列。'},
     {id:'course-decline',title:'保留目前的工作安排',detail:'放棄本次名額。明年可重新競逐，也可自行排課。'}
-  ],[{label:'下一級要求',value:target+' 個月（試點）'},{label:'尚缺',value:left+' 個培訓時段'},{label:'課程截止',value:ym(t+left)}])
+  ],[{key:'requirement',label:'下一級要求',value:target+' 個月（試點）'},{key:'missing',label:'尚缺',value:left+' 個培訓時段'},{key:'deadline',label:'課程截止',value:ym(t+left)}])
 }
 function routine(g:Game,t:number){
   const p=me(g),f=home(g),q=g.locals[town(g)]

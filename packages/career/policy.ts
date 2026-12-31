@@ -146,8 +146,8 @@ export function policyView(g:Game,waiting=false){
       evidence:m.status==='達標'&&m.due>w.t-72&&m.due<=w.t}
   })
   const cases=g.projects.toReversed().map(v=>({
-    name:String(dossiers[v.id][2]),date:ym(v.from),place:placeName(v.place,v.from),
-    action:String(dossiers[v.id][4+v.method]),result:(v.result??ym(v.due)+' 回查')+
+    name:dossiers[v.id].title,date:ym(v.from),place:placeName(v.place,v.from),
+    action:dossiers[v.id].plans[v.method].title,result:(v.result??ym(v.due)+' 回查')+
       (v.amendment?' · '+ym(v.amendment.at)+(v.amendment.action==='field'?' 補救':' 說明'):'')
   }))
   return {
@@ -184,12 +184,15 @@ export function proposePolicy(g:Game,a:MandateAction,waiting=false){
     paper:p.grade===0,collective:view.collective,votes:[],record:[],work:[],due:t+(view.collective?72:48)}
   const id=(g.mandates??=[]).push(m)-1
   const body=issue.goal+'。'+issue.risk+'。'
-  const facts=[
-    {label:'目標複驗',value:ym(m.due)},{label:'承辦',value:lead.name+' · '+lead.post},
-    {label:'財力用額',value:m.cost+' / '+view.budget}
+  const facts:Fact[]=[
+    {key:'deadline',label:'目標複驗',value:ym(m.due)},
+    {key:'lead',section:'position',label:'承辦',value:lead.name+' · '+lead.post},
+    {key:'budget',label:'財力用額',value:m.cost+' / '+view.budget},
+    {key:'proposal',label:'提案已用',value:'1 個時段、6 點精力，通過才動用地方財力。'}
   ]
   const options:Option[]=[
-    {id:'mandate-vote-'+id,title:m.collective?'按原案表決':'按原案送核',detail:m.collective?'試點採到會人員過半同意。未通過不動用地方財力，半年後可再議。':'由主管核閱，通過後登記為本任工作重點。'}
+    {id:'mandate-vote-'+id,title:m.collective?'按原案表決':'按原案送核',
+      detail:m.collective?'至少 3 人到會，且到會人員過半同意才通過。':'由主管核閱，通過後登記為本任工作重點。',next:'若退回，半年後可再提案。'}
   ]
   if(m.collective){
     const boardMembers=board(g,m.place).filter(a=>a.id!==m.owner)
@@ -201,14 +204,17 @@ export function proposePolicy(g:Game,a:MandateAction,waiting=false){
       remarks.set(concern,names)
     }
     for(const [concern,names] of [...remarks].sort((a,b)=>b[1].length-a[1].length))
-      facts.push({label:'會前意見',value:concern+'（'+names.join('、')+'）'})
-    if(m.fund)options.push({id:'mandate-trim-'+id,title:'縮小規模再表決',detail:'減少財力用額至 '+view.funds[m.fund-1].cost+'，較易取得謹慎成員支持，驗收目標不變。'})
+      facts.push({key:'stance',section:'position',label:'會前意見',value:concern+'（'+names.join('、')+'）'})
+    if(m.fund)options.push({id:'mandate-trim-'+id,title:'縮小規模再表決',detail:'較易取得謹慎成員支持，驗收目標不變。',
+      cost:'通過後改用 '+view.funds[m.fund-1].cost+' 點地方財力'})
     if(seat.chief){
-      if(seat.party)options.push({id:'mandate-chair-'+id,title:'以書記身分作出驗收承諾',detail:'親自為成效負責，說服部分觀望成員。未達標時組織評價另扣六點。'})
-      else options.push({id:'mandate-reserve-'+id,title:'增列應急經費後表決',detail:'多預留三點地方財力，減少執行風險。達標後返還，未達標用於善後。'})
+      if(seat.party)options.push({id:'mandate-chair-'+id,title:'以書記身分作出驗收承諾',detail:'親自為成效負責，爭取觀望成員支持。',risk:'未達標時組織評價另扣 6 點。'})
+      else options.push({id:'mandate-reserve-'+id,title:'增列應急經費後表決',detail:'額外預留應急經費，減少執行風險。',
+        cost:'通過後另留 3 點地方財力',next:'達標後返還，未達標用於善後。'})
     }
   }
-  options.push({id:'mandate-share-'+id,title:m.lead===p.id?'主動承諾入戶回訪':'讓承辦人具名匯報',detail:m.lead===p.id?'多花四點精力補訪，核驗時有原始資料可供查證。':'多花四點精力向承辦人交底。由他分享成果，也要一同承擔失敗責任。'})
+  options.push({id:'mandate-share-'+id,title:m.lead===p.id?'主動承諾入戶回訪':'讓承辦人具名匯報',
+    detail:m.lead===p.id?'補訪後留下原始資料供核驗。':'向承辦人交底，由他分享成果，也一同承擔失敗責任。',cost:'另付 4 點精力，退回仍計'})
   // 提案和送議後的答覆合計占一次。日後實際主持另依半月日程核算。
   g.visits.push(-1)
   g.energy-=6
@@ -255,7 +261,7 @@ export function policyDecision(g:Game,entry:Decision):Decision{
   const n=id.split('-')[2],m=g.mandates?.[Number(n)]
   const options:Option[]=entry.options.map(o=>({...o,disabled:m?mandateBlock(g,m,o.id.split('-')[1]):'查無原提案。'}))
   if(options.every(o=>o.disabled))options.push({id:'mandate-return-'+n,title:'退回重核',detail:'交回單位核對分工及財力，不動用經費。'})
-  const facts=m?entry.facts.map(f=>f.label==='財力用額'?{...f,value:m.cost+' / '+g.locals[m.place].budget}:f):entry.facts
+  const facts=m?entry.facts.map(f=>f.key==='budget'?{...f,value:m.cost+' / '+g.locals[m.place].budget}:f):entry.facts
   return {...entry,options,facts}
 }
 function approve(g:Game,m:Mandate,method:string){
@@ -407,7 +413,7 @@ export function policyStep(g:Game){
     const support=(m.collective&&m.votes.every(v=>v.support)?1:0)+(m.guarantee==='經費'?1:0)
     const slots=m.slots??0
     const priorities=m.collective?(slots>=12?2:slots>=6?1:0):here&&(g.focus==='主持工作'||m.paper&&g.focus==='實地調研')?2:0
-    const link=g.projects.find(v=>v.due>w.t-12&&v.due<=w.t&&v.place===m.place&&v.result&&dossiers[v.id][8]===issue.field)
+    const link=g.projects.find(v=>v.due>w.t-12&&v.due<=w.t&&v.place===m.place&&v.result&&dossiers[v.id].field===issue.field)
     const works=g.works.filter(v=>v.place===m.place&&v.done!==undefined&&v.done>w.t-12&&v.done<=w.t&&topicOf(v).field===issue.field)
     const follow=works.reduce((n,v)=>n+(v.pass?3:-3),0)
     const effort=roll(w.seed,m.seat,w.t,714,11)-5
@@ -440,10 +446,10 @@ export function policyStep(g:Game){
         continue
       }
       enqueue(g,'任中評議',issue.name+' · 半程核對',progress+issue.risk+'。',[
-        {id:'mandate-field-'+i,title:'親自督辦',detail:'投入八點精力，帶隊核對進度。'+(m.progress<50?'落後過半目標，可集中補救。':'目前進度已過半，能追回的工期有限。')},
+        {id:'mandate-field-'+i,title:'親自督辦',detail:'帶隊核對進度。'+(m.progress<50?'落後過半目標，可集中補救。':'目前進度已過半，能追回的工期有限。'),cost:'精力 8'},
         ...(delegate?[{id:'mandate-staff-'+i,title:'交給'+operator.name+'匯報',detail:'培養接手人選，對口經驗有助趕上進度，結案時由雙方分享成果。'}]:[]),
         {id:'mandate-hold-'+i,title:'按原計畫續辦',detail:'保留原分工，把時間留給手頭其他工作。'}
-      ],[{label:'驗收期限',value:ym(m.due)},{label:'驗收項目',value:issue.goal}])
+      ],[{key:'deadline',label:'驗收期限',value:ym(m.due)},{key:'goal',label:'驗收項目',value:issue.goal}])
     }
   }
 }

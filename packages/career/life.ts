@@ -35,7 +35,7 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
 }
 export function appraisalCase(project:Project){
   const d=dossiers[project.id]
-  return ym(project.from)+'「'+d[2]+'」採取「'+d[4+project.method]+'」，'+(project.result??'仍待回查')+'。'
+  return ym(project.from)+'「'+d.title+'」採取「'+d.plans[project.method].title+'」，'+(project.result??'仍待回查')+'。'
 }
 export function note(g:Game,kind:string,text:string,person?:number,at=g.w.t){
   const row:RecordLine={date:date(at),kind,text}
@@ -46,7 +46,6 @@ export function note(g:Game,kind:string,text:string,person?:number,at=g.w.t){
 export function enqueue(g:Game,kind:string,title:string,body:string,options:Decision['options'],facts:Decision['facts']=[],file?:number){
   g.agenda.push({kind,title,body,options,facts,...(file===undefined?{}:{file})})
 }
-// 題庫前十欄保留原案名與選項位置。尾欄逐案定義做法、地方條件、得失與可查證的隱患。
 // 同一手段可用在不同案上，但得失由案情決定，壓力標籤不進評分。
 const routes={
   核查:{cost:2,energy:8,ability:'skill'},分期:{cost:3,energy:5,ability:'skill'},
@@ -56,8 +55,14 @@ const routes={
 } as const
 type Metric=keyof Civic
 const metrics:Record<Metric,string>={service:'公共服務',safety:'安全',support:'民意',work:'就業',economy:'經濟',stability:'穩定',budget:'財力',debt:'債務'}
+// 存檔的題號和處置槽與題庫逐筆核對。改寫案名或選項不會更動結算路徑。
+for(const [i,d] of dossiers.entries()){
+  if(d.id!=='portfolio.'+i||d.fromYear>d.toYear||d.plans.length!==3||d.plans.some((plan,k)=>plan.slot!==k||!Object.hasOwn(routes,plan.route)||
+      ![plan.needs,plan.gain,plan.risk].every(metric=>Object.hasOwn(metrics,metric))||plan.gain===plan.risk))
+    throw Error('施政卷宗編號、年代、指標或處置位置不符 '+d.id)
+}
 type Plan={route:keyof typeof routes;needs:Metric;gain:Metric;risk:Metric;effect:string;finding:string}
-const plans=(id:number)=>dossiers[id][10] as Plan[]
+const plans=(id:number)=>dossiers[id].plans as Plan[]
 const footing=(q:Civic,k:Metric)=>k==='debt'?limit(70-q.debt):q[k]
 function impact(q:Civic,k:Metric,before:number){
   return metrics[k]+(q[k]===before?'持平':(q[k]>before?'增 ':'減 ')+Math.abs(q[k]-before))
@@ -71,7 +76,7 @@ function change(q:Civic,k:Metric,delta:number){
 const fault=(g:Game,id:number,place:number,t:number)=>roll(g.w.seed,id,t,710+place,3)
 function division(g:Game,id:number,plan:Plan){
   const p=me(g),seat=g.w.seats[p.assignment?.seat??p.seat!]
-  const joint=routes[plan.route].ability==='trust',expert=seat.field===dossiers[id][8]||p.field===dossiers[id][8]
+  const joint=routes[plan.route].ability==='trust',expert=seat.field===dossiers[id].field||p.field===dossiers[id].field
   const fits=p.assignment?plan.route==='核查'||plan.route==='合辦':
     seat.chief?(seat.party?joint:plan.route==='調度'||plan.route==='墊付'||plan.route==='整建'):
     seat.grade<=1?plan.route==='核查'||plan.route==='分期':expert||plan.route==='調度'
@@ -81,7 +86,7 @@ function estimate(g:Game,id:number,k:number){
   const p=me(g),place=town(g),q=g.locals[place]
   const plan=plans(id)[k],way=routes[plan.route],need=footing(q,plan.needs)
   const {joint,expert,fits}=division(g,id,plan)
-  const priority=agendaField(g)===dossiers[id][8]
+  const priority=agendaField(g)===dossiers[id].field
   const price=way.cost+(p.grade>=5&&!p.assignment?2:0)+(need<40?2:0)-(fits&&way.cost>=3?1:0)
   const energy=way.energy+(need<40?2:0)-(fits?1:0)
   const short=q.budget<price
@@ -92,6 +97,28 @@ function estimate(g:Game,id:number,k:number){
     -(short?19:0)-(g.energy<30?9:0)-(g.energy<energy?6:0)-(exposed?(need>=60?7:15):0)
   return {plan,joint,fits,need,cost:Math.min(q.budget,price),short,energy,quality}
 }
+function projectOptions(g:Game,i:number){
+  return plans(i).map((plan,k)=>{
+    const rate=estimate(g,i,k)
+    const support=plan.needs==='debt'?'舉債餘地':metrics[plan.needs]+'條件'
+    const resource=rate.need<40?'不足，須加派人手':rate.need>=60?'充足':'一般'
+    const detail=plan.effect+'。'+support+resource+'。'+(rate.fits?'符合現職分工。':'')+
+      (rate.short?'財力不足，只能縮減執行。':'')
+    const short=g.energy<rate.energy
+    return {id:'work-'+i+'-'+k,title:dossiers[i].plans[k].title,detail,
+      cost:'預算 '+rate.cost+'、精力 '+Math.min(rate.energy,g.energy),
+      ...(short?{risk:'需 '+rate.energy+' 點精力，現有精力用盡仍不足，執行品質會再下降。'}:{})}
+  })
+}
+// 來文待答時仍可拜訪同僚或支出。重核成本與限制，不重抽題目、不再扣調研線索。
+export function projectDecision(g:Game,d:Decision):Decision{
+  const i=Number(d.topic?.split('.')[1])
+  if(!dossiers[i]||me(g).seat===null)return d
+  const options=projectOptions(g,i)
+  const facts=d.facts.filter(f=>f.key!=='fatigue').map(f=>f.key==='budget'?{...f,value:String(g.locals[town(g)].budget)}:f)
+  if(g.energy<30)facts.push({key:'fatigue',label:'精力不濟',value:'材料容易漏項，本案執行品質受影響。'})
+  return {...d,facts,options:d.options.map(o=>({...o,...options.find(x=>x.id===o.id)}))}
+}
 function newProject(g:Game,t:number){
   const p=me(g), leader=boss(g.w,p.id), place=town(g)
   const seat=g.w.seats[p.assignment?.seat??p.seat!],q=g.locals[place]
@@ -99,12 +126,12 @@ function newProject(g:Game,t:number){
   const seen=g.projects.map(row=>row.id)
   const priority=agendaField(g)
   const available=dossiers.flatMap((d,i)=>{
-    if(year(t)<Number(d[0])||year(t)>Number(d[1]))return []
+    if(year(t)<d.fromYear||year(t)>d.toYear)return []
     const choices=plans(i)
     const deficit=Math.max(0,...choices.map(x=>50-footing(q,x.gain)))
     const exposed=choices[fault(g,i,place,t)]
     const suited=choices.some(plan=>division(g,i,plan).fits)
-    const score=(seen.includes(i)?0:200)+(priority===d[8]?36:0)+(seat.field===d[8]?14:0)+
+    const score=(seen.includes(i)?0:200)+(priority===d.field?36:0)+(seat.field===d.field?14:0)+
       (suited?9:0)+Math.round(deficit/2)+(g.insight>0&&footing(q,exposed.needs)<45?12:0)+roll(g.w.seed,i,t,54,23)
     return [{d,i,score}]
   }).sort((a,b)=>b.score-a.score||a.i-b.i)
@@ -115,23 +142,21 @@ function newProject(g:Game,t:number){
   const role=p.assignment?'提供交流組意見':p.grade===0?'擬具報告送核':p.grade<=2?'擬定執行方案':
     seat.chief?(seat.party?'主持班子協商':'統籌預算並提案'):p.grade<=4?'協調承辦單位':'召集跨區會商'
   const head=leader?leader.name+'請你'+role:'由你'+role
-  const options=plans(i).map((plan,k)=>{
-    const rate=estimate(g,i,k)
-    const support=plan.needs==='debt'?'舉債餘地':metrics[plan.needs]+'條件'
-    const resource=rate.need<40?'不足，須加派人手':rate.need>=60?'充足':'一般'
-    const detail=plan.effect+'。'+support+resource+'。'+(rate.fits?'符合現職分工。':'')+
-      '預算 '+rate.cost+'、精力 '+rate.energy+'。'+(rate.short?'財力不足，只能縮減執行。':'')
-    return {id:'work-'+i+'-'+k,title:String(d[4+k]),detail}
-  })
-  const facts=[{label:'經手地',value:placeName(place,t)},{label:'地方財力',value:String(q.budget)},
-    {label:'首要壓力',value:String(d[9])},{label:'後續查驗',value:String(d[7])}]
+  const options=projectOptions(g,i)
+  const facts:Decision['facts']=[
+    {key:'place',section:'attachment',label:'經手地',value:placeName(place,t)},
+    {key:'budget',label:'地方財力',value:String(q.budget)},
+    {key:'pressure',label:'首要壓力',value:d.pressure},
+    {key:'follow_up',section:'attachment',label:'後續查驗',value:d.review}]
   if(g.insight>0){
     g.insight--
-    facts.push({label:'實地調研 · 已核實',value:plans(i)[fault(g,i,place,t)].finding+'。用去 1 點調研情報。'})
-  }else facts.push({label:'現場情況',value:'尚未核實。安排實地調研，可在下次來文時掌握隱患。'})
-  if(g.energy<30)facts.push({label:'精力不濟',value:'材料容易漏項，本案執行品質受影響。'})
-  if(priority===d[8])facts.push({label:'任期分工',value:'與正在推進的任期目標對口，可沿用現有安排。'})
-  enqueue(g,'施政',String(d[2]),head+'。'+d[3],options,facts)
+    const k=fault(g,i,place,t)
+    facts.push({key:'finding_'+k,label:'實地調研 · 已核實',value:plans(i)[k].finding+'。用去 1 點調研情報。'})
+  }else facts.push({key:'unverified',section:'attachment',label:'現場情況',value:'尚未核實。安排實地調研，可在下次來文時掌握隱患。'})
+  if(g.energy<30)facts.push({key:'fatigue',label:'精力不濟',value:'材料容易漏項，本案執行品質受影響。'})
+  if(priority===d.field)facts.push({key:'priority',label:'任期分工',value:'與正在推進的任期目標對口，可沿用現有安排。'})
+  enqueue(g,'施政',d.title,head+'。'+d.body,options,facts)
+  g.agenda.at(-1)!.topic=d.id
   g.nextWork=t+29+roll(g.w.seed,p.id,t,51,18)
 }
 function file(g:Game,id:number,method:number){
@@ -146,13 +171,13 @@ function file(g:Game,id:number,method:number){
   p.merit=limit(p.merit+(short?0:plan.route==='趕辦'?3:fits?2:1))
   g.energy=limit(g.energy-energy)
   if(who){
-    meet(g,who.id,'一同經手「'+task[2]+'」',joint?5:2)
+    meet(g,who.id,'一同經手「'+task.title+'」',joint?5:2)
     p.links.push([t,'共事',who.id]);who.links.push([t,'共事',p.id])
-    recordTie(g,who.id,joint?'合作':'共事',(joint?'共同協調':'一同經手')+'「'+task[2]+'」')
+    recordTie(g,who.id,joint?'合作':'共事',(joint?'共同協調':'一同經手')+'「'+task.title+'」')
   }
   g.documents++
-  note(g,'立卷','「'+task[2]+'」'+(lead?'議定':'單位採納你的建議')+'「'+task[4+method]+'」。地方預算指標減 '+cost+'，'+
-    benefit+'、'+sacrifice+'。'+ym(due)+' 回查'+task[7]+'。',who?.id)
+  note(g,'立卷','「'+task.title+'」'+(lead?'議定':'單位採納你的建議')+'「'+task.plans[method].title+'」。地方預算指標減 '+cost+'，'+
+    benefit+'、'+sacrifice+'。'+ym(due)+' 回查'+task.review+'。',who?.id)
 }
 // 只協助低階職員擬具例行報告。待同一期的重大來文都排定才辦，不改變原本的立卷順序。
 // 選案只看可見的條件及已揭示的調研結果，不讀隱藏的執行品質或尚未查明的隱患。
@@ -169,7 +194,7 @@ export function fileRoutine(g:Game){
     if(!id||opt.disabled)continue
     const {plan,fits,need,short,cost}=estimate(g,+id,+method)
     if((plan.route!=='核查'&&plan.route!=='分期')||!fits||need<40||short||cost>3||
-      a.facts.some(f=>f.label==='實地調研 · 已核實'&&f.value.startsWith(plan.finding+'。')))continue
+      a.facts.some(f=>f.key==='finding_'+method))continue
     file(g,+id,+method)
     g.agenda.shift()
     delegated(g,'施政',String(g.projects.length),officer(agent.id),agent.name+'協助擬具「'+a.title+'」的「'+
@@ -197,19 +222,20 @@ function review(g:Game,v:Project,t:number){
   change(q,metric,pass?2:-3)
   q.support=limit(q.support+(pass?4:-5));q.budget=limit(q.budget+(pass?3:-3))
   const effects=[...new Set<Metric>([metric,'support','budget'])].map(k=>impact(q,k,before[k])).join('、')
-  const result=lead+ym(v.from)+'「'+d[2]+'」回查'+d[7]+'。'+finding+
+  const result=lead+ym(v.from)+'「'+d.title+'」回查'+d.review+'。'+finding+
     (pass?'成果達標，列入考核。':'未達承諾，原經手人須說明。')+(next?'原任地':'當地')+effects+'。'
   p.merit=limit(p.merit+(pass?4:-7));p.trust=limit(p.trust+(pass?2:-4))
-  recordResult(p,t,String(d[8]),pass,v.lead)
+  recordResult(p,t,d.field,pass,v.lead)
   note(g,'復核',result,now??undefined)
-  if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d[2]+'」查驗結果',result,[
+  if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d.title+'」查驗結果',result,[
     {id:'reviewed-work',title:'收悉查驗結果',detail:'留存原案及查驗結果，不另占用主動時段。'}
   ],[],v.serial)
-  if(!pass)enqueue(g,'舊案','「'+d[2]+'」的來函',result,[
-    {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，消耗 8 精力，組織評價回升。'},
+  if(!pass)enqueue(g,'舊案','「'+d.title+'」的來函',result,[
+    {id:'correct',title:'附上原始材料，說明責任',detail:'整理當年的紀錄，組織評價回升。',cost:'精力 8'},
     ...(canCorrectHere(g,v)?[{id:'field',title:'聯繫原班子一起補救',detail:'以現職協調受影響的一方。當地可以挽回部分民意。'}]:
       !detained(p,t)?[{id:'file-receipt',title:'簽收來函，交現任處理',detail:'無權調度原單位。未補交材料，當年責任按原卷核對。'}]:[])
-  ],[{label:'原任地',value:placeName(v.place,v.from)},{label:'登記時間',value:date(t)}],v.serial)
+  ],[{key:'origin',label:'原任地',value:placeName(v.place,v.from)},
+    {key:'registered',section:'attachment',label:'登記時間',value:date(t)}],v.serial)
 }
 export function reviewProjects(g:Game){
   for(const v of g.projects)if(!v.result&&v.due===g.w.t)review(g,v,g.w.t)
@@ -225,8 +251,8 @@ export function scheduleEvents(g:Game){
   }
   if(!p.party&&t>=g.partyReview&&t>g.exam&&mayJoin(p,t)){
     enqueue(g,'組織','支部徵詢入黨意願','支部願意安排培養聯絡人。近年的工作和群眾評價將隨材料一併考察。',[
-      {id:'join',title:'遞交申請',detail:'投入培訓，消耗 8 精力，滿一年後再看考察結果。'},
-      {id:'wait',title:'先專心業務',detail:'保留目前身分，三年後重新考慮。'}
+      {id:'join',title:'遞交申請',detail:'由支部安排培養。',cost:'精力 8',next:'滿一年後考察。'},
+      {id:'wait',title:'先專心業務',detail:'保留目前身分。',next:'三年後重新考慮。'}
     ])
   }
   if(t===g.exam){
@@ -257,7 +283,7 @@ export function resolve(g:Game,id:string){
       if(id==='field'&&!canCorrectHere(g,v))throw Error('原任業務已交接，須由現任處理。')
       v.amendment={at:t,action:id}
       if(id==='file-receipt'){
-        note(g,'舊案','已簽收「'+dossiers[v.id][2]+'」來函，未補交材料，按原卷核對。')
+        note(g,'舊案','已簽收「'+dossiers[v.id].title+'」來函，未補交材料，按原卷核對。')
         break
       }
       if(id==='field'){
@@ -268,7 +294,7 @@ export function resolve(g:Game,id:string){
         p.trust=limit(p.trust+2)
         g.energy=limit(g.energy-8)
       }
-      note(g,'補件',placeName(v.place,v.from)+'「'+dossiers[v.id][2]+'」收到'+(id==='field'?'補救方案':'補充說明')+'，原始經手責任仍保留。')
+      note(g,'補件',placeName(v.place,v.from)+'「'+dossiers[v.id].title+'」收到'+(id==='field'?'補救方案':'補充說明')+'，原始經手責任仍保留。')
       break
     }
     case 'reviewed-work':note(g,'施政復核',g.agenda[0].title+'，回執已存卷。');break

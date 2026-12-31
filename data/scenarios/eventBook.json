@@ -2,15 +2,589 @@
   "version": 1,
   "rows": [
     {
+      "id": "career.offer",
+      "type": "career.offer",
+      "role": "候選人",
+      "stage": "組織徵詢",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這次調動，你願意接受嗎？",
+      "options": {
+        "defer": {
+          "next": "長期不便調動，可在「調整方針」選擇留在本地。"
+        },
+        "refuse": {
+          "risk": "組織評價下降。"
+        }
+      }
+    },
+    {
+      "id": "career.review",
+      "type": "career.review",
+      "role": "候選人",
+      "stage": "考察核實",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "比較人選之前，要補哪一份材料？",
+      "background": "原卷可用來核對本人實際經手的工作。請其他單位作證，則要能說明調動前後的任職經歷。"
+    },
+    {
+      "id": "career.result",
+      "type": "career.result",
+      "role": "候選人",
+      "stage": "考察結果",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "考察已結束，請核閱組織意見"
+    },
+    {
+      "id": "career.assignment",
+      "type": "career.assignment",
+      "role": "本人",
+      "stage": "任職交接",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "新職生效後，如何安排交接與生活？",
+      "background": "履歷會保留原職和實際到任時間，後續安排可以在人事與家庭兩頁查閱。"
+    },
+    {
+      "id": "career.training",
+      "type": "career.training",
+      "role": "本人",
+      "stage": "在職進修",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "接下進修名額，還是維持原定日程？",
+      "options": {
+        "attend": {
+          "next": "到辦公桌查看本期排課，確認還能空出哪些時段。"
+        }
+      }
+    },
+    {
+      "id": "career.join",
+      "type": "career.join",
+      "role": "本人",
+      "stage": "入黨意願",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "現在向支部遞交申請嗎？",
+      "channel": "支部談話",
+      "dialogue": "先別急著表態。真想好了，再把自己的打算寫下來。",
+      "action": "join"
+    },
+    {
+      "id": "career.handover",
+      "type": "career.handover",
+      "role": "接任人",
+      "stage": "交接",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這次交接有哪些事項需要確認？"
+    },
+    {
+      "id": "council.nominate",
+      "type": "council.nominate",
+      "role": "議事成員",
+      "stage": "會前",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "會前提出誰的名字？",
+      "background": "提名、協調和表決分開記錄。個人提名會留下用人紀錄，其他成員仍可另提意見。"
+    },
+    {
+      "id": "council.consult",
+      "type": "council.consult",
+      "role": "議事成員",
+      "stage": "協調",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "會前如何協調人選？",
+      "background": "會前的意見仍可能改變。交換支持要等開票後，才能核對雙方是否照約表態。"
+    },
+    {
+      "id": "council.vote",
+      "type": "council.vote",
+      "role": "議事成員",
+      "stage": "表決",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "最後一票，你支持誰？",
+      "background": "多個職缺分案表決。涉及承諾時，以這一席實際支持的人選核對。"
+    },
+    {
+      "id": "visit.work",
+      "type": "visit.work",
+      "role": "受託人",
+      "stage": "主持工作",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "能在期限內騰出六個時段嗎？",
+      "background": "已接下的差事也會占用「主持工作」時段。履約清單可調整優先順序。"
+    },
+    {
+      "id": "visit.refer",
+      "type": "visit.refer",
+      "role": "受託人",
+      "stage": "推薦",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這份培訓推薦書，你願意替誰寫？"
+    },
+    {
+      "id": "visit.back",
+      "type": "visit.back",
+      "role": "受託人",
+      "stage": "作證",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "你願意替誰公開背書？"
+    },
+    {
       "id": "deal.contact",
       "type": "deal.contact",
       "role": "受託人",
       "stage": "初次接洽",
       "source": "本局虛構",
       "summary": "{事由}",
+      "question": "是否答應這筆利益交換？",
       "options": {
-        "agree": { "risk": "雙方的約定會留下紀錄，日後可能受到查核。" }
+        "agree": {
+          "risk": "雙方的約定會留下紀錄，日後可能受到查核。"
+        }
       }
+    },
+    {
+      "id": "deal.notice",
+      "type": "deal.notice",
+      "role": "受託人",
+      "stage": "事後知情",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "得知家人已受益，你如何回應？",
+      "options": {
+        "agree": {
+          "risk": "家人的付款紀錄與你後來作出的承諾可分別查核。"
+        },
+        "decline": {
+          "next": "若需退款，請另到往來簿核對原付款人。"
+        }
+      }
+    },
+    {
+      "id": "deal.payment",
+      "type": "deal.payment",
+      "role": "受託人",
+      "stage": "離職給付",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "人已離任，現在收下這筆給付嗎？",
+      "options": {
+        "receive": {
+          "risk": "交接前的經手紀錄仍可與這筆給付一併查核。"
+        }
+      }
+    },
+    {
+      "id": "policy.work",
+      "type": "policy.work",
+      "role": "經手人",
+      "stage": "施政",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "你主張採用哪一種做法？",
+      "background": "地方財力用於這份方案，精力由你本人負擔。查驗時會再核對當初的分工與結果。"
+    },
+    {
+      "id": "policy.receipt",
+      "type": "policy.receipt",
+      "role": "經手人",
+      "stage": "查驗結果",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "核對原定目標與實際成效"
+    },
+    {
+      "id": "policy.recall",
+      "type": "policy.recall",
+      "role": "原經手人",
+      "stage": "舊案說明",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "原案未達標，你如何回覆？",
+      "background": "原經手人可以補充材料。能否直接協調補救，還要看本人現職與當地分工。"
+    },
+    {
+      "id": "policy.proposal",
+      "type": "policy.proposal",
+      "role": "提案人",
+      "stage": "送核",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "如何分工並送請核定？"
+    },
+    {
+      "id": "policy.council",
+      "type": "policy.council",
+      "role": "提案人",
+      "stage": "送議",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "要把哪一份方案送交班子？"
+    },
+    {
+      "id": "policy.review",
+      "type": "policy.review",
+      "role": "提案人",
+      "stage": "任中評議",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "專案進行到半程，要調整分工嗎？"
+    },
+    {
+      "id": "project.major",
+      "type": "project.major",
+      "role": "經手人",
+      "stage": "重大卷宗",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "怎麼安排經費、工期與查驗？",
+      "background": "送議前取得的查核筆錄會隨原案保存。交接後，新任看到的是已經入卷的材料。"
+    },
+    {
+      "id": "project.review",
+      "type": "project.review",
+      "role": "經手人",
+      "stage": "中期查驗",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "中期查驗後，原方案如何處理？",
+      "background": "原定方案與收到警訊後的處置會分開記錄，事後追查時可逐項核對。"
+    },
+    {
+      "id": "project.rescue",
+      "type": "project.rescue",
+      "role": "現任",
+      "stage": "救援",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "事故發生後，先如何安置與救援？"
+    },
+    {
+      "id": "project.service",
+      "type": "project.service",
+      "role": "現任",
+      "stage": "複測",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "複測發現問題，如何維持供應？"
+    },
+    {
+      "id": "project.recall",
+      "type": "project.recall",
+      "role": "原經手人",
+      "stage": "查檔",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "現任來函，是否送交手中原件？",
+      "background": "由現任決定現場如何處置。你的答覆只涉及當年經手時取得的文件。"
+    },
+    {
+      "id": "project.return",
+      "type": "project.return",
+      "role": "收件人",
+      "stage": "退回",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "核對權限變動，交還原件"
+    },
+    {
+      "id": "case.inquiry",
+      "type": "case.inquiry",
+      "role": "當事人",
+      "stage": "材料核對",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "收到的調查材料是否完整？"
+    },
+    {
+      "id": "case.statement",
+      "type": "case.statement",
+      "role": "當事人",
+      "stage": "申辯",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "對已告知的事實，如何申辯？",
+      "background": "核對時，將送達文書所列事實與自己能提出的材料逐項對照。"
+    },
+    {
+      "id": "case.remedy",
+      "type": "case.remedy",
+      "role": "當事人",
+      "stage": "救濟",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "是否在期限內提出救濟？"
+    },
+    {
+      "id": "case.complaint",
+      "type": "case.complaint",
+      "role": "當事人",
+      "stage": "檢察申訴",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "是否就檢察決定提出申訴？"
+    },
+    {
+      "id": "case.defense",
+      "type": "case.defense",
+      "role": "當事人",
+      "stage": "辯護",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "到了審判階段，如何答辯？"
+    },
+    {
+      "id": "case.appeal",
+      "type": "case.appeal",
+      "role": "當事人",
+      "stage": "上訴",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "一審判決送達，是否上訴？"
+    },
+    {
+      "id": "case.execution",
+      "type": "case.execution",
+      "role": "當事人",
+      "stage": "執行覆核",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "覆核期間，是否提出新的意見？"
+    },
+    {
+      "id": "duty.pressure",
+      "type": "duty.pressure",
+      "role": "辦案人",
+      "stage": "干預",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "有人出面干預，你如何處理？",
+      "background": "當前選項只處理這次干預，案件本身仍須按分工辦理。"
+    },
+    {
+      "id": "duty.investigate",
+      "type": "duty.investigate",
+      "role": "辦案人",
+      "stage": "調查",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "現有材料如何交付審理？"
+    },
+    {
+      "id": "duty.review",
+      "type": "duty.review",
+      "role": "辦案人",
+      "stage": "審理",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "卷內證據足以送請覆核嗎？"
+    },
+    {
+      "id": "duty.approve",
+      "type": "duty.approve",
+      "role": "辦案人",
+      "stage": "批准",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "你是否同意呈報的處理意見？"
+    },
+    {
+      "id": "family.marriage",
+      "type": "family.marriage",
+      "role": "本人",
+      "stage": "婚事",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "你願意接受這次婚事安排嗎？"
+    },
+    {
+      "id": "family.care",
+      "type": "family.care",
+      "role": "家屬",
+      "stage": "照護",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "家中需要人照應，這次怎麼安排？"
+    },
+    {
+      "id": "family.school",
+      "type": "family.school",
+      "role": "家屬",
+      "stage": "就學",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "孩子的安排由誰出面？"
+    },
+    {
+      "id": "family.training",
+      "type": "family.training",
+      "role": "家屬",
+      "stage": "配偶進修",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "配偶進修期間，家務如何分擔？"
+    },
+    {
+      "id": "family.distance",
+      "type": "family.distance",
+      "role": "家屬",
+      "stage": "分居",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "長期兩地生活，接下來怎麼安排？",
+      "channel": "家書",
+      "dialogue": "每回說下個月再看，日子就這麼一年一年過去了。"
+    },
+    {
+      "id": "family.living",
+      "type": "family.living",
+      "role": "家屬",
+      "stage": "住處與工作",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "工作與住處，下一步怎麼安排？"
+    },
+    {
+      "id": "family.resign",
+      "type": "family.resign",
+      "role": "家屬",
+      "stage": "配偶辭職",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "是否確認配偶辭職並交接原職？"
+    },
+    {
+      "id": "family.support",
+      "type": "family.support",
+      "role": "家屬",
+      "stage": "陪伴",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "要把多少時間留給家人？"
+    },
+    {
+      "id": "family.divorce",
+      "type": "family.divorce",
+      "role": "本人",
+      "stage": "離婚協議",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這段婚姻接下來怎麼辦？"
+    },
+    {
+      "id": "family.expenses",
+      "type": "family.expenses",
+      "role": "家屬",
+      "stage": "分攤家用",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "兩個人的收入，怎麼分攤家用？",
+      "channel": "家中商量",
+      "dialogue": "家裡的開銷先說好，餘下的錢，各自也好有個打算。"
+    },
+    {
+      "id": "family.debt",
+      "type": "family.debt",
+      "role": "家屬",
+      "stage": "家計周轉",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "眼前的家用缺口從哪裡補？"
+    },
+    {
+      "id": "family.budget",
+      "type": "family.budget",
+      "role": "本人",
+      "stage": "年度預算",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "下一年按哪個標準安排家用？",
+      "channel": "家中商量",
+      "dialogue": "每月固定要出的錢先算清楚，再看還有多少能留給明年。"
+    },
+    {
+      "id": "asset.review",
+      "type": "asset.review",
+      "role": "持有人",
+      "stage": "資產處理",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這筆財產要如何處置？"
+    },
+    {
+      "id": "business.stake",
+      "type": "business.stake",
+      "role": "出資人",
+      "stage": "家業權益",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "手上的家業權益要怎麼處理？"
+    },
+    {
+      "id": "business.report",
+      "type": "business.report",
+      "role": "本人",
+      "stage": "從業申報",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "本年度的從業情況如何申報？"
+    },
+    {
+      "id": "business.review",
+      "type": "business.review",
+      "role": "經營人",
+      "stage": "經營檢討",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "下一年，這門生意還要怎麼做？"
+    },
+    {
+      "id": "notice.expired",
+      "type": "notice.expired",
+      "role": "收件人",
+      "stage": "待辦失效",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "原來的辦理條件已變，請核閱通知"
+    },
+    {
+      "id": "health.treatment",
+      "type": "health.treatment",
+      "role": "本人",
+      "stage": "治療",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "眼下接受哪一種治療？",
+      "background": "可在個人履歷核對過往病況。家計列明目前的共同存款與固定支出。"
+    },
+    {
+      "id": "exit.review",
+      "type": "exit.review",
+      "role": "本人",
+      "stage": "退離",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "申請未獲准，下一步怎麼走？"
+    },
+    {
+      "id": "legacy.letter",
+      "type": "legacy.letter",
+      "role": "收件人",
+      "stage": "故舊來信",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "故舊來信，這次要如何答覆？"
     },
     {
       "id": "deal.contact.work",
@@ -20,11 +594,54 @@
       "source": "本局虛構",
       "topic": "工程驗收",
       "action": "agree",
-      "tags": ["工程", "驗收"],
+      "tags": [
+        "工程",
+        "驗收"
+      ],
       "summary": "{事由}",
       "cooldown": 36,
       "channel": "私下來話",
       "dialogue": "驗收的事，還得勞您說句話。缺的手續，我們再去補。"
+    },
+    {
+      "id": "career.tour",
+      "type": "career.offer",
+      "role": "候選人",
+      "stage": "組織徵詢",
+      "source": "本局虛構",
+      "topic": "交流",
+      "summary": "{事由}",
+      "question": "這次交流會影響手頭工作，你打算怎麼答覆？"
+    },
+    {
+      "id": "deal.appointment",
+      "type": "deal.contact",
+      "role": "受託人",
+      "stage": "初次接洽",
+      "source": "本局虛構",
+      "topic": "人事推薦",
+      "summary": "{事由}",
+      "question": "是否答應替對方遞交任職推薦？"
+    },
+    {
+      "id": "deal.resources",
+      "type": "deal.contact",
+      "role": "受託人",
+      "stage": "初次接洽",
+      "source": "本局虛構",
+      "topic": "資源分配",
+      "summary": "{事由}",
+      "question": "是否答應優先調用公用設備？"
+    },
+    {
+      "id": "policy.harvest",
+      "type": "policy.work",
+      "role": "經手人",
+      "stage": "施政",
+      "source": "本局虛構",
+      "topic": "portfolio.0",
+      "summary": "{事由}",
+      "question": "春荒口糧與秋後收成，怎麼兼顧？"
     }
   ]
 }

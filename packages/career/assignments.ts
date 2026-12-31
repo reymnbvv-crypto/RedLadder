@@ -26,7 +26,7 @@ export function assignment(g:Game,o:Person,task:Pledge['task']){
 }
 export function brief(g:Game,q:Pledge){
   const entries=assignments[q.field as keyof typeof assignments]??assignments.綜合
-  const [title,summary]=entries[roll(g.w.seed,q.id,q.start,224,entries.length)]
+  const {title,summary}=entries[roll(g.w.seed,q.id,q.start,224,entries.length)]
   return q.task==='帶教'?{title:'帶教 · '+title,detail:'帶後輩實地辦理，完成後檢閱其報告並分功。'+summary}:
     {title,detail:summary}
 }

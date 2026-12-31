@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {collectPayment,procedureDay,recoverable,recovery,reports,weigh} from './adjudication.ts'
 import type {Decision,Option} from './api.ts'
-import {closeInquiry,denied,discloseTo,journal,notice,receiptOf,receivedFile,servedOriginal,type FileCase} from './cases.ts'
+import {closeInquiry,denied,discloseTo,journal,notice,receiptOf,receivedFile,servedOriginal,servedSubject,type FileCase} from './cases.ts'
 import {autonomousReply,defend,disputes,supplement,type Reply,type Submission} from './defense.ts'
 import {findings,type Finding} from './evidence.ts'
 import {officer,record,schedule,unit,unschedule} from './events.ts'
@@ -374,45 +374,52 @@ function question(g:Game,h:Hearing):Decision|null{
   const c=g.cases.files[h.file],q=h.court
   const served=kind==='檢察申訴'?q!.complaint!.served:kind==='上訴'?q!.judgments.at(-1)!.day:
     kind==='執行覆核'?q!.executionReview!.day:kind==='申辯'?h.opened:awaiting(h)[0]?.opened??day(g,c,h)
-  const options:Option[]=[],facts=[{label:'本次送達',value:dayLabel(served)}]
-  const option=(id:string,title:string,detail:string,confirm?:string)=>
-    options.push({id:choose(g,h,id),title,detail,...(confirm?{confirm}:{})})
+  const options:Option[]=[],facts:Decision['facts']=[{key:'served',section:'basis',label:'本次送達',value:dayLabel(served)}]
+  const option=(id:string,title:string,detail:string,more:Pick<Option,'next'|'risk'|'confirm'>={})=>
+    options.push({id:choose(g,h,id),title,detail,...more})
   let title='',body=''
   switch(kind){
     case '申辯':
       title='當事人陳述與申辯'
-      body='請至「紀律」查閱本人材料，逐件指出疑點、請求迴避或提出反證。確認答覆後才會送審。'
-      facts.push({label:'機關',value:c.primary},{label:'已提意見',value:h.submissions.length+' 項'})
+      body='可先至「紀律」查閱本人材料並逐件答覆。確認後即結束本輪申辯。'
+      facts.push({key:'agency',section:'basis',label:'機關',value:c.primary},
+        ...servedSubject(g,c,h.person,'事實告知',h.opened),
+        {key:'submissions',section:'position',label:'已提意見',value:h.submissions.length+' 項'})
       if(h.submissions.length)option('send','送出已記錄的意見','按目前陳述送交審理。')
       else option('review','請求全面核對原件','保留異議，要求比對原件、當時職權與個人責任。')
-      option('agree','不再補充意見','確認收到告知，不表示認罪或放棄後續救濟。')
+      option('agree','不再補充意見',h.submissions.length?'保留已交意見，不再追加。':'就本次告知登記無異議。',{
+        next:'送交審理。此答覆不表示認罪或放棄後續救濟。'})
       break
     case '檢察申訴':
       title=q!.complaint!.kind+'決定已送達'
-      body='人民檢察院認定本人情節輕微，決定不提起公訴。可至「紀律」核對原件並補送反證。如不服，可在收件後七日內申訴。'
-      facts.push({label:'最遲提出',value:dayLabel(q!.complaint!.deadline)})
-      option('complain','向人民檢察院申訴','請求復查原認定及在卷反證，由檢察機關另行通知結果。')
-      option('forgo','不提出申訴','本人決定不就這份檢察決定申訴，其他救濟分開處理。','本次檢察申訴將登記為不提出，不再另行詢問。')
+      body='人民檢察院認定本人情節輕微，決定不提起公訴。可先至「紀律」核對原件並補送反證，再決定是否申訴。'
+      facts.push({key:'deadline',section:'basis',label:'最遲提出',value:dayLabel(q!.complaint!.deadline)})
+      option('complain','向人民檢察院申訴','請求復查原認定及在卷反證。',{next:'由檢察機關另行通知結果。'})
+      option('forgo','不提出申訴','本次不申訴，其他救濟分開處理。',{
+        risk:'本次答覆後無法改為申訴。',confirm:'本次檢察申訴將登記為不提出，不再另行詢問。'})
       break
     case '上訴':
       title='刑事判決已送達'
       body=describeJudgment(q!.judgments.at(-1)!)+'。可至「紀律」核對認定，再決定是否上訴。'
-      facts.push({label:'最遲提出',value:dayLabel(q!.deadline!)})
-      option('appeal','自行提出上訴','請求上級法院審理認定及量刑。')
-      option('lawyer','委託辯護人上訴','委由辯護人提出上訴，要求覆查程序與證據。')
-      option('accept','服判，不提出上訴','待上訴期滿，仍須依法履行覆核程序。','本次將登記服判，不再另行詢問是否上訴。')
+      facts.push({key:'deadline',section:'basis',label:'最遲提出',value:dayLabel(q!.deadline!)})
+      option('appeal','自行提出上訴','本人遞交上訴狀，請求覆查原判。',{next:'由上級法院進行二審。'})
+      option('lawyer','委託辯護人上訴','委由辯護人提出上訴，要求覆查程序與證據。',{next:'由上級法院進行二審。'})
+      option('accept','服判，不提出上訴','待上訴期滿，仍須依法履行覆核程序。',{
+        risk:'本次答覆後無法改為上訴。',confirm:'本次將登記服判，不再另行詢問是否上訴。'})
       break
     case '辯護':
       title='人民法院受理公訴'
       body='公訴案件進入審判。可查閱已獲准的卷證，核對本人身分、職權與行為原件。'
       option('counsel','委託辯護人','委託辯護人核對取證程序及量刑因素。')
       option('defend','自行辯護','以在卷證據提出本人意見。')
-      option('admit','當庭如實供述','確認本人實際經手。法院另核口供與證據。','供述將記入庭審筆錄，請先核對本人參與的事項。')
+      option('admit','當庭如實供述','確認本人實際經手，供述記入庭審筆錄。',{
+        next:'法院另核口供與證據。',confirm:'供述將記入庭審筆錄，請先核對本人參與的事項。'})
       break
     case '執行覆核':
       title='執行待核通知'
       body=q!.progress+' 可請求法院核對生效裁判和執行文書。原判拘束及其他案件分別審查，提出申請本身不改變原判。'
-      facts.push({label:'預定續核',value:dayLabel(firstDay(q!.next))},{label:'核對依據',value:q!.executionReview!.basis.join('、')})
+      facts.push({key:'reviewDate',section:'basis',label:'預定續核',value:dayLabel(firstDay(q!.next))},
+        {key:'reviewBasis',section:'basis',label:'核對依據',value:q!.executionReview!.basis.join('、')})
       option('recheck','申請核對執行依據','向人民法院提出本人意見，併同已核實的材料續核。')
       option('await','等待法院續核','保留現有裁判，待審查結果另行通知。')
       break
@@ -428,7 +435,7 @@ function question(g:Game,h:Hearing):Decision|null{
       body+='各項可到「本人案件」分別答覆。'
       const previous=h.history.at(-1)?.decision
       if(corrected&&previous&&servedOriginal(g,c,h.person,previous.source))
-        facts.push({label:'更正前決定',value:dayLabel(previous.day)+' · '+summary(previous)})
+        facts.push({key:'previousDecision',section:'basis',label:'更正前決定',value:dayLabel(previous.day)+' · '+summary(previous)})
       for(const a of items){
         // 依各項實際前一級找答覆。黨紀、行政或政務可能同時送達，答覆結果也可能不同。
         const prior=h.remedies[a.number].after
@@ -436,13 +443,16 @@ function question(g:Game,h:Hearing):Decision|null{
           const answer=h.applications.find(row=>row.number===prior)
           if(answer?.answered!==undefined&&answer.result){
             const r=h.remedies[prior]
-            facts.push({label:'前次救濟',value:r.line+r.kind+' · '+dayLabel(answer.answered)+' · '+answer.result})
+            facts.push({key:'priorRemedy'+prior,section:'basis',label:'前次救濟',value:r.line+r.kind+' · '+dayLabel(answer.answered)+' · '+answer.result})
           }
         }
-        facts.push({label:'救濟 '+(a.number+1),value:applicationLabel(h,a)})
+        facts.push({key:'remedy'+a.number,section:'basis',label:'救濟 '+(a.number+1),value:applicationLabel(h,a)})
       }
-      option('challenge',continuing?'提出所有後續救濟':'提出所有可用救濟','就列出的各項分別提出申請。')
-      option('decline',continuing?'不續提所列救濟':'不申請所列救濟','本人決定不申請本次救濟，不影響其他程序。','所列各項將逐一登記為不申請。如只放棄部分救濟，請先至本人案件分項答覆。')
+      option('challenge',continuing?'提出所有後續救濟':'提出所有可用救濟','就列出的各項分別提出申請。',{
+        next:'在「本人案件」分別查閱答覆。'})
+      option('decline',continuing?'不續提所列救濟':'不申請所列救濟','本次不申請，不影響其他程序。',{
+        risk:'所列各項均會結束。若只放棄部分，請先分項答覆。',
+        confirm:'所列各項將逐一登記為不申請。如只放棄部分救濟，請先至本人案件分項答覆。'})
       break
     }
   }

@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {Option} from './api.ts'
+import type {Fact,Option} from './api.ts'
 import {delegated} from './orders.ts'
 import {visitBusinessBarred} from './visit.ts'
 import {family,firm,inform,knownOriginal,officer,record,tenure,unit,type Actor} from './events.ts'
@@ -144,19 +144,20 @@ export function businessOffer(g:Game){
   const issue=exposure(g)
   if(!issue)return
   const {rows,key}=issue,amount=rows.reduce((n,r)=>n+r.amount,0),f=home(g)
-  const facts=rows.map(({c,statement})=>({label:'擬任業務重疊',value:c.name+' · '+scope(c).join('、')+'，'+date(statement.at)+' 報表，'+statement.rights}))
+  const facts:Fact[]=rows.map(({c,statement})=>({key:'businessOverlap',label:'擬任業務重疊',value:c.name+' · '+scope(c).join('、')+'，'+date(statement.at)+' 報表，'+statement.rights}))
   const moving=rows.some(({c})=>away(c,g.w.t))
   const refusal=g.book.facts[key+':declined']
-  if(moving)facts.push({label:'協商結果',value:'親屬已依約在擬任地接單，協議期內不能再次轉移。'})
-  if(refusal&&full(g,refusal.id))facts.push({label:'協商結果',value:refusal.text})
-  if(f.debt||f.unpaid)facts.push({label:'家計負擔',value:'借款 '+money(f.debt)+'，未付 '+money(f.unpaid??0)+'。退出會改變日後分紅。'})
+  if(moving)facts.push({key:'negotiation',section:'position',label:'協商結果',value:'親屬已依約在擬任地接單，協議期內不能再次轉移。'})
+  if(refusal&&full(g,refusal.id))facts.push({key:'negotiation',section:'position',label:'協商結果',value:refusal.text})
+  if(f.debt||f.unpaid)facts.push({key:'familyBurden',label:'家計負擔',value:'借款 '+money(f.debt)+'，未付 '+money(f.unpaid??0)+'。退出會改變日後分紅。'})
   const options:Option[]=[
-    {id:'interest-file',title:'接受並申報迴避',detail:'如到任，相關行業的工程、資源與推薦改由他人經手。原有收益權保留。'},
-    {id:'interest-exit',title:'先與家人協商退出',detail:(amount?'本人及共同帳依約可退 '+money(amount)+'。':'本人未出資，僅能請經營人調整接單。')+
-      '兩年內轉往外地接單，保留一般分管權，仍須迴避自家企業。',disabled:moving?'外地接單協議尚未到期。':refusal?'經營人未同意，請另作選擇。':undefined,
+    {id:'interest-file',title:'接受並申報迴避',detail:'原有收益權保留。',next:'如到任，相關行業的工程、資源與推薦改由他人經手。'},
+    {id:'interest-exit',title:'先與家人協商退出',detail:amount?'本人及共同帳依約可退 '+money(amount)+'。':'本人未出資，僅能請經營人調整接單。',
+      next:'談妥後兩年內轉往外地接單，保留一般分管權，仍須迴避自家企業。',risk:'協議生效後，即使未獲任用也須履約。',
+      disabled:moving?'外地接單協議尚未到期。':refusal?'經營人未同意，請另作選擇。':undefined,
       confirm:'全體同意即結清持份，停止分紅。企業負擔兩年外地接單成本，期滿重核迴避。即使未獲任用，協議仍然有效。'},
-    {id:'interest-reassign',title:'申請調整職務分工',detail:'保留收益權。相關行業和財政分工一併交由他人負責，其他政務照常。'},
-    {id:'interest-hide',title:'接受並隱瞞關聯',detail:'明知有家族權益仍不申報。如到任，任職和先前知情的原件可供查核。',
+    {id:'interest-reassign',title:'申請調整職務分工',detail:'保留收益權。',next:'如到任，相關行業和財政分工一併交由他人負責，其他政務照常。'},
+    {id:'interest-hide',title:'接受並隱瞞關聯',detail:'明知有家族權益仍不申報。',risk:'如到任，任職和先前知情的原件可供查核。',
       confirm:'選擇不揭露已知的家族業務。到任後如被查核，這次選擇會留下紀錄。'}
   ]
   return {facts,options}
@@ -480,7 +481,9 @@ function settle(g:Game,c:Company,mode:BusinessAction['mode']){
 function reviewChoices(g:Game,c:Company):Option[]{
   const suffix='-'+c.id
   return [{id:'business-保留'+suffix,title:'暫時保留權益',detail:'維持原出資安排，日後可再協商。'},
-    ...voluntary(g,c).map(v=>({id:'business-'+v.label+suffix,title:v.label,detail:v.detail,disabled:v.disabled}))]
+    ...voluntary(g,c).map(v=>({id:'business-'+v.action.mode+suffix,title:v.label,detail:v.detail,disabled:v.disabled,
+      next:v.action.mode==='協議退資'?'退出後不再參加分紅。':undefined,
+      risk:v.action.mode==='商議分紅'?'經營人可能不同意追加分紅。':undefined}))]
 }
 // 在收件和答覆之間，停業、退資和最新出資報告都可能使原提議失效。
 export function businessReply(g:Game,id:string){
@@ -490,7 +493,7 @@ export function businessReply(g:Game,id:string){
 function review(g:Game,c:Company,title:string,body:string){
   const options=reviewChoices(g,c)
   const old=g.agenda.find(q=>q.options[0]?.id===options[0].id)
-  const facts=[{label:'出資約定',value:last(c).rights},{label:'企業存款',value:money(c.cash)}]
+  const facts:Fact[]=[{key:'shareTerms',section:'position',label:'出資約定',value:last(c).rights},{key:'firmCash',label:'企業存款',value:money(c.cash)}]
   if(old){
     old.body+=body
     old.options=options
@@ -509,7 +512,7 @@ export function businessResolve(g:Game,id:string){
     note(g,'企業',text)
     return
   }
-  const choice=voluntary(g,c).find(v=>v.label===mode)
+  const choice=voluntary(g,c).find(v=>v.action.mode===mode)
   if(!choice)throw refused()
   businessAction(g,choice.action)
 }

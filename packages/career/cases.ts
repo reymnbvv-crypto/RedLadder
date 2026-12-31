@@ -333,6 +333,13 @@ export function notice(s:Society,c:FileCase,person:number,kind:string,text:strin
   journal(s,c,kind,text,undefined,id,day)
   if(playing(s)&&s.w.player===person&&alert)note(s,kind,c.primary+' · '+text)
 }
+// 案由只能引用本輪已送到當事人手中的通知。立案後新增的案源或同案別人的告知均不補入。
+export function servedSubject(s:Society,c:FileCase,person:number,kind:'立案通知'|'事實告知',since:number){
+  const row=c.entries.findLast(e=>e.kind===kind&&e.day>=since&&e.source&&s.book.facts[e.source]?.subject===person)
+  if(row?.source&&known(s,officer(person),row.source).some(k=>k.how==='通知'&&k.text===row.text))
+    return [{key:'subject',section:'basis' as const,label:'案由',value:row.text}]
+  return []
+}
 // 同人同日亦可收到多份文書。送達件直接引正本，避免憑案名、日期或相似的摘要誤開權限。
 export function servedOriginal(s:Society,c:FileCase,person:number,source:string){
   const original=s.book.facts[source],who=officer(person)
@@ -550,11 +557,14 @@ function verification(s:Society,c:FileCase){
     discloseTo(s,c,id)
     notice(s,c,id,'核對通知','調查材料已送達。可核對本人原件，也可申請補查。')
     if(!playing(s)||s.w.player!==id||me(s).death)continue
-    const body=c.primary+'送來核對材料。到「紀律」查閱本人卷宗，可另送已知材料。'
+    const body='調查材料已送達。可到「紀律」查閱本人卷宗，另送手上的材料。'
     enqueue(s,'紀律','核對調查材料',body,[
-      {id:'inquiry-ok-'+receiptOf(s,id,c.id),title:'簽收並查閱',detail:'簽收僅確認收到，仍可提交材料。'},
-      {id:'inquiry-more-'+receiptOf(s,id,c.id),title:'申請補充調查',detail:'請調查人員核對其他來源和可能有利的反證。'}
-    ],[{label:'收件時間',value:dayLabel(receivedDay(s,c))},{label:'承辦機關',value:c.primary}])
+      {id:'inquiry-ok-'+receiptOf(s,id,c.id),title:'簽收並查閱',detail:'只確認收件，仍可提交材料。'},
+      {id:'inquiry-more-'+receiptOf(s,id,c.id),title:'申請補充調查',detail:'請調查人員核對其他來源和可能有利的反證。',
+        next:'本輪僅可申請一次。補查期間仍可到「本人案件」送交材料。'}
+    ],[{key:'served',section:'basis',label:'收件時間',value:dayLabel(receivedDay(s,c))},
+      {key:'agency',section:'basis',label:'承辦機關',value:c.primary},
+      ...servedSubject(s,c,id,'立案通知',firstDay(c.filed??c.at))])
   }
 }
 function proceed(s:Society,c:FileCase){
@@ -742,7 +752,7 @@ export function caseAction(g:Game,a:CaseAction){
     const request=g.agenda.find(d=>d.options.some(o=>o.id==='inquiry-more-'+a.id))
     if(request){
       request.options=request.options.filter(o=>o.id!=='inquiry-more-'+a.id)
-      request.facts.push({label:'補查申請',value:'已送出，待承辦機關核實。'})
+      request.facts.push({key:'supplement',section:'basis',label:'補查申請',value:'已送出，待承辦機關核實。'})
     }
     journal(g,c,'補查申請','請另查有利證據。',p.id)
     note(g,'卷宗','已申請補充核實。')

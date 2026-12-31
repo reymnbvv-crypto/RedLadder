@@ -15,9 +15,9 @@ export function personalReason(d:Decision,orders:Orders):string{
   const sent=(area:Domain,why:string)=>orders[area]==='逐案親議'?'你選擇了'+area+'逐案親議。':
     orders[area]==='重點親議'?'這份'+area+'來文已送本人核對。':why
   if(d.options[0]?.id.startsWith('notice-expired-'))return '原來的辦理條件已改變，請查閱通知。'
-  const why=d.facts.find(f=>f.label==='親答原因')
+  const why=d.facts.find(f=>f.section==='reason')
   if(why)return why.value
-  switch(d.kind){
+  switch(d.kind.startsWith('人事議事 · ')?'人事議事':d.kind){
     case '人事議事':case '議事':return sent('人事','本人已收到班子議案，仍需表態。')
     case '組織徵詢':case '任免':case '交流':case '回任':case '考察核實':case '退離':return '本人的任職去向和交接須本人確認。'
     case '人事':return sent('人事','已送達本人核閱的考察意見。')

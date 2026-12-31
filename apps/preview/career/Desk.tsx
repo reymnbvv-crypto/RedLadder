@@ -33,15 +33,10 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
   </Modal>
 }
 // 只取本次來文。足以改變選擇的已知事實留在選項前，不從家庭帳或卷宗另補資料。
-const essentials=new Set(['擬任業務重疊','協商結果','家計負擔','紀檢監察分工','照護承諾',
-  '先前承諾','首案約定','同案請託','約定衝突','原案','利益條件','受益人','職責','案由','送議代價','更正前決定','查核筆錄','查核'])
 function Papers({view}:Pick<Play,'view'>){
   const {level}=useDisplay(),d=view.decision!
-  const facts=d.facts.filter(f=>f.label!=='親答原因')
-  const urgent=(f:typeof facts[number])=>essentials.has(f.label)||
-    /期限|截止|到期|風險|警告|警報|搶修|救濟|時限|授權|尚餘|答覆日|送達|續核|最遲|權限/.test(f.label)||
-    /最遲|屆滿|截止|期限|到期/.test(f.value)
-  const visible=facts.filter(urgent),more=facts.filter(f=>!urgent(f))
+  const visible=d.facts.filter(f=>!f.section||f.section==='basis'||f.section==='position')
+  const more=d.facts.filter(f=>f.section==='attachment')
   const quote=d.voice&&<blockquote className="st-voice">
     <small>{d.voice.channel} · {d.voice.source}</small>{d.voice.line}
   </blockquote>
@@ -55,6 +50,7 @@ function Papers({view}:Pick<Play,'view'>){
       <summary>{more.length?'隨文資料 '+more.length+' 項 · ':''}為何須本人答覆</summary>
       {level==='日常簡報'&&quote}
       <p>{personalReason(d,view.orders)}</p>
+      {d.event?.background&&<p>{d.event.background}</p>}
       <Facts facts={more}/>
     </details>
   </>
@@ -146,7 +142,7 @@ export function Desk(props:Play){
               {d.kind==='辦案'?<a className="st-text" href="#career/discipline/work"><NotebookPen/>查閱承辦卷宗</a>:
                 <a className="st-text" href="#career/discipline/personal"><NotebookPen/>閱卷與申辯</a>}
             </div>}
-            <Options items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+            <Options question={d.event?.question} items={d.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
             <PromiseDigest play={props}/>
             {d.people?.length?<div className="st-brief-names" aria-label="查閱相關履歷">
               {d.people.map(p=><button className="st-text" type="button" key={p.id} disabled={busy} onClick={()=>inspect(p.id)}><NotebookPen/>{p.name}</button>)}

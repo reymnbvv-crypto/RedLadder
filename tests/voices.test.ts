@@ -34,7 +34,7 @@ test('換文、缺文及地區覆蓋不增減行動，也不把未交付的材�
   expect(base.options).toEqual(d.options)
   const past=one('correct','舊案')
   expect(voiced(past,300,'fj-b')).toBe(past)
-  past.facts.push({label:'原任地',value:'舊縣'})
+  past.facts.push({key:'origin',label:'前一任地方',value:'舊縣'})
   expect(voiced(past,300,'fj-b')?.voice?.line).toContain('舊縣')
   past.options[0].disabled='本期精力不足'
   expect(voiced(past,300,'fj-b')).toBe(past)

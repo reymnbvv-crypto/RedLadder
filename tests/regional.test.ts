@@ -297,9 +297,9 @@ test('模擬沿用可見線索與分工，未核實時不讀隱情，調研基�
   expect(strategyChoice(g,d,'調研',false).id).toBe(first)
   const clear={...d,facts:[],options:d.options.map((o,i)=>({...o,detail:i===1?'符合現職分工。':''}))}
   expect(strategyChoice(g,clear,'熟練',false).id).toBe(d.options[1].id)
-  const plans=dossiers[Number(d.options[1].id.split('-')[1])][10]
+  const plans=dossiers[Number(d.options[1].id.split('-')[1])].plans
   if(!Array.isArray(plans))throw Error('缺少卷宗方案')
-  const checked={...clear,facts:[{label:'實地調研 · 已核實',value:plans[1].finding+'。用去 1 點調研情報。'}]}
+  const checked={...clear,facts:[{key:'finding_1',label:'調查資料',value:plans[1].finding+'。用去 1 點調研情報。'}]}
   expect(strategyChoice(g,checked,'熟練',false).id).not.toBe(d.options[1].id)
   expect(strategyChoice(g,d,'失誤',true).id).not.toBe(preferred)
 },60000)

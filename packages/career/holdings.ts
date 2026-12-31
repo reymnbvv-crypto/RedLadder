@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {Option} from './api.ts'
 import {orderLinks} from './orders.ts'
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
 import {family,inform,known,officer,record,unit,type Actor} from './events.ts'
@@ -223,9 +224,11 @@ export function assetAction(g:Game,action:AssetAction){
 }
 
 function reviewChoices(g:Game,item:Asset){
-  const options=choices(g,item).filter(c=>!c.label.includes('保養')).map(c=>({
-    id:'asset-'+c.action.mode+'-'+item.id,title:c.label,detail:c.detail,disabled:c.disabled
-  }))
+  const options:Option[]=choices(g,item).filter(c=>c.action.mode!=='授權保養'&&c.action.mode!=='撤回保養').map(c=>{
+    const choice={id:'asset-'+c.action.mode+'-'+item.id,title:c.label,detail:c.detail,disabled:c.disabled}
+    if(c.action.mode!=='折價承接'||!item.dispute)return choice
+    return {...choice,detail:'付清'+item.dispute.name+'的份額，取得全部產權。',cost:'本人帳 '+money(shareOf(item.value,item.dispute.percent))}
+  })
   options.push({id:'asset-保留-'+item.id,title:item.dispute?'暫時維持共有':'繼續持有',
     detail:'日後可由家庭帳重新處理。',disabled:undefined})
   return options
@@ -238,7 +241,7 @@ export function assetReply(g:Game,id:string){
 function review(g:Game,item:Asset,text:string){
   const options=reviewChoices(g,item)
   enqueue(g,'財產',item.dispute?'前配偶來信商議財產分割':'年度估值有變',text,options,
-    [{label:'原價',value:money(item.price)},{label:'現值',value:money(item.value)}])
+    [{key:'purchasePrice',section:'attachment',label:'原價',value:money(item.price)},{key:'marketValue',label:'現值',value:money(item.value)}])
 }
 
 export function assetResolve(g:Game,id:string){

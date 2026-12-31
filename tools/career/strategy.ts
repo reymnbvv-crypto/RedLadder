@@ -2,7 +2,6 @@ import type {Decision} from '../../packages/career/api.ts'
 import type {Game} from '../../packages/career/life.ts'
 import {home,me} from '../../packages/career/society.ts'
 import {trainingNeed} from '../../packages/career/officials.ts'
-import dossiers from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export const strategies=['調研','新手','一般','熟練','失誤','留任'] as const
 export type Strategy=typeof strategies[number]
@@ -23,12 +22,9 @@ export function routine(g:Game,strategy:Strategy){
 
 // 只把畫面上已核實的原文對應回卷宗選項。未查證時不讀隱患、種子或內部品質。
 function daily(d:Decision,options:Decision['options']){
-  const clue=d.facts.find(f=>f.label==='實地調研 · 已核實')?.value
+  const clue=d.facts.find(f=>f.key?.startsWith('finding_'))?.key
   const priority=({id,detail}:Decision['options'][number])=>{
-    const [,file,choice]=id.split('-')
-    const plans=dossiers[Number(file)]?.[10]
-    const finding=Array.isArray(plans)?plans[Number(choice)]?.finding:undefined
-    const risk=finding&&clue?.startsWith(finding+'。')
+    const risk=clue==='finding_'+id.split('-')[2]
     return (risk?-16:0)+(detail.includes('財力不足')?-8:0)+(detail.includes('不足，須加派')?-4:0)+
       (detail.includes('符合現職分工')?2:0)+(detail.includes('充足')?1:0)
   }

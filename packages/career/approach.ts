@@ -1,4 +1,5 @@
 import {mayServe} from './officials/model.ts'
+import type {Fact} from './api.ts'
 import {enqueue,note,type Game} from './life.ts'
 import {atWork,me,meet,personPost,town} from './society.ts'
 import {boss,canRecommend,holder,type Person} from './officials.ts'
@@ -38,12 +39,14 @@ export function approachStep(g:Game){
   const {kind,candidates:pool}=slots[roll(w.seed,p.id,t,222,slots.length)]
   const o=pool[roll(w.seed,p.id,t,223,pool.length)]
   const rival=pool.find(a=>a!==o&&a.grade===o.grade)
-  const facts=[{label:'來訪人',value:o.name+' · '+personPost(w,o)}]
+  const facts:Fact[]=[
+    {key:'visitor',section:'position',label:'來訪人',value:o.name+' · '+personPost(w,o)},
+    {key:'deadline',label:'答應後最遲履約',value:date(t+(kind==='work'?5:11))}]
   const ledger=network(g)
   ledger.lastVisit=t
   for(const person of rival&&kind!=='work'?[o,rival]:[o]){
     const history=n?.ties[person.id]?.events.findLast(v=>['履約','合作','帶教'].includes(v.kind))
-    if(history)facts.push({label:person.name+' · 前情',value:date(history.at)+' '+history.detail})
+    if(history)facts.push({key:'history',section:'attachment',label:person.name+' · 前情',value:date(history.at)+' '+history.detail})
     ledger.requests??=[]
     ledger.requests.push({kind,person:person.id,seat:person.seat!,host:p.seat,from:p.terms.at(-1)!.from,at:t})
   }
@@ -51,7 +54,8 @@ export function approachStep(g:Game){
   if(kind==='work'){
     const issue=brief(g,assignment(g,o,'主持工作'))
     enqueue(g,'來訪',o.name+'請你主持專項工作「'+issue.title+'」',issue.detail+'可邀同僚具名協辦，交卷時須分功。',[
-      decline,{id:'approach-work',title:'接下差事',detail:'最遲 '+date(t+5)+' 排完六個「主持工作」時段，逾期損及信用。'+workload(g)}
+      decline,{id:'approach-work',title:'接下差事',detail:'答應主持這項工作。',
+        next:'在工作安排中排完六個「主持工作」時段，每個實際投入的時段用 5 點精力。'+workload(g),risk:'逾期損及信用。'}
     ],facts,o.id)
     return
   }
@@ -61,9 +65,11 @@ export function approachStep(g:Game){
   const proposal=(a:Person,b?:Person)=>({
     id:'approach-'+kind+'-'+a.id+(b?'-'+b.id:''),
     title:'答應'+a.name,
-    detail:'最遲 '+date(t+11)+' 至人物檔案接洽「'+action+'」，占一個時段和五點精力。'+(b?'改替'+b.name+'出面或逾期':'逾期')+'會失信，組織評價下降。'
+    detail:'承諾替'+a.name+'出面，仍須另行辦理。',
+    next:'到'+a.name+'的人物檔案接洽「'+action+'」，屆時用 1 個時段和 5 點精力。',
+    risk:(b?'改替'+b.name+'出面或逾期':'逾期')+'會失信，組織評價下降。'
   })
-  if(rival)facts.push({label:'另有請託',value:rival.name+' · '+personPost(w,rival)})
+  if(rival)facts.push({key:'rival',section:'position',label:'另有請託',value:rival.name+' · '+personPost(w,rival)})
   enqueue(g,'來訪',kind==='refer'?'後備培訓的請託':'同僚提議互相作證',o.name+ask+'。'+issue+'。'+
     (rival?rival.name+'也來爭取。':'')+'依約出面後，對方也願為你經手的工作作證。這份承諾不能保證人事結果。',[
     decline,proposal(o,rival),...(rival?[proposal(rival,o)]:[])

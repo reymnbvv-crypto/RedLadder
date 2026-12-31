@@ -121,17 +121,35 @@ function prompt(g:Game){
   return actorFiles(g).find(({c,role})=>urgent(g,c,role))
 }
 function option(g:Game,c:FileCase,mode:Mode):Option{
-  return {id:'inspect-'+docket(g,c)+'-'+mode,title:labels[mode],detail:text[mode]}
+  const action={id:'inspect-'+docket(g,c)+'-'+mode,title:labels[mode]}
+  switch(mode){
+    case '包庇':return {...action,detail:'要求擱置原案，退出本案辦理。',
+      risk:'干預會留下紀錄，可能另案受查。其他成員仍可報告。'}
+    case '核簽':return {...action,detail:'就已核事實簽署審理意見。',next:'仍須按各條線完成法定批准。司法移送後另行審判。'}
+    case '退補':return {...action,detail:'提出補查要求，審理人員不得自行取證。',
+      next:'由原調查線核對當時職權及有利原件，本輪不得重複退補。'}
+    case '退回重審':return {...action,detail:'交原審理線重新核對材料、意見及時效。',next:'覆核後重新呈批，本輪不得再次退回。'}
+    default:return {...action,detail:text[mode]}
+  }
 }
 export function deskDecision(g:Game):Decision|null{
   const row=prompt(g)
   if(!row)return null
-  const {c,role}=row,p=pendingPressure(c)
+  const {c,role}=row,p=pendingPressure(c),id=me(g).id
+  const grant=c.team!.members.findLast(m=>m.person===id&&m.role===role&&m.from<=g.w.t&&g.w.t<m.until)!
+  const facts:Decision['facts']=[
+    {key:'duty',section:'basis',label:'職責',value:c.primary+' · '+role},
+    {key:'subject',section:'basis',label:'案由',value:title(g,c)},
+    {key:'authority',section:'basis',label:'委派期限',value:date(grant.until)+' 交回授權'},
+    {key:'materials',section:'attachment',label:'已入卷',value:readFile(g,c.id,id).length+' 件可閱材料'}]
+  if(p)facts.push({key:'pressure',section:'position',label:'說情人',value:g.w.people[p.by].name+'要求擱置本案。'})
+  // 本人答覆不扣時段或精力。只有獲准另行調閱時，才需要比較額外成本。
+  if(role==='調查'&&['初核','立案','調查'].includes(c.stage)&&reviewPermission(g,c,id).allowed)
+    facts.push({key:'reviewCost',section:'basis',label:'另行調閱',value:'每次 1 時段、'+reviewCost(g.w.difficulty)+' 精力。查閱已入卷材料與本次答覆均不扣時段或精力。'})
   return {kind:'辦案',title:p?'有人來說情':role==='批准'?'案件呈請核簽':role==='審理'?'審理意見待簽':'立案調查分工',
-    body:p?g.w.people[p.by].name+'要求你擱置這起案件。可記錄上報，或交回本案。':
-      '請到「紀律」的「承辦卷宗」查閱本案材料。'+(role==='調查'?'可親自調閱後再提交報告。':'')+'本次須由你親自確認。',
-    facts:[{label:'職責',value:c.primary+' · '+role},{label:'案由',value:title(g,c)},
-      {label:'已入卷',value:readFile(g,c.id,me(g).id).length+' 件可閱材料'}],
+    body:p?'請決定如何回應私下請託。處理經過會記入卷宗。':
+      '請先到「紀律」的「承辦卷宗」查閱本案材料，再依分工答覆。',
+    facts,
     options:choices(c,role).map(mode=>option(g,c,mode))}
 }
 function log(s:Society,c:FileCase,role:CaseRole,id:number,mode:Mode,body:string,channel?:Channel,worker?:number){

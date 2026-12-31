@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {Decision} from './api.ts'
+import type {Decision,Option} from './api.ts'
 import {receiptOf} from './cases.ts'
 import {known,officer,record,tenure,unit,type Fact} from './events.ts'
 import {note,type Game} from './life.ts'
@@ -213,24 +213,25 @@ export function legacyAction(g:Game,input:LegacyAction){
 }
 function options(g:Game,r:Request){
   const old=g.w.people[r.from],to=g.w.people[r.to],prefix=r.source+'-'
-  const choice=(title:string,detail:string)=>({id:prefix+title,title,detail})
+  const choice=(key:string,title:string,detail:string,extra:Pick<Option,'risk'|'next'>={}):Option=>
+    ({id:prefix+key,title,detail,...extra})
   if(r.kind==='舊部請益'){
-    const result=[choice('婉拒','留下來信，請對方依現職分工向主管請示。')]
+    const result=[choice('婉拒','婉拒','留下來信，請對方依現職分工向主管請示。')]
     if(departed(g,to)&&serving(g,old)&&!family(g,old.id,to.id)&&
       old.terms.at(-1)?.from===g.book.facts[r.source].office?.from)
-      result.push(choice('分享經驗','只談當年做法，由舊部自行決定是否採用。不能代批公文或調動人員。'))
+      result.push(choice('分享經驗','分享經驗','只談當年做法，不能代批公文或調動人員。',{next:'由舊部自行決定是否採用。'}))
     return result
   }
   if(r.kind==='排擠')return [
-    choice('保留來信','拒絕對方要求，留下原件。對方可能繼續阻礙往來。'),
-    choice('暫停引薦','為免門生受牽連，一年內不再替這名門生引薦。已完成的任免不受影響。')]
+    choice('保留來信','保留來信','拒絕對方要求，留下原件。',{risk:'對方可能繼續阻礙往來。'}),
+    choice('暫停引薦','暫停引薦','為免門生受牽連，先停止引薦。已完成的任免不受影響。',{next:'一年內不再替這名門生引薦。'})]
   if(r.kind==='引薦'){
-    const result=[choice('婉拒','不替對方具名，原職務及人事照常辦理。')]
-    if(departed(g,old)&&canRefer(g,old,to,g.w.people[r.junior!]))result.push(choice('具名推薦','以現職具名，須負推薦責任。任免另按程序辦理。'))
+    const result=[choice('婉拒','婉拒','不替對方具名，原職務及人事照常辦理。')]
+    if(departed(g,old)&&canRefer(g,old,to,g.w.people[r.junior!]))result.push(choice('具名推薦','具名推薦','以現職具名，任免另按程序辦理。',{risk:'須負推薦責任。'}))
     return result
   }
-  const result=[choice('拒絕','拒絕居間說情，保存先前往來。'),choice('送交','拒絕並向受理機關提交本人親歷的紀錄。')]
-  if(serving(g,to))result.push(choice('附和','向受理機關要求延後辦理。你的干預將另行留下原件，無權決定案件結果。'))
+  const result=[choice('拒絕','拒絕','拒絕居間說情，保存先前往來。'),choice('送交','送交','拒絕並向受理機關提交本人親歷的紀錄。')]
+  if(serving(g,to))result.push(choice('附和','附和','向受理機關要求延後辦理，無權決定案件結果。',{risk:'你的干預將另行留下原件。'}))
   return result
 }
 function pending(g:Game){
@@ -243,7 +244,7 @@ export function legacyDecision(g:Game):Decision|null{
   if(!r)return null
   const by=g.w.people[r.from],letter=known(g,officer(r.to),r.source)[0]
   return {kind:'故舊',title:by.name+'來信 · '+r.kind,body:letter.text,people:[{id:r.from,name:by.name}],
-    facts:[{label:'收到日期',value:date(letter.at)}],options:options(g,r)}
+    facts:[{key:'received',section:'attachment',label:'收到日期',value:date(letter.at)}],options:options(g,r)}
 }
 function answerRival(g:Game,r:Request,pause:boolean){
   const p=g.w.people[r.to],junior=g.w.people[r.junior!]
@@ -252,8 +253,9 @@ function answerRival(g:Game,r:Request,pause:boolean){
   write(g,'回應排擠',text,[r.to],{links:[r.source]})
 }
 export function answerLegacy(g:Game,id:string){
-  const r=pending(g),which=r&&options(g,r).find(o=>o.id===id)?.title
-  if(!r||!which)throw denied()
+  const r=pending(g)
+  if(!r||!options(g,r).some(o=>o.id===id))throw denied()
+  const which=id.slice(r.source.length+1)
   if(r.kind==='舊部請益'){
     const p=me(g),q=g.w.people[r.from],m=memory(g,p.id,q.id),shared=which==='分享經驗'
     const learned=shared&&q.skill<p.skill&&q.skill<80&&q.trust>=45

@@ -109,7 +109,7 @@ export function Hearing({file,...props}:Play&{file:string}){
       <h3>{decision.title}</h3>
       <p>{decision.body}</p>
       {decision.facts.map((f,i)=><p key={i} className="st-note">{f.label}　{f.value}</p>)}
-      <Options items={decision.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
+      <Options question={decision.event?.question} items={decision.options} busy={busy} choose={id=>void act({type:'choose',id})}/>
     </section>}
   </div>
 }
