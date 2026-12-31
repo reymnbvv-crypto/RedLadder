@@ -2,7 +2,7 @@
 
 ## 新對話從這裡接續
 
-- **1C.8.4 四批整合，待 Actions 集中發布。** [四批範圍](DECISIONS.md#1c84-事件文稿與辦公桌)及[正式文稿規格](EVENT_DATABASE_SPEC.md)。僅最後一批集中發布。每批 Actions 見下方[開發與驗證](#1c84-開發與驗證)。
+- **1C.8.4 四批已完成並集中發布，待玩家驗收。** [四批範圍](DECISIONS.md#1c84-事件文稿與辦公桌)及[正式文稿規格](EVENT_DATABASE_SPEC.md)。先看[試玩順序](CAREER_1C_VALIDATION.md#1c84-試玩順序)。每批 Actions 見下方[開發與驗證](#1c84-開發與驗證)。
 
 1. 先讀 [AGENTS.md](AGENTS.md) 和 [PROGRESS.md](PROGRESS.md)，再核對 [已定案設計](DECISIONS.md)。以使用者最近確認的範圍為準。只開一個主寫入對話。
 2. 在專案內執行 `git status --short --branch`、`git log -1 --oneline`、`git ls-remote --heads origin main`。若有未提交修改，先確認歸屬。乾淨且只落後時以 `git pull --ff-only origin main` 更新。
@@ -15,6 +15,7 @@
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
 - **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](CAREER_1C_VALIDATION.md)、[長局與平衡基準](CAREER_1C_SAMPLES.md)、[等待時間](CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](#1c-里程碑與並行分工)。保留六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 另議六系統平衡、省部級、中央交流及高層仕途。完整可玩版前不展開大規模史料採集。
+- **1C.8.4 已集中發布。** [D 0b7ca5a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198) 通過 827 項 Vitest、73 項 Playwright、建置、部署及[線上確認](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198/job/163946638012)。[1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)或[試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)請另開新局。舊檔可獨立匯出。
 - **1C.8.3 已集中發布。** [aed14c2 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52917375611)通過 792 項 Vitest、72 項 Playwright、建置與線上核對。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)另開新局。先看[四批紀錄](#1c83-開發與驗證)及[驗收路線](CAREER_1C_VALIDATION.md#1c83-試玩順序)。
 - **1C.8.2 四批已集中發布。** [58d8d1c 驗證與發布](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52792569857)通過 768 項 Vitest、68 項 Playwright 及線上核對。[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[一般報到](https://reymnbvv-crypto.github.io/RedLadder/#career)均可進入。先看[四批驗證](#1c82-開發與驗證)及[試玩順序](CAREER_1C_VALIDATION.md#1c82-試玩順序)。後續只補交接紀錄，線上程式版號以發布提交為準。
 - **1C.8.1 歷次發布。** [8eb4cfb](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52760913437)。 查[八個批次](#1c81-兩階段更新計畫)、[第二階段整合驗證](#第二階段整合驗證)與[逐項審查](REVIEW_1C.md#七1c81-第二階段修正對照)。從[情境試玩](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)或[正常報到](https://reymnbvv-crypto.github.io/RedLadder/#career)進入，先看[兩封來函的試玩順序](CAREER_1C_VALIDATION.md#1c81-試玩順序)。舊生涯可單獨匯出，新版請重開。保留 [1C.8 發布紀錄](#1c8-候選與發布)、[四輪十八項共識](DECISIONS.md#1c81-修正範圍)、[第一階段修正](REVIEW_1C.md#六1c81-第一階段修正對照)及 [1AB.4.1 審查](REVIEW_1AB_4.md)。
@@ -33,7 +34,9 @@
 
 - [C 35d8d77](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52950445119) 通過 819 項 Vitest、72 項 Playwright。辦公桌、承辦與本人卷宗共用 DecisionSheet。寬度 841 像素起預設完整卷宗，辦公桌左右對照。840 以下保留依據、立場與代價，附件移至選項之後。簡報詳略可固定或恢復自動。其他待辦在時間推進下方按需展開，已結束的退款從往來查閱。補測初始無提醒、原位展開、權限、離線、焦點與不同寬度下的按鈕命中位置。
 
-- D 由三名子代理分別驗證 100 份匯入稿逐年選用、59 類與 210 個行動的全表對照、實局及同案兩身分。另抽查 30 次路線的 188 份來文。在正式庫的獨立副本一次匯入 10,000 份合成工程請託 JSONL（共 10,064 筆），驗證實際命中、重讀與確認文保留。未把測試稿帶入正式庫，未量測萬筆資料下的手機長局。整合時修正紀檢監察誤選原職文字、標題遺漏原案、史料與制度沒有共同有效半月、兩筆同案來源重複列示失職、其他臨期承諾及出面期限。由一般報到及試玩情境走過請託、表決與調查。當事人及調查人在各自的辦公桌與卷宗看到相同資料，讀檔及同版重播保留原行動和結果。見[試玩順序](CAREER_1C_VALIDATION.md#1c84-試玩順序)。
+- [D 0b7ca5a](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52951671198) 由三名子代理分別驗證 100 份匯入稿逐年選用、59 類與 210 個行動的全表對照、實局及同案兩身分。另抽查 30 次路線的 188 份來文。在正式庫的獨立副本一次匯入 10,000 份合成工程請託 JSONL（共 10,064 筆），驗證實際命中、重讀與確認文保留。未把測試稿帶入正式庫，未量測萬筆資料下的手機長局。整合時修正紀檢監察誤選原職文字、標題遺漏原案、史料與制度沒有共同有效半月、兩筆同案來源重複列示失職、其他臨期承諾及出面期限。由一般報到及試玩情境走過請託、表決與調查。當事人及調查人在各自的辦公桌與卷宗看到相同資料，讀檔及同版重播保留原行動和結果。見[試玩順序](CAREER_1C_VALIDATION.md#1c84-試玩順序)。
+
+- 四次 main 推送均通過驗證及候選資料交接查核。A 至 C 跳過部署，D 由 Actions 部署至 GitHub Pages，confirm 從公開站讀回生涯 `1C.8.4`、提交 `0b7ca5aa750c7b84e1f729653b88d6ca12077b0f`、資料版 `85b41e61c979`、世界 `d9c361537685a23d`。首頁、生涯模組、樣式、四組情境入口、離線快取及史料分包核對通過。本機另用 Chromium 在寬度 1366、390、320 比對種子 15 原約，從提醒直接請黎軍良過問，確認婉拒後顯示消耗、重載後不再提示。後續交接文件提交不觸發第二次發布。
 
 ## 1C.8.3 開發與驗證
 
