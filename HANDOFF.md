@@ -4,12 +4,12 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-**1D 已確認[第一輪官場規模](DECISIONS.md#1d-第一輪-官場規模與開放範圍)、[第二輪完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷)、[第三輪省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政)與[第四輪派系、政治鬥爭、自治及人事](DECISIONS.md#1d-第四輪-派系政治鬥爭自治官員與人事權力)，尚未開始開發。** 第五輪討論高層仕途、歷史分歧、接班、連任及修憲。先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
+**1D 已完成前五輪設計討論，尚未開始開發。** [各輪決策](PROGRESS.md#活躍文件導航)涵蓋官場規模、完整仕途、施政、政治關係及[中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧)。第六輪討論整體平衡、開發批次與驗收。先讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md) 和本頁，核對 GitHub `main`。規劃時按需查[文件索引](docs/README.md)，舊提案與歷次交接留作背景。
 
 - **首批方向。** [精簡的 1D.0](DECISIONS.md#1d0-納入首批)併入 1D 第一批，沿用既有事件與排程，按首批玩法補必要程式。與該批一起驗收，無須先做獨立版本。
 - **第四輪交接。** 選 A、B、A、C、A、A、A。以個別關係及具體機會為主，政治鬥爭含虛構違規情境。會前將「依組織意見辦理」移至首項供手動點選，維持原議事方式。財政分配與人情案例可考慮編成事件。
-- **第五輪討論起點。** 沿用[歷史分歧 B](DECISIONS.md#歷史劇本及資料原則)及[首版範圍](DECISIONS.md#第一階段與第一個可玩版本)，國家級及登頂後繼續執政先以隔離測例驗證。查[高層玩法原提案](docs/plans/PLAN_GAME_DESIGN.md#06-最高領導人)及[名冊缺口](DATA_PROGRESS.md#正式試點)，區分已核制度與本局推演。
-- **討論重點。** 依[1D 範圍](DECISIONS.md#1c-與-1d-討論範圍)及[長局基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)，提出六大系統如何串起完整生涯、省部級、地方與中央交流及高層仕途，再安排平衡對照和集中驗收。區分正常生涯與受控測例，尤其是死刑可達性。
+- **第五輪交接。** 選 B、B、B、B、B、B、A。中央委員及候補委員身分與公職分開，正常生涯可當選及遞補。政治局、國家級與登頂執政先以隔離測例驗證。分階段選任，政策依因果改變，提前培養接班人，逐職判斷連任與退休。修憲只處理國家主席、副主席連續任職條款。
+- **第六輪討論起點。** 確認[首輪待議地點](DECISIONS.md#1d-第一輪-官場規模與開放範圍)，對照[1C.8.1 長局觀察](docs/validation/CAREER_1C_SAMPLES.md#留給-1d-的平衡觀察)及[1C.8.2 專項核對](docs/validation/CAREER_1C_SAMPLES.md#1c82-專項核對)，討論平衡及分批驗收。舊版樣本無法代表現版分布。正常生涯死刑可達性分一般遊玩、正常開局刻意涉險及受控司法測例驗證。
 - **1D 前的文件交接。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已寫入[正式規範](docs/specs/README.md)。普通事件以系統因果接續，人物取輕量設計。批量編稿先讀[工作單](docs/specs/EVENT_AUTHORING.md#交給作者的工作單)和[現版欄位](docs/specs/EVENT_DATABASE_SPEC.md)。通用觸發、延遲效果和人物傾向不能當作已可匯入的欄位。
 - **1C.8.6 已集中發布，待玩家驗收。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)與[試玩順序](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序)。
 
