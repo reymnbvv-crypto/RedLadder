@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {ArrowRight,ChevronRight,MapPinned} from 'lucide-react'
 import {Facts,Modal,Select,type Play} from './ui.tsx'
 import {RelatedDeals} from './DealLinks.tsx'
+import {balance} from '../../../packages/career/api.ts'
 import './regional.css'
 
 type Card=Play['view']['region']['cards'][number]
@@ -14,11 +15,11 @@ function File({card,play}:{card:Card;play:Play}){
   const [reply,setReply]=useState('')
   async function handle(command:Card['commands'][number]){
     const selected=command.mode==='assign'?{person:candidate.id}:{}
-    if(await act({type:'works',id:card.id,mode:command.mode,...selected}))setReply(command.label+'已記入卷宗。')
+    if(await act({type:'works',id:card.id,mode:command.mode,...selected}))setReply(command.label+'已記入卷宗。用去 1 個時段，'+balance('精力',view.energy,view.energy-command.cost)+'。')
   }
   const button=(c:Card['commands'][number])=><button key={c.mode} className="st-quiet" type="button"
     disabled={busy||!!view.decision||!!c.disabled||c.mode==='assign'&&!candidate} onClick={()=>void handle(c)}>
-    {c.label} <small>{c.cost} 精力</small></button>
+    {c.label} <small>{view.energy>=c.cost?balance('精力',view.energy,view.energy-c.cost):'需精力 '+c.cost+' 點'}</small></button>
   const assign=card.commands.find(c=>c.mode==='assign')
   return <article className="st-local-file">
     <span>{card.place} · {card.field} · {card.status}</span>
@@ -33,7 +34,7 @@ function File({card,play}:{card:Card;play:Play}){
     </section>}
     {card.commands.length>0&&<>
       <h3>本期處置</h3>
-      <p className="st-muted">每次占一個時段，還有 {3-view.visits} 個時段、{view.energy} 精力。親辦每季另占一格及 4 精力，委派後只報異常。</p>
+      <p className="st-muted">每次占 1 個時段，還有 {3-view.visits} 個時段。親自督辦每季另用 1 個時段和 4 點精力，委派後只報異常。</p>
       <div className="st-work-actions">{card.commands.filter(c=>c!==assign).map(button)}</div>
       {assign&&<>
         <div className="st-filters">{['全部','專業對口','曾有合作'].map(f=>
@@ -92,7 +93,7 @@ export function Regional(props:Play){
         <File key={selected.id} card={selected} play={props}/></>:<>
         <h3>{view.me.place}</h3>
         <dl className="st-civic">{view.governance.map(f=><div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
-        <p className="st-muted">地方指標以百分計，債務越高，償付負擔越重。經手新案共 {r.major} 件重大卷宗、{r.daily} 件日常案。交接及自治專案另計。</p>
+        <p className="st-muted">地方指標介於 0 至 100 點，地方財力用於公務，地方債務越高，償付負擔越重。經手新案共 {r.major} 件重大卷宗、{r.daily} 件日常案。交接及自治專案另計。</p>
         <h3>在辦與原任地 · {r.total}</h3>
         {r.cards.slice(0,r.total).map(render)}
         <details className="st-term-file"><summary>已驗收與任後回查 · {r.cards.length-r.total}</summary>

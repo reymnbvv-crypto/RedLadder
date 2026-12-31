@@ -256,6 +256,9 @@ test('整改責任交接不移轉涉案原件，回訪另組另卷，按實際�
   const replacement=index(s.w).byPlace[target].find(x=>x.chief&&!x.party)!.person!
   expect(()=>visitAction(s,pending,head)).toThrow()
   run(s,replacement,'提交方案')
+  const preview=visitView(s,replacement).tasks.flatMap(row=>row.actions).find(o=>o.action.mode==='報告整改')
+  expect(preview?.detail).toContain('地方財力 '+old.budget+' → '+(old.budget-1)+' 點')
+  expect(preview?.detail).toContain('預期公共服務 ↑')
   run(s,replacement,'報告整改')
   expect(s.locals[target].service).toBe(old.service+2)
   expect(s.locals[target].budget).toBe(old.budget-1)

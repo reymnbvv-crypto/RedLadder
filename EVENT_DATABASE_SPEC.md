@@ -69,7 +69,7 @@ npm run events -- --book .local/試讀.json --check
 
 ## 既有題庫與畫面
 
-[施政案](data/scenarios/portfolios.json) 的 id 與 plans[].slot 保留原始案號與三個方案的位置，方案名稱和效果、查核發現同列。增加施政變體可用 policy.work 與指定 topic，無須複製方案。新增三選一政務題須在題庫尾端按順序加入，填寫適用起訖年、業務、壓力、查驗與每個方案所需的指標。[專項差事](data/scenarios/assignments.json) 依業務分組，具備 id、title 和 summary。這兩份規則資料隨同世界校驗，四種格式的文稿匯入器只更新 eventBook。
+[施政案](data/scenarios/portfolios.json) 的 id 與 plans[].slot 保留原始案號與三個方案的位置，標題 title、敘事 story、執行方式 route、現況依據 needs、得益 gain、代價 risk、調研發現 finding 分欄。地方指標統一由 civicLabels 供應，使用 0 到 100 點的尺度。預期按實際增減方向顯示，達邊界時標持平。債務的負擔下降同樣畫向下箭頭。地方財力與精力的已知扣減由同一份試算供顯示與結算，未核准的工程或議案另列條件。未揭示的調研原件和最終品質不進預期。增加施政變體可用 policy.work 與指定 topic，無須複製方案。新增三選一政務題須在題庫尾端按順序加入，填寫適用起訖年、業務、壓力、查驗與每個方案所需的指標。[專項差事](data/scenarios/assignments.json) 依業務分組，具備 id、title 和 summary。這兩份規則資料隨同世界校驗，四種格式的文稿匯入器只更新 eventBook。
 
 來文資料以 key 識別欄位。section 預設 basis（決策依據），position 表示相關立場與承諾，attachment 限次要附件，reason 用於說明為何要本人答覆。未分類資訊預設可見。改 label 不改分類。選項的 detail 是行動說明，cost 是規則計算的代價，next 記後續，risk 僅列當前可知的風險，disabled 保留即時限制。新增行動時先核對相同資料在辦公桌、卷宗與確認視窗是否一致。
 

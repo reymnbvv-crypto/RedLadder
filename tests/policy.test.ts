@@ -1,7 +1,7 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {personalState} from '../packages/career/game.ts'
-import {resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
+import {projectDecision,resolve,scheduleEvents,type Game} from '../packages/career/life.ts'
 import {me,newSociety,type Society} from '../packages/career/society.ts'
 import {policyView,policyDecision,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
 import {holder,index,type Seat} from '../packages/career/officials.ts'
@@ -234,7 +234,7 @@ test('全題庫在各自年代皆能派案，三種具體作法、代價及現�
     const item=g.agenda.shift()!
     expect(item.title).toBe(d.title)
     expect(item.options.map(o=>o.id)).toEqual([0,1,2].map(k=>'work-'+id+'-'+k))
-    expect(item.options.every((o,k)=>!o.disabled&&o.detail.includes(plans[k].effect))).toBe(true)
+    expect(item.options.every((o,k)=>!o.disabled&&o.detail.includes(plans[k].story)&&o.cost&&o.forecast&&o.condition)).toBe(true)
     expect(plans.some(x=>item.facts.some(f=>f.value.includes(x.finding)))).toBe(true)
   }
   expect(findings.size).toBe(dossiers.length*3)
@@ -256,8 +256,8 @@ test('同一民意案與同一批人，服務和就業條件相反時，甲乙�
       q.work=services?10:90
       const before={...q}
       scheduleEvents(g)
-      expect(g.agenda[0].facts.find(f=>f.label==='首要壓力')?.value).toBe('民意')
-      expect(g.agenda[0].options[services?1:0].detail).toContain('不足')
+      expect(g.agenda[0].facts.find(f=>f.label==='首要壓力')?.value).toBe('民意支持')
+      expect(g.agenda[0].options[services?1:0].condition).toContain('不足')
       decide(g,'work-0-'+k)
       if(k===0){
         expect(q.stability).toBeGreaterThan(before.stability)
@@ -301,8 +301,8 @@ test('同一份試點材料在科員及縣長手上，分工改變預算、精�
   for(const g of [clerk,mayor])scheduleEvents(g)
   expect(clerk.agenda[0].body).toContain('擬具報告送核')
   expect(mayor.agenda[0].body).toContain('統籌預算並提案')
-  expect(clerk.agenda[0].options[0].detail).toContain('符合現職分工')
-  expect(mayor.agenda[0].options[0].detail).not.toContain('符合現職分工')
+  expect(clerk.agenda[0].options[0].condition).toContain('分工對口')
+  expect(mayor.agenda[0].options[0].condition).not.toContain('分工對口')
   for(const g of [clerk,mayor])decide(g,'work-0-0')
   expect(clerk.energy).toBeGreaterThan(mayor.energy)
   expect(clerk.locals[0].budget).toBeGreaterThan(mayor.locals[0].budget)
@@ -344,4 +344,64 @@ test('任中督辦須留足八點精力，拒絕送件不會增加進度',()=>{
   decide(g,'mandate-field-0')
   expect(g.energy).toBe(0)
   expect(m.progress).toBeGreaterThan(progress)
+})
+
+
+test('選戶與救濟保留完整敘事，民意只影響執行，預期和回執按同一案結算',()=>{
+  const g=grain(),q=g.locals[0]
+  Object.assign(q,{support:57,budget:49,service:65,stability:56})
+  g.energy=84
+  scheduleEvents(g)
+  const d=g.agenda[0],view=()=>projectDecision(g,d).options[2]
+  expect(view()).toMatchObject({
+    id:'work-0-2',detail:'由生產隊長決定試點名單，另派幹部核實缺糧戶，優先保障基本口糧。',
+    condition:'民意支持 57，略利執行，分工對口',
+    cost:'地方財力 49 → 47 點 · 精力 84 → 77 點',
+    forecast:'公共服務 ↑↑ · 社會穩定 ↓'
+  })
+  // 查驗前的隱患和世界種子不可左右預覽。臨時用掉精力或地方達標則要即時更正。
+  const original=view()
+  g.w.seed++
+  expect(view()).toEqual(original)
+  q.stability=0;q.service=100;g.energy=1
+  expect(view().forecast).toBe('公共服務 持平 · 社會穩定 持平')
+  expect(view().risk).toContain('仍不足')
+  q.stability=56;q.service=65;g.energy=84
+  expect(view().risk).toBeUndefined()
+  decide(g,'work-0-2')
+  expect([q.budget,g.energy,q.support,q.service,q.stability]).toEqual([47,77,57,69,55])
+  expect(g.briefing).toContain('地方財力 49 → 47 點、精力 84 → 77 點。公共服務 65 → 69 點、社會穩定 56 → 55 點')
+})
+
+test('地方債務改善向下、風險向上，財力耗盡或指標觸頂後按實際幅度顯示',()=>{
+  const g=grain(),q=g.locals[0]
+  const preview=(id:number)=>projectDecision(g,{
+    kind:'施政',title:'',body:'',topic:'portfolio.'+id,facts:[],
+    options:[{id:'work-'+id+'-0',title:'',detail:''}]
+  }).options[0]
+  q.budget=50;q.debt=23
+  expect(preview(2).forecast).toContain('地方債務 ↓↓')
+  expect(preview(1).forecast).toContain('地方債務 ↑↑')
+  q.budget=0;q.debt=1
+  expect(preview(2).forecast).toContain('地方債務 ↓ ·')
+  expect(preview(2).risk).toContain('只能縮減執行')
+  q.debt=100
+  expect(preview(1).forecast).toContain('地方債務 持平')
+})
+
+test('班子送議區分已用精力、核准後動支、應急預留及退回仍計的回訪',()=>{
+  const g=asOfficial(chief),q=g.locals[0]
+  q.budget=55
+  assign(g)
+  const m=g.mandates![0],d=policyDecision(g,g.agenda[0]),option=(name:string)=>d.options.find(o=>o.id==='mandate-'+name+'-0')!
+  expect(d.facts.find(f=>f.key==='proposal')!.value).toContain('精力 85 → 79 點')
+  expect(option('vote').cost).toBe('通過後 地方財力 55 → '+(55-m.cost)+' 點')
+  expect(option('reserve').cost).toBe('通過後 地方財力 55 → '+(55-m.cost-3)+' 點')
+  expect(option('reserve').next).toContain('款內預留 3 點')
+  expect(option('share').cost).toContain('精力 79 → 75 點（退回仍計）')
+  expect([q.budget,g.energy,m.votes.length]).toEqual([55,79,0])
+  decide(g,'mandate-share-0')
+  expect(g.energy).toBe(75)
+  expect(q.budget).toBe(m.status==='執行中'?55-m.cost:55)
+  expect(m.record.some(r=>r.value.includes('精力 79 → 75 點'))).toBe(true)
 })

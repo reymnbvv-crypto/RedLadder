@@ -1,272 +1,272 @@
 [
-  {"id":"portfolio.0","fromYear":1979,"toYear":1984,"title":"包產試點的名額","body":"兩個生產隊願意試辦，另有一隊提出，今年春荒只靠集體口糧才撐得過去。上級希望秋後能看見可複製的做法。","review":"秋後分糧","field":"農業","pressure":"民意",
+  {"id":"portfolio.0","fromYear":1979,"toYear":1984,"title":"包產試點的名額","body":"兩個生產隊願意試辦，另有一隊提出，今年春荒只靠集體口糧才撐得過去。上級希望秋後能看見可複製的做法。","review":"秋後分糧","field":"農業","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"兩隊先行，保留救濟糧","route":"分期","needs":"service","gain":"stability","risk":"economy","effect":"救濟有著落，試點只能等到下一季擴面","finding":"糧站帳面餘糧有一批已借調出庫"},
-    {"slot":1,"title":"三隊一起試，按產量記工","route":"趕辦","needs":"work","gain":"economy","risk":"stability","effect":"麥收時三隊可一起核產，缺糧戶得等到分配","finding":"一隊有六戶缺勞力，秋前要預支口糧"},
-    {"slot":2,"title":"讓隊長選戶，另派人查缺糧名單","route":"核查","needs":"support","gain":"service","risk":"stability","effect":"先找出吃不上飯的戶，選戶權仍在隊長","finding":"兩份缺糧名冊漏掉了外出社員的家屬"}
+    {"slot":0,"title":"兩隊先行，保留救濟糧","route":"分期","needs":"service","gain":"stability","risk":"economy","story":"救濟有著落，試點只能等到下一季擴面","finding":"糧站帳面餘糧有一批已借調出庫"},
+    {"slot":1,"title":"三隊一起試，按產量記工","route":"趕辦","needs":"work","gain":"economy","risk":"stability","story":"麥收時三隊可一起核產，缺糧戶得等到分配","finding":"一隊有六戶缺勞力，秋前要預支口糧"},
+    {"slot":2,"title":"讓隊長選戶，另派人查缺糧名單","route":"核查","needs":"support","gain":"service","risk":"stability","story":"由生產隊長決定試點名單，另派幹部核實缺糧戶，優先保障基本口糧","finding":"兩份缺糧名冊漏掉了外出社員的家屬"}
    ]},
   {"id":"portfolio.1","fromYear":1979,"toYear":1986,"title":"返城青年的去處","body":"新廠只有四十個名額，待安置名冊卻有一百多人。老廠願意帶徒弟，條件是地方負擔半年伙食。","review":"學徒轉正","field":"工業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"補貼學徒半年","route":"墊付","needs":"budget","gain":"work","risk":"debt","effect":"老廠有餘力帶徒，半年後仍得安排出路","finding":"原定帶徒的兩名師傅年底就要退休"},
-    {"slot":1,"title":"先把新廠開起來","route":"趕辦","needs":"economy","gain":"work","risk":"support","effect":"生產線先招熟手，其他人留在候補冊","finding":"新廠第一批機器還在等鐵路車皮"},
-    {"slot":2,"title":"公開抽籤，按工種跨廠調劑","route":"調度","needs":"stability","gain":"support","risk":"work","effect":"抽籤公開，調到外廠的人得自己找住處","finding":"外廠願收的車工多半不在待業名單"}
+    {"slot":0,"title":"補貼學徒半年","route":"墊付","needs":"budget","gain":"work","risk":"debt","story":"老廠有餘力帶徒，半年後仍得安排出路","finding":"原定帶徒的兩名師傅年底就要退休"},
+    {"slot":1,"title":"先把新廠開起來","route":"趕辦","needs":"economy","gain":"work","risk":"support","story":"生產線先招熟手，其他人留在候補冊","finding":"新廠第一批機器還在等鐵路車皮"},
+    {"slot":2,"title":"公開抽籤，按工種跨廠調劑","route":"調度","needs":"stability","gain":"support","risk":"work","story":"抽籤公開，調到外廠的人得自己找住處","finding":"外廠願收的車工多半不在待業名單"}
    ]},
-  {"id":"portfolio.2","fromYear":1979,"toYear":1986,"title":"誰來接公社的債","body":"供銷站買水泵欠的款到了期。交接簿上只有一個總數，各隊都說泵早已轉給別處。","review":"水泵去向","field":"財政","pressure":"財力",
+  {"id":"portfolio.2","fromYear":1979,"toYear":1986,"title":"誰來接公社的債","body":"供銷站買水泵欠的款到了期。交接簿上只有一個總數，各隊都說泵早已轉給別處。","review":"水泵去向","field":"財政","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"逐筆核對舊簿再交接","route":"核查","needs":"service","gain":"debt","risk":"economy","effect":"能剔除重複欠款，查清前供銷站不發貨","finding":"交接簿缺了兩頁領用人的簽字"},
-    {"slot":1,"title":"先用公款墊清保住供貨","route":"墊付","needs":"debt","gain":"economy","risk":"support","effect":"設備照常供應，替誰還債要再交代","finding":"供銷站只肯把墊款沖抵最早一批欠款"},
-    {"slot":2,"title":"請老會計召集各隊面交","route":"協商","needs":"support","gain":"stability","risk":"service","effect":"當面認領舊泵，會計須挨隊調人","finding":"老會計認得出水泵，記不清後來轉給哪一隊"}
+    {"slot":0,"title":"逐筆核對舊簿再交接","route":"核查","needs":"service","gain":"debt","risk":"economy","story":"能剔除重複欠款，查清前供銷站不發貨","finding":"交接簿缺了兩頁領用人的簽字"},
+    {"slot":1,"title":"先用公款墊清保住供貨","route":"墊付","needs":"debt","gain":"economy","risk":"support","story":"設備照常供應，替誰還債要再交代","finding":"供銷站只肯把墊款沖抵最早一批欠款"},
+    {"slot":2,"title":"請老會計召集各隊面交","route":"協商","needs":"support","gain":"stability","risk":"service","story":"當面認領舊泵，會計須挨隊調人","finding":"老會計認得出水泵，記不清後來轉給哪一隊"}
    ]},
-  {"id":"portfolio.3","fromYear":1979,"toYear":1989,"title":"夜校的第一批學員","body":"工廠希望把培訓名額留給車間主任。教員帶來另一份表，最常出事故的夜班沒有一人入選。","review":"車間事故率","field":"文教","pressure":"安全",
+  {"id":"portfolio.3","fromYear":1979,"toYear":1989,"title":"夜校的第一批學員","body":"工廠希望把培訓名額留給車間主任。教員帶來另一份表，最常出事故的夜班沒有一人入選。","review":"車間事故率","field":"文教","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"為夜班增設一班","route":"調度","needs":"service","gain":"safety","risk":"economy","effect":"夜工也能學操作，勢必要減一班產量","finding":"廠裡夜班和教員最後一班車時間衝突"},
-    {"slot":1,"title":"優先培訓主任，把教材帶回廠","route":"分期","needs":"work","gain":"economy","risk":"safety","effect":"主任可邊做邊教，夜班要靠口頭轉述","finding":"兩名主任統一上早班，見不到夜班學員"},
-    {"slot":2,"title":"把名額拆給兩廠輪訓","route":"合辦","needs":"support","gain":"safety","risk":"service","effect":"兩廠都有名額，個別學員得等下一輪","finding":"兩廠檢修排在同一週，第二批人手調不開"}
+    {"slot":0,"title":"為夜班增設一班","route":"調度","needs":"service","gain":"safety","risk":"economy","story":"夜工也能學操作，勢必要減一班產量","finding":"廠裡夜班和教員最後一班車時間衝突"},
+    {"slot":1,"title":"優先培訓主任，把教材帶回廠","route":"分期","needs":"work","gain":"economy","risk":"safety","story":"主任可邊做邊教，夜班要靠口頭轉述","finding":"兩名主任統一上早班，見不到夜班學員"},
+    {"slot":2,"title":"把名額拆給兩廠輪訓","route":"合辦","needs":"support","gain":"safety","risk":"service","story":"兩廠都有名額，個別學員得等下一輪","finding":"兩廠檢修排在同一週，第二批人手調不開"}
    ]},
-  {"id":"portfolio.4","fromYear":1982,"toYear":1994,"title":"廠牆下的舊水口","body":"新廠只等用地答覆就能進設備。測繪組發現兩張舊圖的排水方向相反，廠方不願再錯過這一季。","review":"第二年汛期","field":"水利","pressure":"安全",
+  {"id":"portfolio.4","fromYear":1982,"toYear":1994,"title":"廠牆下的舊水口","body":"新廠只等用地答覆就能進設備。測繪組發現兩張舊圖的排水方向相反，廠方不願再錯過這一季。","review":"第二年汛期","field":"水利","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"帶測繪組重走排水線","route":"核查","needs":"safety","gain":"stability","risk":"work","effect":"量清水路再下樁，工人只好先候工","finding":"舊圖採用的基準樁已被填埋"},
-    {"slot":1,"title":"先修廠牆，預留改道經費","route":"趕辦","needs":"economy","gain":"work","risk":"debt","effect":"安裝可以如期開始，日後改線得再出錢","finding":"設備底座壓在舊排水溝的出口上"},
-    {"slot":2,"title":"讓鄰廠分出通道換新訂單","route":"協商","needs":"support","gain":"economy","risk":"safety","effect":"可以借道進料，兩廠將共用一處狹口","finding":"鄰廠只肯在枯水期讓出通道"}
+    {"slot":0,"title":"帶測繪組重走排水線","route":"核查","needs":"safety","gain":"stability","risk":"work","story":"量清水路再下樁，工人只好先候工","finding":"舊圖採用的基準樁已被填埋"},
+    {"slot":1,"title":"先修廠牆，預留改道經費","route":"趕辦","needs":"economy","gain":"work","risk":"debt","story":"安裝可以如期開始，日後改線得再出錢","finding":"設備底座壓在舊排水溝的出口上"},
+    {"slot":2,"title":"讓鄰廠分出通道換新訂單","route":"協商","needs":"support","gain":"economy","risk":"safety","story":"可以借道進料，兩廠將共用一處狹口","finding":"鄰廠只肯在枯水期讓出通道"}
    ]},
   {"id":"portfolio.5","fromYear":1984,"toYear":1999,"title":"遠道而來的訂單","body":"一家外商想包下全年的產能，卻要求兩月內交第一批貨。廠裡要抽走維修班，才趕得上交期。","review":"交貨與返修","field":"工業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"留足檢修天數再定產","route":"分期","needs":"safety","gain":"stability","risk":"economy","effect":"檢修班能留在廠內，首批貨量得減一成","finding":"廠裡現存的軸承型號和機床不合"},
-    {"slot":1,"title":"湊足頭批貨搶下訂單","route":"趕辦","needs":"work","gain":"economy","risk":"safety","effect":"先拿到首筆貨款，返修就只能排到夜裡","finding":"兩台主機都比規定的保養期晚了一個月"},
-    {"slot":2,"title":"請鄰縣協作，分一半訂單","route":"合辦","needs":"economy","gain":"work","risk":"support","effect":"鄰廠可接半數工序，本地工人少拿計件錢","finding":"鄰縣沒有和訂單規格相配的模具"}
+    {"slot":0,"title":"留足檢修天數再定產","route":"分期","needs":"safety","gain":"stability","risk":"economy","story":"檢修班能留在廠內，首批貨量得減一成","finding":"廠裡現存的軸承型號和機床不合"},
+    {"slot":1,"title":"湊足頭批貨搶下訂單","route":"趕辦","needs":"work","gain":"economy","risk":"safety","story":"先拿到首筆貨款，返修就只能排到夜裡","finding":"兩台主機都比規定的保養期晚了一個月"},
+    {"slot":2,"title":"請鄰縣協作，分一半訂單","route":"合辦","needs":"economy","gain":"work","risk":"support","story":"鄰廠可接半數工序，本地工人少拿計件錢","finding":"鄰縣沒有和訂單規格相配的模具"}
    ]},
-  {"id":"portfolio.6","fromYear":1985,"toYear":1999,"title":"兩座危樓，一筆撥款","body":"校舍和衛生院同時報修。校長讓孩子在院子裡上課，院長卻說下個月就是雨季。","review":"受損房舍複驗","field":"文教","pressure":"安全",
+  {"id":"portfolio.6","fromYear":1985,"toYear":1999,"title":"兩座危樓，一筆撥款","body":"校舍和衛生院同時報修。校長讓孩子在院子裡上課，院長卻說下個月就是雨季。","review":"受損房舍複驗","field":"文教","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"分段封閉，兩處同時加固","route":"整建","needs":"safety","gain":"service","risk":"work","effect":"兩棟都可加固，工班須輪流進場","finding":"加固材料只夠先做一棟的地基"},
-    {"slot":1,"title":"先完工一處，再爭取追加款","route":"調度","needs":"service","gain":"safety","risk":"debt","effect":"一處可在雨季前復用，另一處要等追加","finding":"追加款已排到來年春季才覆核"},
-    {"slot":2,"title":"借用閒置廠房過渡","route":"協商","needs":"economy","gain":"stability","risk":"safety","effect":"先解決露天上課，廠房要重設出入口","finding":"廠房唯一的出口和運料車共用"}
+    {"slot":0,"title":"分段封閉，兩處同時加固","route":"整建","needs":"safety","gain":"service","risk":"work","story":"兩棟都可加固，工班須輪流進場","finding":"加固材料只夠先做一棟的地基"},
+    {"slot":1,"title":"先完工一處，再爭取追加款","route":"調度","needs":"service","gain":"safety","risk":"debt","story":"一處可在雨季前復用，另一處要等追加","finding":"追加款已排到來年春季才覆核"},
+    {"slot":2,"title":"借用閒置廠房過渡","route":"協商","needs":"economy","gain":"stability","risk":"safety","story":"先解決露天上課，廠房要重設出入口","finding":"廠房唯一的出口和運料車共用"}
    ]},
-  {"id":"portfolio.7","fromYear":1988,"toYear":2006,"title":"新站設在哪一邊","body":"貨站靠近廠區可以立即裝車。另一條線經過三座鄉鎮，徵地和安置需多花兩年。","review":"貨站客流","field":"交通","pressure":"民意",
+  {"id":"portfolio.7","fromYear":1988,"toYear":2006,"title":"新站設在哪一邊","body":"貨站靠近廠區可以立即裝車。另一條線經過三座鄉鎮，徵地和安置需多花兩年。","review":"貨站客流","field":"交通","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"先做居民安置再選線","route":"核查","needs":"stability","gain":"support","risk":"economy","effect":"居民可先落實去處，貨運開張要延後","finding":"待安置的兩戶至今沒有找到可交換的宅基地"},
-    {"slot":1,"title":"靠廠建站，集中招工","route":"整建","needs":"economy","gain":"work","risk":"support","effect":"招工集中在廠區，鄉鎮還得換車進站","finding":"廠方只承諾從原有職工裡挑裝卸工"},
-    {"slot":2,"title":"保留支線，與鄰縣合辦客運","route":"合辦","needs":"service","gain":"economy","risk":"debt","effect":"支線能帶客流，兩地得長期分擔車費","finding":"鄰縣只核了頭一季的客運補貼"}
+    {"slot":0,"title":"先做居民安置再選線","route":"核查","needs":"stability","gain":"support","risk":"economy","story":"居民可先落實去處，貨運開張要延後","finding":"待安置的兩戶至今沒有找到可交換的宅基地"},
+    {"slot":1,"title":"靠廠建站，集中招工","route":"整建","needs":"economy","gain":"work","risk":"support","story":"招工集中在廠區，鄉鎮還得換車進站","finding":"廠方只承諾從原有職工裡挑裝卸工"},
+    {"slot":2,"title":"保留支線，與鄰縣合辦客運","route":"合辦","needs":"service","gain":"economy","risk":"debt","story":"支線能帶客流，兩地得長期分擔車費","finding":"鄰縣只核了頭一季的客運補貼"}
    ]},
   {"id":"portfolio.8","fromYear":1991,"toYear":1993,"title":"災後第一筆周轉金","body":"庫裡只夠支應一個月。糧站要先換掉受潮的種子，幾家停工的廠也等著這筆錢發工資。","review":"下一季收成","field":"農業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"留足種糧與排澇費","route":"墊付","needs":"safety","gain":"stability","risk":"work","effect":"趕得上補種，廠裡欠薪仍沒著落","finding":"抽水機只能開一半，低田還得等水退"},
-    {"slot":1,"title":"先貸給能恢復出口的廠","route":"分期","needs":"economy","gain":"work","risk":"safety","effect":"先復工發薪，田裡能換到的種糧會變少","finding":"出口廠的原料還壓在水毀的橋頭"},
-    {"slot":2,"title":"向外地借調種糧，分期墊薪","route":"合辦","needs":"debt","gain":"support","risk":"debt","effect":"同時顧到種糧與欠薪，地方得跨季還款","finding":"外地調來的種糧比本地品種晚熟一季"}
+    {"slot":0,"title":"留足種糧與排澇費","route":"墊付","needs":"safety","gain":"stability","risk":"work","story":"趕得上補種，廠裡欠薪仍沒著落","finding":"抽水機只能開一半，低田還得等水退"},
+    {"slot":1,"title":"先貸給能恢復出口的廠","route":"分期","needs":"economy","gain":"work","risk":"safety","story":"先復工發薪，田裡能換到的種糧會變少","finding":"出口廠的原料還壓在水毀的橋頭"},
+    {"slot":2,"title":"向外地借調種糧，分期墊薪","route":"合辦","needs":"debt","gain":"support","risk":"debt","story":"同時顧到種糧與欠薪，地方得跨季還款","finding":"外地調來的種糧比本地品種晚熟一季"}
    ]},
-  {"id":"portfolio.9","fromYear":1991,"toYear":2004,"title":"留在名冊上的工人","body":"改制草案把臨時工排除在安置名單之外。有個班組十年沒換過人，工資表上的名字卻每年都不同。","review":"工人安置","field":"工業","pressure":"民意",
+  {"id":"portfolio.9","fromYear":1991,"toYear":2004,"title":"留在名冊上的工人","body":"改制草案把臨時工排除在安置名單之外。有個班組十年沒換過人，工資表上的名字卻每年都不同。","review":"工人安置","field":"工業","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"逐人查出勤，補列老工友","route":"核查","needs":"service","gain":"stability","risk":"economy","effect":"老工友有機會列冊，改制得等考勤清點","finding":"車間的頭三年考勤單已經銷毀"},
-    {"slot":1,"title":"限時完成改制，留申訴期","route":"趕辦","needs":"stability","gain":"economy","risk":"support","effect":"企業可先換班，臨時工還得自己舉證","finding":"申訴截止日早於工資檔案的開放日"},
-    {"slot":2,"title":"設共同安置基金換減員承諾","route":"協商","needs":"work","gain":"support","risk":"debt","effect":"基金能攤平補償，後續減員仍需安置","finding":"企業的第一筆出資還得等設備拍賣"}
+    {"slot":0,"title":"逐人查出勤，補列老工友","route":"核查","needs":"service","gain":"stability","risk":"economy","story":"老工友有機會列冊，改制得等考勤清點","finding":"車間的頭三年考勤單已經銷毀"},
+    {"slot":1,"title":"限時完成改制，留申訴期","route":"趕辦","needs":"stability","gain":"economy","risk":"support","story":"企業可先換班，臨時工還得自己舉證","finding":"申訴截止日早於工資檔案的開放日"},
+    {"slot":2,"title":"設共同安置基金換減員承諾","route":"協商","needs":"work","gain":"support","risk":"debt","story":"基金能攤平補償，後續減員仍需安置","finding":"企業的第一筆出資還得等設備拍賣"}
    ]},
-  {"id":"portfolio.10","fromYear":1992,"toYear":2010,"title":"開發區第二期","body":"一期還有四成土地閒置，兩家新廠卻指定要二期臨河的整塊土地。徵地費列在明年。","review":"園區入駐率","field":"財政","pressure":"財力",
+  {"id":"portfolio.10","fromYear":1992,"toYear":2010,"title":"開發區第二期","body":"一期還有四成土地閒置，兩家新廠卻指定要二期臨河的整塊土地。徵地費列在明年。","review":"園區入駐率","field":"財政","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"盤活一期，暫緩徵地","route":"分期","needs":"economy","gain":"debt","risk":"work","effect":"免去二期徵地款，新廠未必能整片進場","finding":"一期僅有的連片地塊還帶有抵押"},
-    {"slot":1,"title":"提前修路換兩家企業落戶","route":"整建","needs":"budget","gain":"work","risk":"debt","effect":"有路可讓設備進場，徵地款要往後挪","finding":"兩家新廠都沒有在書面合同承諾到資日期"},
-    {"slot":2,"title":"分期供地，以實際到資換地","route":"協商","needs":"stability","gain":"economy","risk":"service","effect":"降低閒置機會，逐批驗資牽住審批人手","finding":"首批資本金有一半是廠方自行估價的設備"}
+    {"slot":0,"title":"盤活一期，暫緩徵地","route":"分期","needs":"economy","gain":"debt","risk":"work","story":"免去二期徵地款，新廠未必能整片進場","finding":"一期僅有的連片地塊還帶有抵押"},
+    {"slot":1,"title":"提前修路換兩家企業落戶","route":"整建","needs":"budget","gain":"work","risk":"debt","story":"有路可讓設備進場，徵地款要往後挪","finding":"兩家新廠都沒有在書面合同承諾到資日期"},
+    {"slot":2,"title":"分期供地，以實際到資換地","route":"協商","needs":"stability","gain":"economy","risk":"service","story":"降低閒置機會，逐批驗資牽住審批人手","finding":"首批資本金有一半是廠方自行估價的設備"}
    ]},
   {"id":"portfolio.11","fromYear":1994,"toYear":2020,"title":"報表裡的增長","body":"來年補助取決於今年的完工數。幾個只完成主體的工程被填在完工欄，分管領導要求今天送出。","review":"專項款清算","field":"財政","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"退表，逐個核實","route":"核查","needs":"service","gain":"stability","risk":"debt","effect":"能剔出虛報工程，補助得等下個撥款期","finding":"兩個工地缺了基礎驗收的原始記錄"},
-    {"slot":1,"title":"分列主體竣工，爭取預撥","route":"墊付","needs":"debt","gain":"economy","risk":"stability","effect":"承包人可領到部分工程款，清算仍有爭議","finding":"預撥條件另要求完工後通水試車"},
-    {"slot":2,"title":"聯絡審核人員會簽新口徑","route":"合辦","needs":"support","gain":"service","risk":"economy","effect":"可讓各單位照同一規則報送，今天難以結帳","finding":"上級審核人員本週已離開駐地"}
+    {"slot":0,"title":"退表，逐個核實","route":"核查","needs":"service","gain":"stability","risk":"debt","story":"能剔出虛報工程，補助得等下個撥款期","finding":"兩個工地缺了基礎驗收的原始記錄"},
+    {"slot":1,"title":"分列主體竣工，爭取預撥","route":"墊付","needs":"debt","gain":"economy","risk":"stability","story":"承包人可領到部分工程款，清算仍有爭議","finding":"預撥條件另要求完工後通水試車"},
+    {"slot":2,"title":"聯絡審核人員會簽新口徑","route":"合辦","needs":"support","gain":"service","risk":"economy","story":"可讓各單位照同一規則報送，今天難以結帳","finding":"上級審核人員本週已離開駐地"}
    ]},
-  {"id":"portfolio.12","fromYear":1998,"toYear":2030,"title":"醫院搬遷的承諾","body":"新院區能多設兩百張床，老城的居民卻要轉兩趟車。原先答應保留的門診沒列進預算。","review":"急診等候時間","field":"綜合","pressure":"民意",
+  {"id":"portfolio.12","fromYear":1998,"toYear":2030,"title":"醫院搬遷的承諾","body":"新院區能多設兩百張床，老城的居民卻要轉兩趟車。原先答應保留的門診沒列進預算。","review":"急診等候時間","field":"綜合","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"保留夜間急診","route":"調度","needs":"service","gain":"safety","risk":"work","effect":"老城夜間有急診，新院得少排一個班","finding":"老院僅存的麻醉師已列入搬遷名單"},
-    {"slot":1,"title":"集中投資新院區","route":"整建","needs":"economy","gain":"service","risk":"support","effect":"新院可多開病床，老城就醫的路更遠","finding":"新址通往老城的主路正在封閉維修"},
-    {"slot":2,"title":"開接駁線，讓兩院輪值","route":"合辦","needs":"stability","gain":"support","risk":"debt","effect":"兩院病人都能看診，接駁車要常年補貼","finding":"末班接駁車趕不上晚間交班"}
+    {"slot":0,"title":"保留夜間急診","route":"調度","needs":"service","gain":"safety","risk":"work","story":"老城夜間有急診，新院得少排一個班","finding":"老院僅存的麻醉師已列入搬遷名單"},
+    {"slot":1,"title":"集中投資新院區","route":"整建","needs":"economy","gain":"service","risk":"support","story":"新院可多開病床，老城就醫的路更遠","finding":"新址通往老城的主路正在封閉維修"},
+    {"slot":2,"title":"開接駁線，讓兩院輪值","route":"合辦","needs":"stability","gain":"support","risk":"debt","story":"兩院病人都能看診，接駁車要常年補貼","finding":"末班接駁車趕不上晚間交班"}
    ]},
-  {"id":"portfolio.13","fromYear":2000,"toYear":2045,"title":"上游的廠，下游的水","body":"枯水期的監測記錄有三次超標。上游願意停一條生產線，但要求下游補貼部分技改費。","review":"下游水質","field":"水利","pressure":"安全",
+  {"id":"portfolio.13","fromYear":2000,"toYear":2045,"title":"上游的廠，下游的水","body":"枯水期的監測記錄有三次超標。上游願意停一條生產線，但要求下游補貼部分技改費。","review":"下游水質","field":"水利","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"加設監測點並公開水樣","route":"核查","needs":"service","gain":"support","risk":"work","effect":"居民能核對水樣，異常時工廠須停工再驗","finding":"原定的採樣口在支流匯入處，讀數被稀釋"},
-    {"slot":1,"title":"先給技改貸款保住生產","route":"墊付","needs":"debt","gain":"work","risk":"safety","effect":"可留住工人，減排得等設備上線","finding":"廠方報價沒有算上試車和污泥處置"},
-    {"slot":2,"title":"兩地共同出資，分期驗收","route":"合辦","needs":"stability","gain":"safety","risk":"debt","effect":"支出可分攤，兩地都要備好後續款","finding":"下游的第二筆出資尚未列入年度預算"}
+    {"slot":0,"title":"加設監測點並公開水樣","route":"核查","needs":"service","gain":"support","risk":"work","story":"居民能核對水樣，異常時工廠須停工再驗","finding":"原定的採樣口在支流匯入處，讀數被稀釋"},
+    {"slot":1,"title":"先給技改貸款保住生產","route":"墊付","needs":"debt","gain":"work","risk":"safety","story":"可留住工人，減排得等設備上線","finding":"廠方報價沒有算上試車和污泥處置"},
+    {"slot":2,"title":"兩地共同出資，分期驗收","route":"合辦","needs":"stability","gain":"safety","risk":"debt","story":"支出可分攤，兩地都要備好後續款","finding":"下游的第二筆出資尚未列入年度預算"}
    ]},
   {"id":"portfolio.14","fromYear":2000,"toYear":2045,"title":"招商會前一晚","body":"一家企業允諾三年內新增兩千個崗位，附帶條件是由地方先墊一條專用道路。合同上沒有最低產量。","review":"合同履約","field":"工業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"列明退出條款","route":"核查","needs":"stability","gain":"debt","risk":"work","effect":"可收回閒置土地，廠方未必願意立刻招人","finding":"廠方提出以關聯企業代簽退出條款"},
-    {"slot":1,"title":"先動工搶下投資","route":"趕辦","needs":"budget","gain":"work","risk":"debt","effect":"先招築路工，產線能否落地仍看合同","finding":"專用道路還要另建一座貨車橋"},
-    {"slot":2,"title":"按新增就業分段補貼","route":"分期","needs":"work","gain":"economy","risk":"service","effect":"見到真實職位再付費，得逐批查驗在崗情形","finding":"企業準備把短期派遣人員也列為新增就業"}
+    {"slot":0,"title":"列明退出條款","route":"核查","needs":"stability","gain":"debt","risk":"work","story":"可收回閒置土地，廠方未必願意立刻招人","finding":"廠方提出以關聯企業代簽退出條款"},
+    {"slot":1,"title":"先動工搶下投資","route":"趕辦","needs":"budget","gain":"work","risk":"debt","story":"先招築路工，產線能否落地仍看合同","finding":"專用道路還要另建一座貨車橋"},
+    {"slot":2,"title":"按新增就業分段補貼","route":"分期","needs":"work","gain":"economy","risk":"service","story":"見到真實職位再付費，得逐批查驗在崗情形","finding":"企業準備把短期派遣人員也列為新增就業"}
    ]},
-  {"id":"portfolio.15","fromYear":2004,"toYear":2045,"title":"被撤掉的末班車","body":"客運公司連續虧損，準備取消幾條山路。最後一班車上，半數是週末回家的寄宿生。","review":"山區客運","field":"交通","pressure":"財力",
+  {"id":"portfolio.15","fromYear":2004,"toYear":2045,"title":"被撤掉的末班車","body":"客運公司連續虧損，準備取消幾條山路。最後一班車上，半數是週末回家的寄宿生。","review":"山區客運","field":"交通","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"保留週末班次並買保險","route":"墊付","needs":"budget","gain":"safety","risk":"debt","effect":"寄宿生仍有固定班車，虧損由地方分擔","finding":"客運公司報的保費沒有涵蓋雨季山路"},
-    {"slot":1,"title":"合併低載客路線","route":"調度","needs":"work","gain":"debt","risk":"support","effect":"可以減少空駛，偏遠兩村得步行轉車","finding":"合併後的第一站離學校還有四公里"},
-    {"slot":2,"title":"讓鄉鎮合辦預約車","route":"合辦","needs":"service","gain":"support","risk":"safety","effect":"可按學生人數派車，車況得由各鄉鎮把關","finding":"一個鄉只找到農用車願意接送"}
+    {"slot":0,"title":"保留週末班次並買保險","route":"墊付","needs":"budget","gain":"safety","risk":"debt","story":"寄宿生仍有固定班車，虧損由地方分擔","finding":"客運公司報的保費沒有涵蓋雨季山路"},
+    {"slot":1,"title":"合併低載客路線","route":"調度","needs":"work","gain":"debt","risk":"support","story":"可以減少空駛，偏遠兩村得步行轉車","finding":"合併後的第一站離學校還有四公里"},
+    {"slot":2,"title":"讓鄉鎮合辦預約車","route":"合辦","needs":"service","gain":"support","risk":"safety","story":"可按學生人數派車，車況得由各鄉鎮把關","finding":"一個鄉只找到農用車願意接送"}
    ]},
-  {"id":"portfolio.16","fromYear":2008,"toYear":2045,"title":"被抵押的土地","body":"舊城更新要追加一筆貸款。銀行願意放款，但抵押的地正是當初留給學校的運動場。","review":"償債進度","field":"財政","pressure":"財力",
+  {"id":"portfolio.16","fromYear":2008,"toYear":2045,"title":"被抵押的土地","body":"舊城更新要追加一筆貸款。銀行願意放款，但抵押的地正是當初留給學校的運動場。","review":"償債進度","field":"財政","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"重新估價，縮小工區","route":"核查","needs":"economy","gain":"debt","risk":"work","effect":"少押一塊地，工地得縮減用工","finding":"新估價採用的是鄰街去年最高的成交價"},
-    {"slot":1,"title":"先做商業街，用租金付利息","route":"趕辦","needs":"work","gain":"economy","risk":"debt","effect":"商鋪可先出租，租金不夠仍要還息","finding":"招商登記多是短租，頭半年還要免租"},
-    {"slot":2,"title":"請銀行改用分期授信","route":"協商","needs":"debt","gain":"stability","risk":"economy","effect":"暫能保住操場，工程款要跟著授信分批走","finding":"銀行把第二筆貸款和商鋪出租率掛鈎"}
+    {"slot":0,"title":"重新估價，縮小工區","route":"核查","needs":"economy","gain":"debt","risk":"work","story":"少押一塊地，工地得縮減用工","finding":"新估價採用的是鄰街去年最高的成交價"},
+    {"slot":1,"title":"先做商業街，用租金付利息","route":"趕辦","needs":"work","gain":"economy","risk":"debt","story":"商鋪可先出租，租金不夠仍要還息","finding":"招商登記多是短租，頭半年還要免租"},
+    {"slot":2,"title":"請銀行改用分期授信","route":"協商","needs":"debt","gain":"stability","risk":"economy","story":"暫能保住操場，工程款要跟著授信分批走","finding":"銀行把第二筆貸款和商鋪出租率掛鈎"}
    ]},
   {"id":"portfolio.17","fromYear":2010,"toYear":2045,"title":"一張跨區學籍表","body":"兩所學校互相推諉，外來務工家庭的孩子還拿不到入學通知。新增班級要從別處調走教師。","review":"新學年到校率","field":"文教","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"先安排入學，補足編制","route":"調度","needs":"work","gain":"service","risk":"debt","effect":"孩子能趕上開學，日後要增聘教師","finding":"可調來的教師都沒有低年級授課經歷"},
-    {"slot":1,"title":"盤點空教室，集中開班","route":"核查","needs":"service","gain":"stability","risk":"support","effect":"能用現有教室收生，遠處的孩子得多走一程","finding":"一間空教室已借給職校作實驗室"},
-    {"slot":2,"title":"跨區辦學，共用教師","route":"合辦","needs":"support","gain":"service","risk":"work","effect":"可補齊缺課，教師跨校往返要減課時","finding":"兩校缺的都是同一個年級的數學老師"}
+    {"slot":0,"title":"先安排入學，補足編制","route":"調度","needs":"work","gain":"service","risk":"debt","story":"孩子能趕上開學，日後要增聘教師","finding":"可調來的教師都沒有低年級授課經歷"},
+    {"slot":1,"title":"盤點空教室，集中開班","route":"核查","needs":"service","gain":"stability","risk":"support","story":"能用現有教室收生，遠處的孩子得多走一程","finding":"一間空教室已借給職校作實驗室"},
+    {"slot":2,"title":"跨區辦學，共用教師","route":"合辦","needs":"support","gain":"service","risk":"work","story":"可補齊缺課，教師跨校往返要減課時","finding":"兩校缺的都是同一個年級的數學老師"}
    ]},
-  {"id":"portfolio.18","fromYear":2015,"toYear":2045,"title":"網上辦理的最後一公里","body":"系統上線後等候時間縮短了，鄉鎮卻要求保留人工窗口。山裡常斷訊，老人還得托人進城。","review":"辦件退回率","field":"綜合","pressure":"民意",
+  {"id":"portfolio.18","fromYear":2015,"toYear":2045,"title":"網上辦理的最後一公里","body":"系統上線後等候時間縮短了，鄉鎮卻要求保留人工窗口。山裡常斷訊，老人還得托人進城。","review":"辦件退回率","field":"綜合","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"保留巡迴服務","route":"調度","needs":"work","gain":"support","risk":"debt","effect":"不會上網也能辦件，巡迴車得常年支出","finding":"山裡五個村分在兩條互不相通的山路"},
-    {"slot":1,"title":"整合窗口，經費轉投網路","route":"整建","needs":"economy","gain":"service","risk":"work","effect":"連線較快，原有窗口的人員得重新安置","finding":"入山最後一段光纜還沒有施工許可"},
-    {"slot":2,"title":"讓基層代收，定期集中審核","route":"合辦","needs":"stability","gain":"support","risk":"service","effect":"村裡就能交件，缺頁要等下一趟才能補","finding":"受託代收的兩處站點仍缺存件櫃"}
+    {"slot":0,"title":"保留巡迴服務","route":"調度","needs":"work","gain":"support","risk":"debt","story":"不會上網也能辦件，巡迴車得常年支出","finding":"山裡五個村分在兩條互不相通的山路"},
+    {"slot":1,"title":"整合窗口，經費轉投網路","route":"整建","needs":"economy","gain":"service","risk":"work","story":"連線較快，原有窗口的人員得重新安置","finding":"入山最後一段光纜還沒有施工許可"},
+    {"slot":2,"title":"讓基層代收，定期集中審核","route":"合辦","needs":"stability","gain":"support","risk":"service","story":"村裡就能交件，缺頁要等下一趟才能補","finding":"受託代收的兩處站點仍缺存件櫃"}
    ]},
   {"id":"portfolio.19","fromYear":2020,"toYear":2045,"title":"新產線與老工人","body":"自動化產線能增加稅收，三百名熟練工卻面臨轉崗。廠方只肯支付半年培訓費。","review":"轉崗就業","field":"工業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"設轉崗保障基金","route":"墊付","needs":"budget","gain":"stability","risk":"debt","effect":"職工有半年緩衝，轉崗不順還須續撥","finding":"欠繳保費的職工未列入企業補貼名冊"},
-    {"slot":1,"title":"先爭取整條新產線","route":"趕辦","needs":"economy","gain":"work","risk":"support","effect":"設備可先到位，原工種的人得另謀去處","finding":"新線公布的崗位多數要求電工證"},
-    {"slot":2,"title":"聯合技校和鄰廠接收學員","route":"合辦","needs":"service","gain":"work","risk":"economy","effect":"技校接手培訓，廠裡得讓老手離線實習","finding":"鄰廠能提供的實習位只有原報數的一半"}
+    {"slot":0,"title":"設轉崗保障基金","route":"墊付","needs":"budget","gain":"stability","risk":"debt","story":"職工有半年緩衝，轉崗不順還須續撥","finding":"欠繳保費的職工未列入企業補貼名冊"},
+    {"slot":1,"title":"先爭取整條新產線","route":"趕辦","needs":"economy","gain":"work","risk":"support","story":"設備可先到位，原工種的人得另謀去處","finding":"新線公布的崗位多數要求電工證"},
+    {"slot":2,"title":"聯合技校和鄰廠接收學員","route":"合辦","needs":"service","gain":"work","risk":"economy","story":"技校接手培訓，廠裡得讓老手離線實習","finding":"鄰廠能提供的實習位只有原報數的一半"}
    ]},
   {"id":"portfolio.20","fromYear":1979,"toYear":1993,"title":"糧站的地磅","body":"三個鄉用的是三種扣水標準。收購季還剩十天，逐筆復秤會讓曬場塞滿。","review":"糧款差額","field":"農業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"抽查地磅後補差價","route":"核查","needs":"service","gain":"support","risk":"economy","effect":"可退回多扣的糧款，曬場周轉更慢","finding":"三個鄉的校秤砝碼並不等重"},
-    {"slot":1,"title":"先入庫，另留樣糧","route":"趕辦","needs":"safety","gain":"economy","risk":"stability","effect":"先騰出曬場，爭議要靠留樣追查","finding":"樣糧袋沒有編號，分戶查驗有困難"},
-    {"slot":2,"title":"邀各隊派人見證過秤","route":"協商","needs":"support","gain":"stability","risk":"service","effect":"農戶看得到秤數，隊長得多派見證人","finding":"最遠一隊只能隔日派人到站"}
+    {"slot":0,"title":"抽查地磅後補差價","route":"核查","needs":"service","gain":"support","risk":"economy","story":"可退回多扣的糧款，曬場周轉更慢","finding":"三個鄉的校秤砝碼並不等重"},
+    {"slot":1,"title":"先入庫，另留樣糧","route":"趕辦","needs":"safety","gain":"economy","risk":"stability","story":"先騰出曬場，爭議要靠留樣追查","finding":"樣糧袋沒有編號，分戶查驗有困難"},
+    {"slot":2,"title":"邀各隊派人見證過秤","route":"協商","needs":"support","gain":"stability","risk":"service","story":"農戶看得到秤數，隊長得多派見證人","finding":"最遠一隊只能隔日派人到站"}
    ]},
-  {"id":"portfolio.21","fromYear":1980,"toYear":1998,"title":"返鄉的赤腳醫生","body":"村裡的衛生室缺藥，兩名有經驗的衛生員打算外出謀生。鄉裡只能保證發一份津貼。","review":"接診天數","field":"民政","pressure":"財力",
+  {"id":"portfolio.21","fromYear":1980,"toYear":1998,"title":"返鄉的赤腳醫生","body":"村裡的衛生室缺藥，兩名有經驗的衛生員打算外出謀生。鄉裡只能保證發一份津貼。","review":"接診天數","field":"民政","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"留人補藥，先辦輪診","route":"墊付","needs":"budget","gain":"service","risk":"debt","effect":"醫生留得住，下一季進藥還得籌錢","finding":"藥站要求連同上一批欠款一起付清"},
-    {"slot":1,"title":"由鄉衛生院派員駐村","route":"調度","needs":"service","gain":"safety","risk":"support","effect":"村裡有醫生坐診，鄉衛生院候診要延長","finding":"鄉衛生院只有一人能處理急症"},
-    {"slot":2,"title":"讓各村共同負擔出診費","route":"協商","needs":"support","gain":"service","risk":"stability","effect":"能維持出診，村際攤派容易有爭議","finding":"兩個山村按人口攤費時仍缺一半"}
+    {"slot":0,"title":"留人補藥，先辦輪診","route":"墊付","needs":"budget","gain":"service","risk":"debt","story":"醫生留得住，下一季進藥還得籌錢","finding":"藥站要求連同上一批欠款一起付清"},
+    {"slot":1,"title":"由鄉衛生院派員駐村","route":"調度","needs":"service","gain":"safety","risk":"support","story":"村裡有醫生坐診，鄉衛生院候診要延長","finding":"鄉衛生院只有一人能處理急症"},
+    {"slot":2,"title":"讓各村共同負擔出診費","route":"協商","needs":"support","gain":"service","risk":"stability","story":"能維持出診，村際攤派容易有爭議","finding":"兩個山村按人口攤費時仍缺一半"}
    ]},
-  {"id":"portfolio.22","fromYear":1983,"toYear":2003,"title":"公路從祠堂邊經過","body":"原定路線需拆遷兩排老屋。避開老屋得加築三道護坡，到汛前只能通一條便道。","review":"雨季封路天數","field":"交通","pressure":"安全",
+  {"id":"portfolio.22","fromYear":1983,"toYear":2003,"title":"公路從祠堂邊經過","body":"原定路線需拆遷兩排老屋。避開老屋得加築三道護坡，到汛前只能通一條便道。","review":"雨季封路天數","field":"交通","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"改道並加固山坡","route":"整建","needs":"safety","gain":"stability","risk":"debt","effect":"老屋可以保留，增建護坡拉高造價","finding":"其中一段護坡下方是鬆動的回填土"},
-    {"slot":1,"title":"先通便道，汛後再拓寬","route":"分期","needs":"work","gain":"economy","risk":"safety","effect":"能先把貨運出去，便道雨天容易中斷","finding":"便道最低處的涵管已被砂石堵住"},
-    {"slot":2,"title":"請村民另提可接受的路線","route":"協商","needs":"support","gain":"stability","risk":"economy","effect":"村民能留出退讓空間，工班要等新線位","finding":"兩戶地主提出的新路線互相重疊"}
+    {"slot":0,"title":"改道並加固山坡","route":"整建","needs":"safety","gain":"stability","risk":"debt","story":"老屋可以保留，增建護坡拉高造價","finding":"其中一段護坡下方是鬆動的回填土"},
+    {"slot":1,"title":"先通便道，汛後再拓寬","route":"分期","needs":"work","gain":"economy","risk":"safety","story":"能先把貨運出去，便道雨天容易中斷","finding":"便道最低處的涵管已被砂石堵住"},
+    {"slot":2,"title":"請村民另提可接受的路線","route":"協商","needs":"support","gain":"stability","risk":"economy","story":"村民能留出退讓空間，工班要等新線位","finding":"兩戶地主提出的新路線互相重疊"}
    ]},
-  {"id":"portfolio.23","fromYear":1985,"toYear":2008,"title":"市場攤位的長租約","body":"老攤戶拿著十年前的收據來續租。新建市場的借款，卻要靠這批攤位公開招租才能償還。","review":"舊戶續業","field":"商業","pressure":"民意",
+  {"id":"portfolio.23","fromYear":1985,"toYear":2008,"title":"市場攤位的長租約","body":"老攤戶拿著十年前的收據來續租。新建市場的借款，卻要靠這批攤位公開招租才能償還。","review":"舊戶續業","field":"商業","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"劃出舊戶保留區","route":"分期","needs":"work","gain":"support","risk":"debt","effect":"舊戶能繼續經營，租金收入少一截","finding":"申請保留的攤位中有些早已轉租"},
-    {"slot":1,"title":"按期招租並退還押金","route":"趕辦","needs":"economy","gain":"debt","risk":"stability","effect":"提早收租還款，舊戶需另找攤位","finding":"有意競租的商戶只集中在一條通道"},
-    {"slot":2,"title":"由商戶推舉代表重議租金","route":"協商","needs":"support","gain":"stability","risk":"economy","effect":"商戶可共同商定漲幅，首期租金延後入帳","finding":"商戶代表名冊未包含露天攤販"}
+    {"slot":0,"title":"劃出舊戶保留區","route":"分期","needs":"work","gain":"support","risk":"debt","story":"舊戶能繼續經營，租金收入少一截","finding":"申請保留的攤位中有些早已轉租"},
+    {"slot":1,"title":"按期招租並退還押金","route":"趕辦","needs":"economy","gain":"debt","risk":"stability","story":"提早收租還款，舊戶需另找攤位","finding":"有意競租的商戶只集中在一條通道"},
+    {"slot":2,"title":"由商戶推舉代表重議租金","route":"協商","needs":"support","gain":"stability","risk":"economy","story":"商戶可共同商定漲幅，首期租金延後入帳","finding":"商戶代表名冊未包含露天攤販"}
    ]},
   {"id":"portfolio.24","fromYear":1987,"toYear":2025,"title":"港口與內陸貨線","body":"貨運站準備停辦零擔。改裝一批小貨車可以留住散客，卻得暫停兩條幹線。","review":"農產品損耗","field":"交通","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"補貼兩條零擔班車","route":"墊付","needs":"budget","gain":"work","risk":"debt","effect":"小商戶仍有車可用，班車虧損得由財政補貼","finding":"回程貨源取消，兩班都得空車返回"},
-    {"slot":1,"title":"以整車訂單優先","route":"趕辦","needs":"economy","gain":"debt","risk":"support","effect":"幹線能準時發車，散戶需自行集貨","finding":"本月大宗貨主臨時削減了訂單"},
-    {"slot":2,"title":"請合作社合併小單","route":"合辦","needs":"service","gain":"economy","risk":"safety","effect":"散單也能裝滿一車，混裝得留心保鮮","finding":"合作社的集貨點沒有遮陽棚"}
+    {"slot":0,"title":"補貼兩條零擔班車","route":"墊付","needs":"budget","gain":"work","risk":"debt","story":"小商戶仍有車可用，班車虧損得由財政補貼","finding":"回程貨源取消，兩班都得空車返回"},
+    {"slot":1,"title":"以整車訂單優先","route":"趕辦","needs":"economy","gain":"debt","risk":"support","story":"幹線能準時發車，散戶需自行集貨","finding":"本月大宗貨主臨時削減了訂單"},
+    {"slot":2,"title":"請合作社合併小單","route":"合辦","needs":"service","gain":"economy","risk":"safety","story":"散單也能裝滿一車，混裝得留心保鮮","finding":"合作社的集貨點沒有遮陽棚"}
    ]},
   {"id":"portfolio.25","fromYear":1990,"toYear":2050,"title":"同一批教師的兩份調令","body":"新校先拿到調令，原校卻查出十一名畢業班學生將無人輔導。課表後天就要交印。","review":"畢業班出勤","field":"文教","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"留足畢業班人手","route":"調度","needs":"service","gain":"stability","risk":"support","effect":"老校能把學生帶到畢業，新校要等下學期","finding":"留任教師的調令已先行轉走薪資關係"},
-    {"slot":1,"title":"先在新校集中開課","route":"趕辦","needs":"work","gain":"service","risk":"stability","effect":"新校可按時開班，老校輔導會中斷","finding":"畢業班十一名學生裡有四名需要補課"},
-    {"slot":2,"title":"兩校教師分日輪教","route":"合辦","needs":"support","gain":"service","risk":"work","effect":"兩校都有課，教師通勤會擠掉備課時間","finding":"校車班次只夠教師單程搭乘"}
+    {"slot":0,"title":"留足畢業班人手","route":"調度","needs":"service","gain":"stability","risk":"support","story":"老校能把學生帶到畢業，新校要等下學期","finding":"留任教師的調令已先行轉走薪資關係"},
+    {"slot":1,"title":"先在新校集中開課","route":"趕辦","needs":"work","gain":"service","risk":"stability","story":"新校可按時開班，老校輔導會中斷","finding":"畢業班十一名學生裡有四名需要補課"},
+    {"slot":2,"title":"兩校教師分日輪教","route":"合辦","needs":"support","gain":"service","risk":"work","story":"兩校都有課，教師通勤會擠掉備課時間","finding":"校車班次只夠教師單程搭乘"}
    ]},
-  {"id":"portfolio.26","fromYear":1991,"toYear":2050,"title":"維修費該由誰出","body":"山區自來水管線隨道路拓寬多次改線。村民繳足水費，卻每週都得停水兩天。","review":"停水戶數","field":"水利","pressure":"安全",
+  {"id":"portfolio.26","fromYear":1991,"toYear":2050,"title":"維修費該由誰出","body":"山區自來水管線隨道路拓寬多次改線。村民繳足水費，卻每週都得停水兩天。","review":"停水戶數","field":"水利","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"逐段測漏更換接頭","route":"核查","needs":"safety","gain":"service","risk":"economy","effect":"逐處排除漏水，多段道路得輪流封閉","finding":"有一段接頭已埋入新鋪的路基"},
-    {"slot":1,"title":"先修主幹恢復供水","route":"整建","needs":"service","gain":"stability","risk":"support","effect":"主街先有水，末端管線仍會間歇停供","finding":"主幹加壓後可能使舊支線再次破裂"},
-    {"slot":2,"title":"道路與供水單位合辦搶修","route":"合辦","needs":"work","gain":"service","risk":"safety","effect":"可以少挖一次道路，兩套驗收程序得銜接","finding":"兩單位採購的接頭規格不同"}
+    {"slot":0,"title":"逐段測漏更換接頭","route":"核查","needs":"safety","gain":"service","risk":"economy","story":"逐處排除漏水，多段道路得輪流封閉","finding":"有一段接頭已埋入新鋪的路基"},
+    {"slot":1,"title":"先修主幹恢復供水","route":"整建","needs":"service","gain":"stability","risk":"support","story":"主街先有水，末端管線仍會間歇停供","finding":"主幹加壓後可能使舊支線再次破裂"},
+    {"slot":2,"title":"道路與供水單位合辦搶修","route":"合辦","needs":"work","gain":"service","risk":"safety","story":"可以少挖一次道路，兩套驗收程序得銜接","finding":"兩單位採購的接頭規格不同"}
    ]},
-  {"id":"portfolio.27","fromYear":1992,"toYear":2050,"title":"廠區裡的老宿舍","body":"企業要把整個廠區出租，宿舍還住著退休職工。安置費由哪一方出，合同上隻字未提。","review":"老住戶回訪","field":"民政","pressure":"民意",
+  {"id":"portfolio.27","fromYear":1992,"toYear":2050,"title":"廠區裡的老宿舍","body":"企業要把整個廠區出租，宿舍還住著退休職工。安置費由哪一方出，合同上隻字未提。","review":"老住戶回訪","field":"民政","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"先清點住戶再交地","route":"核查","needs":"service","gain":"support","risk":"economy","effect":"退休職工能逐一登記，出租入帳延後","finding":"職工名冊只有在職戶主，沒有遺屬"},
-    {"slot":1,"title":"分片交地，預留搬遷期","route":"分期","needs":"work","gain":"economy","risk":"stability","effect":"廠方可先收部分租金，老人可能搬兩次","finding":"廠內唯一的供暖站劃入首批出租區"},
-    {"slot":2,"title":"請出租雙方合辦安置","route":"協商","needs":"stability","gain":"support","risk":"debt","effect":"安置費有人分擔，差額仍可能回到地方","finding":"承租方只願給在冊工人補貼"}
+    {"slot":0,"title":"先清點住戶再交地","route":"核查","needs":"service","gain":"support","risk":"economy","story":"退休職工能逐一登記，出租入帳延後","finding":"職工名冊只有在職戶主，沒有遺屬"},
+    {"slot":1,"title":"分片交地，預留搬遷期","route":"分期","needs":"work","gain":"economy","risk":"stability","story":"廠方可先收部分租金，老人可能搬兩次","finding":"廠內唯一的供暖站劃入首批出租區"},
+    {"slot":2,"title":"請出租雙方合辦安置","route":"協商","needs":"stability","gain":"support","risk":"debt","story":"安置費有人分擔，差額仍可能回到地方","finding":"承租方只願給在冊工人補貼"}
    ]},
-  {"id":"portfolio.28","fromYear":1993,"toYear":2050,"title":"稅源遷走以後","body":"龍頭企業搬遷。財政部門得在月底前重排預算，已簽合同的供貨商都在等款。","review":"到期未付款","field":"財政","pressure":"財力",
+  {"id":"portfolio.28","fromYear":1993,"toYear":2050,"title":"稅源遷走以後","body":"龍頭企業搬遷。財政部門得在月底前重排預算，已簽合同的供貨商都在等款。","review":"到期未付款","field":"財政","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"暫停未開工案，逐份核約","route":"核查","needs":"service","gain":"debt","risk":"work","effect":"可以挪出應急款，等開工的工人得另找活","finding":"一筆未開工合同已約定中止賠償"},
-    {"slot":1,"title":"先保在建工程的工資","route":"墊付","needs":"budget","gain":"work","risk":"debt","effect":"工地仍能留人，供貨款得往後排","finding":"工資清冊還有兩隊外包工未列"},
-    {"slot":2,"title":"與供貨商協商分期付款","route":"協商","needs":"economy","gain":"stability","risk":"service","effect":"暫時不斷貨，每期都要派人重新對帳","finding":"主要供貨商要求首期就付七成"}
+    {"slot":0,"title":"暫停未開工案，逐份核約","route":"核查","needs":"service","gain":"debt","risk":"work","story":"可以挪出應急款，等開工的工人得另找活","finding":"一筆未開工合同已約定中止賠償"},
+    {"slot":1,"title":"先保在建工程的工資","route":"墊付","needs":"budget","gain":"work","risk":"debt","story":"工地仍能留人，供貨款得往後排","finding":"工資清冊還有兩隊外包工未列"},
+    {"slot":2,"title":"與供貨商協商分期付款","route":"協商","needs":"economy","gain":"stability","risk":"service","story":"暫時不斷貨，每期都要派人重新對帳","finding":"主要供貨商要求首期就付七成"}
    ]},
-  {"id":"portfolio.29","fromYear":1995,"toYear":2050,"title":"夜市的消防通道","body":"主街開夜市後商鋪生意好轉。消防車試行一次，發現有兩處轉不過彎。","review":"聯合演練","field":"商業","pressure":"安全",
+  {"id":"portfolio.29","fromYear":1995,"toYear":2050,"title":"夜市的消防通道","body":"主街開夜市後商鋪生意好轉。消防車試行一次，發現有兩處轉不過彎。","review":"聯合演練","field":"商業","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"改建攤棚，預留轉彎空間","route":"整建","needs":"safety","gain":"stability","risk":"work","effect":"消防車有空間轉彎，得撤掉一排攤位","finding":"街角有一根不能移動的承重柱"},
-    {"slot":1,"title":"先開放街口攤位","route":"分期","needs":"economy","gain":"work","risk":"support","effect":"先保住街口生意，街尾攤主得等第二批","finding":"街口卸貨車常在開市前佔住路口"},
-    {"slot":2,"title":"讓商戶排班收攤讓道","route":"協商","needs":"support","gain":"stability","risk":"safety","effect":"保留多數攤位，緊急時要靠各戶準時讓路","finding":"兩家攤車接有固定氣管，無法立即移動"}
+    {"slot":0,"title":"改建攤棚，預留轉彎空間","route":"整建","needs":"safety","gain":"stability","risk":"work","story":"消防車有空間轉彎，得撤掉一排攤位","finding":"街角有一根不能移動的承重柱"},
+    {"slot":1,"title":"先開放街口攤位","route":"分期","needs":"economy","gain":"work","risk":"support","story":"先保住街口生意，街尾攤主得等第二批","finding":"街口卸貨車常在開市前佔住路口"},
+    {"slot":2,"title":"讓商戶排班收攤讓道","route":"協商","needs":"support","gain":"stability","risk":"safety","story":"保留多數攤位，緊急時要靠各戶準時讓路","finding":"兩家攤車接有固定氣管，無法立即移動"}
    ]},
-  {"id":"portfolio.30","fromYear":1996,"toYear":2050,"title":"兩岸的採砂船","body":"上游運砂船夜間作業，橋墩附近的河床明顯下沉。兩岸各自發了許可。","review":"橋墩沉降","field":"水利","pressure":"安全",
+  {"id":"portfolio.30","fromYear":1996,"toYear":2050,"title":"兩岸的採砂船","body":"上游運砂船夜間作業，橋墩附近的河床明顯下沉。兩岸各自發了許可。","review":"橋墩沉降","field":"水利","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"停採並測量河床","route":"核查","needs":"safety","gain":"stability","risk":"work","effect":"先查明橋墩風險，船員要停工等待","finding":"舊水深紀錄沒有標明量測位置"},
-    {"slot":1,"title":"劃出禁採區後恢復白班","route":"分期","needs":"work","gain":"economy","risk":"safety","effect":"可保留白班收入，界外作業較難發現","finding":"兩岸標示的禁採界線相差一百米"},
-    {"slot":2,"title":"約對岸共同巡查","route":"合辦","needs":"stability","gain":"safety","risk":"service","effect":"兩岸可互通船號，須抽調人員輪夜班","finding":"對岸的巡查船正等更換引擎"}
+    {"slot":0,"title":"停採並測量河床","route":"核查","needs":"safety","gain":"stability","risk":"work","story":"先查明橋墩風險，船員要停工等待","finding":"舊水深紀錄沒有標明量測位置"},
+    {"slot":1,"title":"劃出禁採區後恢復白班","route":"分期","needs":"work","gain":"economy","risk":"safety","story":"可保留白班收入，界外作業較難發現","finding":"兩岸標示的禁採界線相差一百米"},
+    {"slot":2,"title":"約對岸共同巡查","route":"合辦","needs":"stability","gain":"safety","risk":"service","story":"兩岸可互通船號，須抽調人員輪夜班","finding":"對岸的巡查船正等更換引擎"}
    ]},
-  {"id":"portfolio.31","fromYear":1998,"toYear":2050,"title":"閒置的糧倉","body":"倉庫保養費逐年增加。供銷企業願意承租，要求先拆除通風設備。","review":"倉儲成本","field":"農業","pressure":"財力",
+  {"id":"portfolio.31","fromYear":1998,"toYear":2050,"title":"閒置的糧倉","body":"倉庫保養費逐年增加。供銷企業願意承租，要求先拆除通風設備。","review":"倉儲成本","field":"農業","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"保留應急倉位再出租","route":"協商","needs":"safety","gain":"stability","risk":"economy","effect":"碰上歉收仍有周轉餘地，可租面積縮小","finding":"預留倉位與出租區共用一套通風設備"},
-    {"slot":1,"title":"先租一棟支付修繕費","route":"分期","needs":"economy","gain":"debt","risk":"safety","effect":"租金先付修繕費，拆去設備後難以復倉","finding":"承租人要求修繕費從頭年租金內全額扣除"},
-    {"slot":2,"title":"請農戶共管季節性倉位","route":"合辦","needs":"support","gain":"service","risk":"work","effect":"農戶可按季用倉，輪值要佔去農忙人手","finding":"報名的農戶都選了同一個收穫月"}
+    {"slot":0,"title":"保留應急倉位再出租","route":"協商","needs":"safety","gain":"stability","risk":"economy","story":"碰上歉收仍有周轉餘地，可租面積縮小","finding":"預留倉位與出租區共用一套通風設備"},
+    {"slot":1,"title":"先租一棟支付修繕費","route":"分期","needs":"economy","gain":"debt","risk":"safety","story":"租金先付修繕費，拆去設備後難以復倉","finding":"承租人要求修繕費從頭年租金內全額扣除"},
+    {"slot":2,"title":"請農戶共管季節性倉位","route":"合辦","needs":"support","gain":"service","risk":"work","story":"農戶可按季用倉，輪值要佔去農忙人手","finding":"報名的農戶都選了同一個收穫月"}
    ]},
-  {"id":"portfolio.32","fromYear":1999,"toYear":2050,"title":"校車跨越縣界","body":"山村孩子到鄰縣讀書近四公里。兩邊都不肯為跨界路段買保險。","review":"學生通勤","field":"交通","pressure":"民意",
+  {"id":"portfolio.32","fromYear":1999,"toYear":2050,"title":"校車跨越縣界","body":"山村孩子到鄰縣讀書近四公里。兩邊都不肯為跨界路段買保險。","review":"學生通勤","field":"交通","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"安排隨車照護員","route":"調度","needs":"service","gain":"safety","risk":"work","effect":"有人照顧上下車，學校得另排值班","finding":"隨車人員只能在早班車上值勤"},
-    {"slot":1,"title":"增開兩地接駁班次","route":"整建","needs":"economy","gain":"service","risk":"debt","effect":"可縮短步行路程，兩地都得養車","finding":"交界處沒有足夠空間讓兩車停靠"},
-    {"slot":2,"title":"重訂跨縣分攤協議","route":"協商","needs":"stability","gain":"support","risk":"service","effect":"能釐清保費歸屬，班車得等協議生效","finding":"兩地的保單對跨界範圍寫法不同"}
+    {"slot":0,"title":"安排隨車照護員","route":"調度","needs":"service","gain":"safety","risk":"work","story":"有人照顧上下車，學校得另排值班","finding":"隨車人員只能在早班車上值勤"},
+    {"slot":1,"title":"增開兩地接駁班次","route":"整建","needs":"economy","gain":"service","risk":"debt","story":"可縮短步行路程，兩地都得養車","finding":"交界處沒有足夠空間讓兩車停靠"},
+    {"slot":2,"title":"重訂跨縣分攤協議","route":"協商","needs":"stability","gain":"support","risk":"service","story":"能釐清保費歸屬，班車得等協議生效","finding":"兩地的保單對跨界範圍寫法不同"}
    ]},
-  {"id":"portfolio.33","fromYear":2000,"toYear":2050,"title":"招來的技工留不住","body":"新廠領完招工補貼，三個月內走了半數技工。下批補貼已排進預算。","review":"技工留任","field":"工業","pressure":"財力",
+  {"id":"portfolio.33","fromYear":2000,"toYear":2050,"title":"招來的技工留不住","body":"新廠領完招工補貼，三個月內走了半數技工。下批補貼已排進預算。","review":"技工留任","field":"工業","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"逐人覆核在崗紀錄","route":"核查","needs":"service","gain":"debt","risk":"economy","effect":"可追回空領補貼，廠方要等複核才收款","finding":"兩班工人共用一張打卡表，姓名難以區分"},
-    {"slot":1,"title":"先按產線投產撥款","route":"趕辦","needs":"work","gain":"economy","risk":"debt","effect":"產線得以維持，離職後很難追回補貼","finding":"這批機台只安排試車三日"},
-    {"slot":2,"title":"讓企業與技校共同擔保","route":"合辦","needs":"stability","gain":"work","risk":"service","effect":"技校能接續補訓，需要專人追查留任","finding":"技校願保證出勤，卻不肯擔保上工"}
+    {"slot":0,"title":"逐人覆核在崗紀錄","route":"核查","needs":"service","gain":"debt","risk":"economy","story":"可追回空領補貼，廠方要等複核才收款","finding":"兩班工人共用一張打卡表，姓名難以區分"},
+    {"slot":1,"title":"先按產線投產撥款","route":"趕辦","needs":"work","gain":"economy","risk":"debt","story":"產線得以維持，離職後很難追回補貼","finding":"這批機台只安排試車三日"},
+    {"slot":2,"title":"讓企業與技校共同擔保","route":"合辦","needs":"stability","gain":"work","risk":"service","story":"技校能接續補訓，需要專人追查留任","finding":"技校願保證出勤，卻不肯擔保上工"}
    ]},
-  {"id":"portfolio.34","fromYear":2001,"toYear":2050,"title":"換屆前的舊帳","body":"村裡幾年的修路收據缺少經手簽字。原保管人外出，接任者不願在總表蓋章。","review":"交接清冊","field":"組織","pressure":"民意",
+  {"id":"portfolio.34","fromYear":2001,"toYear":2050,"title":"換屆前的舊帳","body":"村裡幾年的修路收據缺少經手簽字。原保管人外出，接任者不願在總表蓋章。","review":"交接清冊","field":"組織","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"封存疑帳後逐筆核實","route":"核查","needs":"service","gain":"support","risk":"economy","effect":"能保住原始憑證，工程尾款得暫停","finding":"幾張收據的存根也找不到了"},
-    {"slot":1,"title":"先移交已核清的部分","route":"分期","needs":"stability","gain":"economy","risk":"support","effect":"接任者可先辦已確認的帳，疑款仍延後","finding":"兩批工程共用一張總收據，難以分割"},
-    {"slot":2,"title":"邀各組推舉代表共同對帳","route":"協商","needs":"support","gain":"stability","risk":"service","effect":"各組都能看到原帳，會計要陪同複查多輪","finding":"代表中有人正是當年的經手人"}
+    {"slot":0,"title":"封存疑帳後逐筆核實","route":"核查","needs":"service","gain":"support","risk":"economy","story":"能保住原始憑證，工程尾款得暫停","finding":"幾張收據的存根也找不到了"},
+    {"slot":1,"title":"先移交已核清的部分","route":"分期","needs":"stability","gain":"economy","risk":"support","story":"接任者可先辦已確認的帳，疑款仍延後","finding":"兩批工程共用一張總收據，難以分割"},
+    {"slot":2,"title":"邀各組推舉代表共同對帳","route":"協商","needs":"support","gain":"stability","risk":"service","story":"各組都能看到原帳，會計要陪同複查多輪","finding":"代表中有人正是當年的經手人"}
    ]},
-  {"id":"portfolio.35","fromYear":2003,"toYear":2050,"title":"急診科的過道","body":"發熱門診與急診共用一條走廊。分流要封閉部分病床，鄰院只願暫接重症病人。","review":"分流演練","field":"綜合","pressure":"安全",
+  {"id":"portfolio.35","fromYear":2003,"toYear":2050,"title":"急診科的過道","body":"發熱門診與急診共用一條走廊。分流要封閉部分病床，鄰院只願暫接重症病人。","review":"分流演練","field":"綜合","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"改建隔離通道","route":"整建","needs":"safety","gain":"service","risk":"debt","effect":"可以分開通行，封床期間得另覓安置費","finding":"分隔牆會擋住現有的排風口"},
-    {"slot":1,"title":"加設臨時診區","route":"趕辦","needs":"service","gain":"stability","risk":"safety","effect":"可先騰出走廊，臨時診區通風受限","finding":"臨時棚和候藥區共用一條出入通道"},
-    {"slot":2,"title":"與鄰院合辦分診","route":"合辦","needs":"work","gain":"safety","risk":"support","effect":"重症病人可先分流，家屬要往返兩院","finding":"鄰院下午沒有可用的轉運車"}
+    {"slot":0,"title":"改建隔離通道","route":"整建","needs":"safety","gain":"service","risk":"debt","story":"可以分開通行，封床期間得另覓安置費","finding":"分隔牆會擋住現有的排風口"},
+    {"slot":1,"title":"加設臨時診區","route":"趕辦","needs":"service","gain":"stability","risk":"safety","story":"可先騰出走廊，臨時診區通風受限","finding":"臨時棚和候藥區共用一條出入通道"},
+    {"slot":2,"title":"與鄰院合辦分診","route":"合辦","needs":"work","gain":"safety","risk":"support","story":"重症病人可先分流，家屬要往返兩院","finding":"鄰院下午沒有可用的轉運車"}
    ]},
-  {"id":"portfolio.36","fromYear":2005,"toYear":2050,"title":"水庫下游的新村","body":"庫區居民搬遷後，土地離住處遠了二十里。新地分配名冊還缺十來戶。","review":"搬遷戶收入","field":"農業","pressure":"民意",
+  {"id":"portfolio.36","fromYear":2005,"toYear":2050,"title":"水庫下游的新村","body":"庫區居民搬遷後，土地離住處遠了二十里。新地分配名冊還缺十來戶。","review":"搬遷戶收入","field":"農業","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"核對土地和住戶面積","route":"核查","needs":"service","gain":"stability","risk":"work","effect":"能追回漏列面積，部分農戶會晚一季下種","finding":"幾戶仍用搬遷前的舊戶號登記"},
-    {"slot":1,"title":"先給無地戶安排臨時工作","route":"調度","needs":"economy","gain":"work","risk":"debt","effect":"農戶眼下有收入，安置期間得持續發薪","finding":"臨時工期在播種前就會結束"},
-    {"slot":2,"title":"由新舊兩村重議地界","route":"協商","needs":"support","gain":"stability","risk":"economy","effect":"可減少兩村爭執，地界定下前難以投產","finding":"兩村引用的界碑都在舊河道上"}
+    {"slot":0,"title":"核對土地和住戶面積","route":"核查","needs":"service","gain":"stability","risk":"work","story":"能追回漏列面積，部分農戶會晚一季下種","finding":"幾戶仍用搬遷前的舊戶號登記"},
+    {"slot":1,"title":"先給無地戶安排臨時工作","route":"調度","needs":"economy","gain":"work","risk":"debt","story":"農戶眼下有收入，安置期間得持續發薪","finding":"臨時工期在播種前就會結束"},
+    {"slot":2,"title":"由新舊兩村重議地界","route":"協商","needs":"support","gain":"stability","risk":"economy","story":"可減少兩村爭執，地界定下前難以投產","finding":"兩村引用的界碑都在舊河道上"}
    ]},
-  {"id":"portfolio.37","fromYear":2007,"toYear":2050,"title":"沒有接單的污水廠","body":"污水廠建成兩年，入戶管網還差四成。運營方依合同要求按全額計費。","review":"每日處理量","field":"財政","pressure":"財力",
+  {"id":"portfolio.37","fromYear":2007,"toYear":2050,"title":"沒有接單的污水廠","body":"污水廠建成兩年，入戶管網還差四成。運營方依合同要求按全額計費。","review":"每日處理量","field":"財政","pressure":"地方財力",
    "plans":[
-    {"slot":0,"title":"分區勘驗再加鋪管網","route":"整建","needs":"service","gain":"safety","risk":"debt","effect":"提高住戶接管率，施工費還要追加","finding":"一條主巷的排污口低於現有管線"},
-    {"slot":1,"title":"集中鋪設工業支線","route":"趕辦","needs":"economy","gain":"work","risk":"safety","effect":"工業區可先投產，居民污水仍靠舊溝","finding":"三家重點工廠的排放成分要先做預處理"},
-    {"slot":2,"title":"按實際進水量重議費率","route":"協商","needs":"stability","gain":"debt","risk":"service","effect":"可減少空付的費用，入戶工程仍需另排","finding":"總進水表已有兩月沒有校準"}
+    {"slot":0,"title":"分區勘驗再加鋪管網","route":"整建","needs":"service","gain":"safety","risk":"debt","story":"提高住戶接管率，施工費還要追加","finding":"一條主巷的排污口低於現有管線"},
+    {"slot":1,"title":"集中鋪設工業支線","route":"趕辦","needs":"economy","gain":"work","risk":"safety","story":"工業區可先投產，居民污水仍靠舊溝","finding":"三家重點工廠的排放成分要先做預處理"},
+    {"slot":2,"title":"按實際進水量重議費率","route":"協商","needs":"stability","gain":"debt","risk":"service","story":"可減少空付的費用，入戶工程仍需另排","finding":"總進水表已有兩月沒有校準"}
    ]},
-  {"id":"portfolio.38","fromYear":2009,"toYear":2050,"title":"老站房的第二用途","body":"新站投用後，兩個街道都想接收舊站。其一要辦社區食堂，另一個打算對外招租。","review":"公共空間使用率","field":"民政","pressure":"民意",
+  {"id":"portfolio.38","fromYear":2009,"toYear":2050,"title":"老站房的第二用途","body":"新站投用後，兩個街道都想接收舊站。其一要辦社區食堂，另一個打算對外招租。","review":"公共空間使用率","field":"民政","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"改成助老食堂","route":"墊付","needs":"budget","gain":"service","risk":"debt","effect":"老人可就近用餐，日常伙食費得長期補貼","finding":"廚房還要另裝排煙和防火設施"},
-    {"slot":1,"title":"保留鋪面出租","route":"分期","needs":"economy","gain":"work","risk":"support","effect":"商戶能進駐，老人仍需到別處買飯","finding":"有意承租的商戶只願短期擺攤"},
-    {"slot":2,"title":"安排白天用餐、晚間營業","route":"合辦","needs":"support","gain":"stability","risk":"safety","effect":"兼顧兩種用途，交班清潔須另外把關","finding":"商戶收攤後沒有獨立存放食材的空間"}
+    {"slot":0,"title":"改成助老食堂","route":"墊付","needs":"budget","gain":"service","risk":"debt","story":"老人可就近用餐，日常伙食費得長期補貼","finding":"廚房還要另裝排煙和防火設施"},
+    {"slot":1,"title":"保留鋪面出租","route":"分期","needs":"economy","gain":"work","risk":"support","story":"商戶能進駐，老人仍需到別處買飯","finding":"有意承租的商戶只願短期擺攤"},
+    {"slot":2,"title":"安排白天用餐、晚間營業","route":"合辦","needs":"support","gain":"stability","risk":"safety","story":"兼顧兩種用途，交班清潔須另外把關","finding":"商戶收攤後沒有獨立存放食材的空間"}
    ]},
   {"id":"portfolio.39","fromYear":2011,"toYear":2050,"title":"路邊的冷鏈庫","body":"果季還有四十天，冷庫通電卻少一張驗收單。農戶已經預付全年租金。","review":"水果損耗","field":"農業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"補做用電安全檢查","route":"核查","needs":"safety","gain":"economy","risk":"work","effect":"可保住整季庫容，採收人手得等驗收","finding":"備用電源無法同時帶動兩台壓縮機"},
-    {"slot":1,"title":"先借移動冷藏車搶收","route":"調度","needs":"work","gain":"stability","risk":"debt","effect":"可先救頭批果子，租車費要按天付","finding":"冷藏車現有油料只夠維持一天"},
-    {"slot":2,"title":"協調鄰縣空庫周轉","route":"合辦","needs":"service","gain":"economy","risk":"safety","effect":"可借到整批庫容，途中須全程保冷","finding":"鄰縣的空庫只能分兩次開放"}
+    {"slot":0,"title":"補做用電安全檢查","route":"核查","needs":"safety","gain":"economy","risk":"work","story":"可保住整季庫容，採收人手得等驗收","finding":"備用電源無法同時帶動兩台壓縮機"},
+    {"slot":1,"title":"先借移動冷藏車搶收","route":"調度","needs":"work","gain":"stability","risk":"debt","story":"可先救頭批果子，租車費要按天付","finding":"冷藏車現有油料只夠維持一天"},
+    {"slot":2,"title":"協調鄰縣空庫周轉","route":"合辦","needs":"service","gain":"economy","risk":"safety","story":"可借到整批庫容，途中須全程保冷","finding":"鄰縣的空庫只能分兩次開放"}
    ]},
   {"id":"portfolio.40","fromYear":2014,"toYear":2050,"title":"新園區的班車","body":"兩班制工廠晚上十一點交班，公車末班九點就開走了。新員工多半不願進夜班。","review":"夜班缺工","field":"工業","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"延長營運並增設候車棚","route":"整建","needs":"safety","gain":"work","risk":"debt","effect":"夜班有可靠車次，低客流時仍要付運營費","finding":"現有駕駛員已排滿末班時數"},
-    {"slot":1,"title":"先開一條直達快線","route":"趕辦","needs":"economy","gain":"work","risk":"support","effect":"可先接送主要工廠，外圍廠房仍需步行","finding":"工廠分兩個出口交班，直達車只能停一處"},
-    {"slot":2,"title":"要求園區企業合辦接駁","route":"合辦","needs":"support","gain":"stability","risk":"service","effect":"各廠能共同分攤，排班變動就要重排接駁","finding":"兩家工廠打算下月錯開交班"}
+    {"slot":0,"title":"延長營運並增設候車棚","route":"整建","needs":"safety","gain":"work","risk":"debt","story":"夜班有可靠車次，低客流時仍要付運營費","finding":"現有駕駛員已排滿末班時數"},
+    {"slot":1,"title":"先開一條直達快線","route":"趕辦","needs":"economy","gain":"work","risk":"support","story":"可先接送主要工廠，外圍廠房仍需步行","finding":"工廠分兩個出口交班，直達車只能停一處"},
+    {"slot":2,"title":"要求園區企業合辦接駁","route":"合辦","needs":"support","gain":"stability","risk":"service","story":"各廠能共同分攤，排班變動就要重排接駁","finding":"兩家工廠打算下月錯開交班"}
    ]},
-  {"id":"portfolio.41","fromYear":2016,"toYear":2050,"title":"兩張扶助名冊","body":"教育和民政兩邊的名冊，一張按戶籍、一張按居住地登記。有孩子兩邊都沒領到補助。","review":"漏領戶數","field":"文教","pressure":"民意",
+  {"id":"portfolio.41","fromYear":2016,"toYear":2050,"title":"兩張扶助名冊","body":"教育和民政兩邊的名冊，一張按戶籍、一張按居住地登記。有孩子兩邊都沒領到補助。","review":"漏領戶數","field":"文教","pressure":"民意支持",
    "plans":[
-    {"slot":0,"title":"入戶複核補發","route":"核查","needs":"service","gain":"support","risk":"debt","effect":"可補上漏領戶，下期補助款要重新匡列","finding":"租屋戶的實際門牌與居住證不符"},
-    {"slot":1,"title":"先核發即將畢業的學生","route":"分期","needs":"stability","gain":"service","risk":"support","effect":"畢業前能領款，低年級的申請繼續排隊","finding":"畢業班名冊仍沿用入學時的住址"},
-    {"slot":2,"title":"兩部門聯席受理申訴","route":"合辦","needs":"work","gain":"stability","risk":"service","effect":"家長能一次說明，原窗口會少兩名人手","finding":"兩部門的學籍和戶籍編碼不能直接匹配"}
+    {"slot":0,"title":"入戶複核補發","route":"核查","needs":"service","gain":"support","risk":"debt","story":"可補上漏領戶，下期補助款要重新匡列","finding":"租屋戶的實際門牌與居住證不符"},
+    {"slot":1,"title":"先核發即將畢業的學生","route":"分期","needs":"stability","gain":"service","risk":"support","story":"畢業前能領款，低年級的申請繼續排隊","finding":"畢業班名冊仍沿用入學時的住址"},
+    {"slot":2,"title":"兩部門聯席受理申訴","route":"合辦","needs":"work","gain":"stability","risk":"service","story":"家長能一次說明，原窗口會少兩名人手","finding":"兩部門的學籍和戶籍編碼不能直接匹配"}
    ]},
-  {"id":"portfolio.42","fromYear":2018,"toYear":2050,"title":"誰來拆舊電池","body":"產線改造留下大量舊電池，現有倉庫達不到防火要求，合格回收商要到下季才有空位。","review":"倉儲消防","field":"工業","pressure":"安全",
+  {"id":"portfolio.42","fromYear":2018,"toYear":2050,"title":"誰來拆舊電池","body":"產線改造留下大量舊電池，現有倉庫達不到防火要求，合格回收商要到下季才有空位。","review":"倉儲消防","field":"工業","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"改建防火分區暫存","route":"整建","needs":"safety","gain":"stability","risk":"debt","effect":"廠區可繼續存放，消防改造另需經費","finding":"倉庫的通風系統連接著相鄰車間"},
-    {"slot":1,"title":"優先運出破損品","route":"調度","needs":"service","gain":"safety","risk":"economy","effect":"先移走起火風險最高的貨，產線要讓出裝卸區","finding":"可運危險品的車輛本週已排滿"},
-    {"slot":2,"title":"幾家企業合請外地處理廠","route":"合辦","needs":"economy","gain":"safety","risk":"work","effect":"可提早清倉，各廠仍需派人押運","finding":"外地處理廠只接收同一規格的電芯"}
+    {"slot":0,"title":"改建防火分區暫存","route":"整建","needs":"safety","gain":"stability","risk":"debt","story":"廠區可繼續存放，消防改造另需經費","finding":"倉庫的通風系統連接著相鄰車間"},
+    {"slot":1,"title":"優先運出破損品","route":"調度","needs":"service","gain":"safety","risk":"economy","story":"先移走起火風險最高的貨，產線要讓出裝卸區","finding":"可運危險品的車輛本週已排滿"},
+    {"slot":2,"title":"幾家企業合請外地處理廠","route":"合辦","needs":"economy","gain":"safety","risk":"work","story":"可提早清倉，各廠仍需派人押運","finding":"外地處理廠只接收同一規格的電芯"}
    ]},
   {"id":"portfolio.43","fromYear":2020,"toYear":2050,"title":"老社區加裝電梯","body":"頂樓居民連署請求加裝，一樓住戶擔心採光。可用補助到年底就要退回。","review":"住戶驗收","field":"綜合","pressure":"時限",
    "plans":[
-    {"slot":0,"title":"重做採光與結構評估","route":"核查","needs":"safety","gain":"support","risk":"debt","effect":"住戶可核對採光，補助到期後可能要自籌款項","finding":"原圖沒有標出低樓層的外挑陽台"},
-    {"slot":1,"title":"先做意見一致的樓棟","route":"趕辦","needs":"service","gain":"economy","risk":"stability","effect":"可保住部分補助，其餘樓棟還要等待","finding":"其中一棟的簽字人並非現任業主"},
-    {"slot":2,"title":"協商樓層分攤及補償","route":"協商","needs":"support","gain":"stability","risk":"service","effect":"可以談妥補償比例，每戶要另立分攤書","finding":"兩戶只肯按日後使用次數分攤費用"}
+    {"slot":0,"title":"重做採光與結構評估","route":"核查","needs":"safety","gain":"support","risk":"debt","story":"住戶可核對採光，補助到期後可能要自籌款項","finding":"原圖沒有標出低樓層的外挑陽台"},
+    {"slot":1,"title":"先做意見一致的樓棟","route":"趕辦","needs":"service","gain":"economy","risk":"stability","story":"可保住部分補助，其餘樓棟還要等待","finding":"其中一棟的簽字人並非現任業主"},
+    {"slot":2,"title":"協商樓層分攤及補償","route":"協商","needs":"support","gain":"stability","risk":"service","story":"可以談妥補償比例，每戶要另立分攤書","finding":"兩戶只肯按日後使用次數分攤費用"}
    ]},
-  {"id":"portfolio.44","fromYear":2022,"toYear":2050,"title":"被沖走的氣象站","body":"汛期沖垮監測站。村民希望移到坡頂，工程師認為舊址才有足夠長的水位紀錄。","review":"預警時間","field":"水利","pressure":"安全",
+  {"id":"portfolio.44","fromYear":2022,"toYear":2050,"title":"被沖走的氣象站","body":"汛期沖垮監測站。村民希望移到坡頂，工程師認為舊址才有足夠長的水位紀錄。","review":"預警時間","field":"水利","pressure":"生態安全",
    "plans":[
-    {"slot":0,"title":"原址加固並設備援","route":"整建","needs":"safety","gain":"service","risk":"debt","effect":"可延續水位資料，防洪基礎得追加支出","finding":"原址下方土層已被水流掏空"},
-    {"slot":1,"title":"先在高處恢復通訊","route":"趕辦","needs":"work","gain":"stability","risk":"safety","effect":"能先恢復通訊，新舊讀數還要比對","finding":"坡頂通訊點測不到舊址的實際水位"},
-    {"slot":2,"title":"請上下游共同設站","route":"合辦","needs":"service","gain":"safety","risk":"economy","effect":"可互相驗證讀數，兩站配套會拉長工期","finding":"上游站仍採人工讀表，通報速度有限"}
+    {"slot":0,"title":"原址加固並設備援","route":"整建","needs":"safety","gain":"service","risk":"debt","story":"可延續水位資料，防洪基礎得追加支出","finding":"原址下方土層已被水流掏空"},
+    {"slot":1,"title":"先在高處恢復通訊","route":"趕辦","needs":"work","gain":"stability","risk":"safety","story":"能先恢復通訊，新舊讀數還要比對","finding":"坡頂通訊點測不到舊址的實際水位"},
+    {"slot":2,"title":"請上下游共同設站","route":"合辦","needs":"service","gain":"safety","risk":"economy","story":"可互相驗證讀數，兩站配套會拉長工期","finding":"上游站仍採人工讀表，通報速度有限"}
    ]}
 ]

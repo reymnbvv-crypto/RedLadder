@@ -18,7 +18,7 @@ import {newEstate,estateSchema,estateAction,estateTick,settleEstate,estateAfter}
 import {newVentures,venturesSchema,venturesTick,venturesAction,ventureDecision,answerVenture} from './ventures.ts'
 import {newExit,exitSchema,exitDecision,exitAction,answerExit,exitTick,checkRetirements} from './separation.ts'
 import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,rememberDeparture,legacyTick} from './legacy.ts'
-import {lifeRoutes,mortalities,mirrors,trials,domains,type Domain,type Orders} from './api.ts'
+import {balance,lifeRoutes,mortalities,mirrors,trials,domains,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,checkAsset,assetResolve,assetReply} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessOffer,businessAnswer,businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
@@ -265,7 +265,7 @@ export function pending(g:Game):Decision|null{
       if(entry.options[0]?.id.startsWith('mandate-'))return policyDecision(g,entry)
       if(entry.kind==='舊案'||entry.kind==='組織'){
         const choices=entry.options.map(o=>o.id==='join'||o.id==='correct'?
-          {...o,disabled:g.energy<8?'精力不足，需 8 點。':undefined}:o)
+          {...o,cost:g.energy<8?'精力需 8 點，現有 '+g.energy+' 點':balance('精力',g.energy,g.energy-8),disabled:g.energy<8?'精力不足，需 8 點。':undefined}:o)
         if(entry.kind==='舊案'&&choices.every(o=>o.disabled))
           choices.push({id:'file-receipt',title:'簽收來函，依原卷核對',detail:'本次無法補件或聯繫原單位，照實登記。原考核結果及責任保留。'})
         return {...entry,options:choices}

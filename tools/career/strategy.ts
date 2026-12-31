@@ -23,10 +23,10 @@ export function routine(g:Game,strategy:Strategy){
 // 只把畫面上已核實的原文對應回卷宗選項。未查證時不讀隱患、種子或內部品質。
 function daily(d:Decision,options:Decision['options']){
   const clue=d.facts.find(f=>f.key?.startsWith('finding_'))?.key
-  const priority=({id,detail}:Decision['options'][number])=>{
-    const risk=clue==='finding_'+id.split('-')[2]
-    return (risk?-16:0)+(detail.includes('財力不足')?-8:0)+(detail.includes('不足，須加派')?-4:0)+
-      (detail.includes('符合現職分工')?2:0)+(detail.includes('充足')?1:0)
+  const priority=({id,condition='',risk=''}:Decision['options'][number])=>{
+    const hazard=clue==='finding_'+id.split('-')[2]
+    return (hazard?-16:0)+(risk.includes('財力不足')?-8:0)+(condition.includes('不足，須加派')?-4:0)+
+      (condition.includes('分工對口')?2:0)+(condition.includes('有利執行')?1:0)
   }
   return options.reduce((best,o)=>priority(o)>priority(best)?o:best).id
 }

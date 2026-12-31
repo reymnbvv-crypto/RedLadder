@@ -1,3 +1,4 @@
+import {balance,civicLabels} from './api.ts'
 import type {Deal} from './deals.ts'
 import type {Society} from './society.ts'
 import {officer,record,tenure} from './events.ts'
@@ -133,7 +134,7 @@ export function intervene(s:Society,d:Deal,direct:boolean){
   const text=!accepted?p.name+'婉拒過問，原案照常辦理。':p.name+(
     r.kind==='工程驗收'?'簽具附條件驗收意見，待完工核對。':
     r.kind==='人事推薦'?'遞交推薦意見，仍須通過複核、表決及交接。':
-    '簽請優先調用公用設備，下期核對職權與財力。')
+    '簽請優先調用公用設備，下期核對職權與地方財力。')
   const actors=direct?[officer(d.actor)]:[officer(d.actor),officer(p.id)],place=regionKey(r.place)
   // 直接引用約定與既有給付。單方反映等其他原件不成為此次送辦的附件。
   const links=d.paid?[d.agreed,d.paid]:[d.agreed]
@@ -191,8 +192,10 @@ function result(s:Society,d:Deal):Result|undefined{
   if(!valid||!authorized(s,w.people[by],r))return {success:false,text:by===undefined?'未獲簽辦，沒有調度設備。':'原簽辦人已無權調度設備。'}
   const q=s.locals[r.place]
   if(q.budget<4)return {success:false,text:'地方財力不足，設備未能調度。'}
-  return {success:true,text:'請託企業優先使用'+r.field+'設備。支出 4 財力，用工增加 2，公共服務減少 2。',
-    apply:()=>{q.budget-=4;q.work=limit(q.work+2);q.service=limit(q.service-2)}}
+  const after={budget:q.budget-4,work:limit(q.work+2),service:limit(q.service-2)}
+  const changes=(['budget','work','service'] as const).map(k=>balance(civicLabels[k],q[k],after[k]))
+  return {success:true,text:'請託企業優先使用'+r.field+'設備。'+changes.join('、')+'。',
+    apply:()=>{Object.assign(q,after)}}
 }
 
 // 約定期滿不抹除已發生的干預。工程結案和正式交接未必趕得上約定日期。

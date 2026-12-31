@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {balance,civicLabels} from './api.ts'
 import type {FileCase,Origin} from './cases.ts'
 import {inspectOrigins} from './detection.ts'
 import {delegate,duty,inform,known,officer,openFile,readFile,receive,record,tenure,unit,withdraw,type Realm,type Actor} from './events.ts'
@@ -45,7 +46,7 @@ const option=(id:string,version:number,mode:Mode,label:string,detail:string):Opt
   ({label,detail,action:{type:'patrol',id,version,mode}})
 const denied=()=>Error('任務、現職或授權已變動，請核對本期分工。')
 const label=(q:Scope,t:number)=>placeName(q.target,t)+(q.field?' · '+q.field+'部門':'')+' · '+(q.special?'工程專項':'')+q.kind
-const measure=(v:Visit)=>v.metric==='safety'?'工程安全':'公共服務'
+const measure=(v:Visit)=>civicLabels[v.metric]
 const head=(m:Member)=>m.role==='組長'||m.role==='派駐組長'
 const complete=(v:Visit)=>v.phase==='辦結'||v.phase==='督辦'
 const phaseActive=(v:Visit)=>!complete(v)&&v.phase!=='整改'
@@ -264,7 +265,7 @@ function gather(s:Society,v:Visit,mode:Mode,id:number){
   v.seen.push(mode)
   if(mode==='接待群眾'){
     const x=s.locals[v.target]
-    const pressure=x.debt>x.budget?'債務已超過可用預算，民眾關心後續撥款。':'民眾希望查明當地預算如何分配。'
+    const pressure=x.debt>x.budget?'地方債務已超過地方財力，民眾關心後續撥款。':'民眾希望查明地方財力如何分配。'
     minute(s,v,'群眾反映',measure(v)+'現況 '+x[v.metric]+'。'+pressure+'須與實際資料核對。',false,id)
     return
   }
@@ -352,7 +353,7 @@ function notify(s:Society,v:Visit){
 function response(s:Society,v:Visit,mode:Mode,id:number){
   const q=s.locals[v.target]
   if(mode==='陳述現況'){
-    v.responded=minute(s,v,'現場說明','本地回報'+measure(v)+' '+q[v.metric]+'，可用預算 '+q.budget+'。',true,id)
+    v.responded=minute(s,v,'現場說明','本地回報'+measure(v)+' '+q[v.metric]+'，地方財力 '+q.budget+' 點。',true,id)
     return
   }
   if(mode==='要求隱匿'){
@@ -366,17 +367,17 @@ function response(s:Society,v:Visit,mode:Mode,id:number){
   if(mode==='提交方案'){
     v.planDay=firstDay(s.w.t)
     timetable(s,v,'報方案')
-    minute(s,v,'整改方案','單位已報方案，擬動支 1 點地方預算改善'+measure(v)+'。',true,id)
+    minute(s,v,'整改方案','單位已報方案，擬動支 1 點地方財力改善'+measure(v)+'。',true,id)
     return
   }
   v.reportDay=firstDay(s.w.t)
-  const spend=q.budget>=1&&q[v.metric]<100
+  const {spend,reason}=correction(s,v)
+  const before=q[v.metric],funds=q.budget
   if(spend){
     q.budget--
     q[v.metric]=limit(q[v.metric]+2)
   }
-  const text=spend?'動支 1 點地方預算，'+measure(v)+'調整為 '+q[v.metric]+'。':
-    q[v.metric]===100?'指標已達上限，維持現況。':'預算不足，未能執行。'
+  const text=spend?balance(civicLabels.budget,funds,q.budget)+'，'+balance(measure(v),before,q[v.metric])+'。':reason
   minute(s,v,'整改報告',text+'提請核對。',true,id)
   v.next=s.w.t+1
   if(v.monitor!==undefined&&firstDay(v.next)<v.monitor){
@@ -422,6 +423,12 @@ function checkCorrection(s:Society,v:Visit,id?:number){
   v.calendar='補報催辦（劇本排程）'
 }
 
+function correction(s:Society,v:Visit){
+  const q=s.locals[v.target]
+  const reason=q[v.metric]===100?measure(v)+'已達上限，無須動支。':q.budget<1?'地方財力不足，未能執行。':''
+  return {spend:!reason,reason,funds:q.budget}
+}
+
 function actions(s:Society,v:Visit,id:number,m?:Member){
   const out:Option[]=[]
   function offer(mode:Mode,label:string,detail:string){out.push(option(v.id,v.version,mode,label,detail))}
@@ -440,12 +447,15 @@ function actions(s:Society,v:Visit,id:number,m?:Member){
     if(v.phase==='回訪'&&roster(s,v).some(head))offer('實地回訪','實地回訪','核對整改報告和目前成效，有缺漏時要求補正。')
     offer('申請迴避','申請迴避','停止本次授權並交回卷宗，由派出機關調整分工。')
   }else if(responsible(s,v)===id){
-    if(v.phase==='進駐'&&!v.responded)offer('陳述現況','向任務組說明現況','提出本地預算與實際工作紀錄。')
+    if(v.phase==='進駐'&&!v.responded)offer('陳述現況','向任務組說明現況','提出地方財力與實際工作紀錄。')
     if(['進駐','報告'].includes(v.phase)&&v.feedbackDay===undefined&&!s.book.facts[v.id+'/施壓'])
       offer('要求隱匿','要求隱匿材料','會留下干預紀錄，可能另案追究。')
     if(v.phase==='整改'&&v.reportDay===undefined){
-      if(v.planDay===undefined)offer('提交方案','提出整改方案','向派出機關提交改善'+measure(v)+'的方案。')
-      else offer('報告整改','執行並報告整改','地方預算足夠時動支 1 點，改善'+measure(v)+' 2 點，再報實際情況。')
+      if(v.planDay===undefined)offer('提交方案','提出整改方案','向派出機關提交改善'+measure(v)+'的方案，擬用地方財力 1 點，執行時才核實動支。')
+      else{
+        const {spend,reason,funds}=correction(s,v)
+        offer('報告整改','執行並報告整改',spend?balance(civicLabels.budget,funds,funds-1)+'。預期'+measure(v)+' ↑，再報實際情況。':reason+'如實報告現況。')
+      }
     }
   }
   return out

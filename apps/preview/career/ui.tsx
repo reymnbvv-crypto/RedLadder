@@ -75,10 +75,10 @@ export function Facts({facts}:{facts:Fact[]}){
 function Consequences({o}:{o:Option}){
   return <>
     <small>{o.detail}</small>
-    {o.condition&&<small className="st-condition"><b>依據</b>　{o.condition}</small>}
-    {o.cost&&<small className="st-cost"><b>支出</b>　{o.cost}</small>}
+    {o.condition&&<small className="st-condition"><b>依據</b> {o.condition}</small>}
+    {o.cost&&<small className="st-cost"><b>支出</b> {o.cost}</small>}
     {o.income&&<small className="st-income"><b>所得</b>　{o.income}</small>}
-    {o.forecast&&<small className="st-forecast"><b>預期</b>　{o.forecast}</small>}
+    {o.forecast&&<small className="st-forecast"><b>預期</b> {o.forecast}</small>}
     {o.next&&<small className="st-next"><b>後續</b>　{o.next}</small>}
     {o.risk&&<small className="st-risk"><b>風險</b>　{o.risk}</small>}
     {o.disabled&&<small className="st-alert"><b>暫不可選</b>　{o.disabled}</small>}

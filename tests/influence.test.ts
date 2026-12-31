@@ -177,6 +177,7 @@ test('公用設備由現任部門簽辦，下一期核對地方財力與原任�
     resolveRequests(g);resolveRequests(g)
     expect(deal.success).toBe(path==='核准')
     expect(q).toEqual(path==='核准'?{...before,budget:3,work:42,service:38}:before)
+    if(deal.success)expect(g.book.facts[deal.outcome!].text).toContain('地方財力 7 → 3 點、就業 40 → 42 點、公共服務 40 → 38 點')
   }
 })
 

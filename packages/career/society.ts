@@ -1,3 +1,4 @@
+import {civicLabels} from './api.ts'
 import {advanceWorks,type Work} from './works.ts'
 import {newBook,schedule,dueWork,unschedule,type Book} from './events.ts'
 import {newFinance,tradeTick,type Finance} from './finance.ts'
@@ -18,6 +19,11 @@ import {household,settle,pressure,type Household} from './family.ts'
 import {firstDay,limit,roll,ym} from './time.ts'
 
 export type Civic={economy:number;debt:number;stability:number;budget:number;work:number;service:number;safety:number;support:number}
+// 預期只取本次行動可見的指標變動，依實際增減方向顯示。上限、下限和債務均由結算端決定。
+export function civicTrend(metric:keyof Civic,before:number,after:number){
+  const delta=after-before
+  return civicLabels[metric]+' '+(delta===0?'持平':(delta>0?'↑':'↓').repeat(Math.abs(delta)>=3?2:1))
+}
 export type Contact={id:number;met:number;last:number;times:number;respect:number;reason:string
   shared?:{at:number;family:string;finances:string;goal:string}
 }

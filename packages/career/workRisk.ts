@@ -7,7 +7,7 @@ import {holder,local,parentOf,placeName,provincial,regionKey,regions} from './of
 import {detained,type Person} from './officials/model.ts'
 import type {Society} from './society.ts'
 import {limit,roll} from './time.ts'
-import {type Work,canDirect,isRecused,story,topicOf} from './works.ts'
+import {type Work,canDirect,isRecused,story,topicOf,spendOnWork,fundingText} from './works.ts'
 
 export type Contract={
   firm:Actor;cents:number;units:number;unitCost:number;source:string
@@ -92,10 +92,7 @@ export function siteManager(s:Society,v:Work){
     if(lead&&canDirect(s,v,lead))return lead
   }
 }
-function publicWork(s:Society,v:Work,cost:number){
-  const q=s.locals[v.place],paid=Math.min(q.budget,cost)
-  q.budget-=paid;q.debt=limit(q.debt+cost-paid);v.cost+=paid;v.loan+=cost-paid
-}
+export const responseFees={maintain:5,restrict:2,rescue:6} as const
 // 工期、債務、民生需要和主官取向共同影響是否停工。只讀已可觀察的施工狀況，
 // 完工後才有實測值。交接人拿到舊回執會提高複驗意願。
 function caution(s:Society,v:Work,p:Person){
@@ -115,13 +112,13 @@ export function retainService(s:Society,v:Work,mode:NonNullable<Contract['servic
   const c=v.contract,manager=siteManager(s,v),subject=manager?.id,t=s.w.t
   if(!c?.defect||!c.opening||c.service||c.recall===undefined)throw Error('請核對維護交接與待辦原件。')
   const source=tag(v)+'maintenance',actors=manager?[officer(manager.id),inspection]:[inspection]
-  const fee=mode==='停用檢修'?5:mode==='限制使用'?2:0
+  const fee=mode==='停用檢修'?responseFees.maintain:mode==='限制使用'?responseFees.restrict:0
   const links=[c.defect,c.opening,...(c.sent?[c.sent]:[])]
   record(s,{...address(v),id:source,kind:mode==='維持運轉'?'帶險放行':'工程追蹤',at:t,actors,
     office:manager&&tenure(s.w,manager),subject,links,
-    text:title(v)+(manager?.name??'地方業主')+'收到複測報告，決定'+mode+'，追加 '+fee+' 財力。'},actors)
+    text:title(v)+(manager?.name??'地方業主')+'收到複測報告，決定'+mode+'。'+(fee?fundingText(s.locals[v.place],fee)+'。':'未追加支出。')},actors)
   c.service={at:t,by:subject??-1,mode,source}
-  if(fee)publicWork(s,v,fee)
+  if(fee)spendOnWork(s,v,fee)
   if(mode==='停用檢修'){
     s.locals[v.place].work=limit(s.locals[v.place].work-2)
     s.locals[v.place].safety=limit(s.locals[v.place].safety+3)
@@ -149,11 +146,11 @@ export function rescue(s:Society,v:Work,extra:boolean){
   const damage=v.contract?.damage,by=siteManager(s,v)
   if(!damage||damage.rescue)throw Error('現場救援已結報。')
   const actors=by?[officer(by.id),inspection]:[inspection],q=s.locals[v.place],id=tag(v)+'rescue'
-  const text=extra?'動用預備費支援安置、調度備援，縮短中斷期。':'由現場救援隊按預案搶修與安置。'
+  const text=extra?'動用預備費支援安置、調度備援，縮短中斷期。'+fundingText(q,responseFees.rescue)+'。':'由現場救援隊按預案搶修與安置。'
   record(s,{...address(v),id,at:s.w.t,kind:'救援處置',actors,subject:by?.id,office:by&&tenure(s.w,by),
     links:[damage.source,damage.reaction],text:title(v)+text},actors)
   if(extra){
-    publicWork(s,v,6);q.support=limit(q.support+4);q.stability=limit(q.stability+3)
+    spendOnWork(s,v,responseFees.rescue);q.support=limit(q.support+4);q.stability=limit(q.stability+3)
     damage.days=Math.max(1,Math.ceil(damage.days/2))
   }
   damage.rescue=id

@@ -7,6 +7,7 @@ import {officer,record,tenure,unit} from './events.ts'
 import {regionKey} from './officials/regions.ts'
 import {businessExcluded} from './interests.ts'
 import type {Civic,Society} from './society.ts'
+import {civicLabels,balance} from './api.ts'
 import {limit,roll,year} from './time.ts'
 import {type Contract,award,siteDecision,siteTest,monitorSite,acknowledgeWarning,routineResponse} from './workRisk.ts'
 export {acknowledgeWarning}
@@ -105,6 +106,25 @@ export function selectTopic(s:Society,place:number,lead:Person,player=false,prio
 }
 export const planCost=(plan:number)=>[4,7,2][plan]
 export const planDebt=(plan:number)=>[7,0,2][plan]
+// 地方財力與地方債務是 0～100 指標。缺口另借，工程實借額可超過債務指標的剩餘刻度。
+export const rectificationCost=5
+export function workFunding(q:Civic,required:number,borrowing=0){
+  const cost=Math.min(q.budget,required),loan=borrowing+required-cost
+  return {cost,loan,budget:q.budget-cost,debt:limit(q.debt+loan)}
+}
+export function fundingText(q:Civic,required:number,borrowing=0){
+  const {loan,budget,debt}=workFunding(q,required,borrowing)
+  const funds=balance(civicLabels.budget,q.budget,budget)
+  return loan?funds+' · 借款 '+loan+' 點（'+balance(civicLabels.debt,q.debt,debt)+'）':funds
+}
+export function spendOnWork(s:Society,v:Work,required:number){
+  const q=s.locals[v.place],funds=workFunding(q,required)
+  q.budget=funds.budget;q.debt=funds.debt;v.cost+=funds.cost;v.loan+=funds.loan
+}
+export function planEffect(q:Civic,plan:number){
+  const metric=(['work','safety','support'] as const)[plan]
+  return {metric,target:limit(q[metric]+(plan===0?3:2))}
+}
 // 有公議阻力的方案會被縮減。沒有表態的玩家不被記入自動表決。
 export function launch(s:Society,place:number,topic:number,author:Person,plan:number,proposal?:Original,preset=false){
   const {w}=s,t=w.t,q=s.locals[place],team=localTeam(s,place),field=topics[topic].field
@@ -119,7 +139,7 @@ export function launch(s:Society,place:number,topic:number,author:Person,plan:nu
       >=roll(w.seed,p.id,t,320+topic,100))
   const approved=2*support.length>voters.length
   const decision=approved?plan:plan===0?1:2
-  const cost=Math.min(q.budget,planCost(decision)),loan=planDebt(decision)+planCost(decision)-cost
+  const {cost,loan,budget,debt}=workFunding(q,planCost(decision),planDebt(decision))
   const operator=staff.filter(p=>p!==head&&p.grade<head.grade).sort((a,b)=>
     Number(w.seats[b.seat!].field===field)-Number(w.seats[a.seat!].field===field)||b.grade-a.grade||b.skill-a.skill)[0]??author
   const v:Work={id:s.works.length,place,topic,from:t,end:t+[36,48,42][decision],author:author.id,chair:head.id,desk:head.seat!,
@@ -132,10 +152,9 @@ export function launch(s:Society,place:number,topic:number,author:Person,plan:nu
     v.manager=p.id;v.desk=p.seat!
     if(w.seats[p.seat!].chief&&!w.seats[p.seat!].party)v.chair=p.id
   }
-  q.budget-=cost;q.debt=limit(q.debt+loan)
-  if(decision===0)q.work=limit(q.work+3)
-  if(decision===1)q.safety=limit(q.safety+2)
-  if(decision===2)q.support=limit(q.support+2)
+  q.budget=budget;q.debt=debt
+  const {metric,target}=planEffect(q,decision)
+  q[metric]=target
   if(!preset)award(s,v)
   s.works.push(v)
   return v
@@ -196,8 +215,8 @@ export function mitigate(s:Society,v:Work,mode:NonNullable<Work['response']>,by=
     if(mode!=='照舊'||omitted)siteDecision(s,v,by)
   }
   if(mode==='修正'){
-    const fee=Math.min(5,q.budget)
-    q.budget-=fee;q.debt=limit(q.debt+5-fee);v.loan+=5-fee;v.cost+=fee;v.quality+=16
+    spendOnWork(s,v,rectificationCost)
+    v.quality+=16
     v.end+=6
   }else if(mode==='協調'){
     v.quality+=(s.w.people[v.executor]?.trust??0)>=58?10:1

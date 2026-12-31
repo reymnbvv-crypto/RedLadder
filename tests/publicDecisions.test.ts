@@ -16,7 +16,7 @@ test('經手地可收合，已查明線索與各方案實際代價不藏進附�
   expect(clue.section??'basis').toBe('basis')
   const cost=d.options[0].cost,energy=g.energy,q=g.locals[town(g)],budget=q.budget
   step(g,{type:'choose',id:d.options[0].id})
-  expect(cost).toBe('預算 '+(budget-q.budget)+'、精力 '+(energy-g.energy))
+  expect(cost).toBe('地方財力 '+budget+' → '+q.budget+' 點 · 精力 '+energy+' → '+g.energy+' 點')
 },30000)
 
 test('人事交換分開顯示補核成本、回報條件與失信風險',()=>{
@@ -41,11 +41,11 @@ test('工程財力更名後仍更新，維持警報原案的風險先於確認�
   entry.facts.find(f=>f.key==='budget')!.label='現有公帑'
   g.locals[town(g)].budget=37
   const d=pending(g)!
-  expect(d.facts.find(f=>f.key==='budget')).toMatchObject({label:'現有公帑',value:'37'})
+  expect(d.facts.find(f=>f.key==='budget')).toMatchObject({label:'現有公帑',value:'37 點'})
   const keep=d.options.find(o=>o.id.startsWith('retain-'))!
   expect(keep.risk).toContain('先行使用')
   expect(keep.confirm).toContain('事故')
-  expect(d.options.find(o=>o.id.startsWith('rectify-'))?.cost).toContain('5 點財力')
+  expect(d.options.find(o=>o.id.startsWith('rectify-'))?.cost).toContain('地方財力 37 → 32 點')
 },60000)
 
 test('同僚爭取背書，每個選項保留個別履約對象、競爭者及後續開銷',()=>{

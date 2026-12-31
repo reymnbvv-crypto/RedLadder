@@ -3,6 +3,7 @@ import {detained,mayServe} from './officials/model.ts'
 import {regionView} from './leadership.ts'
 import {Converter} from 'opencc-js/t2cn'
 import type {Bundle} from '../runtime/world.ts'
+import {civicLabels} from './api.ts'
 import type {Dossier,Fact,Officer,RecordLine,View} from './api.ts'
 import {delivery,gathering,pending,stopForNotice,visiting} from './game.ts'
 import {financeView} from './finance.ts'
@@ -143,8 +144,8 @@ export function display(g:Game,b:Bundle):View{
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
       ...(active?hints:[]),
       {label:'最近評語',value:g.appraisal}],
-    governance:[{label:'經濟',value:String(q.economy)},{label:'地方財力',value:String(q.budget)},{label:'債務',value:String(q.debt)},{label:'就業',value:String(q.work)},
-      {label:'公共服務',value:String(q.service)},{label:'穩定',value:String(q.stability)},{label:'生態安全',value:String(q.safety)},{label:'民意',value:String(q.support)}],
+    governance:(['economy','budget','debt','work','service','stability','safety','support'] as const)
+      .map(k=>({label:civicLabels[k],value:q[k]+'／100'})),
     region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,

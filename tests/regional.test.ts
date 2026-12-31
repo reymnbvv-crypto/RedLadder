@@ -239,7 +239,7 @@ test('查驗按案件所在地重驗財力、時段、過勞、線索與職權�
   for(const funds of [0,50]){
     g.locals[place].budget=funds
     expect(option('reserve').disabled).toContain('處置權')
-    expect(pending(g)?.facts.find(f=>f.label==='財力')?.value).toBe('50')
+    expect(pending(g)?.facts.find(f=>f.label==='地方財力')?.value).toBe('50 點')
     expect(()=>choose(g,'reserve-'+v.id)).toThrow()
     expect([g.energy,q.budget,g.locals[place].budget,v.response]).toEqual([30,50,funds,undefined])
   }
@@ -295,11 +295,11 @@ test('模擬沿用可見線索與分工，未核實時不讀隱情，調研基�
   const preferred=strategyChoice(g,d,'熟練',false).id
   const first=d.options[0].id
   expect(strategyChoice(g,d,'調研',false).id).toBe(first)
-  const clear={...d,facts:[],options:d.options.map((o,i)=>({...o,detail:i===1?'符合現職分工。':''}))}
+  const clear={...d,facts:[],options:d.options.map((o,i)=>({...o,condition:i===1?'分工對口。':''}))}
   expect(strategyChoice(g,clear,'熟練',false).id).toBe(d.options[1].id)
   const plans=dossiers[Number(d.options[1].id.split('-')[1])].plans
   if(!Array.isArray(plans))throw Error('缺少卷宗方案')
-  const checked={...clear,facts:[{key:'finding_1',label:'調查資料',value:plans[1].finding+'。用去 1 點調研情報。'}]}
+  const checked={...clear,facts:[{key:'finding_1',label:'調查資料',value:plans[1].finding+'。用去 1 條調研線索。'}]}
   expect(strategyChoice(g,checked,'熟練',false).id).not.toBe(d.options[1].id)
   expect(strategyChoice(g,d,'失誤',true).id).not.toBe(preferred)
 },60000)
@@ -307,3 +307,17 @@ test('模擬沿用可見線索與分工，未核實時不讀隱情，調研基�
 test('任期間距把月與半月連讀，保留不足一月與跨年',()=>{
   expect([0,1,2,3,24,25,199].map(span)).toEqual(['未滿半月','半個月','1 個月','1 個半月','1 年','1 年 半個月','8 年 3 個半月'])
 })
+
+test('複驗財力不足時按缺口借款，債務觸頂仍保留實借額，支出與回執一致',()=>{
+  const g=sample()
+  choose(g,'ack')
+  walk(g,g.w.t+1)
+  const v=g.works.find(v=>v.player?.follow)!,q=g.locals[v.place],debt=v.loan
+  q.budget=2;q.debt=99;g.energy=41
+  const rectify=pending(g)!.options.find(o=>o.id==='rectify-'+v.id)!
+  expect(rectify.cost).toBe('精力 41 → 33 點 · 地方財力 2 → 0 點 · 借款 3 點（地方債務 99 → 100 點）')
+  expect(rectify.disabled).toBeUndefined()
+  choose(g,rectify.id)
+  expect([g.energy,q.budget,q.debt,v.loan]).toEqual([33,0,100,debt+3])
+  expect(g.briefing).toContain('地方財力 2 → 0 點 · 借款 3 點（地方債務 99 → 100 點）')
+},60000)

@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {ArrowRight,ChevronRight,Landmark} from 'lucide-react'
 import {Facts,Modal,Select,type Play} from './ui.tsx'
+import {balance,civicLabels} from '../../../packages/career/api.ts'
 import './policy.css'
 
 type Agenda=Play['view']['policy']
@@ -31,11 +32,12 @@ function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:bo
     <h3>地方財力 <small>目前可用 {policy.budget} 點</small></h3>
     <div className="st-filters">{policy.funds.map(f=>
       <button key={f.id} disabled={f.cost>policy.budget} aria-pressed={f.id===fund.id} type="button"
-        onClick={()=>setFund(f)}>{f.name} · {f.cost}</button>)}</div>
-    <p className="st-muted" aria-live="polite">{fund.hint}按原案通過後剩餘 {policy.budget-fund.cost} 點。提案占一個時段，消耗六點精力。答覆送議結果不另占時段。</p>
+        onClick={()=>setFund(f)}>{f.name} · {f.cost} 點</button>)}</div>
+    <p className="st-muted" aria-live="polite">{fund.hint}{fund.cost>0&&<>按原案通過後 {balance(civicLabels.budget,policy.budget,policy.budget-fund.cost)}。</>}</p>
     <p className="st-muted">每半年核對進度，驗收時需完成 100%。{policy.collective?
       '每半年實際主持工作滿六個時段有助推進，十二個時段以上效果更好。對口案卷達標、具名分工與應急經費有助降低風險。':
       policy.funds[0].cost===0?'實地調研或主持工作都有幫助。':'主持工作、對口案卷達標都有幫助。'}調任後由接任者續辦。</p>
+    <p className="st-note">提案立即用去 {policy.filing}。答覆不另占時段。</p>
     <button type="button" className="st-primary" disabled={busy} onClick={()=>void choose()}>
       {policy.collective?'提交議案':'送出工作計畫'}<ArrowRight/>
     </button>
