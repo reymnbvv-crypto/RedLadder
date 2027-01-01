@@ -41,6 +41,7 @@ import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerF
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
 import {recommendation} from './officials/appointments.ts'
 import {disputeStep,disputeAction,resolveDispute,disputeDecision} from './disputes.ts'
+import {congressDecision,answerCongress} from './officials/congress.ts'
 import {directiveStep,directiveDecision,directiveAction} from './directives.ts'
 import {crisisStep,crisisDecision} from './crisis.ts'
 import {governanceStep,allocationDecision,provinceAction,provinceEvidence} from './governance.ts'
@@ -289,6 +290,8 @@ export function pending(g:Game):Decision|null{
       }
       return currentNotice(g,familyDecision(g,entry))
     }
+    const consent=congressDecision(g.w,3-g.visits.length)
+    if(consent)return consent
     if(!hasMeeting(g.w))return null
     const h=hooks(g,notify(g)),d=meetingDecision(g.w,g.visits.length,h)
     return d?meetingBrief(g,d,h):null
@@ -787,7 +790,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
         if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
-          reviewOptions(w).length||beforeAdvance(g,p.id)||skipped&&atRisk(g,skipped).length)break
+          reviewOptions(w).length||congressDecision(w,3-g.visits.length)||beforeAdvance(g,p.id)||skipped&&atRisk(g,skipped).length)break
       }
       return
     }
@@ -808,6 +811,8 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
         const from=g.log.length
         answerMeeting(w,a.id,hooks(g,notify(g)),g.visits)
         if(a.id==='meeting-verify'&&g.log.length===from)note(g,'議事','已調閱原卷補核分工，待會上表態。')
+      }else if(a.id.startsWith('congress-')){
+        note(g,'中央選任',answerCongress(w,a.id,g.visits)+'。登記本人意願，公職照舊。')
       }else if(a.id.startsWith('review-')){
         submitReview(w,a.id)
         if(a.id!=='review-pass')g.visits.push(-1)

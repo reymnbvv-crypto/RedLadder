@@ -22,6 +22,7 @@ import policy from '../../data/scenarios/policy.json' with {type:'json'}
 import history from '../../data/scenarios/careerHistory.json' with {type:'json'}
 import directions from '../../data/scenarios/directions.json' with {type:'json'}
 import crises from '../../data/scenarios/crises.json' with {type:'json'}
+import centralCommittee from '../../data/scenarios/centralCommittee.json' with {type:'json'}
 import national from '../../data/scenarios/national.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
 import costs from '../../data/scenarios/livelihood.json' with {type:'json'}
@@ -35,7 +36,7 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,crises,directions,costs,issues,policy,history,scenes,works,workRisk,waterLinks,market,regimes,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,centralCommittee,crises,directions,costs,issues,policy,history,scenes,works,workRisk,waterLinks,market,regimes,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){

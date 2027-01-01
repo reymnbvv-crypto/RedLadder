@@ -24,6 +24,7 @@ register('career.offer','組織徵詢','候選人','組織徵詢',{
   accept:/^accept$/,postpone:/^postpone$/,defer:/^defer$/,local:/^local$/,province:/^province$/,refuse:/^refuse$/,
   file:/^interest-file$/,exit:/^interest-exit$/,reassign:/^interest-reassign$/,hide:/^interest-hide$/
 })
+register('career.congress','中央人選','候選人','本人徵詢',{consent:/^congress-consent$/,report:/^congress-report$/,pass:/^congress-pass$/})
 register('career.review','考察核實','候選人','考察核實',{file:/^review-file$/,cross:/^review-cross$/,pass:/^review-pass$/})
 register('career.result','人事','候選人','考察結果',{ack:/^ack-result$/})
 register('career.assignment',['任免','回任','交流'],'本人','任職交接',living)

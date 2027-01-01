@@ -22,14 +22,16 @@
 - `packages/career/directives.ts`、`data/scenarios/directions.json` — 中央調研、部委會簽、分層執行與回報。
 - `packages/career/{governance,crisis,policy,works,leadership}.ts`、`data/scenarios/crises.json` — 任期、年度重點、省級專案、地方工程、預警與重建。
 - `data/scenarios/national.json`、`packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
+- `packages/career/officials/congress.ts`、`data/scenarios/centralCommittee.json` — 正常官場中央委員及候補選任、遞補與身分沿革。
+- `packages/career/{summit,summitPolicy}.ts`、`data/scenarios/{summit,summitPolicy}.json`、`apps/preview/career/Summit.tsx` — 獨立的高層換屆、政策分歧、任期及接班推演。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
 - `packages/career/{scenes,reviewScenario,voices}.ts`、`data/scenarios/careerScenes.json` — 1995 年的接任、補件、施政及人事情境，保留原任家庭前史。
 - `packages/career/officials/review.ts`、`network.ts`、`directory.ts`、`approach.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
-- `packages/career/{works,leadership,workRisk}.ts`、`data/scenarios/works.json`、`apps/preview/career/Regional.tsx` — 地方自治、重大卷宗、交接與責任。
+- `packages/career/{works,leadership,workRisk}.ts`、`data/scenarios/{works,waterLinks}.json`、`apps/preview/career/Regional.tsx` — 地方自治、重大卷宗、交接與責任。
 - `packages/career/policy.ts`、`data/scenarios/policy.json` — 自主施政、班子議事、任期目標及交接驗收。
 - `packages/career/{game,life,service,view,commitments,commitmentTime}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
-- `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 皖閩篇頁面、本機推演與快照壓縮。
+- `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 全國生涯與情境試玩頁面、本機推演與快照壓縮。
 - [1AB.4.1 驗收紀錄](docs/reviews/REVIEW_1AB_4.md#五修正版驗證) · [試玩步驟](README.md#皖閩篇驗收) · `tools/career/` 兩起點長期推演及 Chromium 量測。
 - `packages/career/storage.ts`、`packages/career/storage/` — 生涯存檔簿、分段壓縮、共用年度快照、版本與競寫保護。
 - `packages/runtime/archive.ts`、`public/archive/parts/` — 按日期與地域載入核定分包及跨區依賴，建局前比對完整包。
@@ -63,11 +65,11 @@
 
 ### 1D 執行進度
 
-**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 6／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
+**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 7／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
 
-- **下一步**　1D.6 本機驗收完畢，推送後核對當次驗證。接續整合 1D.7 中央委員選任、高層施政與交班，1D.8 複驗正常生涯重刑。
+- **下一步**　核對 1D.7 的 Actions，完成 1D.8 全國整合回歸、兩版配對、一般長局、刻意涉險與線上核對。前七批均不觸發部署。
 - **待驗與差異**　各批以[獨立審查](docs/reviews/REVIEW_1D.md)與[驗收紀錄](docs/validation/CAREER_1D_VALIDATION.md)為據，隔離並行開發項目未經整合驗證不列為已交付。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
-- **效能**　[1991 直開前史](docs/validation/CAREER_1D_VALIDATION.md#1991-直開前史)名冊初篩一輪已複測，停止優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
+- **效能**　[1991 直開前史](docs/validation/CAREER_1D_VALIDATION.md#1991-直開前史)名冊初篩一輪已複測，停止優化。1D.8 另已完成後段案件查詢的一輪調整及同局 344 步複測，仍超限但可操作，停止優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
 
 | 里程碑 | 狀態 | 已驗範圍、提交與 Actions、審查及驗收連結 |
 | --- | --- | --- |
@@ -76,9 +78,9 @@
 | 1D.3 省級治理 | [8b207b2](https://github.com/reymnbvv-crypto/RedLadder/commit/8b207b288d2a9b8eaafa45219be1fa549c1c42e3) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53039751704)通過，未部署 | [地區差異、專案、危機、考察](docs/validation/CAREER_1D_VALIDATION.md#1d3-省級治理地方差異與危機)，含修正複驗共 964 項 Vitest、85 項瀏覽器 |
 | 1D.4 中央施政與交流 | [2bf72e5](https://github.com/reymnbvv-crypto/RedLadder/commit/2bf72e5ad6ce38507e83bc7c5686f6a153fbe324) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53068731756)通過，未部署 | [雙向交流、七類來文及分層執行](docs/validation/CAREER_1D_VALIDATION.md#1d4-中央施政與交流)，含單工複驗共 999 項 Vitest、86 項瀏覽器 |
 | 1D.5 人際、派系與自治 | [b0a2fa3](https://github.com/reymnbvv-crypto/RedLadder/commit/b0a2fa3a45385bdcaf277dcc2df8972e153042c6) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53073605402)通過，未部署 | [推薦、議事、反映與移交](docs/validation/CAREER_1D_VALIDATION.md#1d5-人際派系與自治)，含修正複驗共 1,058 項 Vitest、88 項瀏覽器 |
-| 1D.6 監督、司法與人生結局 | 本機驗收通過，待核對 Actions | [歷代監督制度、同案管轄與人生結局](docs/validation/CAREER_1D_VALIDATION.md#1d6-監督司法與人生結局)，含修正複驗共 1,107 項 Vitest、88 項瀏覽器，另存[正常涉險指令](docs/validation/CAREER_1D6_RISK.json) |
-| 1D.7 高層仕途與歷史分歧 | 並行準備，待整合驗收 | — |
-| 1D.8 整體平衡與集中交付 | 並行準備，待整合驗收 | — |
+| 1D.6 監督、司法與人生結局 | [1ecb2d6](https://github.com/reymnbvv-crypto/RedLadder/commit/1ecb2d6f5d991f32132c0c5769851a5fb3be709a) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53078867414)通過，未部署 | [歷代監督制度、同案管轄與人生結局](docs/validation/CAREER_1D_VALIDATION.md#1d6-監督司法與人生結局)，含修正複驗共 1,107 項 Vitest、88 項瀏覽器，另存[正常涉險指令](docs/validation/CAREER_1D6_RISK.json) |
+| 1D.7 高層仕途與歷史分歧 | 本機驗收通過，待核對 Actions | [正常官場與高層推演](docs/validation/CAREER_1D_VALIDATION.md#1d7-中央委員與高層推演)，另存[三屆名冊與逐期指令](docs/validation/CAREER_1D7_COMMITTEE.json) |
+| 1D.8 整體平衡與集中交付 | 獨立副本試跑中 | 核對 1979、1991 各 100 局，另與 1C.8.6 配對各 100 局。先前各批個案不代替末版實測 |
 
 ### 持續保留與待查
 

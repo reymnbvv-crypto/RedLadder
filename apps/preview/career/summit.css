@@ -1,0 +1,30 @@
+.st-summit{--width:1110px}
+.st-summit .st-top a{min-height:44px}
+.st-summit .st-clockhead p{margin:0;color:#fce2b2;font-size:14px;line-height:1.7}
+.st-summit-files{display:grid;gap:18px;min-width:0}
+.st-summit .st-sheet h2{display:flex;align-items:center;margin:0 0 12px}
+.st-summit .st-sheet p{margin:10px 0;line-height:1.8}
+.st-summit .st-sheet button{min-height:44px;white-space:normal}
+.st-summit .st-summit-edition{margin:14px 0;color:var(--leaf);font-size:14px;border-block:1px solid var(--rule);padding:9px 0}
+.st-summit-setup h1{font-size:clamp(23px,2.3vw,30px);line-height:1.4;margin:0 0 12px}
+.st-summit-setup .st-eras{grid-template-columns:repeat(4,minmax(0,1fr));margin:21px 0 26px}
+.st-summit-begin{display:flex;flex-wrap:wrap;gap:15px;align-items:flex-end;border-top:1px solid var(--rule);padding-top:18px;margin-top:22px}
+.st-summit-begin .st-input{flex:1;min-width:min(100%,182px)}
+.st-summit-begin input{max-width:220px}
+.st-summit .st-memo h1{color:var(--rust);line-height:1.45;scroll-margin-top:22px}
+.st-summit .st-dochead{letter-spacing:.04em;gap:6px;flex-wrap:wrap}
+.st-summit-posts{display:flex;gap:6px;flex-wrap:wrap;margin:13px 0}
+.st-summit-posts span{color:var(--jade);background:#e8eddf;border:1px solid #c5d1bd;border-radius:3px;padding:3px 8px;font-size:14px}
+.st-summit-replay{border-top:1px solid var(--guide);padding-top:18px;margin-top:20px}
+.st-summit .st-memo .st-choice-head{margin-top:20px}
+@media(max-width:900px){
+  .st-summit-setup .st-eras{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st-summit-files{gap:15px}
+}
+@media(max-width:520px){
+  .st-summit .st-clockhead p{font-size:13px}
+  .st-summit-begin .st-input,.st-summit-begin button{flex:1 1 100%}
+  .st-summit-begin input{max-width:none}
+  .st-summit .st-summit-setup .st-filters button{padding:7px 10px}
+  .st-summit .st-dochead{font-size:16px}
+}

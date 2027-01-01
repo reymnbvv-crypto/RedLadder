@@ -1,3 +1,4 @@
+import {centralPeers} from './officials/congress.ts'
 import {mayServe} from './officials/model.ts'
 import type {Option,View} from './api.ts'
 import {appointmentBoard,meetingPlace} from './council.ts'
@@ -99,6 +100,7 @@ export function registerAim(g:Game,key:string){
 export function access(g:Game,id:number){
   const p=g.w.people[id]
   if(!p||p.seat===null||g.circle.some(c=>c.id===id))return ''
+  if(centralPeers(g.w,me(g)).includes(id))return ''
   const here=town(g),current=dutySeat(g.w,me(g))
   if(atWork(g.w,p)===here&&(!isCentral(here)||current&&sameAgency(current,dutySeat(g.w,p)!)))return ''
   const introduced=me(g).links.some(link=>link[2]===id)||g.contacts.some(i=>g.w.people[i].links.some(link=>link[2]===id))

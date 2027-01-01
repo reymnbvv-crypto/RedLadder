@@ -321,6 +321,11 @@
 .st-sample-nav button+button{border-left:1px solid var(--guide)}
 .st-sample-nav button:hover,.st-sample-nav button:focus-visible{background:var(--field);color:var(--rust)}
 .st-sample-nav svg.lucide{width:15px;height:15px}
+.st-summit-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;margin-bottom:24px;background:var(--jade);color:#fff7e4;border-radius:4px;line-height:1.6}
+.st-summit-entry b{font:700 19px var(--serif)}
+.st-summit-entry small{display:block;margin-top:4px;font-size:14px}
+.st-summit-entry svg{flex:none}
+.st-summit-entry:hover b,.st-summit-entry:focus-visible b{text-decoration:underline}
 .st-sample-title{scroll-margin-top:76px}
 .st-sample-title:focus-visible{outline-offset:5px}
 #sample-office{border-top:1px solid var(--guide);padding-top:24px}

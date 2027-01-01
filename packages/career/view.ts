@@ -30,6 +30,7 @@ import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
+import {centralTitle} from './officials/congress.ts'
 import {intentView} from './directory.ts'
 import {careerGuidance,requestedOffice,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
@@ -51,7 +52,8 @@ function card(g:Game,p:Person,lead?:number):Officer{
     (c.respect>=67?'互相信任':c.respect<40?'意見分歧':'曾經往來'):c?.reason==='直屬上司'?'前上司':
     c?.reason??(me(g).seat===null||here!==town(g)?'未曾接洽':!isCentral(here)?'同地任職':
       dutySeat(w,p)?.agency===dutySeat(w,me(g))?.agency?'同機關任職':'其他機關')
-  return {id:p.id,name:p.name,age:age(p.birth,t),place:placeName(place,t),post:personPost(w,p),
+  const title=centralTitle(p,t)
+  return {id:p.id,name:p.name,age:age(p.birth,t),place:placeName(place,t),post:personPost(w,p)+(title?' · '+title:''),
     grade:gradeName(p.grade,t),relation}
 }
 export function findPeople(g:Game,text:string){
@@ -61,7 +63,7 @@ export function findPeople(g:Game,text:string){
   if(!q)return result
   const names=regions.map(({id})=>normalize(placeName(id,t)))
   for(const p of w.people){
-    const key=normalize(p.name+' '+personPost(w,p)+' '+gradeName(p.grade,t))
+    const key=normalize(p.name+' '+personPost(w,p)+' '+gradeName(p.grade,t)+' '+centralTitle(p,t))
     const place=p.seat===null?w.seats[p.terms.at(-1)?.seat??-1]?.place??p.home:atWork(w,p)
     if(key.includes(q)||names[place].includes(q))result.push(card(g,p,lead))
   }
@@ -160,6 +162,10 @@ export function display(g:Game,b:Bundle):View{
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
       ...(active?hints:[]),
+      ...(w.national&&(p.grade>=6||p.central?.length)?
+        [{label:'中央身分',value:centralTitle(p,t,true)||'本屆無委員身分。任職與黨代表大會選舉分開。'},
+          ...(p.central??[]).map(q=>({label:'第'+q.term+'屆 · '+q.route+q.role,
+            value:date(q.from)+(q.order?' · 本局候補第 '+q.order+' 順位':'')+(q.to!==undefined?' 至 '+date(q.to)+' '+q.vacated:' 起，現任')}))]:[]),
       ...assessmentSummary(w),
       {label:'最近評語',value:g.appraisal}],
     governance:isCentral(town(g))?[]:(['economy','budget','debt','work','service','stability','safety','support'] as const)

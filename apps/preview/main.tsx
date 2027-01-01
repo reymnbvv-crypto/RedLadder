@@ -22,6 +22,7 @@ import './play.css'
 
 declare const __DATA__:string
 declare const __COMMIT__:string
+const Summit=lazy(()=>import('./career/Summit.tsx').then(m=>({default:m.Summit})))
 const Career=lazy(()=>import('./career/Career.tsx').then(m=>({default:m.Career})))
 const menu=[
   {href:'home',label:'資料總覽',Icon:LayoutDashboard},
@@ -93,6 +94,7 @@ function App(){
     return ()=>{window.removeEventListener('hashchange',navigate);window.removeEventListener('keydown',key)}
   },[])
   useEffect(()=>{document.title=page==='career'?banner(page):page==='play'?'鳳陽水渠案 · 仕途':banner(current)+' · 仕途歷史資料庫'},[current,page])
+  if(page==='career'&&arg==='summit'&&!extra)return <Suspense fallback={<p className="empty">正在調閱高層換屆測例…</p>}><Summit/></Suspense>
   if(page==='career')return <Suspense fallback={<p className="empty">正在調閱幹部名冊…</p>}><Career/></Suspense>
   if(history==='loading')return <p className="empty" role="status">正在載入史料…</p>
   if(history!=='ready')return <div className="empty"><h1>暫時無法開啟資料庫</h1><p>{history.message}</p>

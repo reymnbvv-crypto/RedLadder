@@ -243,7 +243,8 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   const active=!!current,party=p.party&&(p.partyFrom??-Infinity)<=conductAt
   const place=seat.place,origin=inspectionArea(ctx.origin??prior.place)
   const national=s.w.national===true
-  const centralPost=(a:Seat)=>national&&(isCentral(a.place)||provincial(a.place)&&a.grade>=7)
+  const servingCentral=national?p.central?.findLast(q=>q.fromDay<=day&&day<(q.toDay??Infinity)):undefined
+  const centralPost=(a:Seat)=>national&&(!!servingCentral||isCentral(a.place)||provincial(a.place)&&a.grade>=7)
   const managed=ctx.management===undefined?(centralPost(seat)?inspectionArea(central):managedAt(seat)):inspectionArea(ctx.management)
   const area=ctx.department===undefined?managed:inspectionArea(ctx.department)
   for(const id of [place,origin,managed,area])if(!regions[id])throw Error('管轄地區資料未載入。')
@@ -311,7 +312,10 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
       orders.push(since(iso,'party19')?'主管部門主辦，與地方協商移交或聯合辦理。':
         inUse(iso,'party94')?'黨組織關係在地，原則地方辦理，與主管部門協商。':'雙重管理分工另核。')
     }
-    if(member!=='一般'&&member!=='監委委員'){
+    if(servingCentral){
+      location=central
+      orders.push('本屆'+servingCentral.role+'，按中央程序辦理，處分與委員身分須另經有權機關決定。')
+    }else if(member!=='一般'&&member!=='監委委員'){
       location=place
       if(since(iso,'p17')&&standing){
         location=higher(place)

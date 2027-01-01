@@ -1,0 +1,44 @@
+{
+  "scope": [
+    "本局人物、既有公職、考察、支持、個人意見、後備名單及交班意願都是虛構推演。公開公報只核對日期、職務和程序，不推知閉門競爭或任何真實人物的意見。",
+    "隔離推演只追蹤部分中央委員候選人，未列席位另有其人。政治局與常委會各按該屆規模比較。未收錄的史料不可視為實缺。",
+    "七月至十月初的醞釀日程、換屆年齡傾向及評價權重為遊戲設定。自 2027 年起，日期、席數及適用制度均為延續條件下的假設。",
+    "只檢查國家主席、副主席連續任職條款。表決對象是當次正式提出的整份草案，遊戲不將其他修憲事項或無關歷史一併重寫。",
+    "代表聯署日期、提議支持與表決票數的換算均為分歧推演。集中爭取提議可能留下交接疑慮，聯署人數不視為贊成票。",
+    "國家主席、副主席、國務院總理互不兼任屬本局分工假設。原任調任時到新職生效日才交出不相容職務。"
+  ],
+  "sources": {
+    "party": [
+      "https://www.ccdi.gov.cn/fgk/law_display/145",
+      "https://www.ccdi.gov.cn/fgk/law_display/1",
+      "https://www.ccdi.gov.cn/fgk/law_display/71032"
+    ],
+    "basis": "專案既有黨章來源。核對五年黨齡、中央委員會及全會選任，總書記從當屆政治局常委中產生，黨中央軍委組成人員由中央委員會決定。政治局取當屆中央委員、按實績及支持擇人是本局候選範圍。",
+    "constitution": "https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/宪法/中华人民共和国宪法（2018年修正文本）.md",
+    "amendment": "https://github.com/whthomas/china-laws/blob/53980463dd0ea0a23f707cb602426ee66292c46a/markdown/宪法/中华人民共和国宪法修正案（2018年）.md",
+    "clauses": "憲法第 60、62、64、79、80、83、87、93 條及修正案第 45 條的轉錄。國務院總理仍適用其獨立的兩屆限制。",
+    "bulletins": "https://github.com/johnathansun/xinwen_lianbo/blob/f023a41af5074f394841c00e85af327f8679fb0e/xinwen_lianbo_md/",
+    "checked": "各屆 congress、plenum、national、premier 及 2018 年修憲節點對照同日新聞轉錄，檔名為 YYYYMMDD.md。2012 年 11 月 14、15 日閉幕和公報轉錄有缺段，採標題、同日記者會與賀電及既有設計來源對照，不補名冊。"
+  },
+  "calendar": [
+    {"term":17,"nationalTerm":11,"year":2007,"congress":"2007-10-21","plenum":"2007-10-22","national":"2008-03-15","premier":"2008-03-16","bureau":25,"standing":9},
+    {"term":18,"nationalTerm":12,"year":2012,"congress":"2012-11-14","plenum":"2012-11-15","national":"2013-03-14","premier":"2013-03-15","bureau":25,"standing":7},
+    {"term":19,"nationalTerm":13,"year":2017,"congress":"2017-10-24","plenum":"2017-10-25","national":"2018-03-17","premier":"2018-03-18","bureau":25,"standing":7},
+    {"term":20,"nationalTerm":14,"year":2022,"congress":"2022-10-22","plenum":"2022-10-23","national":"2023-03-10","premier":"2023-03-11","bureau":24,"standing":7}
+  ],
+  "projection":{"through":2037,"congress":"10-22","plenum":"10-23","national":"03-10","premier":"03-11","bureau":24,"standing":7},
+  "reform":{"recommend":"2018-01-19","propose":"2018-01-30","vote":"2018-03-11","promulgate":"2018-03-11","total":2980,"yes":2958,"no":2,"abstain":3,"simulatedTotal":3000,
+    "simulation":{"delegateProposal":"2018-03-05","sponsorGain":8,"debateLoss":20}},
+  "sample": {
+    "committee":30,
+    "names":["沈明遠","梁景禾","趙平川","何廷安","白秋實","胡向青","鍾樹廉","林芳亭","曲明石","葉連河","丁海濤","康懷義","孟憲帆","鄭志民","葉子廷","安明河","徐廣橋","佟建衡","彭守一","金至寧","宋自南","黃曉雲","譚潤舟","焦道誠","唐樹和","王亞方","章運民","陶其森","高向秋","齊雲帆","江秉仁","孔遠安","錢文誠","侯吉清","杜玉晴","夏春山","劉寶榮","畢建川","柳惠中","韓松明"],
+    "profiles":[
+      {"birth":"1957-01-01","post":"省委主要負責人","stance":"協調","skill":87,"health":90,"energy":85,"merit":86,"support":83,"crisis":4},
+      {"birth":"1966-04-16","post":"沿海省政府主要負責人","stance":"改革","skill":89,"health":91,"energy":84,"merit":81,"support":73,"crisis":7},
+      {"birth":"1964-09-02","post":"中央綜合部門主要負責人","stance":"穩健","skill":85,"health":93,"energy":87,"merit":78,"support":78,"crisis":6},
+      {"birth":"1943-05-12","post":"中央黨務機關主要負責人","stance":"穩健","skill":90,"health":91,"energy":89,"merit":95,"support":96,"crisis":3}
+    ],
+    "posts":["省政府主要負責人","省委主要負責人","中央部門主要負責人","中央黨務機關負責人"],
+    "stances":["協調","改革","穩健"]
+  }
+}

@@ -20,6 +20,16 @@
       }
     },
     {
+      "id": "career.congress",
+      "type": "career.congress",
+      "role": "候選人",
+      "stage": "本人徵詢",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這屆中央委員會換屆，你願意接受考察嗎？",
+      "background": "組織幹部帶來一頁徵詢表。你可以說明任內主持的工作，經手的案子也會一併核對。"
+    },
+    {
       "id": "career.review",
       "type": "career.review",
       "role": "候選人",

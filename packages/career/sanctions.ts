@@ -1,3 +1,4 @@
+import {membershipExit} from './officials/congress.ts'
 import {eventDay,type Finding} from './evidence.ts'
 import {leave,retireTick,withdrawActing} from './officials.ts'
 import {scheduleRetirement} from './officials/generation.ts'
@@ -350,6 +351,7 @@ function apply(s:Society,p:Person,set:SanctionSet,prior?:SanctionEffect):Sanctio
   }
   if(set.expelled){
     p.party=false
+    membershipExit(p,t,set.day)
     state.changes.push('已開除黨籍，原入黨日期留存供舊案核對。')
   }
   if(withheldPay){

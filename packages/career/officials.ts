@@ -1,3 +1,4 @@
+import {congressStep} from './officials/congress.ts'
 import {ballot,councilStep,openMeeting} from './council.ts'
 import {canTransfer} from '../domain/authority.ts'
 import {adjudicate,recordResult,shortlist} from './officials/review.ts'
@@ -517,6 +518,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
     }
   }
   councilStep(w,h,occupied)
+  congressStep(w,h)
   if(t%24===0)evaluateOfficials(w,t,h,occupied)
   reconcileActing(w)
   if(t%6===0){

@@ -7,6 +7,7 @@ import {boss,canRecommend,placeName} from '../packages/career/officials.ts'
 import {home,me,newSociety,societyStep,town} from '../packages/career/society.ts'
 import {pending,step,start,parseAction,parseSetup} from '../packages/career/game.ts'
 import {display,dossier,findPeople} from '../packages/career/view.ts'
+import centralCommittee from '../data/scenarios/centralCommittee.json' with {type:'json'}
 import {rules} from '../packages/career/service.ts'
 import type {Game} from '../packages/career/life.ts'
 import {initInspectionCareer} from '../packages/career/inspectionCareer.ts'
@@ -31,6 +32,12 @@ function walk(g:Game,t:number,speed=240){
     else advance(g,Math.min(speed,t-g.w.t))
   }
 }
+
+test('正常生涯的重播資料包含中央委員席額及選任日程',()=>{
+  const {world}=rules(book)
+  expect(world.centralCommittee).toEqual(centralCommittee)
+  expect(digest(world)).not.toBe(digest({...world,centralCommittee:undefined}))
+})
 
 test('開局核對入仕資格、未知指令與越界種子，兩個年代共用一份前史',()=>{
   expect(()=>parseSetup({...defaults,education:'研究生',age:20})).toThrow()

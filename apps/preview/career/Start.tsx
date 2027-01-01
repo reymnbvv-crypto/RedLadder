@@ -70,7 +70,7 @@ export function Samples({data,busy,run}:Session){
   return <main className="st-wrap st-narrow">
     <Back active={!!data.view}/>
     <div className="st-heading"><h1>情境試玩</h1>
-      <p>每段試玩另開一局，可從存檔簿回到「決定前」比較選擇。皖閩篇的接任和案件情境保留原有前史。</p>
+      <p>生涯情境另開一局，可從存檔簿回到「決定前」比較選擇。皖閩篇的接任和案件情境保留原有前史。</p>
       <p>案件與談話均為虛構。手機從「政務」查承辦卷宗，從「個人」查本人案件。</p></div>
     <h2 className="st-sample-title">任前與任後 · 兩封來函</h2>
     <div className="st-scenes st-cases st-pair">
@@ -89,6 +89,10 @@ export function Samples({data,busy,run}:Session){
           title?.scrollIntoView({block:'start'})
         }}>{name}<ChevronDown/></button>)}
     </nav>
+    <a className="st-summit-entry" href="#career/summit">
+      <span><b>中央換屆與施政</b><small>隔離推演 · 從 2007 至 2022 年間選一屆起步。獨立存檔，無法轉入一般生涯。</small></span>
+      <ArrowRight aria-hidden="true"/>
+    </a>
     <h2 tabIndex={-1} id="sample-pay" className="st-sample-title">同一筆代付 · 四個位置</h2>
     <p className="st-muted">工程行已代付家人的住院費。誰在付款時知情，誰曾簽辦，誰有權調查？</p>
     <div className="st-scenes st-cases st-roles">{mirrors.slice(0,4).map((scene,i)=>

@@ -1,4 +1,5 @@
 import {ym} from '../time.ts'
+import {centralOffice} from './congress.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import {assessmentOf,mayHold,mayLead,mayServe,mayVote,type AssessmentDimension,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
@@ -514,7 +515,9 @@ export function evaluate(w:OfficeWorld,p:Person,s:Seat,t:number,focus=s.opening?
   const general=merit+fit+trust+skill+team+integrity+growth
   const aim=p.id===w.player&&fitsAim(w,s,t)
   const career=w.national&&s.grade>=3?leadershipFit(w,p,s,t):0
-  const score=Math.round((general*(1-weight*.18)+weight*record.selection+career+(aim?2:0))*100)
+  const status=w.national&&s.grade>=6?centralOffice(p,t):undefined
+  const standing=status?status.role==='中央委員'?3:1:0
+  const score=Math.round((general*(1-weight*.18)+weight*record.selection+career+standing+(aim?2:0))*100)
   const reason=record.ability?'具備「'+focus+'」所需經歷':endorsed!==null?'獲原單位具名推薦':p.merit>=80?'前任工作實績突出':
     same?'具備'+s.field+'方面的業務經歷':known?'熟悉當地業務與班子':p.skill>75?'專業能力較強':'有可銜接的任職經驗'
   return {id:p.id,score,sponsor:endorsed,reason:aim?'已向組織表達任職意願，'+reason:reason}

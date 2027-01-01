@@ -327,6 +327,9 @@ export function vitalityTick(g:Game):void{
   if(t%6===0){
     const group=new Set([...g.detail,...g.circle.slice(-12).map(c=>c.id)])
     if(g.w.spouse!==undefined)group.add(g.w.spouse)
+    // 同屆名冊上的虛構成員共用健康與死亡登記。列入追蹤不建立私交，也不向本人公開病歷。
+    const roster=g.w.roster
+    if(roster)for(const id of [...roster.principals,...roster.reserves])group.add(id)
     for(const id of group)if(id!==p.id)enroll(g,id)
   }
   for(const file of g.cases.active){

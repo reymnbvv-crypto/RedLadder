@@ -1,3 +1,4 @@
+import {centralPeers} from './officials/congress.ts'
 import {civicLabels} from './api.ts'
 import {advanceWorks,type Work} from './works.ts'
 import {newBook,schedule,dueWork,unschedule,type Book} from './events.ts'
@@ -119,7 +120,7 @@ export function updateCircle(s:Society){
   const order=(p:Person)=>(p.field===player.field?15:0)+p.grade
   here.sort((a,b)=>order(b)-order(a)||a.id-b.id)
   const recent=s.circle.filter(c=>c.times>0&&w.people[c.id].seat!==null).sort((a,b)=>b.last-a.last||b.times-a.times)
-  const nearby=[...new Set([...(lead?[lead.id]:[]),...recent.slice(0,6).map(c=>c.id),...here.map(p=>p.id)])]
+  const nearby=[...new Set([...(lead?[lead.id]:[]),...recent.slice(0,6).map(c=>c.id),...centralPeers(w,player),...here.map(p=>p.id)])]
   s.contacts=nearby.slice(0,22)
   if(lead&&!s.circle.some(c=>c.id===lead.id))meet(s,lead.id,'直屬上司')
   const extended=nearby.flatMap(id=>w.people[id].links.slice(-3).map(l=>l[2]))

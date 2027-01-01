@@ -49,6 +49,7 @@ export function assessmentOf(field:string):AssessmentDimension|undefined{
   }
 }
 export interface Person {
+  central?:import('./congress.ts').Membership[]
   id:number
   name:string
   birth:number
@@ -220,6 +221,8 @@ export interface Supply {
   gaps:{place:number;grade:number;count:number}[]
 }
 export interface OfficeWorld {
+  congress?:import('./congress.ts').Congress
+  roster?:import('./congress.ts').Roster
   /** 兩個正常開局共用全國名冊。隔離試玩保留原分區與任職前史。 */
   national?:boolean
   protectedCities?:string[]
