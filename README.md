@@ -206,8 +206,8 @@
 | `npm run career:verify -- --stress` | 專業外流、鄰縣爭人、機關合併、多人受限兩起點各一次。 |
 | `node tools/career/routes.ts 6` | 兩個年代、六個種子、八條路線走到退休。加 `--stay` 單獨對照顧家並留在本地的 12 局。 |
 | `npm run career:competition -- --seed=101,614` | 兩年代、三檔難度、六種玩法逐半月推演。支援 `--year`、`--difficulty`、`--strategy`。 |
-| `node tools/career/acceptance1d8.ts plan --suite career` | [1D.8 正式長局](docs/validation/CAREER_1D_SAMPLES.md)共 60 局。每年代 30 局，三檔難度各走十種策略。改用 `--suite baseline` 列出配對舊版的 20 局。 |
-| `node tools/career/sample.ts plan` | 保留 1C.8.6 基準使用的 200 局通用清單。1D.8 改用各批指定的 `--suite` 與 `--count`，可分片、續跑和核對。 |
+| `node tools/career/sample.ts replay docs/validation/CAREER_1D8_CAREER.json --id 1979/2/標準/一般工作/重點親議/46` | [1D.8 結案封存](docs/validation/CAREER_1D_SAMPLES.md)共 30 局。指令以其中一局示範同版重播。舊版配對已取消。 |
+| `node tools/career/sample.ts plan` | 保留 1C.8.6 基準使用的 200 局通用清單。通用清單及 `acceptance1d8.ts` 的原計畫不代表最終驗收數量。 |
 | `node tools/career/discovery.ts --samples 1024` | 固定任期、事實與機會，核對三檔監督強度、不同身分和正式移送。 |
 | `node tools/career/browser-turns.ts --details --files` | 建置後在本機 5298 埠量測從報到到生涯結束的每次操作、手動存讀、匯入重播與用量。可加 `--step annual --width 320`。 |
 | `node tools/career/heavy.ts` | 在本機 5387 埠跑兩時期的集中換屆與 200 人案件。受測場次與 `acceptance.ts --strict` 的條件見[驗收紀錄](docs/validation/CAREER_1C_VALIDATION.md)。 |

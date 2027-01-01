@@ -22,7 +22,7 @@
 
 | 版本 | 審查或複核 | 驗收或交付 |
 | --- | --- | --- |
-| 1D.1～1D.8 | [分批審查](reviews/REVIEW_1D.md) · [八批交付與 Actions](../PROGRESS.md#1d-執行進度) | [整合驗收](validation/CAREER_1D_VALIDATION.md#1d8-整體平衡與集中交付) · [60 局、20 對與重播](validation/CAREER_1D_SAMPLES.md) · [等待時間](validation/CAREER_1D_PERFORMANCE.md) |
+| 1D.1～1D.8 | [分批審查](reviews/REVIEW_1D.md) · [八批交付與 Actions](../PROGRESS.md#1d-執行進度) | [整合驗收](validation/CAREER_1D_VALIDATION.md#1d8-整體平衡與集中交付) · [30 局與重播](validation/CAREER_1D_SAMPLES.md) · [等待時間](validation/CAREER_1D_PERFORMANCE.md) |
 | 1C.8.6～1C.8.1 | [各批開發、外審與獨立複核](archive/HANDOFF_1C.md) | [集中試玩](validation/CAREER_1C_VALIDATION.md) · [抽樣](validation/CAREER_1C_SAMPLES.md) · [效能](validation/CAREER_1C_PERFORMANCE.md) |
 | 1C.1～1C.8 | [第一輪審查及修正對照](reviews/REVIEW_1C.md) | [八批與發布](archive/HANDOFF_1C.md#1c-里程碑與並行分工) |
 | 1AB.4、1AB.4.1 | [第四輪及修正版](reviews/REVIEW_1AB_4.md) | [為官一方](validation/CAREER_LOCAL_VALIDATION.md) |
