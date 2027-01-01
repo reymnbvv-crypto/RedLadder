@@ -4,6 +4,7 @@ import {parseAction,pending,start,step,visiting} from '../packages/career/game.t
 import {home,me,town} from '../packages/career/society.ts'
 import {sceneWorld} from '../packages/career/scenes.ts'
 import {regionView,workStep} from '../packages/career/leadership.ts'
+import {resolve,scheduleEvents} from '../packages/career/life.ts'
 import {canDirect,concern,hiddenRisk,operatives,responsibility,selectTopic,story,topicOf} from '../packages/career/works.ts'
 import {policyView} from '../packages/career/policy.ts'
 import {inspectionPost} from '../packages/career/inspectionCareer.ts'
@@ -188,6 +189,44 @@ test('16 個主題均有適用年代、三案及查核原件，調研不會重�
   expect(canDirect(g,v,p)).toBe(false)
   expect(g.projects).toHaveLength(2)
 },60000)
+test('春荒三案的提示與查驗依核定方案，地方借款和最初建議都不能當借糧單',()=>{
+  const g=start({...defaults,year:1979,major:'農業',party:true})
+  for(let i=0;i<2;i++){
+    g.w.t=g.nextWork
+    scheduleEvents(g)
+    while(g.agenda.length){
+      resolve(g,g.agenda[0].options[0].id)
+      g.agenda.shift()
+    }
+  }
+  const place=town(g)
+  Object.assign(g.locals[place],{safety:0,work:90,budget:90,support:90,service:90})
+  workStep(g,place)
+  const d=pending(g)!
+  expect(d.title).toBe(stories.grain.name)
+  const tips=d.options.slice(0,3).map(o=>o.detail)
+  expect(tips[0]).toContain('舊冊')
+  expect(tips[1]).toContain('翻曬')
+  expect(tips[2]).toContain('秋收後歸還')
+  choose(g,d.options[2].id)
+  const v=g.works.at(-1)!
+  expect(v.player?.proposed).toBe(2)
+  // 對照同一卷三種核定結果。另有財政借款，只有第三案涉及糧食歸還。
+  v.loan=7
+  v.warned=++g.w.t
+  for(const [plan,word] of ['補報名單','逐戶過秤','催還借糧'].entries()){
+    v.plan=plan
+    delete v.player!.alert
+    g.agenda=[]
+    workStep(g,place)
+    const review=pending(g)!
+    expect(review.kind).toBe('中期查驗')
+    expect(review.body).toContain(word)
+    expect(review.body).toContain(stories.grain.plans[plan])
+    expect(review.body.includes('還借糧')).toBe(plan===2)
+    expect(savedResult(g,v.id)).toContain(word)
+  }
+})
 test('主持工作消耗精力，長期過勞會降上限，改排休養逐期回復',()=>{
   const g=start({...defaults,party:true})
   step(g,{type:'plan',focus:'主持工作',schedule:[]})

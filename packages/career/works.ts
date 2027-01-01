@@ -35,7 +35,11 @@ export type Work={
     consulted?:boolean;follow?:boolean;advice?:string;led?:boolean;ledAt?:number;ordered?:number;staffed?:number;marks:[number,string][]}
 }
 export const topicOf=(v:Work)=>topics[v.topic]
-export const story=(v:Work)=>stories[topicOf(v).id as keyof typeof stories]
+export function story(v:Work){
+  const d=stories[topicOf(v).id as keyof typeof stories]
+  // 主管或班子可能改案。只認核定方案，地方財力借款不能作為借糧憑據。
+  return 'byPlan' in d?{...d,turn:d.byPlan[v.plan]?.turn??d.turn}:d
+}
 export const concern=(v:Work)=>v.fault?story(v).find:story(v).clear
 export const hiddenRisk=(s:Society,place:number,i:number)=>roll(s.w.seed,place,s.w.t,350+i,100)<44+s.locals[place].debt/5
 const metric=(i:number)=>topics[i].metric as keyof Civic

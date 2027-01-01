@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest'
 import {initialize} from '../packages/career/officials/generation.ts'
 import {answerOffer,index,leave,province,recordResult,regionId,reviewDevelopment,staffStep,type Hooks,type OfficeWorld,type Seat} from '../packages/career/officials.ts'
-import {careerGuidance,developmentRoute,tenureDue} from '../packages/career/officials/appointments.ts'
+import {evaluate,careerGuidance,developmentRoute,tenureDue} from '../packages/career/officials/appointments.ts'
 
 const hooks:Hooks={newcomer:()=>{},event:()=>{},family:()=>0}
 // 1979 入仕，2007 年約 50 歲。隔離原職、任期、原件與現成編制，不推定外部存檔的實際狀況。
@@ -113,4 +113,23 @@ test('一般運作與履歷不足不啟動主動培養，實缺優先，不為�
   expect(p.coordinatedSince).toBeUndefined()
   p.results=[]
   expect(developmentRoute(w,p,t)).toBeUndefined()
+})
+
+test('主動爭取須有組織調卷與本級成果才增加採認，四檔仍按實績比較',()=>{
+  const {w,p,target,t}=secretary('標準')
+  w.preference='主動爭取'
+  const score=()=>evaluate(w,p,target,t,'主持全局').score
+  const normal=score()
+  w.difficulty='寬鬆'
+  const relaxed=score()
+  w.difficulty='暢玩'
+  expect(score()).toBeGreaterThan(relaxed)
+  expect(relaxed).toBeGreaterThan(normal)
+  w.preference='服從安排'
+  expect(score()).toBe(normal)
+  w.preference='主動爭取'
+  p.results=[]
+  const empty=score()
+  w.difficulty='寫實'
+  expect(score()).toBe(empty)
 })

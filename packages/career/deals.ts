@@ -711,6 +711,8 @@ export function dealAlerts(g:Game){
 }
 export function dealsView(g:Game){
   const p=me(g),f=home(g),[base]=rates(g.w.t),active=negotiating(g)
+  // 退還權限與原約是否結束分開核對。只合計本人有原件、可辦理的款項，不把實物估值當成現金。
+  let payments=0,cents=0,blocked=0,goods=0
   const rows=g.deals.rows.filter(d=>witnessed(g,d)).map(d=>{
     const receipt=d.paid&&knownOriginal(g,actor(d),d.paid)
     const ref=receipt&&refunded(g,d)
@@ -743,6 +745,9 @@ export function dealsView(g:Game){
     const available=personal?f.arrangement!.own:f.cash
     const monetary=actions.includes('退還')&&d.form!=='實物'
     const refundBlocked=monetary&&d.cents>available?account+'餘額不足。':undefined
+    if(refundBlocked)blocked++
+    else if(monetary){payments++;cents+=d.cents}
+    else if(actions.includes('退還'))goods++
     const refund=monetary?'尚未退還，須從'+account+'退還 '+money(d.cents)+'。':
       actions.includes('退還')?'仍持有原物，可另行退還。':undefined
     const warning=work?.contract&&work.warned!==undefined&&work.warned<=g.w.t&&d.agreed&&!d.intervention&&
@@ -762,7 +767,7 @@ export function dealsView(g:Game){
       form:d.form,benefit:d.benefit,demand:d.demand,cents:d.cents
     }
   }).reverse()
-  return {rows,negotiating:active,brokers:active?brokers(g):[],companies:active?companies(g):[],
+  return {rows,refunds:{payments,total:cents/100,blocked,goods},negotiating:active,brokers:active?brokers(g):[],companies:active?companies(g):[],
     requests:available(g).map(({target,id,route})=>{
       const contract=target.work===undefined?undefined:g.works[target.work].contract
       const firm=contract&&authority(g,{actor:p.id,target} as Deal).direct&&g.finance.traders.find(c=>c.id===contract.firm)

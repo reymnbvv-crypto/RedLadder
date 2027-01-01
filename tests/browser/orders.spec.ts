@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test'
 import {domains} from '../../packages/career/api.ts'
 
-test('窄螢幕核對難度說明、分別改七項委託，離線重讀仍保留時段和原通知',async({page:p,context})=>{
+test('窄螢幕核對難度說明、分別改七項委託，離線重讀仍保留時段和原通知',{tag:'@pages'},async({page:p,context})=>{
   test.setTimeout(120000)
   await p.setViewportSize({width:320,height:720})
   const button=(name:string)=>p.getByRole('button',{name,exact:true})

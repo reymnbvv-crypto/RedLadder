@@ -31,6 +31,7 @@ test('玩法在窄螢幕可搜尋繁簡關鍵字、讀到底及關閉回封面',
   const query=book.getByRole('searchbox',{name:'查找玩法'})
   const close=book.getByRole('button',{name:'關閉',exact:true})
   await expect(book).toContainText('正省部級')
+  await expect(book).toContainText('再由常委中選出總書記')
   await expect(book).toContainText('手機從「政務」')
   await query.fill('调研')
   await expect(book).toContainText('半年內有效')

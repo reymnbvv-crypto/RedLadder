@@ -90,10 +90,14 @@ function accomplishments(p:Person,t:number){
   const a=(p.results??[]).filter(x=>x[0]>t-72&&x[0]<=t)
   return {good:a.filter(x=>x[2]&&x[3]).length,failed:a.filter(x=>!x[2]).length}
 }
-const priority=(p:Person,t:number)=>{
+const priority=(w:OfficeWorld,p:Person,t:number)=>{
   const {good,failed}=accomplishments(p,t)
   const incumbent=centralOffice(p,t)
-  return Math.round((p.merit*3+p.trust*2+p.skill+p.integrity)/7)+
+  // 已核實的主政成果和正在承擔的中央實職，在培養檔可作為組織推薦依據。仍須本人答覆和差額選舉。
+  const performance=p.id===w.player&&p.grade>=7&&p.trust>=55&&p.integrity>=60&&p.merit>=60?
+    Math.min(3,Math.max(0,good-failed)+(hasCentralPost(w,p)?2:0)):0
+  const recommendation=performance*(w.difficulty==='暢玩'?4:w.difficulty==='寬鬆'?2:0)
+  return recommendation+Math.round((p.merit*3+p.trust*2+p.skill+p.integrity)/7)+
     (p.grade-6)*6+Math.min(5,good*2)-Math.min(8,failed*2)+(incumbent?incumbent.order?2:4:0)
 }
 function report(w:OfficeWorld,h:Hooks,id:number,text:string){
@@ -108,7 +112,7 @@ function introduce(w:OfficeWorld,h:Hooks,e:Election){
     const p=w.people[s.person]
     if(seen.has(s.person)||!eligible(w,s.person,e.at,h)||s.id!==p.seat)continue
     seen.add(s.person)
-    const basis=priority(p,t)+roll(w.seed,p.id,e.at,1811,9)
+    const basis=priority(w,p,t)+roll(w.seed,p.id,e.at,1811,9)
     field.push({id:p.id,basis})
   }
   // 轉為中央專職後不再占原公職席，換屆仍用同一人重新核實，不沿用上一屆名次。
@@ -116,7 +120,7 @@ function introduce(w:OfficeWorld,h:Hooks,e:Election){
     const p=w.people[id]
     if(seen.has(id)||!p||!hasCentralPost(w,p)||!eligible(w,id,e.at,h))continue
     seen.add(id)
-    field.push({id,basis:priority(p,t)+roll(w.seed,id,e.at,1811,9)})
+    field.push({id,basis:priority(w,p,t)+roll(w.seed,id,e.at,1811,9)})
   }
   field.sort((a,b)=>b.basis-a.basis||a.id-b.id)
   field.length=Math.min(field.length,2*(e.full+e.alternate))
@@ -170,7 +174,7 @@ function review(w:OfficeWorld,h:Hooks,r:Congress){
     const check=q.respond==='congress-report'?Math.min(4,files.good*2)-Math.min(5,files.failed):0
     // 中央專職交回普通席後，不再從原班子計入職務支持。
     const support=p.seat===null?0:h.support?.(p.id,p.seat)??0
-    q.checked=Math.round((q.basis+priority(p,w.t))/2)+check+support
+    q.checked=Math.round((q.basis+priority(w,p,w.t))/2)+check+support
   }
   const list=r.field.filter(q=>q.checked!==undefined).sort((a,b)=>b.checked!-a.checked!||a.id-b.id)
   const count=r.full+r.alternate

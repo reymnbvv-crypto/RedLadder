@@ -114,7 +114,7 @@ function counsel(g:Game,i:number,serial:number){
   facts.push({key:'submission',label:'送議程序',value:sign+(g.w.national&&author!==p?'（'+author.name+'）':'')})
   facts.push({key:'vote',label:'核定條件',value:'地方財力缺口轉借款。主管可改案，會簽未過半須調整方案。'})
   const options:Decision['options']=data.plans.map((title,k)=>({id:'major-'+i+'-'+k+'-0',title,
-    detail:tips[k]+'。'}))
+    detail:('byPlan' in data?data.byPlan[k].tip:tips[k])+'。'}))
   options.push({id:'survey-'+i,title:'暫不表態，先查原件',detail:'精力須達 30 點。核實隱情後再選方案。'})
   g.agenda.push({kind:'重大卷宗',title:data.name,body:placeName(place,g.w.t)+' · '+data.issue,options,facts,original})
   if(g.w.national){
@@ -168,8 +168,9 @@ function alert(g:Game,v:Work){
   if(here)acknowledgeWarning(g,v,me(g).id)
   a.alert=g.w.t
   const warning=v.warned?'有異常報告':'進入中期查驗'
+  const grain=topicOf(v).id==='grain'
   const options:Decision['options']=[
-    {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:(here?'':'如獲採納，')+'工期延長一季，補救風險。'},
+    {id:'rectify-'+v.id,title:(here?'':'提請')+d.repair,detail:(here?'':'如獲採納，')+(grain?'先補足口糧，種穀留作春播。查驗延後一季。':'工期延長一季，補救風險。')},
     {id:'convene-'+v.id,title:here?'由承辦召集協調':'整理證詞，請主管協調',detail:'短期減少用工，成效視承辦人的組織評價而定。'},
     {id:'retain-'+v.id,title:here?'維持原定期限':'按原案覆文',detail:'保住眼前進度和用工，已收到的警報與處置會一併存卷。',
       ...(v.contract&&v.warned?{risk:(here?'你將批准':'若建議獲採，主管將批准')+'先行使用，複驗前可能帶險運轉。'}:{}),
@@ -181,7 +182,7 @@ function alert(g:Game,v:Work){
       detail:'支持者願意分攤，留下協商紀錄。',risk:'未過半數只能維持原案。'})
     else if(a.chief)options.unshift({id:'reserve-'+v.id,title:provincial(v.place)?'調整省直專項撥款':'調用預備費，增派現場人手',
       detail:'增派人手，不延後驗收。'})
-    else options.unshift({id:'technical-'+v.id,title:'以部門名義出具專項覆驗報告',detail:'對口經驗能抵銷更多施工風險。'})
+    else options.unshift({id:'technical-'+v.id,title:'以部門名義出具專項覆驗報告',detail:grain?'請熟悉糧務的人核對出庫單與各戶實領數。':'對口經驗能抵銷更多施工風險。'})
   }
   if(a.checked===undefined)options.push({id:'auditwork-'+v.id,title:'請人覆核原始報告',
     detail:'精力須達 30 點。核實後再決定。'})

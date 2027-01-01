@@ -1,5 +1,9 @@
-import {beforeAll,expect,test} from 'vitest'
-import {defaults} from '../packages/career/api.ts'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {beforeAll,expect,test,vi} from 'vitest'
+import {Deals} from '../apps/preview/career/Deals.tsx'
+import type {Play} from '../apps/preview/career/ui.tsx'
+import {defaults,yuan} from '../packages/career/api.ts'
 import {dealAction,dealAlerts,dealsView,progressDeals,propose,type Deal,type DealAction} from '../packages/career/deals.ts'
 import {family,known,officer,record,relative,unit} from '../packages/career/events.ts'
 import {contractor,financeView,medicalCost,reimburse} from '../packages/career/finance.ts'
@@ -93,10 +97,23 @@ test('親屬自行接受醫療代付，委託日常不替本人承諾，知情�
 })
 test('退還原件在收付與往來簿同步，兩條操作路徑不得重複退款',()=>{
   const g=fresh(),d=incoming(g)
+  expect(dealsView(g).refunds.payments).toBe(0)
   disclose(g,d)
   step(g,{type:'choose',id:'contact-'+d.id+'-report'})
   const amount=medicalCost(g)
   home(g).cash=amount*2
+  const receipt=structuredClone(g.book.facts[d.paid!])
+  const page=()=>{
+    vi.stubGlobal('location',{hash:'#career/ties/deal/'+d.id})
+    const play={busy:false,view:{deals:dealsView(g),active:true,orders:g.orders,t:g.w.t,visits:0,energy:g.energy,region:{cards:[]}}} as unknown as Play
+    try{return renderToStaticMarkup(createElement(Deals,play))}
+    finally{vi.unstubAllGlobals()}
+  }
+  const before=page()
+  expect(before).toContain('未結約定 0 筆')
+  expect(before).toContain('可退還款項 1 筆 · '+yuan(amount/100))
+  expect(before).toContain('#career/ties/promises/refund')
+  expect(before).toContain('本人已報告迴避')
   const c=contractor(g).cash
   const second:Game=JSON.parse(JSON.stringify(g))
   answer(g,d,'退還')
@@ -104,10 +121,15 @@ test('退還原件在收付與往來簿同步，兩條操作路徑不得重複�
   expect(home(g).cash).toBe(amount)
   expect(contractor(g).cash).toBe(c+amount)
   expect(dealsView(g).rows[0].paid).toBe('已退還')
+  expect(g.book.facts[d.paid!]).toEqual(receipt)
+  expect(page()).toContain('可退還款項 0 筆')
+  expect(page()).not.toContain('#career/ties/promises/refund')
   expect(g.book.facts[d.refunded!].links).toContain(d.paid)
   const other=second.deals.rows.at(-1)!
   step(second,{type:'finance',mode:'退還代付',id:d.paid})
   expect(()=>answer(second,other,'退還')).toThrow()
+  expect(home(second).cash).toBe(amount)
+  expect(dealsView(second).refunds.payments).toBe(0)
   expect(other.links).toEqual(d.links)
 })
 test('主動索求能修改條件、還價、拒絕與接受，重放舊提議、過期身分、冒名和改額均不得入帳',()=>{
@@ -261,11 +283,13 @@ test('退款須核對受益帳戶，餘額不足時不預告負數或改從其�
   home(g).arrangement!.own=699
   const row=()=>dealsView(g).rows.find(r=>r.id===d.id)!
   expect(row().refundBlocked).toBe('本人帳餘額不足。')
+  expect(dealsView(g).refunds).toMatchObject({payments:0,total:0,blocked:1})
   expect(row().refundCost).toContain('需 7.00 元（現有 6.99 元）')
   const shared=home(g).cash
   expect(()=>answer(g,d,'退還')).toThrow()
   expect(home(g).cash).toBe(shared)
   home(g).arrangement!.own=700
+  expect(dealsView(g).refunds).toMatchObject({payments:1,total:7,blocked:0})
   expect(row().refundBlocked).toBeUndefined()
   expect(row().refundCost).toContain('7.00 → 0.00 元')
   answer(g,d,'退還')

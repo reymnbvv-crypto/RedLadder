@@ -679,7 +679,14 @@ export function evaluate(w:OfficeWorld,p:Person,s:Seat,t:number,focus=s.opening?
   const career=w.national&&s.grade>=3?leadershipFit(w,p,s,t):0
   const status=w.national&&s.grade>=6?centralOffice(p,t):undefined
   const standing=status?status.role==='中央委員'?3:1:0
-  const score=Math.round((general*(1-weight*.18)+weight*record.selection+career+standing+(aim?2:0))*100)
+  // 組織已調卷且本人願意爭取時，對本級有據可查的成果給予額外採認。
+  // 達標時間從本級實任起算，平調不清零。調卷不減免資格、回避或單人提名條件。
+  const developed=p.id===w.player&&s.grade===p.grade+1&&w.preference==='主動爭取'&&
+    (record.ledHere||record.matchedHere)&&developmentRoute(w,p,t)
+  const evidence=developed?2+Number(record.ledHere)*2+Number(record.matchedHere)+
+    Math.min(3,Math.floor(record.span/12))+Math.min(3,Math.floor((t-p.inGrade)/36)):0
+  const recognition=w.difficulty==='暢玩'?evidence:Math.floor(evidence/2)
+  const score=Math.round((general*(1-weight*.18)+weight*record.selection+career+standing+recognition+(aim?2:0))*100)
   const reason=record.ability?'具備「'+focus+'」所需經歷':endorsed!==null?'獲原單位具名推薦':p.merit>=80?'前任工作實績突出':
     same?'具備'+s.field+'方面的業務經歷':known?'熟悉當地業務與班子':p.skill>75?'專業能力較強':'有可銜接的任職經驗'
   return {id:p.id,score,sponsor:endorsed,reason:aim?'已向組織表達任職意願，'+reason:reason}

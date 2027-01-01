@@ -6,6 +6,7 @@ import {date} from '../../../packages/career/time.ts'
 import {orderScope} from '../../../packages/career/orderScope.ts'
 import {amount,Facts,Modal,Options,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {BlocsPanel} from './Blocs.tsx'
+import {promisesUrl} from './Commitments.tsx'
 import './deals.css'
 
 type Data=Play['view']['deals']
@@ -209,12 +210,18 @@ function Disputes(play:Play){
 }
 function Ledger({play,deal,bloc,disputes}:{play:Play;deal:string;bloc:string;disputes:boolean}){
   const {view,busy,act}=play,v=view.deals
-  const count=v.rows.filter(d=>d.open).length
-  const [current,go]=useState<typeof tabs[number]>(disputes?'反映與申辯':bloc?'利益集團':deal||count||!view.active?'往來簿':'接洽')
+  const open=v.rows.filter(d=>d.open),agreed=open.filter(d=>d.agreed).length
+  const {payments,total,blocked,goods}=v.refunds
+  const [current,go]=useState<typeof tabs[number]>(disputes?'反映與申辯':bloc?'利益集團':deal||open.length||payments||blocked||goods||!view.active?'往來簿':'接洽')
   const [initial,setInitial]=useState(deal)
   const tab=!view.active&&current==='接洽'?'往來簿':current
   return <div className="st-deals">
-    <div className="st-heading"><h1>利益往來</h1><a className="st-text" href="#career/ties/promises">承諾與請託 <ArrowRight/></a><p>{count?count+' 筆未結清':'目前沒有未結清的約定'}</p></div>
+    <div className="st-heading"><h1>利益往來</h1><a className="st-text" href={promisesUrl}>承諾與請託 <ArrowRight/></a>
+      <p>未結約定 {agreed} 筆{open.length>agreed&&' · 尚未答應 '+(open.length-agreed)+' 筆'}</p>
+      <p>可退還款項 {payments} 筆{payments>0&&' · '+amount(total)}
+        {blocked>0&&' · 另有 '+blocked+' 筆餘額不足'}{goods>0&&' · 可退還實物 '+goods+' 件'}</p>
+      {payments+blocked+goods>0&&<a className="st-text" href={promisesUrl+'/refund'}>查閱可退還的往來 <ArrowRight/></a>}
+    </div>
     <nav className="st-family-nav" aria-label="往來分頁">
       {tabs.filter(t=>t!=='接洽'||view.active).map(t=><button className="st-quiet" key={t} aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
       {!view.confined&&!view.ended&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}

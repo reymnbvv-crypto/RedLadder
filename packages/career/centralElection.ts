@@ -109,7 +109,9 @@ function direction(g:Game,task:Task,h:Hooks,answer?:string){
   if(answer==='prepare'){
     g.energy-=4
     const recent=(p.achievements??[]).filter(a=>a[0]>w.t-120).length
-    c.session.effort=2+Math.min(3,recent)+(w.difficulty==='暢玩'?4:w.difficulty==='寬鬆'?2:0)
+    const record=(p.results??[]).filter(a=>a[0]>w.t-120&&a[2]&&a[3]).length
+    const work=Math.min(3,record+Number(incumbent))
+    c.session.effort=2+Math.min(3,recent)+(w.difficulty==='暢玩'?4+work*2:w.difficulty==='寬鬆'?2+work:0)
   }
   const intention=answer==='partial'?'保留政治局及常委考察，交回其餘實職':answer==='retire'?incumbent?'全面交班':'不參選':
     !eligible?'資格或履職條件不符':answer==='prepare'?'陳述實績並爭取支持':'接受組織考察'
