@@ -7,8 +7,8 @@ import {
 import {connections} from './interests.ts'
 import type {Hearing} from './justice.ts'
 import {mayServe} from './officials/model.ts'
-import {parentOf} from './officials/regions.ts'
-import {recusalDecision,type Authority,type Jurisdiction} from './regimes.ts'
+import {isCentral,parentOf,provincial} from './officials/regions.ts'
+import {designationIssuer,inspectionArea,jurisdictionCode,recusalDecision,type Authority,type Jurisdiction} from './regimes.ts'
 import type {Society} from './society.ts'
 import {firstDay,periodOf,roll} from './time.ts'
 import {visitConflict} from './visit.ts'
@@ -30,7 +30,8 @@ export function teamRole(c:FileCase):CaseRole|undefined{
 }
 function assignment(s:Society,c:FileCase):Assignment|undefined{
   const role=teamRole(c),a=c.routes.at(-1)?.agency
-  if(!role||!a||!jointAuthority(s,c)||a.power!=='調查'||a.kind==='司法'||a.kind==='主管'||a.place<0||
+  if(!role||!a||!jointAuthority(s,c)||a.power!=='調查'||a.kind==='司法'||a.kind==='主管'||
+    a.place<0&&(!s.w.national||a.place!==-1)||
     !['已核設立','制度推定'].includes(a.office.state)||
     s.cases.files[c.id]!==c||!s.book.files[c.id]||!s.cases.active.includes(c.id))return
   const j=scope(s,c)
@@ -38,8 +39,11 @@ function assignment(s:Society,c:FileCase):Assignment|undefined{
     x.power==='調查'&&x.designation===a.designation))return
   if(a.designation){
     const d=c.designation,f=s.book.facts[a.designation]
-    if(!d||d.source!==a.designation||!f||!['提辦決定','指定管轄'].includes(f.kind)||
+    // 提辦由上級自行承接，跨區指定則要同時核到簽發者與受指定機關。
+    if(!d||d.source!==a.designation||jurisdictionCode(d.to)!==a.place||!f||
+      f.kind!==(jurisdictionCode(d.by)===a.place?'提辦決定':'指定管轄')||
       (f.day??firstDay(f.at))>j.regime.day||!f.actors.includes(unit(a.name))||
+      !f.actors.includes(unit(designationIssuer(j.regime,d)))||
       !c.origins.some(o=>f.links?.includes(o.fact)))return
   }
   return {role,agency:a,j}
@@ -113,27 +117,32 @@ export function recuseHandler(s:Society,c:FileCase,id:number,j:Jurisdiction,kind
   }
   return true
 }
-// 上級可以借用直轄下級同線人員協查，不移轉案件管轄。跨區與派駐仍須核對指定書。
+// 分工及任期沿用實際席位。只有比較案件管轄時才將中央辦公地換成中央機關碼。
+// 直屬協查只跨一級。中央可徵調省級同線人員核閱，不能按此徵調普通市縣。
+export function directArea(office:number,place:number){
+  return place!==office&&!isCentral(place)&&(isCentral(office)?provincial(place):parentOf(place)===office)
+}
 const subordinate=(q:Assignment,p:InspectionPost)=>q.role==='調查'&&!q.agency.designation&&p.tour===undefined&&
-  (p.role==='承辦'||p.role==='調查')&&p.place!==q.agency.place&&parentOf(p.place)===q.agency.place
+  (p.role==='承辦'||p.role==='調查')&&directArea(inspectionArea(q.agency.place),p.place)
 function eligible(s:Society,c:FileCase,q:Assignment,p:InspectionPost,assist=false){
   const id=p.person,officer=s.w.people[id],a=q.agency
   // 原職空缺的代理人、借調的帶教人都不繼受原承辦人的個案委派。
   const office=tenure(s.w,officer)
   if(!p.qualified||p.kind!==a.kind||!office||p.term!==office.from||p.tour!==office.tour||
-    p.seat!==officer.seat||s.w.seats[p.seat]?.person!==id)return false
+    p.seat!==officer.seat||s.w.seats[p.seat]?.person!==id||
+    p.tour!==undefined&&(isCentral(p.place)||a.place===-1))return false
   if(q.role==='調查'?!['調查','承辦','派駐'].includes(p.role):q.role==='審理'?p.role!=='審理':p.role!=='主管')
     return false
   if(assist){
     if(!subordinate(q,p))return false
   }else if(project(q,p)){
     const d=c.designation
-    if(q.role!=='調查'||!d||!a.designation||p.place!==d.by&&p.place!==a.place&&
+    if(q.role!=='調查'||!d||!a.designation||p.place!==inspectionArea(d.by)&&p.place!==inspectionArea(a.place)&&
       !c.origins.some(o=>o.place===p.place||parentOf(o.place)===p.place))return false
   }
   return !conflict(s,c,q,id)
 }
-const project=(q:Assignment,p:InspectionPost)=>p.role==='派駐'||p.place!==q.agency.place
+const project=(q:Assignment,p:InspectionPost)=>p.role==='派駐'||p.place!==inspectionArea(q.agency.place)
 // 每人同時深入辦理的案件數是本局工作量設定。巡視、巡察、派駐任務與跨區專案各自排他。
 const capacity=(p:InspectionPost)=>p.role==='主管'?3:p.role==='承辦'||p.role==='派駐'?1:2
 function workload(s:Society,id:number){
@@ -151,14 +160,20 @@ function free(s:Society,c:FileCase,q:Assignment,p:InspectionPost,assist=false){
     c.team?.members.some(m=>m.person===id&&m.until===t)||!eligible(s,c,q,p,assist))return false
   return project(q,p)?canJoin(s,id,'專案',p.place):workload(s,id)<capacity(p)
 }
-// 普通新收卷只留當期。急案不等待自薦，不影響原有指定及後續的實際缺員。
-export const applicationWindow=(s:Society,c:FileCase)=>c.at===s.w.t&&c.stage==='受理'&&!c.pressure&&!c.escalated&&
-  !c.origins.some(o=>o.mandatory||o.cause==='事故'||o.issue==='干預案件')
+// 普通卷在新收、正式移交或原承辦離組的當期留位。續辦時不另設編制，急案不等自薦。
+const handover=(c:FileCase,t:number)=>c.routes.length>1&&c.routes.at(-1)!.at===t||
+  !!c.team?.members.some(m=>m.role==='調查'&&!m.assistance&&m.from<t&&m.until===t)
+export function applicationWindow(s:Society,c:FileCase){
+  if(c.pressure||c.escalated||c.origins.some(o=>o.mandatory||o.cause==='事故'||o.issue==='干預案件'))return false
+  return c.at===s.w.t&&c.stage==='受理'||s.w.national===true&&['初核','立案','調查'].includes(c.stage)&&
+    handover(c,s.w.t)&&held(c,s.w.t).length<teamSize(s,c)
+}
 export function opening(s:Society,c:FileCase,p:InspectionPost){
   const a=c.routes.at(-1)?.agency
   if(!a||!p.qualified||!['調查','承辦','派駐'].includes(p.role)||p.kind!==a.kind||
-    !['受理','初核','立案','調查'].includes(c.stage)||p.place!==a.place&&!a.designation&&parentOf(p.place)!==a.place)return
-  const assist=!a.designation&&p.place!==a.place
+    !['受理','初核','立案','調查'].includes(c.stage))return
+  const assist=!a.designation&&p.place!==inspectionArea(a.place)
+  if(assist&&!directArea(inspectionArea(a.place),p.place))return
   if(assist&&!applicationWindow(s,c))return
   const q=assignment(s,c)
   if(!q||q.role!=='調查'||!free(s,c,q,p,assist))return
@@ -181,7 +196,7 @@ export function teamSize(s:Society,c:FileCase){
 export function caseCandidates(s:Society,c:FileCase,role:CaseRole):number[]{
   const q=assignment(s,c)
   if(!q||role!==q.role)return []
-  const options=inspectors(s,q.agency.designation?undefined:q.agency.place)
+  const options=inspectors(s,q.agency.designation?undefined:inspectionArea(q.agency.place))
     .filter(p=>free(s,c,q,p))
     .map(p=>({id:p.person,rank:(project(q,p)?10-inspectionMerit(s,p.person):0)+workload(s,p.person)*2+Number(p.role==='承辦'),
       tie:roll(s.w.seed,p.person,c.at,1501+c.origins[0].subject,100000)}))
@@ -194,8 +209,11 @@ function valid(s:Society,c:FileCase,q:Assignment,m:CaseSeat){
   const grant=s.book.files[c.id].grants[m.grant],f=s.book.facts[m.source]
   if(!grant||grant.file!==c.id||grant.office.holder!==officer(m.person)||grant.role!==m.role||
     grant.from!==m.from||grant.until!==m.until||f?.kind!=='個案委派'||f.at!==m.from||
-    !f.actors.includes(officer(m.person))||!f.actors.includes(unit(q.agency.name)))return false
-  if(m.assistance&&(m.from!==c.at||!f.links?.includes(c.origins[0].fact)))return false
+    !f.actors.includes(officer(m.person))||!f.actors.includes(unit(q.agency.name))||!f.office||
+    f.office.holder!==grant.office.holder||f.office.seat!==grant.office.seat||f.office.region!==grant.office.region||
+    f.office.from!==grant.office.from||f.office.tour!==grant.office.tour||
+    !f.links?.includes(c.origins[0].fact)||q.agency.designation&&!f.links.includes(q.agency.designation))return false
+  if(m.assistance&&m.from!==c.at&&(!s.w.national||!handover(c,m.from)))return false
   const mission=inspectionMission(s,m.person)
   return project(q,p)?!!m.project&&mission?.kind==='專案'&&mission.source===m.source&&
     mission.post===m.post&&mission.place===p.place&&mission.until===m.until:!m.project&&!mission
@@ -248,15 +266,16 @@ function commission(s:Society,c:FileCase,person:number,role:CaseRole,until:numbe
   journal(s,c,'個案委派',text,person,source,day)
   return {...item}
 }
-export function leaveCase(s:Society,c:FileCase,person:number,recuse=false):boolean{
+export function leaveCase(s:Society,c:FileCase,person:number,recuse=false,atDay=firstDay(s.w.t)):boolean{
   if(s.cases.files[c.id]!==c||!c.team)return false
+  if(!Number.isSafeInteger(atDay)||periodOf(atDay)!==s.w.t)throw denied()
   const m=c.team.members.findLast(m=>m.person===person&&live(m,s.w.t))
   if(!m)return false
   withdraw(s,c.id,person)
   if(m.project)releaseInspectionMission(s,person,m.source)
   m.until=s.w.t
   if(recuse&&!c.team.excluded.includes(person))c.team.excluded.push(person)
-  const origin=s.book.facts[m.source],day=Math.max(firstDay(s.w.t),origin?.day??firstDay(s.w.t))
+  const origin=s.book.facts[m.source],day=Math.max(atDay,origin?.day??firstDay(s.w.t))
   journal(s,c,recuse?'迴避改派':'收回委派',s.w.people[person].name+'的本案'+m.role+'授權已收回。',person,origin?.id,day)
   return true
 }

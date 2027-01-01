@@ -37,7 +37,18 @@ export type Society={
 }
 export const atWork=(w:OfficeWorld,p:Person)=>dutySeat(w,p)?.place??p.home
 export const me=(s:Society)=>s.w.people[s.w.player!]
-export const town=(s:Society)=>atWork(s.w,me(s))
+// 交職只結束任期，並不等於搬回原籍。短期待崗、離任先留原地，退休後另依本人搬遷紀錄。
+// 此處是本人所在地，實際職務與授權仍由 dutySeat、holder 等查實任。
+export function town(s:Society){
+  const w=s.w,p=me(s)
+  if(p.seat!==null)return atWork(w,p)
+  if(p.pension){
+    const moved=s.families[p.id]?.arrangement?.retiredHome
+    if(moved?.from===p.pension.from)return moved.place
+  }
+  const last=p.terms.at(-1)
+  return last?w.seats[last.seat].place:p.home
+}
 export const home=(s:Society)=>s.families[s.w.player!]
 export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
   if(p.death&&p.death.at<=t)return '已故'

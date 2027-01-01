@@ -609,19 +609,19 @@ function card(g:Game,v:Work,blocked:boolean){
   if(v.later!==undefined&&!x)history.push({label:ym(v.done!+48)+' 回查',value:d.after+(v.later?'穩定':'出現缺口')})
   history.sort((a,b)=>a.label.slice(0,7).localeCompare(b.label.slice(0,7)))
   return {id:v.id,title:d.name,place:placeName(v.place,w.t),field:topicOf(v).field,issue:d.issue,progress:v.progress,
-    status:v.done?v.pass?'驗收通過':'未達標':v.warned&&!v.response?'異常待處理':v.place!==town(g)?'原任地':v.manager===w.player&&x?.direct?'親辦':x?.assigned===v.executor&&x?'委派':'執行中',
+    status:v.done?v.pass?'驗收通過':'未達標':me(g).seat===null?'原任經手':v.warned&&!v.response?'異常待處理':v.place!==town(g)?'原任地':v.manager===w.player&&x?.direct?'親辦':x?.assigned===v.executor&&x?'委派':'執行中',
     facts:[{label:'核定',value:d.plans[v.plan]+' · 累計動用地方財力 '+v.cost+' 點，借款 '+v.loan+' 點'},
       {label:'分工',value:who(g,v.manager)+'監督，'+who(g,v.executor)+'承辦'},
       {label:v.done?'任後回查':'預定驗收',value:v.done?ym(v.done+48)+' · '+d.after:ym(v.end)},
       {label:'查核',value:x?.checked!==undefined?concern(v):v.done?'以驗收紀錄為準':'尚未查核'},
-      {label:'你的職權',value:v.done?'已結案':isRecused(g,me(g).id,v.id)?'已申報迴避，本案轉交其他人處理':v.place!==town(g)?contact?'僅可請'+contact.name+'協助，對方可婉拒':'已離任，無可聯絡的舊部':
+      {label:'你的職權',value:v.done?'已結案':me(g).seat===null?'已交職，無現職分工':isRecused(g,me(g).id,v.id)?'已申報迴避，本案轉交其他人處理':v.place!==town(g)?contact?'僅可請'+contact.name+'協助，對方可婉拒':'已離任，無可聯絡的舊部':
         canDirect(g,v,me(g))?'可調度本案人手，依選人和監督紀錄追責':'可協助查證，由主管決定分工'}],
     history,site:siteHistory(g,v),commands,people:candidates.map(b=>({id:b.id,name:b.name,detail:title(w.seats[b.seat!],w.t)+' · '+
       (b.field===topicOf(v).field?'專業對口':b.skill>=65?'有跨線經驗':'需加強覆核')+(alignment(g,b.id)>0?' · 曾有合作':'')}))}
 }
 export function regionView(g:Game,hasDecision=false){
-  const place=town(g),rows=g.works.filter(v=>v.place===place||v.player),open=rows.filter(v=>!v.done)
-  const closed=rows.filter(v=>v.done&&(v.player||v.place===place)).reverse()
+  const place=town(g),active=me(g).seat!==null,rows=g.works.filter(v=>v.player||active&&v.place===place),open=rows.filter(v=>!v.done)
+  const closed=rows.filter(v=>v.done).reverse()
   const blocked=hasDecision||!!me(g).supervision||!!g.agenda.length||!!g.w.offer||!!reviewOptions(g.w).length||hasMeeting(g.w)
   return {role:g.ended||me(g).seat===null?'已離任':role(g),total:open.length,major:g.works.filter(v=>v.player?.consulted).length,daily:g.projects.length,
     cards:[...open.reverse(),...closed].map(v=>card(g,v,blocked))}

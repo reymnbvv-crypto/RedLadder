@@ -221,7 +221,7 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
   known.delete(p.id)
   const people=[...known].map(id=>w.people[id]).filter(Boolean)
   const current=dutySeat(w,p)
-  const homeStaff=places[here].filter(s=>!isCentral(here)||current&&sameAgency(current,s))
+  const homeStaff=(current?places[here]:[]).filter(s=>!isCentral(here)||current&&sameAgency(current,s))
     .map(s=>holder(w,s,false)).filter((o):o is Person=>!!o&&o!==p)
   const leaders=homeStaff.filter(o=>isLead(w.seats[o.seat!]))
 

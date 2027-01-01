@@ -3,17 +3,17 @@ import {reviewCost,type Decision,type Option} from './api.ts'
 import {agency,denied,interfere,journal,lodge,mergeFiles,splitInquiry,scope,seek,type FileCase} from './cases.ts'
 import {auditPivots,auditTransfers,evidenceNetwork,visibleFindings} from './caseNetwork.ts'
 import {inspectOrigins} from './detection.ts'
-import {findings,type Channel} from './evidence.ts'
+import {findings,originConductAt,type Channel} from './evidence.ts'
 import {officer,readFile,record,tenure,unit} from './events.ts'
 import {inspectionCareerView,inspectionCredit,inspectionMission,inspectionPost,inspectors,type InspectionPost} from './inspectionCareer.ts'
 import {hearings,recommendation} from './justice.ts'
 import {note,type Game} from './life.ts'
 import {delegated,orderLinks} from './orders.ts'
 import {originConflict,relatedOfficer} from './interests.ts'
-import {index,parentOf,placeName,regionKey,regions} from './officials.ts'
-import {jurisdiction,measureDecision} from './regimes.ts'
-import {me,type Society} from './society.ts'
-import {acceptOpening,applicationWindow,leaveCase,management,opening,syncTeam,teamDuty,teamRole,teamSize,type CaseRole} from './taskforce.ts'
+import {activePost,activeRegions,index,isCentral,placeName,regionKey,regions} from './officials.ts'
+import {inspectionArea,jurisdiction,jurisdictionCode,measureDecision} from './regimes.ts'
+import {me,personPost,type Society} from './society.ts'
+import {acceptOpening,applicationWindow,directArea,leaveCase,management,opening,syncTeam,teamDuty,teamRole,teamSize,type CaseRole} from './taskforce.ts'
 import {date,firstDay,roll} from './time.ts'
 import {visitView} from './visit.ts'
 
@@ -301,36 +301,74 @@ export function supervisionTick(s:Society){
 }
 const inspectionMark=(g:Game,id:number,place:number)=>'inspect-'+id+'-'+place+'-'+g.w.t
 function scopePlaces(g:Game,post?:InspectionPost){
-  if(!post?.qualified||!['調查','承辦','主管'].includes(post.role)||inspectionMission(g,post.person))return []
-  return regions.flatMap(place=>{
-    if(place.id!==post.place&&parentOf(place.id)!==post.place)return []
+  if(!post?.qualified||!['調查','承辦','主管'].includes(post.role)||inspectionMission(g,post.person)||
+    isCentral(post.place)&&post.tour!==undefined)return []
+  return activeRegions(g.w).flatMap(place=>{
+    if(place.id!==post.place&&!directArea(post.place,place.id))return []
     if(g.book.facts[inspectionMark(g,post.person,place.id)])return []
     return [{place:place.id,name:placeName(place.id,g.w.t)}]
   })
 }
-function directory(g:Game,post:InspectionPost){
-  return scopePlaces(g,post).map(o=>{
-    const people=index(g.w).byPlace[o.place].flatMap(v=>{
-      if(v.person===null||relatedOfficer(g,post.person,v.person))return []
-      const p=g.w.people[v.person]
-      return [{id:p.id,name:p.name+' · '+(p.supervision?.title??v.title)}]
-    })
-    return {...o,people}
+function canInspect(g:Game,post:InspectionPost,subject:number,conductAt:number,day=firstDay(g.w.t)){
+  const j=jurisdiction(g,subject,g.w.t,day,{conductAt})
+  return j.channels.some(x=>x.place===jurisdictionCode(post.place)&&x.kind===post.kind&&x.power==='調查')
+}
+// 調任者按現職列名。行政監察依行為時職務分管，原件仍留在當時任職地。
+function formerAreas(g:Game,post:InspectionPost,subject:number){
+  if(post.kind!=='行政監察')return []
+  const {w}=g
+  return w.people[subject].terms.flatMap(q=>{
+    if(q.to===undefined||q.to>w.t||q.to<=Math.max(0,q.from))return []
+    const place=w.seats[q.seat].place
+    if(place!==post.place&&!directArea(post.place,place))return []
+    return canInspect(g,post,subject,q.to-1)?[place]:[]
   })
+}
+function directory(g:Game,post:InspectionPost,place?:number){
+  const {w}=g,t=w.t
+  const rows=scopePlaces(g,post).filter(o=>place===undefined||o.place===place)
+    .map(o=>({...o,people:[] as {id:number;name:string}[]}))
+  if(!rows.length)return []
+  const areas=new Map(rows.map(o=>[o.place,o]))
+  // 行政監察須核對已調出轄區者。仍在轄區者只在現地列一次，核閱後不能再從原地點名。
+  const seats=post.kind==='行政監察'?w.seats:rows.flatMap(o=>index(w).byPlace[o.place])
+  for(const v of seats){
+    if(v.person===null)continue
+    const p=w.people[v.person],term=p?.terms.at(-1),here=areas.has(v.place)
+    if(!here&&(v.place===post.place||directArea(post.place,v.place)||
+      !p?.terms.some(q=>q.to!==undefined&&areas.has(w.seats[q.seat].place))))continue
+    // 只核公開任職和制度。不能按私下拘束、在查案件或有無線索增減名單。
+    if(!term||p.seat!==v.id||term.seat!==v.id||p.assignment||term.from>t||t>=(term.to??Infinity)||
+      !activePost(v,t)||relatedOfficer(g,post.person,p.id)||post.kind==='黨紀'&&!p.party)continue
+    const current=here&&canInspect(g,post,p.id,t)
+    const prior=current?undefined:formerAreas(g,post,p.id).at(-1)
+    if(!current&&prior===undefined)continue
+    const area=areas.get(here?v.place:prior!)
+    area?.people.push({id:p.id,name:p.name+' · '+(here?personPost(w,p):'已調離')+(current?'':' · 僅核原任期')})
+  }
+  return rows.filter(o=>o.people.length)
 }
 function inspect(g:Game,id:number,a:DeskAction){
   const p=inspectionPost(g,id),place=a.place
   if(!p||place===undefined||g.w.t!==a.at||inspectionMission(g,id))throw denied()
   const marker=inspectionMark(g,id,place)
   if(g.book.facts[marker])throw Error('本期已核閱當地資料。再次核查請等候下一期。')
-  const list=directory(g,p).find(v=>v.place===place)
+  const list=directory(g,p,place)[0]
   if(!list||a.person!==undefined&&!list.people.some(v=>v.id===a.person))throw denied()
-  const available=inspectOrigins(g,place,'主動監督',a.person,o=>{
-    if(!list.people.some(q=>q.id===o.subject)||originConflict(g,id,o))return false
+  // 僅追查本次名單內各人的原任期，不能順帶核查原任地的其他人。每筆仍按實際行為時點核權。
+  const targets=new Map<number,Set<number>>()
+  for(const person of list.people){
+    if(a.person!==undefined&&a.person!==person.id)continue
+    for(const area of [place,...formerAreas(g,p,person.id)]){
+      if(!targets.has(area))targets.set(area,new Set())
+      targets.get(area)!.add(person.id)
+    }
+  }
+  const available=Array.from(targets).flatMap(([area,people])=>inspectOrigins(g,area,'主動監督',a.person,o=>{
+    if(!people.has(o.subject)||originConflict(g,id,o))return false
     const day=Math.max(firstDay(g.w.t),g.book.facts[o.fact].day??0)
-    const j=jurisdiction(g,o.subject,g.w.t,day,{conductAt:g.book.facts[o.fact].at})
-    return j.channels.some(x=>x.place===p.place&&x.kind===p.kind&&x.power==='調查')
-  })
+    return canInspect(g,p,o.subject,originConductAt(g,o),day)
+  }))
   const actors=[officer(id),unit(p.title)],at=g.w.t
   const message=placeName(place,at)+' · '+(available.length?'移送 '+available.length+' 筆可查線索，等待分工。':'本次核閱沒有查得可另送的線索。')
   const day=Math.max(firstDay(at),...available.map(o=>g.book.facts[o.fact].day??0))
@@ -570,7 +608,7 @@ function routeFiles(g:Game,id:number,a:DeskAction){
 function autoArrange(s:Society,c:FileCase){
   if(!c.related.length||!s.inspectionCareer||!eligibleRegister(s,c))return false
   if(c.subjects.length===1&&!c.origins.some(o=>o.deal||o.work!==undefined||s.book.facts[o.fact].payment))return false
-  const supervisors=inspectors(s,agency(c).place,'主管')
+  const supervisors=inspectors(s,inspectionArea(agency(c).place),'主管')
   for(const {person} of supervisors){
     for(const other of arrangements(s,c,person)){
       if(person===s.w.player||s.w.player!==null&&arrangements(s,c,s.w.player).includes(other))return false
@@ -709,7 +747,13 @@ export function deskView(g:Game){
   })
   const offers=invitations(g,post).map(({c,action},i)=>({
     action,label:labels[action.mode]+' · 第 '+(i+1)+' 份通知',
-    description:(applicationWindow(g,c)?'本期受理，略過後由機關派員。':'')+
+    description:(applicationWindow(g,c)?'本期補員，略過後由機關派員。':'')+
       (action.mode==='申請協查'&&!agency(c).designation?'直屬上級徵調同線人員。核准後限本卷核閱，取證措施交上級承辦，期間不可另接專案。':text[action.mode])}))
+  if(g.w.national&&!g.ended&&post?.qualified&&post.tour===undefined&&['承辦','調查','派駐'].includes(post.role)&&
+     !files.length&&!inspectionMission(g,id)){
+    career.detail.push(offers.length?'本期有 '+offers.length+' 份補員通知。獲准委派後才可按分工閱卷。':
+      post.role==='派駐'?'待命中。調查專案須有指定及個案委派，核閱另報派出機關。':
+      '待命中。本機關有缺依分工派員，普通卷新收或交接時可申請補員。上級協查僅限獲准的個案。')
+  }
   return {career,files,offers,dispatch:dispatch(g,id),visits:visitView(g,id),places:post?directory(g,post):[],cost:reviewCost(g.w.difficulty)}
 }

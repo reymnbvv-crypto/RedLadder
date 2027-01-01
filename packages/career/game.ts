@@ -30,7 +30,7 @@ import {caseSchema,caseAction,caseResolve} from './cases.ts'
 import {z} from 'zod'
 import {mayHold,mayServe,detained} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
-import {isCentral,province,regionKey} from './officials/regions.ts'
+import {agencyName,isCentral,province,regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,entryPlaces,places,title,type Hooks} from './officials.ts'
@@ -296,24 +296,33 @@ export function pending(g:Game):Decision|null{
   const p=me(g),t=g.w.t,s=g.w.seats[o.seat],f=home(g)
   const tour=o.kind==='掛職'||o.kind==='借調'
   const grade=tour?p.grade:s.grade
-  const stay=estimate(p,f,t,town(g)),go=estimate(p,f,t,s.place,'current',grade)
+  // 名義待遇跟人，專業津貼跟分工。調任與交流都須先交回原分工，不能預支尚未核定的新津貼。
+  const incoming=p.inspectionPay?{...p,inspectionPay:undefined}:p
+  const stay=estimate(p,f,t,town(g)),go=estimate(incoming,f,t,s.place,'current',grade)
   const facts:Decision['facts']=[
     {key:'hereBalance',label:'現職預估月餘',value:money(stay.delta)},
     {key:'thereBalance',label:'赴任預估月餘',value:money(go.delta)},
     {key:'handover',label:'預定交接',value:date(o.start)}]
-  if(g.w.national)facts.push({key:'offerPay',label:'赴任月薪試算',value:money(go.pay)+'，按交接後職務與個人待遇核計。'},
+  if(tour){
+    const host=s.agency?agencyName(s.agency,t)+' · '+s.field:placeName(s.place,t)+' · 由'+title(s,t)+'帶教'
+    facts.push({key:'host',label:'接收機關',value:host+(o.until?'，預計 '+date(o.until)+' 回任。':'')})
+  }
+  if(g.w.national)facts.push({key:'offerPay',label:'赴任月薪試算',value:money(go.pay)+'，按交接後職務與個人待遇核計。'+
+      (p.inspectionPay?.at===t?'不含原分工的專業津貼。':'')},
     {key:'authorityStart',label:'職權生效',value:tour?'僅協助接收單位，原職保留。':'考察、議決與任命完成並交接後，方可按新職掌辦理。'})
   const contest=tour&&g.inspectionCareer?.choices.find(c=>c.person===p.id)
   const post=inspectionPost(g,p.id)
   if(contest||post){
     const warning=contest?'接受交流將撤回本輪申請，暫緩或婉拒則繼續複核。':''
     const handover=!post?'':!tour?'獲選到任時交回現有分工與授權，保留專業履歷。可依新職資格申請延續或回歸。':
-      g.inspectionCareer?.travel?'專業交流到任時交回原卷授權，期滿複核原分工。兩地個案另核。':
+      g.inspectionCareer?.travel?(isCentral(s.place)||isCentral(post.place)?
+        '中央交流到任時交還原卷與授權，只跟班研習，不授辦案權，期滿複核回任。':
+        '專業交流到任時交回原卷授權，期滿複核原分工。兩地個案另核。'):
       '一般交流到任時交回紀檢監察分工與個案授權。期滿可依資格申請回歸，保留專業履歷。'
     facts.push({key:'mandate',label:'紀檢監察分工',value:warning+handover})
   }
   if(!isCentral(s.place))facts.push(...briefingAt(g,s.place))
-  offerFacts(g,s.place,grade,facts)
+  offerFacts(g,s.place,grade,facts,incoming)
   const origin=town(g),away=origin!==s.place,cross=province[origin]!==province[s.place]
   const prior=g.w.deferred
   const restricted=prior&&prior.until>t?prior:undefined
@@ -330,7 +339,7 @@ export function pending(g:Game):Decision|null{
     {id:'accept',title:'接受徵詢',detail:tour?'保留原職，按期回任。':'參與考察，正式到任後才會取得新職權。'}]
   if(!business&&flexible&&(care||moving||g.projects.some(v=>!v.result&&v.due>=o.start&&v.due<o.start+2))){
     options.push({id:'postpone',title:care?'先安排照護，延後報到':moving?'先安頓家人，延後報到':'等本月查驗結束再交接',
-      detail:(tour?'保留交流名額，回任日一併順延。':'照常參加考察，獲選才生效。')+
+      detail:(tour?'保留交流名額，回任日順延至 '+date(o.until!+2)+'。':'照常參加考察，獲選才生效。')+
         '延至 '+date(o.start+2)+' 交接，屆時再核資格。'})
   }
   options.push({id:'defer',title:'申請暫緩',detail:'退出本次，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')})
@@ -687,6 +696,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
     throw Error('目前未在職或已暫停履職。')
   if((a.type==='works'||a.type==='policy'||a.type==='directive'||a.type==='province')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
   if(a.type==='advance'&&(pending(g)||beforeAdvance(g,p.id)))throw Error('請先處理當前的決定。')
+  if(a.type==='spend'&&a.id==='retire-home'&&pending(g))throw Error('請先答覆辦公桌上的決定。')
   if(a.type==='choose'){
     const choice=reply?.options.find(o=>o.id===a.id)
     if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')

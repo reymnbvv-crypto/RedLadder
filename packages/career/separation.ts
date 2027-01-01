@@ -94,8 +94,11 @@ function rules(g:Game){
   const w=g.w,p=me(g),seat=w.seats[p.seat??last(p).seat],t=w.t,iso=effective(t)
   const years=yearOfService(g),normal=retirementForecast(p,t),near=normal-t,administrative=!seat.party
   const modern=iso>='2006-01-01',temporary=!modern&&administrative&&iso>='1993-10-01'
-  const deputy=/副縣長|副市長|副書記/.test(seat.title)
-  const head=!!seat.chief||deputy,elected=head&&!seat.party,service=contribution(g)
+  // 中央研究室等內設機構的主持席不等於機關領導。省直部門主管也不走省長的選任程序。
+  const head=seat.agency?seat.grade>=7:seat.grade>=7||!!seat.chief||/副縣長|副市長|副區長|副書記/.test(seat.title)
+  const elected=!seat.agency&&administrative&&year(t)>=1981&&
+    (provincial(seat.place)?seat.grade>=7:head&&!title(seat,t).includes('行署'))
+  const service=contribution(g)
   const scope=modern?(iso>='2019-06-01'?'公務員法修訂本':'公務員法舊版'):
     temporary?'國家公務員暫行條例':'幹部安置辦法與當時組織程序'
   const eligible=years>=30||years>=20&&(modern?near>0&&near<120:age(p.birth,t)>=(p.sex==='女'?50:55))
@@ -106,7 +109,10 @@ function rules(g:Game){
     !(p.sex==='女'&&p.grade>=3)
   const min=g.exit.minimum??(effective(p.entered)>='2008-07-16'?5:0)
   const office=inspectionPost(g,p.id),authority=(office?.kind==='國家監察'&&iso>='2022-01-01'?'監察官書面申請，依權限免職。':'')+
-    (elected?'另交本級人大或閉會期間常委會決定。':seat.party?'循黨組織及任免權限審議。':'由任免機關審批。')
+    (seat.party?'循黨組織及任免權限審議。':
+      seat.agency&&seat.grade===8?'循中央任免程序，提請全國人大或其常委會決定。':
+      seat.agency&&seat.grade===7?'依中央任免權限報國務院審批。':
+      elected?'另交本級人大或閉會期間常委會決定。':'由任免機關審批。')
   return {iso,scope,seat,years,early,normal,requested,flexible,min,authority,head,elected,modern,temporary}
 }
 function block(g:Game,mode:Petition,approved=false){
@@ -205,9 +211,10 @@ function pension(g:Game,p:Person){
   const permitted=year(t)<2025||months>=minimumMonths(year(t))
   const permille=service>=35?900:service>=30?850:service>=20?750:service>=15?700:600
   // 既有標準工資為劇本估值。待遇核定與職務交還分列，按月領取資格尚待查明時只保留年資。
-  p.pension={from:t-t%2+2,permille:permitted?permille:0,service}
-  const amount=salary(p,p.pension.from,town(g))
-  recordExit(g,'退休待遇',permitted?'依服務 '+service+' 年試算，從 '+ym(p.pension.from)+' 起每月約 '+money(amount)+'。':
+  const place=g.w.seats[last(p).seat].place
+  p.pension={from:t-t%2+2,permille:permitted?permille:0,service,place}
+  const amount=salary(p,p.pension.from,place)
+  recordExit(g,'退休待遇',permitted?'按原任地'+placeName(place,t)+'、服務 '+service+' 年試算，從 '+ym(p.pension.from)+' 起每月約 '+money(amount)+'。':
     '已辦理交接。繳費紀錄不足按月請領條件，待遇待核，未續任原職。')
 }
 function handover(g:Game,q:Paper){
@@ -341,7 +348,9 @@ export function exitView(g:Game){
     detail.push('提前退休 · '+(block(g,'提前退休')||'符合申請門檻，核准後交回原職。'))
     if(rule.iso>='2025-01-01')detail.push('彈性提前 · '+(block(g,'彈性提前退休')||'可申請 '+ym(rule.requested)+' 辦理。')+
       '機關公務員不採一般職工協商延遲退休。')
-    if(rule.iso<'1993-10-01'||!rule.modern&&rule.seat.party)detail.push('此時期一般辭公職的地方程序待核，依呈請與批示推演。')
+    if(rule.iso<'1993-10-01'||!rule.modern&&rule.seat.party)detail.push('此時期一般辭公職的程序待核，依呈請與批示推演。')
+    const handover=!q&&block(g,'卸任')
+    if(handover)detail.push('卸任 · '+handover)
     if(p.grade>=7)detail.push('省部級到齡按劇本職務試算，換屆卸任與退休分別辦理。')
     if(p.sex==='女'&&p.grade>=3&&p.grade<7&&rule.iso>='2015-03-01')detail.push('特殊女幹部暫按 60 歲估算，地方適用及後續調整待核。')
     if(block(g,'辭去公職'))detail.push('辭去公職 · '+block(g,'辭去公職'))

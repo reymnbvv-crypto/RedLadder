@@ -13,8 +13,8 @@ const plan=(g:Society)=>home(g).arrangement!
 const transfers={ 'reunion-spouse':'配偶','reunion-self':'本人','reunion-third':'雙方' } as const
 
 // 相同的月結公式分別試算兩地往返與遷居停薪。試算不改變帳目，也不先支用私人積蓄。
-export function householdComparison(g:Game,place:number,grade:number,facts:Fact[]){
-  const f=home(g),t=g.w.t,p=me(g),s=f.spouse!
+export function householdComparison(g:Game,place:number,grade:number,facts:Fact[],p=me(g)){
+  const f=home(g),t=g.w.t,s=f.spouse!
   const apart=estimate(p,{...f,arrangement:{...plan(g),visits:true}},t,place,'apart',grade)
   const move=estimate(p,f,t,place,'move',grade)
   const cost=f.home===place?0:rates(t)[2]*2

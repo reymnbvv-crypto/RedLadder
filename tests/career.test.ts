@@ -3,18 +3,25 @@ import {createHash} from 'node:crypto'
 import {approved,rebuild} from '../tools/history/library.ts'
 import {release} from '../tools/history/release.ts'
 import {defaults,origins} from '../packages/career/api.ts'
-import {boss,canRecommend} from '../packages/career/officials.ts'
+import {boss,canRecommend,placeName} from '../packages/career/officials.ts'
 import {home,me,newSociety,societyStep,town} from '../packages/career/society.ts'
 import {pending,step,start,parseAction,parseSetup} from '../packages/career/game.ts'
 import {display,dossier,findPeople} from '../packages/career/view.ts'
 import {rules} from '../packages/career/service.ts'
 import type {Game} from '../packages/career/life.ts'
 import {initInspectionCareer} from '../packages/career/inspectionCareer.ts'
+import waterLinks from '../data/scenarios/waterLinks.json' with {type:'json'}
 import {isoEnd} from '../packages/career/time.ts'
 
 const book=release(rebuild(approved()))
 const digest=(g:unknown)=>createHash('sha256').update(JSON.stringify(g)).digest('hex')
 const copy=<T,>(g:T):T=>JSON.parse(JSON.stringify(g))
+test('生涯的重播資料含水系連通表，配置變動時不能以舊資料接續',()=>{
+  const {world}=rules(book)
+  expect(world.waterLinks).toEqual(waterLinks)
+  expect(digest(world)).not.toBe(digest({...world,waterLinks:undefined}))
+})
+
 const choose=(g:Game,id:string)=>step(g,{type:'choose',id})
 const advance=(g:Game,ticks=240)=>step(g,{type:'advance',ticks})
 const first=(g:Game)=>choose(g,pending(g)!.options.find(o=>!o.disabled)!.id)
@@ -187,5 +194,10 @@ test('方針、入黨、婚姻、宴客及照護承諾有後果，最後一任�
   expect(()=>step(g,{type:'preference',value:'服從安排'})).toThrow('履職')
   walk(g,me(g).retire+4)
   expect(g.w.t).toBe(me(g).retire+4)
-  expect(g.exit.entries.filter(e=>e.text.includes('依服務'))).toHaveLength(1)
+  const p=me(g),last=g.w.seats[p.terms.at(-1)!.seat]
+  const pension=g.exit.entries.filter(e=>g.book.facts[e.source]?.kind==='退休待遇')
+  expect(pension).toHaveLength(1)
+  expect(p.pension?.place).toBe(last.place)
+  expect(pension[0].text).toContain(placeName(last.place,p.retire)+'、服務 '+p.pension!.service+' 年')
+  expect(g.book.facts[pension[0].source]).toMatchObject({subject:p.id,at:p.retire})
 },720000)

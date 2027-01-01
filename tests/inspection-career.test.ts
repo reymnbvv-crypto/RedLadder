@@ -146,7 +146,8 @@ test('按當期在任幹部擇任，對照兩省不同機關與巡視巡察層�
 })
 
 test('同級競聘比較同案人選，滿足履歷條件仍可落選並保留原分工',()=>{
-  const g=fresh(),p=competent(g)
+  // 原始報到履歷只完成必要培訓。後續勝出的交接分支另用績優人員。
+  const g=fresh(),p=me(g)
   initInspectionCareer(g,'紀檢')
   tick(g,2);act(g,'培訓');tick(g,22)
   const prior=inspectionPost(g,p.id)

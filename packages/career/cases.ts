@@ -9,7 +9,7 @@ import {reconcileActing} from './officials.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {political} from './network.ts'
 import {relatedOfficer} from './interests.ts'
-import {parentOf,placeName,regionKey} from './officials/regions.ts'
+import {parentOf,placeName,regionKey,provincial} from './officials/regions.ts'
 import {date,dayLabel,firstDay,roll,ym} from './time.ts'
 
 import {openHearing,justiceStep,type Hearing} from './justice.ts'
@@ -121,13 +121,14 @@ function referral(s:Society,c:FileCase,reason:string){
   // 受理與接手各留一筆。請示上級不會自行擴權，須能通過當年指定與提辦條件。
   if(!c.designation&&(first.power==='受理轉送'||c.escalated)){
     const kind=first.kind,base=first.place
-    if(base>=0&&parentOf(base)!==base&&(kind==='行政監察'||kind==='黨紀'||kind==='國家監察')){
-      const by=parentOf(base),source=c.id+'/designation/'+c.entries.length
+    if(base>=0&&(s.w.national||parentOf(base)!==base)&&(kind==='行政監察'||kind==='黨紀'||kind==='國家監察')){
+      // 全國局省級得就具體案件報中央提辦。須逐案核准且在該年代可提辦，退回則仍依原管轄。
+      const by=provincial(base)?-1:parentOf(base),source=c.id+'/designation/'+c.entries.length
       const d:Designation={kind,by,to:by,source,fromDay:receivedDay(s,c)}
       const attempt=scope(s,c,d)
       if(attempt.primary.designation===source&&attempt.primary.power==='調查'){
         const actors=[unit(first.name),unit(attempt.primary.name)]
-        record(s,{id:source,at:t,day:d.fromDay,kind:'提辦決定',text:attempt.primary.name+'核准提辦。',actors,links:[ref(c)]},actors)
+        record(s,{id:source,at:t,day:d.fromDay,kind:'提辦決定',text:attempt.primary.name+'核准提辦。',actors,links:[...new Set(c.origins.map(o=>o.fact))]},actors)
         c.designation=d
         j=attempt
         reason='上級依當期職權決定提辦。'+reason

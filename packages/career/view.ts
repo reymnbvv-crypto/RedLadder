@@ -49,7 +49,7 @@ function card(g:Game,p:Person,lead?:number):Officer{
   const place=p.seat===null&&last?w.seats[last.seat].place:here
   const relation=p.id===w.player?'本人':p.id===w.spouse?'配偶':p.seat===null?'已卸任':lead===p.id?supervisorLabel(g,me(g).id,p.id):c?.times?
     (c.respect>=67?'互相信任':c.respect<40?'意見分歧':'曾經往來'):c?.reason==='直屬上司'?'前上司':
-    c?.reason??(here!==town(g)?'未曾接洽':!isCentral(here)?'同地任職':
+    c?.reason??(me(g).seat===null||here!==town(g)?'未曾接洽':!isCentral(here)?'同地任職':
       dutySeat(w,p)?.agency===dutySeat(w,me(g))?.agency?'同機關任職':'其他機關')
   return {id:p.id,name:p.name,age:age(p.birth,t),place:placeName(place,t),post:personPost(w,p),
     grade:gradeName(p.grade,t),relation}
@@ -121,6 +121,8 @@ export function display(g:Game,b:Bundle):View{
   const letter=voiced(pending(g),t,regions[town(g)].key)
   const decision=letter?delivery(g,letter).decision:null,dinner=family.options.find(o=>o.id==='gather')
   if(dinner)dinner.disabled??=gathering(g).disabled
+  const moving=decision&&family.options.find(o=>o.id==='retire-home')
+  if(moving)moving.disabled??='請先答覆辦公桌上的決定。'
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
   const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result)

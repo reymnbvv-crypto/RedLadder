@@ -288,7 +288,19 @@ test('主管按兩份初核登記併案和分卷，原調查委派收回，分�
 test('同批審計原件下的獨立收據不足以授權併案',()=>{
   const g=fresh('代付分工'),c=subject(g),b=g.cases.files[c.related[0]]
   expect(deskView(g).dispatch.flatMap(r=>r.plans)).toHaveLength(1)
+  const old=b.origins[0].fact
   b.origins[0]={...b.origins[0],fact:c.origins[0].fact,work:undefined}
+  // 只換登記首頁會與原委派不符，不能以主管身分繼續派工。
+  const assignees=b.team!.members.filter(m=>m.until>g.w.t)
+  expect(assignees.length).toBeGreaterThan(0)
+  expect(assignees.every(m=>teamDuty(g,b,m.person)===undefined)).toBe(true)
+  expect(deskView(g).dispatch).toHaveLength(1)
+  // 對照兩份均按同一批審計首頁簽發的委派，收據、當事人與各別交辦仍不合併。
+  for(const m of assignees){
+    const grant=g.book.facts[m.source]
+    expect(grant.links).toContain(old)
+    grant.links=grant.links!.map(k=>k===old?c.origins[0].fact:k)
+  }
   const before=deskView(g).dispatch
   expect(before).toHaveLength(2)
   expect(before.flatMap(r=>r.plans)).toHaveLength(0)

@@ -1,5 +1,5 @@
 import data from '../../data/scenarios/regimes.json' with {type:'json'}
-import {districtName,local,parentOf,placeName,province,provincial,regionKey,regions,regionActive,isCentral} from './officials/regions.ts'
+import {districtName,local,parentOf,placeName,province,provincial,regionId,regionKey,regions,regionActive,isCentral} from './officials/regions.ts'
 import {mayServe,type Person,type Seat} from './officials/model.ts'
 import type {Society} from './society.ts'
 import {civilDay,dayLabel,firstDay,periodOf} from './time.ts'
@@ -47,11 +47,11 @@ function instruments(iso:string,admin:Administration,transition:Transition){
   return list
 }
 
-function period(t:number,day:number,handover?:boolean){
+function period(t:number,day:number,handover?:boolean,early=false){
   verify(t,day)
   const iso=dayLabel(day),reform=since(iso,'state18'),revised=since(iso,'state25')
-  // 皖、閩不在京晉浙試點範圍。全國推開至母法施行前，另核地方職權交接。
-  const transition:Transition=reform?'監察法施行':!since(iso,'pilot17')?'未推開':
+  // 京晉浙先行試點。全國推開與試點決定都不能代替當地實際接手日。
+  const transition:Transition=reform?'監察法施行':!since(iso,'pilot17')&&!(early&&since(iso,'pilot16'))?'未推開':
     handover===undefined?'交接待核':handover?'試點已接手':'尚未交接'
   const state=reform||transition==='試點已接手'
   const administration:Administration=state?'監察委員會':since(iso,'a90')?'行政監察':'主管機關'
@@ -88,17 +88,26 @@ export type OfficeEntry={
   state:Exclude<State,'制度推定'|'未適用'>;handoverDay?:number;name?:string
 }
 export type Office={state:State;source?:string;handoverDay?:number;name?:string}
+// 職位名冊使用連續索引，辦案機關以 -1 代表中央。只有機關、管轄介面轉碼。
 const central=-1
+export const jurisdictionCode=(place:number)=>isCentral(place)?central:place
+export const inspectionArea=(place:number)=>place===central?regionId('central'):place
+const pilots=new Set(['bj','sx','zj'])
+function pilotArea(place:number){
+  return place!==central&&!!regions[place]&&pilots.has(regionKey(province[place]))
+}
 const keyOf=(place:number)=>place===central?'cn':regionKey(place)
 const higher=(place:number)=>place===central||provincial(place)?central:parentOf(place)
 const oldDistrict=(place:number,t:number)=>place!==central&&!local(place)&&!provincial(place)&&districtName(place,t).endsWith('地區')
 const labelOf=(place:number,t:number)=>place===central?'中央':placeName(place,t)
 const known=(o:Office)=>o.state==='已核設立'||o.state==='制度推定'
 export function officeAt(r:Regime,kind:Kind,place:number,entries:readonly OfficeEntry[]=[]):Office{
+  place=jurisdictionCode(place)
   const key=keyOf(place),iso=r.iso
+  const early=pilotArea(place),pilot=early?'pilot16':'pilot17'
   const active=(entry:OfficeEntry)=>entry.region===key&&kind===entry.kind&&entry.fromDay<=r.day&&r.day<(entry.untilDay??Infinity)
   const rows:OfficeEntry[]=[...data.offices,...entries].filter(active)
-  if(kind==='國家監察'&&(!since(iso,'pilot17')||place===central&&!since(iso,'state18'))||
+  if(kind==='國家監察'&&(!since(iso,pilot)||place===central&&!since(iso,'state18'))||
     kind==='行政監察'&&(iso<data.events.ministry86.date||since(iso,'state18')))return {state:'未適用'}
   if(rows.length>1)return {state:'待核'}
   if(rows.length){
@@ -106,11 +115,11 @@ export function officeAt(r:Regime,kind:Kind,place:number,entries:readonly Office
     if(row.state==='未載入'||row.state==='無權閱覽')return {state:row.state}
     if(!row.source.trim()||!Number.isSafeInteger(row.fromDay)||row.untilDay!==undefined&&!Number.isSafeInteger(row.untilDay)||
       row.handoverDay!==undefined&&(!Number.isSafeInteger(row.handoverDay)||kind!=='國家監察'||
-        row.handoverDay<row.fromDay||row.handoverDay<civilDay(rules.pilot17.from)))return {state:'待核'}
+        row.handoverDay<row.fromDay||row.handoverDay<civilDay(rules[pilot].from)))return {state:'待核'}
     return {state:row.state,source:row.source,handoverDay:row.handoverDay,name:row.name}
   }
   if(place!==central&&!regionActive(place,r.t))return {state:'未載入'}
-  if(place!==central&&isCentral(place))return officeAt(r,kind,central,entries)
+  if(early&&kind==='行政監察'&&since(iso,'pilot16')&&!since(iso,'state18'))return {state:'待核'}
   if(place!==central&&!data.regions.includes(regionKey(province[place])))return {state:'未載入'}
   if(kind==='黨紀'&&!since(iso,'p82')&&place!==central||
     kind==='行政監察'&&(!since(iso,'a90')||oldDistrict(place,r.t))||
@@ -145,7 +154,8 @@ function common(a:number,b:number){
   if(parentOf(a)===parentOf(b))return parentOf(a)
   return province[a]===province[b]?province[a]:central
 }
-function authorizedTransfer(r:Regime,d:Designation,kind:Kind,base:number,ctx:CaseContext){
+function authorizedTransfer(r:Regime,raw:Designation,kind:Kind,base:number,ctx:CaseContext){
+  const d={...raw,by:jurisdictionCode(raw.by),to:jurisdictionCode(raw.to)}
   if(d.by!==central&&!regions[d.by]||d.to!==central&&!regions[d.to]||kind!==d.kind||!d.source.trim()||!Number.isSafeInteger(d.fromDay)||d.fromDay>r.day||
     d.untilDay!==undefined&&(!Number.isSafeInteger(d.untilDay)||d.untilDay<=r.day)||
     !above(d.by,base)&&d.by!==base||!above(d.by,d.to)&&d.by!==d.to||
@@ -176,6 +186,10 @@ function officeName(kind:Kind,place:number,r:Regime,o:Office){
   if(kind==='行政監察')return place===central?'監察部':prefix+(provincial(place)?'監察廳':'監察局')
   if(kind==='黨紀')return prefix+'紀委'
   return place===central?'國家監察委員會':prefix+'監察委員會'
+}
+export function designationIssuer(r:Regime,d:Designation):string{
+  const by=jurisdictionCode(d.by)
+  return officeName(d.kind,by,r,officeAt(r,d.kind,by))
 }
 function lead(seat:Seat){
   return !seat.party&&!provincial(seat.place)&&(seat.chief||seat.title.startsWith(local(seat.place)?'副縣長':'副市長'))
@@ -227,13 +241,16 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   const current=served(p,at),seat=s.w.seats[(current??last).seat],prior=s.w.seats[former.seat]
   const status=employment(p,at,former.seat)
   const active=!!current,party=p.party&&(p.partyFrom??-Infinity)<=conductAt
-  const place=seat.place,origin=ctx.origin??prior.place
-  const managed=ctx.management??managedAt(seat)
-  const area=ctx.department??managed
+  const place=seat.place,origin=inspectionArea(ctx.origin??prior.place)
+  const national=s.w.national===true
+  const centralPost=(a:Seat)=>national&&(isCentral(a.place)||provincial(a.place)&&a.grade>=7)
+  const managed=ctx.management===undefined?(centralPost(seat)?inspectionArea(central):managedAt(seat)):inspectionArea(ctx.management)
+  const area=ctx.department===undefined?managed:inspectionArea(ctx.department)
   for(const id of [place,origin,managed,area])if(!regions[id])throw Error('管轄地區資料未載入。')
   const raw=regime(at,day),state=officeAt(raw,'國家監察',area,ctx.offices)
   const handover=state.state==='已核設立'&&state.handoverDay!==undefined?state.handoverDay<=day:undefined
-  const r=raw.transition==='交接待核'?period(at,day,handover):raw,iso=r.iso
+  const early=pilotArea(area)&&since(raw.iso,'pilot16')&&!since(raw.iso,'pilot17')
+  const r=raw.transition==='交接待核'||early?period(at,day,handover,early):raw,iso=r.iso
   const member=ctx.committee??inferMember(seat)
   const standing=member==='黨委常委',commission=member==='紀委常委'||member==='紀委委員'
   const over=ctx.dispute?common(origin,area):higher(area)
@@ -246,22 +263,23 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   const selected=(...keys:Source[])=>keys.filter(k=>r.sources.includes(k))
   const partyLaw=selected('p77','p82','p87','p92','p97','p02','p07','p12','p17','p22','review87','review91',
     'party94','party17','party19','party21','super16')
-  const stateLaw=selected('pilot17','state18','state25','sanction20','impl21','impl25','party19','change25')
+  const stateLaw=selected('pilot16','pilot17','state18','state25','sanction20','impl21','impl25','party19','change25')
   const adminLaw=selected('a90','a97','a04','a10','news10')
   const personnel=selected('a57','a88','civil93','civil06','civil07','civil19','sanction20')
   const review=selected('c78','proc80','proc97','proc13','proc18')
   if(iso<rules.proc97.from)review.push(...selected('pen80','pen88'))
   const add=(kind:Kind,base:number,power:Authority['power'],basis:Source[],approval:string[]=[])=>{
     const d=ctx.designation
-    const transfer=d?.kind===kind&&authorizedTransfer(r,d,kind,base,ctx)
+    const transfer=d?.kind===kind&&authorizedTransfer(r,d,kind,jurisdictionCode(base),ctx)
     // 人事名冊的中央辦公地與案件原有的中央管轄碼分開。不得由省級規則補出中央調查權。
     const destination=transfer?d!.to:base
-    const target=isCentral(destination)?central:destination
+    const target=jurisdictionCode(destination)
     const office=officeAt(r,kind,target,ctx.offices)
     const level:Authority['level']=target===central?'中央':provincial(target)?'省':local(target)?'縣':'地市'
     const name=officeName(kind,target,r,office)
     if(d?.kind===kind&&!transfer)notes.push(kind+'指定書的權限、期間或批准資料待核。')
-    if(ctx.dispute&&!transfer||target===central||!known(office)||d?.kind===kind&&!transfer)power='受理轉送'
+    if(ctx.dispute&&!transfer||target===central&&!national||!known(office)||d?.kind===kind&&!transfer)power='受理轉送'
+    if(target===central&&power==='調查')approval.push('依本案管理權限履行中央報批及逐案委派。任職、合署及交流本身均不授閱卷權。')
     if(power==='受理轉送'){
       if(!known(office))notes.push(kind+'機關'+office.state+'，保留來件，查明承接機關。')
       reportTo.push(ctx.dispute?superior+'共同上級':labelOf(higher(target),at)+'有權機關')
@@ -289,7 +307,7 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
     const orders:string[]=[]
     let location=managed
     if(ctx.department!==undefined){
-      location=since(iso,'party19')?ctx.department:place
+      location=since(iso,'party19')?area:place
       orders.push(since(iso,'party19')?'主管部門主辦，與地方協商移交或聯合辦理。':
         inUse(iso,'party94')?'黨組織關係在地，原則地方辦理，與主管部門協商。':'雙重管理分工另核。')
     }
@@ -338,7 +356,7 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
     administrative=add('國家監察',area,eligible?'調查':'受理轉送',stateLaw,orders)
   }else if(appointed&&r.administration==='行政監察'){
     // 行署與設區市分開看。縣政府領導不歸縣局辦理，地區派出授權未核時轉請省級。
-    const location=lead(prior)?higher(prior.place):prior.place
+    const location=centralPost(prior)?central:lead(prior)?higher(prior.place):prior.place
     const orders=['先初審，有違紀事實且須追責才立案。']
     if(ctx.major){
       orders.push('重要案件立案、撤案須備案，重要決定或建議另報同意。')
@@ -447,7 +465,7 @@ export function measureDecision(j:Jurisdiction,kind:Kind,measure:Measure,q:Measu
       if(kind==='行政監察'){
         if(inUse(iso,'a04')&&!['核閱','調取'].includes(measure))require(q.issuer,'地方派出行使特定措施須報派出機關批准。')
       }else if(kind==='國家監察'||kind==='黨紀'){
-        require(kind==='國家監察'?since(iso,'state18'):since(iso,'super16'),'該時期的地方派駐權限待核。')
+        require(kind==='國家監察'?since(iso,'state18'):since(iso,'super16')||a?.level==='中央'&&since(iso,'p82'),'該時期的派駐權限待核。')
         if(since(iso,'station22')){
           basis.push('station22')
           require(q.issuer,'派出機關授權或參與批准待核。')
@@ -500,7 +518,7 @@ export function measureDecision(j:Jurisdiction,kind:Kind,measure:Measure,q:Measu
       require(severe,'須嚴重職務違法或職務犯罪、部分事實證據、重要待查事項及法定情形。')
       require(q.collective,'須由監察機關領導人員集體研究決定。')
       if(a?.level==='省')require(q.nationalFiled,'省級須報國家監委備案。')
-      else require(q.superior,'設區市級及以下須報上級監察機關批准。')
+      else if(a?.level!=='中央')require(q.superior,'設區市級及以下須報上級監察機關批准。')
       notes.push('一般最長三個月，延長或重算須另核。')
     }
     if(measure==='留置'||measure==='管護')notes.push('原則二十四小時內通知單位與家屬，妨礙調查情形消失後立即通知。')
@@ -521,6 +539,7 @@ export function measureDecision(j:Jurisdiction,kind:Kind,measure:Measure,q:Measu
 }
 
 export function supervisionPlan(r:Regime,place:number,mode:'巡視'|'巡察'|'派駐',kind:Kind='黨紀'){
+  place=jurisdictionCode(place)
   const iso=r.iso,state=kind==='國家監察',provinceLevel=place===central||provincial(place)
   const reasons:string[]=[],tasks:string[]=[],basis:Source[]=[]
   const periods:{trigger:string;action:string;count:number;unit:'工作日'|'月'}[]=[]

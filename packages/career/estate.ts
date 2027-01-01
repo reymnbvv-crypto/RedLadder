@@ -800,7 +800,10 @@ function relativeDeath(g:Game,b:Branch,at:number){
 // 幹部須有本人的死亡原件。一般配偶沿用親屬年度人口演進，另立親屬登記，不假借幹部身分。
 export function settlePartnerDeath(g:Game,id:number){
   const {w}=g,t=w.t,death=w.people[id]?.death
-  if(w.player===null||id===w.player||me(g).death||g.estate.settlement||death?.at!==t)return false
+  if(w.player===null||id===w.player||g.estate.settlement||death?.at!==t)return false
+  // 同一期可能先登記本人死亡，再收到配偶的死亡證明。清冊未結前仍須析產，兩人都不能再領取繼承款。
+  const own=me(g).death
+  if(own&&own.at!==t)return false
   const original=g.book.facts[death.source]
   if(original?.kind!=='死亡'||original.subject!==id||original.at!==t)return false
   return closePartner(g,officer(id),original,id)

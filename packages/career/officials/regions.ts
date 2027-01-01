@@ -176,13 +176,14 @@ export function agencyName(key:string,t:number){
   if(!a||t<a.at)return undefined
   return a.names.findLast(n=>n.at<=t)?.name??a.name
 }
-function centralTitle(agency:string,grade:number,t:number){
+function centralTitle(agency:string,grade:number,t:number,unit?:string){
   const a=byAgency.get(agency)!
   const era=a.names.findLast(n=>n.at<=t)
   const prefix=era?.name??a.name
   if(grade>=7)return prefix+(grade===7?'副':'')+(era?.director??a.director)
-  const head=a.unit.endsWith('室')?'主任':a.unit.slice(-1)+'長'
-  return prefix+a.unit+(grade>=5?(grade===5?'副':'')+head:grade===4?'處長':'副處長')
+  const office=unit??a.unit
+  const head=office.endsWith('室')?'主任':office.slice(-1)+'長'
+  return prefix+office+(grade>=5?(grade===5?'副':'')+head:grade===4?'處長':'副處長')
 }
 
 // 試點席次與史料席次隔離。同級別的黨務與行政班子分開登記。
@@ -214,6 +215,14 @@ export function buildPosts(protectedCities:readonly string[]=config.reservedFirs
           if(grade===head&&a.chiefAt>at)continue
           seats.push({id:seats.length,key:key+'/'+a.key+'/'+grade,place,grade,field:a.field,agency:a.key,
             title:centralTitle(a.key,grade,at),party:!!a.party,committee:grade>=head-1,chief:grade===head,person:null})
+        }
+      }
+      // 承辦、查證與審理需由不同經手人分任。另編實席，個案授權仍逐案收回。
+      for(const a of agencies){
+        if(a.at>at||!a.supportUnits)continue
+        for(const unit of a.supportUnits)for(const grade of [3,4]){
+          seats.push({id:seats.length,key:[key,a.key,grade,unit].join('/'),place,grade,field:a.field,agency:a.key,
+            title:centralTitle(a.key,grade,at,unit),party:!!a.party,chief:false,committee:false,person:null})
         }
       }
     }else if(local(place)){
@@ -334,7 +343,7 @@ export function newRegionalPosts(w:OfficeWorld,t:number,protectedCities:readonly
 }
 export function title(s:Seat,t:number){
   const y=yearAt(t)
-  if(s.agency)return centralTitle(s.agency,s.grade,t)
+  if(s.agency)return centralTitle(s.agency,s.grade,t,s.key?.split('/')[3])
   if(provincial(s.place)&&s.grade>=7&&y<1981){
     if(s.chief&&s.party)return s.title.replace('書記','第一書記')
     if(!s.party)return (regions[s.place].province.endsWith('市')?'市':regions[s.place].province.endsWith('自治區')?'自治區':'省')+

@@ -101,7 +101,8 @@ export interface Person {
   probation?:Probation
   additionalProbation?:Probation[]
   vital?:import('../vitality.ts').VitalRecord
-  pension?:{from:number;permille:number;service:number}
+  /** 退休待遇核定時的正式任地。搬遷不改變原核定。 */
+  pension?:{from:number;permille:number;service:number;place?:number}
   retirementHeld?:number
   handover?:number
   death?:{at:number;cause:string;source:string}

@@ -25,7 +25,7 @@ function download(b:Biography){
 function LifeMap({b,show}:{b:Biography;show:(n:number)=>void}){
   const provinces=[...new Set(b.places.map(x=>x.province))]
   return <div className="st-life-map">
-    <p className="st-muted">依省份和當年地名排列。站號連回下方的任職次序，點選地名可看交接紀錄。</p>
+    <p className="st-muted">依任職地分組，中央機關另列。站號對應下方的任職次序，點選地名可看交接紀錄。</p>
     <div>{provinces.map(province=><section key={province}>
       <h3><MapPin/>{province}</h3>
       {b.places.filter(s=>s.province===province).map(s=>

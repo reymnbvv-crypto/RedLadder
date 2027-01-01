@@ -1,8 +1,10 @@
 import {settlePartnerDeath} from './estate.ts'
 import {family,officer,record,unit,unschedule} from './events.ts'
+import {endInspectionCareer} from './inspectionCareer.ts'
 import {type Game,note} from './life.ts'
 import {leave} from './officials.ts'
 import type {Society} from './society.ts'
+import {leaveCase} from './taskforce.ts'
 import {dayLabel,firstDay} from './time.ts'
 
 export function death(s:Society,id:number,cause:string,source:string,day=firstDay(s.w.t)){
@@ -23,14 +25,23 @@ export function death(s:Society,id:number,cause:string,source:string,day=firstDa
   }
   p.death={at:t,cause,source:code}
   p.departure={at:t,reason:'死亡'}
+  // 身故可能發生在本期核任及派案之後。只截止本人授權，原卷與其他承辦人繼續有效。
+  for(const file of s.cases.active)leaveCase(s,s.cases.files[file],id,false,day)
+  endInspectionCareer(s,id)
   w.departures[p.retire]=(w.departures[p.retire]??[]).filter(x=>x!==id)
   if(w.reassignments)w.reassignments=w.reassignments.filter(x=>x!==id)
   delete p.awaitingPost
+  delete p.handover
   for(const task of s.book.calendar.slice())if(task.personal===who)unschedule(s,task.id)
   if(w.player!==null&&w.player!==id&&'estate' in s)settlePartnerDeath(s as Game,id)
   if(w.player===id&&'agenda' in s){
     const g=s as Game
     w.offer=null
+    // 原呈請與核准文書仍在退離卷，身後不再安排本人交職、借調或任用。
+    delete g.exit.request
+    delete w.pendingTour
+    delete w.aim
+    delete w.follow
     g.agenda=[]
     g.ended=true
     note(g,'死亡',text)

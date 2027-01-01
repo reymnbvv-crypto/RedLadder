@@ -43,17 +43,24 @@ export function biography(g:Game):Biography{
     '參加工作 '+ym(p.entered)+'。'+p.early+' '+p.education+' · '+p.field+'。')
   if(g.joined!==p.entered)add('生平',date(g.joined),'接任','由本期起逐項記錄本人的決定。','接任清冊')
   if(p.partyFrom!==undefined&&p.partyFrom<=t)add('生平',ym(p.partyFrom),'政治面貌','入黨。其後變更另按送達決定記載。','本人基本檔案')
+  const paper=(heading:Heading,kind:string,source:string,register=kind)=>{
+    // 一份原件可能先有傳聞，後來才有局部通知。文字與日期都取自同一份可見記錄。
+    const k=known(g,who,source).findLast(v=>v.how!=='傳聞')
+    if(!k)return
+    const fact=g.book.facts[source]
+    const when=k.how==='親歷'&&fact?.at===k.at&&fact.day!==undefined?dayLabel(fact.day):date(k.at)
+    add(heading,when,kind,k.text,register,k.how+' · '+when+' · '+k.text)
+  }
   const entries=(heading:Heading,kind:string,items:{at:number;text:string;source?:string}[],register=kind)=>{
     for(const entry of items){
       if(entry.at>t)continue
       if(!entry.source){add(heading,date(entry.at),kind,entry.text,register);continue}
-      // 一份原件可能先有傳聞，後來才有局部通知。文字與日期都取自同一份可見記錄。
-      const k=known(g,who,entry.source).findLast(v=>v.how!=='傳聞')
-      if(!k)continue
-      const fact=g.book.facts[entry.source]
-      const when=k.how==='親歷'&&fact?.at===k.at&&fact.day!==undefined?dayLabel(fact.day):date(k.at)
-      add(heading,when,kind,k.text,register,k.how+' · '+when+' · '+k.text)
+      paper(heading,kind,entry.source,register)
     }
+  }
+  // 省級專案會引用年度重點，同一原件只列一次。歷任職權均不替代當時的知情紀錄。
+  const papers=(heading:Heading,kind:string,ids:string[])=>{
+    for(const source of new Set(ids))if(g.book.facts[source]?.at<=t)paper(heading,kind,source)
   }
   entries('生平','診療',g.vitality.records.filter(v=>g.book.facts[v.source]?.subject===p.id),'本人健康紀錄')
   entries('生平','人事程序',g.exit.entries,'本人退離文書')
@@ -77,7 +84,11 @@ export function biography(g:Game):Biography{
     if('term' in row){
       const r=row.term,seat=w.seats[r.seat],name=title(seat,r.from)
       place(r.from,seat.place,name,r.to,r.reason,placeName(seat.place,r.from)+' · '+name+'。'+date(r.from)+' 交接。'+
-        (r.assessed!==undefined?'考察始於 '+date(r.assessed)+'。':'')+(r.decided!==undefined?'核定於 '+date(r.decided)+'。':''))
+        (r.assessed!==undefined?'考察始於 '+date(r.assessed)+'。':'')+(r.decided!==undefined?'核定於 '+date(r.decided)+'。':'')+
+        (r.procedure?'任用程序為'+r.procedure+'。':'')+
+        (r.exception&&r.exception.at<=t?'破格核准於 '+date(r.exception.at)+'，'+r.exception.reason+'。':''))
+      for(const review of r.reviews??[])if(review.at<=t)
+        add('仕途履歷',date(review.at),'換屆',name+' · '+review.result+'，'+review.basis+'。','本人換屆紀錄')
     }else{
       const r=row.tour
       place(r.from,r.place,r.kind+'協辦',r.until,r.kind,'接收單位帶教為'+title(w.seats[r.seat],r.from)+'，保留原職，未承受帶教職權。')
@@ -109,6 +120,10 @@ export function biography(g:Game):Biography{
     performance.push(add('政績與責任',date(m.from)+(through>m.from?' 至 '+date(through):''),'任期目標',
       placeName(m.place,m.from)+' · '+m.status,'任期會商及執行紀錄',m.record.map(a=>a.label+' '+a.value).join(' ')||m.status))
   }
+  if(g.province)papers('政績與責任','省級施政',[
+    ...g.province.annual.map(a=>a.source),...g.province.projects.flatMap(m=>m.evidence)])
+  if(g.directives)papers('政績與責任','部門協調',g.directives.flatMap(d=>d.evidence))
+  if(g.crises)papers('政績與責任','危機處置',g.crises.flatMap(c=>c.reports))
   const appraisal=add('政績與責任',date(t),'最後評語',g.appraisal,'本人收到的考核記錄')
   for(const [at,kind,id] of p.links)if(at<=t)
     add('政治關係',date(at),kind,w.people[id].name+'，依當時登記列出。','本人任職往來')
@@ -119,6 +134,7 @@ export function biography(g:Game):Biography{
     }
   }
   entries('政治關係','故舊往來',legacyView(g).records)
+  if(g.disputes)papers('政治關係','具名反映',g.disputes.flatMap(r=>r.papers))
   for(const row of f.changes)if(row[0]<=t)add('家庭與財富',date(row[0]),'家事',row[1],'家庭紀事')
   for(const [at,income,expenses,cash,debt] of f.annual)if(at<=t)
     add('家庭與財富',String(year(at))+' 年','家計年結','存款 '+money(cash)+'，未清債務 '+money(debt)+'。','當年家計總帳',
@@ -174,7 +190,7 @@ export function biography(g:Game):Biography{
   if(!sections[6].lines.length)add('紀律紀錄',date(t),'送達簿','截至本期，本人沒有已送達的卷宗。','本人收件目錄')
   const passed=checked.filter(v=>v.pass).length,miss=checked.length-passed
   const impact=add('歷史影響',date(t),'任後查驗',checked.length?
-    '經手專案已驗收 '+checked.length+' 件，其中達標 '+passed+' 件，未達標 '+miss+' 件。':'目前尚無經手專案的驗收結果。',
+    '經手地方專案已驗收 '+checked.length+' 件，其中達標 '+passed+' 件，未達標 '+miss+' 件。':'目前尚無地方專案的驗收結果。',
     '經手專案驗收目錄',checked.map(v=>story(v).name+' · '+(v.pass?'達標':'未達標')).join('，')||'尚無已驗收專案。')
   // 先編完當事人生前及死亡日的原件，再按管理人實際公開的順序附上身後續報，保留既有索引。
   const after:number[]=[]

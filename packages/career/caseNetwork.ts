@@ -1,6 +1,6 @@
-import {denied,journal,lodge,type FileCase} from './cases.ts'
+import {agency,denied,journal,lodge,type FileCase} from './cases.ts'
 import {findings,type Finding} from './evidence.ts'
-import {officer,readFile,record,unit,type Actor,type Exhibit,type Fact} from './events.ts'
+import {officer,readFile,record,tenure,unit,type Actor,type Exhibit,type Fact} from './events.ts'
 import type {Game} from './life.ts'
 import {placeName,regions} from './officials/regions.ts'
 import {me,type Society} from './society.ts'
@@ -168,7 +168,8 @@ export function auditPivots(s:Society,c:FileCase,id:number){
 // 收件機關只取這筆款項及同筆往來，回函不開放異地卷。原有案件須有尚未收取的新原件才可重啟。
 export function auditTransfers(s:Society,c:FileCase,id:number){
   const pivots=auditPivots(s,c,id)
-  if(!pivots.length)throw denied()
+  const seat=c.team?.members.findLast(m=>m.person===id&&m.from<=s.w.t&&m.until>s.w.t),office=tenure(s.w,s.w.people[id])
+  if(!pivots.length||!seat||seat.assistance||!office)throw denied()
   const byFirm=new Map(pivots.map(p=>[p.firm,p]))
   let count=0,cross=0
   for(const d of s.deals.rows){
@@ -190,8 +191,8 @@ export function auditTransfers(s:Society,c:FileCase,id:number){
     const source='check/'+pay.id+'/'+fresh
     if(s.book.facts[source])continue
     const at=s.w.t,actors=[unit(c.primary),unit('收付核對機關')]
-    const links=[pivot.source.id,pivot.corroboration,...refs],day=Math.max(firstDay(at),...links.map(k=>s.book.facts[k].day??0))
-    record(s,{id:source,kind:'協查回函',text:'核對付款人及另一筆具名約定，另送有權機關。',actors,at,day,links},actors)
+    const links=[pivot.source.id,pivot.corroboration,...refs,seat.source],day=Math.max(firstDay(at),...links.map(k=>s.book.facts[k].day??0))
+    record(s,{id:source,kind:'協查回函',text:'核對付款人及另一筆具名約定，另送有權機關。',actors,at,day,links,office},actors)
     const other=lodge(s,{at,place:d.target.place,fact:fresh,extra:refs.filter(k=>k!==fresh),subject:d.actor,
       cause:'關聯案件',deal:d.id,work:d.target.work,issue:'利益交換',mandatory:true,via:c.id})
     if(other===c){
@@ -201,7 +202,7 @@ export function auditTransfers(s:Society,c:FileCase,id:number){
     }
     if(!c.related.includes(other.id))c.related.push(other.id)
     if(!other.related.includes(c.id))other.related.push(c.id)
-    const away=other.primary!==c.primary
+    const away=agency(other).place!==agency(c).place
     journal(s,c,'協查回函','付款及約定另送有權機關，回函不附別卷內容。',id,source,day)
     journal(s,other,away?'跨區移送':'協查移送','另卷核對同一付款企業的往來。依本地原件、管轄及當事人另行處理。',undefined,source,day)
     count++

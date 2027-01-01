@@ -9,7 +9,7 @@ import {
   assignInspectionMission,eligibleInspectors,inspectionCredit,inspectionMission,inspectionPost,releaseInspectionMission,
   type InspectionKind,type InspectionPost
 } from './inspectionCareer.ts'
-import {holder,index,local,placeName,prefecture,province,provincial,regionKey,activeRegions} from './officials/regions.ts'
+import {holder,index,isCentral,local,placeName,prefecture,province,provincial,regionKey,activeRegions} from './officials/regions.ts'
 import {regime,supervisionPlan} from './regimes.ts'
 import type {Game} from './life.ts'
 import type {Society} from './society.ts'
@@ -102,7 +102,7 @@ function inScope(s:Society,q:Scope,o:Origin){
 function avoidArea(s:Society,q:Scope,id:number){
   if(q.sender===q.target)return false
   const home=s.w.people[id].home
-  return local(q.target)?home===q.target:prefecture[home]===q.target
+  return provincial(q.target)?province[home]===q.target:local(q.target)?home===q.target:prefecture[home]===q.target
 }
 function relatedToChief(s:Society,v:Visit,id:number){
   const chief=responsible(s,v)
@@ -165,7 +165,8 @@ function proposals(s:Society,post?:InspectionPost){
   const answers:Proposal[]=[]
   if(!post?.qualified||post.kind==='籌備'||inspectionMission(s,post.person))return answers
   const sender=post.place,line=post.kind,person=post.person,t=s.w.t
-  const fields=[...new Set(index(s.w).byPlace[sender].filter(x=>!x.party&&x.field!=='綜合').map(x=>x.field))]
+  const fields=[...new Set(index(s.w).byPlace[sender].filter(x=>!x.party&&x.field!=='綜合'&&
+    (!isCentral(sender)||x.agency!=='supervision'&&x.person!==null)).map(x=>x.field))]
   for(const kind of [provincial(sender)?'巡視':'巡察','派駐'] as const){
     const mandate=supervisionPlan(regime(t),sender,kind,line)
     if(!mandate.available)continue
@@ -188,9 +189,13 @@ function proposals(s:Society,post?:InspectionPost){
     if(kind==='派駐'||local(sender)){
       for(const field of fields)propose(sender,false,field)
     }else for(const {id} of activeRegions(s.w)){
-      if(id===sender||(kind==='巡視'?province[id]:prefecture[id])!==sender)continue
+      if(id===sender)continue
+      if(isCentral(sender)){
+        // 中央巡視的受巡單位是省級班子，專項工程另循移交；不得按任意縣市索引越級派組。
+        if(!provincial(id)||kind!=='巡視')continue
+      }else if((kind==='巡視'?province[id]:prefecture[id])!==sender)continue
       propose(id,false)
-      propose(id,true)
+      if(!isCentral(sender))propose(id,true)
     }
   }
   return answers

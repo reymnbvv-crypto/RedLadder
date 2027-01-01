@@ -1,9 +1,10 @@
 // 地方財力是劇本指標。標價另取簽約年的工料成本，損害只認實際毀損的已施工構件。
 import risks from '../../data/scenarios/workRisk.json' with {type:'json'}
+import waterLinks from '../../data/scenarios/waterLinks.json' with {type:'json'}
 import {type Actor,knownOriginal,officer,record,tenure,unit} from './events.ts'
 import {money,rates} from './family.ts'
 import {contractor,contractCapacity} from './finance.ts'
-import {holder,local,parentOf,placeName,provincial,regionKey,regions} from './officials/regions.ts'
+import {activeRegions,holder,isCentral,placeName,regionId,regionKey,regions} from './officials/regions.ts'
 import {detained,type Person} from './officials/model.ts'
 import type {Society} from './society.ts'
 import {limit,roll} from './time.ts'
@@ -155,6 +156,28 @@ export function rescue(s:Society,v:Work,extra:boolean){
   }
   damage.rescue=id
 }
+// 模擬供水與灌溉備援的連通範圍，兩端共用一筆配對。省級事故只查其他省級地區，
+// 不把所轄地市、縣或上級單位算成第二處。多處可連通時，按原工程選一處代表地區。
+type WaterLink={place:number;basin:string}
+const linksByPlace=new Map<number,WaterLink[]>()
+for(const {a,b,basin} of waterLinks.links){
+  const first=regionId(a),second=regionId(b)
+  if(first===second||isCentral(first)||isCentral(second)||regions[first].level!==regions[second].level)
+    throw Error('水系連通須為不同的同級地方。')
+  for(const [from,place] of [[first,second],[second,first]]){
+    const links=linksByPlace.get(from)??[]
+    links.push({place,basin})
+    linksByPlace.set(from,links)
+  }
+}
+function affectedArea(s:Society,v:Work){
+  const links=linksByPlace.get(v.place)
+  if(!links)return
+  const active=new Set(activeRegions(s.w).map(r=>r.id))
+  if(!active.has(v.place))return
+  const available=links.filter(r=>active.has(r.place)&&s.locals[r.place])
+  if(available.length)return available[roll(s.w.seed,v.id,v.from,872,available.length)]
+}
 // 維護部門與原簽辦人各自留下處置記錄。一次毀損只製作一份清冊，供各人的調查引用。
 function lossReport(s:Society,v:Work){
   const c=v.contract!,service=c.service!,{w}=s,t=w.t,d=specification(v),q=s.locals[v.place]
@@ -165,15 +188,15 @@ function lossReport(s:Society,v:Work){
   const assembled=Math.floor(c.units*v.progress/100),units=Math.min(assembled,Math.max(1,Math.ceil(c.units*Math.min(80,load-18)/100)))
   if(!units)return
   const families=d.households*units,loss=units*c.unitCost,days=3+Math.round(load/3)
-  const other=d.linked&&families>=1800?regions.find(r=>r.id!==v.place&&
-    (provincial(v.place)?parentOf(r.id)===v.place:parentOf(r.id)===parentOf(v.place)&&local(r.id)===local(v.place)))?.id:undefined
+  const link=d.linked&&families>=1800?affectedArea(s,v):undefined
+  const other=link?.place
   const severity=families>=3000&&loss>=150_000_000?'特別重大' as const:
     families>=600||loss>=30_000_000?'重大' as const:'一般' as const
   const source=tag(v)+'damage',reaction=tag(v)+'residents',actors=[inspection,unit('地方業主')]
   const text=title(v)+d.failure+'。'+d.part+'毀損 '+units+' 件，按合約單價 '+money(c.unitCost)+' 核計直接損失 '+money(loss)+'。'
   record(s,{...address(v),id:source,at:t,kind:'現場損失清冊',actors,links:[c.source,c.defect,c.opening,service.source],
     conduct:{loss},text},actors)
-  const range=other===undefined?'當地':'波及'+placeName(other,t)
+  const range=link?'按'+link.basin+'供水模擬連通，波及'+placeName(link.place,t):'當地'
   const voice=title(v)+range+'，共 '+families+' 戶服務中斷。'+(families>=1800?'居民聯名要求公開調查及救援進度。':'居民要求盡速恢復服務。')
   record(s,{...address(v),id:reaction,at:t,kind:'受災戶聯名反映',actors:[unit('居民代表'),inspection],links:[source],
     conduct:{affected:families,impact:other===undefined?'當地':'跨地區'},text:voice},[inspection])

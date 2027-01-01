@@ -72,7 +72,7 @@ function describe(g:Society,tx:Transfer,facts:Record<string,Fact>){
   const company=(personal(g)?g.enterprise.firms.find(c=>from===c.id||to===c.id):undefined)??g.finance.traders.find(c=>from===c.id||to===c.id)
   const signer=actors.find(a=>a.startsWith('officer:'))
   const p=signer?g.w.people[Number(signer.slice(8))]:undefined
-  const place=company?.place??(p?atWork(g.w,p):town(g))
+  const place=company?.place??(p&&p.id!==g.w.player?atWork(g.w,p):town(g))
   // 同批收付款也要按原件日期排序。明載日期的憑證仍由 record 拒絕倒置，不改寫申報日。
   const day=tx.day??Math.max(firstDay(t),...(links??[]).map(ref=>facts[ref]?.day??-Infinity))
   const fact:Fact={id,kind,text,at:t,place:regionKey(place),actors,

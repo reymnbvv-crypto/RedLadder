@@ -5,7 +5,7 @@ import {backgrounds,balance,budgets,effort,type Setup,type FamilyView,type Optio
 import {local,placeName,province,regionKey} from './officials/regions.ts'
 
 export const carePolicy=data.care
-export type Member=Partial<Pick<Person,'restrictions'|'death'|'departure'|'custody'|'additionalCustody'|'probation'|'additionalProbation'|'inspectionPay'|'pension'|'sanctionEffects'|'payStep'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
+export type Member=Partial<Pick<Person,'seat'|'restrictions'|'death'|'departure'|'custody'|'additionalCustody'|'probation'|'additionalProbation'|'inspectionPay'|'pension'|'sanctionEffects'|'payStep'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
 export type Expense={at:number;id:string;amount:number;paid?:number;reason:string;source:string;beneficiary:string;place:number;effect?:string}
 type Budget=FamilyView['budget']
 // 每月只列玩家共同帳的日常負擔。額外匯入、贈與、非法所得仍按各自的收款原件追溯。
@@ -33,6 +33,7 @@ export type Arrangement={
   visits:boolean;review:number;warning:number;relief:number;matchAfter:number;repair:number;careAt:number
   lastCare:number;previous:PreviousHome[];widowed?:number;parentsLostAt?:number
   school?:number[];careerTerm?:number;awayReview?:number;task?:string;careNeed?:number
+  retiredHome?:{from:number;place:number}
 }
 export type Household={
   id:number;home:number;spouse:null|Partner
@@ -129,7 +130,7 @@ export function salary(p:Member,t:number,place:number,grade=p.grade){
     // 以當月開始前的有效決定為準。更正保留生效期間，歷史收據不重算。
     const beginning=t-t%2
     const adjusted=p.sanctionEffects?.some(s=>s.adjustPension&&s.from<beginning&&(s.corrected??Infinity)>=beginning)
-    const normal=Math.round(rates(t)[0]*(1+payGrade(p,t)*.125+Math.min(35,a.service)*.009)*area[place].pay*a.permille/1000)
+    const normal=Math.round(rates(t)[0]*(1+payGrade(p,t)*.125+Math.min(35,a.service)*.009)*area[a.place??place].pay*a.permille/1000)
     return t<a.from?0:adjusted?Math.round(normal*.9):normal
   }
   // 考驗期間沒有原職全薪。已核定的退休待遇在上方另算，亦不動家庭其他人的收入。
@@ -458,6 +459,12 @@ export function familyActions(p:Member,f:Household,t:number,place:number):Option
     {id:'together',title:'安排陪伴',detail:'約好半年內陪伴家人 '+carePolicy.companionship+' 個時段，履約可修復信任。',disabled:a.repair!==-1?'已有約定，'+ym(a.repair)+' 回顧':undefined}
   ]
   const s=f.spouse
+  if(p.seat===null&&p.pension&&f.home!==place&&!p.death&&!detained(p,t)&&Math.floor(t/2)!==Math.floor(f.lastSpend/2)){
+    const cost=2*rates(t)[2]
+    options.unshift({id:'retire-home',title:'退休後搬回家人住處',detail:'本人遷往'+placeName(f.home,t)+'，配偶不必離職。退休待遇仍按原任地計算。',
+      cost:'一次搬遷費 · '+moneyFlow('共同帳',f.cash,-cost),next:'下次月結按同住計費，停收兩地居住和探親交通費。',
+      disabled:s.stage==='交接'?'已約定交接日期，先等交接完成。':affordable(f,cost)})
+  }
   if(f.home!==place||s.officer!==undefined&&s.stage!=='退休')options.unshift({id:'arrange',
     title:f.home!==place?'重談兩地安排':'商量配偶的工作',
     detail:s.officer===undefined?'比較定期往返、分居到學期末與隨遷。':!s.stage?'比較雙薪、申請調動與辭職後的生活。':
@@ -525,6 +532,7 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
     budgetOptions:budgetOptions(p,f,t,place),
     budget:f.budget,harmony:f.harmony,cash:f.cash/100,debt:f.debt/100,assets:f.assets/100,income:m.income/100,expenses:m.expenses/100,
     agreements:[
+      ...(p.pension?.place!==undefined?[{label:'退休核定地',value:placeName(p.pension.place,t)+' · 搬遷後仍按此地試算'}]:[]),
       ...(s?[{label:'家庭居地',value:placeName(f.home,t)+(m.housing?' · 兩地生活 '+f.apart+' 個月':' · 同住')}]:[]),
       ...(m.housing?[{label:'兩地開支',value:'每月 '+money(m.housing+m.travel)+(m.travel?'，季末探親占一個時段':a?.visits?'，人身受限期間暫停探親':'，未約定探親')}]:[]),
       ...(s?.target?[{label:'配偶志向',value:s.target}]:[]),
@@ -535,7 +543,7 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
       ...(s&&a?[{label:'相處',value:(a.trust<45?'心有疑慮':a.trust<65?'仍在觀望':'彼此信任')+(a.misses?' · 尚有 '+a.misses+' 次失約待彌補':'')}]:[]),
     ],
     breakdown:[
-      {label:'月薪與津貼',value:money(m.pay)},
+      {label:p.pension?'退休待遇':'月薪與津貼',value:money(m.pay)},
       ...(a&&(s||a.own)?[{label:'本人帳月留／結存',value:money(m.privatePay)+' ／ '+money(a.own)}]:[]),
       ...(s?[{label:'配偶月收入',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)+' · '+(a?.contract??'比例')},{label:'配偶的家屬帳',value:sharedSavings??'可在親屬頁詢問'}]:[]),
       {label:'日常生活',value:money(m.costs)+(m.upgrade?'（含自選升級 '+money(m.upgrade)+'）':'')},

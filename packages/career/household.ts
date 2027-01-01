@@ -228,8 +228,8 @@ function intent(f:Household,t:number){
   if(f.pressure)return '家計吃緊，希望保留一份穩定收入。'
   return '希望留在目前的工作崗位。'
 }
-export function offerFacts(g:Game,place:number,grade:number,facts:Fact[]){
-  const f=home(g),t=g.w.t,p=me(g)
+export function offerFacts(g:Game,place:number,grade:number,facts:Fact[],p=me(g)){
+  const f=home(g),t=g.w.t
   if(!f.spouse)return
   if(f.home===place){
     if(f.home!==town(g))facts.push({key:'livingPlan',section:'position',label:'家庭安排',value:'回到家人所在地，不再分攤兩地住費。'})
@@ -239,7 +239,7 @@ export function offerFacts(g:Game,place:number,grade:number,facts:Fact[]){
   facts.push({key:'familyPlace',label:'家庭居地',value:placeName(f.home,t)},
     {key:'rentAway',label:'異地居住月費',value:money(m.housing)},
     {key:'spouseIntent',section:'position',label:'配偶意向',value:f.spouse.officer!==undefined?outlook(g):agree?'願意商量搬遷，約'+(f.spouse.mobile?'三':'八')+'個月沒有工作收入。':intent(f,t)})
-  if(f.spouse.officer!==undefined)householdComparison(g,place,grade,facts)
+  if(f.spouse.officer!==undefined)householdComparison(g,place,grade,facts,p)
   if(m.delta<0)facts.push({key:'cashMonths',label:'存款可支應',value:Math.floor(f.cash/-m.delta)+' 個月'})
   if(agree){
     if(!facts.some(item=>item.key==='moveCost'))facts.push({key:'moveCost',label:'一次搬遷費',value:money(move)})
@@ -310,10 +310,22 @@ export function familySpend(g:Game,id:string){
   const f=home(g),t=g.w.t
   if(g.agenda.some(d=>d.options.some(o=>o.id.startsWith('divorce-'))))throw Error('請先確認分帳協議或維持現況。')
   if(id==='move'&&g.agenda.some(d=>d.options.some(o=>o.id==='move')))throw Error('請在辦公桌確認待辦的隨遷安排。')
-  if(!['separate','together','split','arrange','match'].includes(id))return false
+  if(!['separate','together','split','arrange','match','retire-home'].includes(id))return false
   if(g.agenda.length||g.w.offer||hasMeeting(g.w))throw Error('請先處理辦公桌上的決定，再開始新的家庭協商。')
   const option=familyActions(me(g),f,t,town(g)).find(o=>o.id===id)
   if(!option||option.disabled)throw Error(option?.disabled??'目前無法辦理這項家庭安排。')
+  if(id==='retire-home'){
+    const a=plan(g),cost=2*rates(t)[2]
+    payFor(f,t,cost,option.title,f.home,'家庭')
+    a.retiredHome={place:f.home,from:me(g).pension!.from}
+    a.visits=false;a.review=-1;delete a.awayReview
+    f.apart=0;f.lastSpend=t
+    const text='退休後搬至'+placeName(f.home,t)+'與家人同住，搬遷費由共同帳支付 '+money(cost)+'。原任地核定的退休待遇不變。'
+    f.changes.push([t,text])
+    g.briefing=text
+    note(g,'家計',text)
+    return true
+  }
   if(id==='separate')separation(g)
   if(id==='split')householdBudget(g)
   if(id==='match')propose(g)
