@@ -92,3 +92,7 @@
 - [糧案](../../tests/regional.test.ts)與[退款](../../tests/deals.test.ts)三項定向通過。查三種核定方案及另有財政借款時的來文。以同一筆款項分別從收付和往來簿辦理，迴避後仍能退款，第二次不能再扣，收據留存。
 - Node.js 24 交接、型別、靜態建置通過。Chromium 定向 9 項通過，查利益往來、兩年代報到及手動存讀、四檔選擇、離線載入和網站換版。遊戲內「第一次入仕」已更新普通生涯的選任路徑。補充玩法說明後重建，生涯 Worker 檔名與長局起始建置相同。窄螢幕玩法搜尋及新版提示另 1 項通過。
 - [長局工具](../../tools/career/acceptance1e.ts)按正式發布資料與規則啟動。每局預先鎖定設定，按[可選行動](../../tools/career/sample/strategy1e.ts)答覆，另行[採計](../../tools/career/sample/record1e.ts)。手動存讀用正式 Worker、瀏覽器 IndexedDB 及匯入檔，核對選任前後的完整畫面、權限、家庭、舊案與下一筆操作。終局重播按全部原指令比對同一世界及傳記，兩者均沿用原局。
+
+### 隔離推演存讀複驗
+
+[1E.5 首次完整驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53167067969) 的 1,325 項單元通過，瀏覽器 98 項通過、1 項失敗。依[寫入順序審查](../reviews/REVIEW_1E.md#隔離推演重新整理)修正後，交接、型別、建置、隔離推演與自動查閱 Chromium 7 項均通過。手動持鎖案例仍檢查原有表決結果和重新整理後的職務。重新建置的普通生涯 Worker 仍為 `careerWorker-D8r8wkEi.js`。

@@ -120,11 +120,13 @@ export function Summit(){
       localStorage.setItem(key,file.raw)
       return true
     }
-    present({...file,original,dirty:'saving'})
+    // 等候其他分頁釋放寫入鎖時，保留原來文與步數。結果一旦可見，存檔狀態也已確定。
+    if(run&&!setup&&!replacement&&!replaying)update({...slot,raw:file.raw,original,dirty:'saving'})
+    else present({...file,original,dirty:'saving'})
     try{
       const ok=navigator.locks?await navigator.locks.request(key,write):write()
-      update(ok?file:{...file,original,dirty:'changed'})
-    }catch{update({...file,original,dirty:'failed'})}
+      present(ok?file:{...file,original,dirty:'changed'})
+    }catch{present({...file,original,dirty:'failed'})}
   }
   function reread(){
     if(saving||!confirm('重讀會放棄本頁尚未保存的進度。若要保留，請先匯出推演檔。仍要重讀嗎？'))return

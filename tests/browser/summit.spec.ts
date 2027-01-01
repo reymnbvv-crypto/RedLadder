@@ -10,6 +10,7 @@ async function choose(p:Page,n=0){
   const confirmation=await choice.getAttribute('aria-haspopup')
   await choice.click()
   if(confirmation==='dialog')await button(p,'確認答覆').click()
+  await expect(p.getByRole('status')).not.toContainText('儲存中')
 }
 async function fits(p:Page){
   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
@@ -214,7 +215,18 @@ test('2017 年分歧推演可由玩家走到聯署成案、表決未過，重讀
   await expect(desk(p)).toContainText('已達提議門檻')
   await expect(desk(p)).toContainText('至少 2000 票')
   await fits(p)
+  // 確定寫入鎖被其他分頁占用，結果不可早於寫入出現。
+  await p.evaluate(()=>new Promise<void>(ready=>{
+    void navigator.locks.request('shitu.summit.isolated',()=>new Promise<void>(release=>{
+      window.addEventListener('release-summit',()=>release(),{once:true})
+      ready()
+    }))
+  }))
   await button(p,'查閱全國人大表決').click()
+  await expect(p.getByRole('status')).toContainText('儲存中')
+  await expect(desk(p).locator('h1')).toHaveText('全體代表表決')
+  await expect(desk(p)).not.toContainText('1923 票贊成')
+  await p.evaluate(()=>{window.dispatchEvent(new Event('release-summit'))})
   await expect(desk(p)).toContainText('任期條款 · 未通過')
   await expect(desk(p)).toContainText('1923 票贊成')
   await p.reload()
