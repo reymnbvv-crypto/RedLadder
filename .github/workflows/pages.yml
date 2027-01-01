@@ -71,31 +71,38 @@ jobs:
   confirm:
     needs: deploy
     runs-on: ubuntu-latest
-    permissions: {}
-    timeout-minutes: 4
+    permissions:
+      contents: read
+    timeout-minutes: 30
     env:
       SITE: ${{ needs.deploy.outputs.url }}
     steps:
-      - name: 核對線上提交、四組生涯試玩、離線快取和資料包
+      - name: 核對線上提交、全國生涯、隔離推演、離線快取和資料包
         run: |
           node --input-type=module <<'JS'
           import {setTimeout as sleep} from 'node:timers/promises'
           import {createHash} from 'node:crypto'
           const hash=value=>createHash('sha256').update(value).digest('hex')
           const {SITE, GITHUB_SHA} = process.env
-          async function get(path,bytes=false) {
+          async function get(path,bytes=false,revision=true) {
             const url = new URL(path,SITE.replace(/\/?$/, '/'))
-            url.searchParams.set('rev', GITHUB_SHA)
+            if(revision)url.searchParams.set('rev', GITHUB_SHA)
             const response = await fetch(url,{signal:AbortSignal.timeout(10000)})
             if (!response.ok) throw Error(path+' HTTP '+response.status)
             return bytes?Buffer.from(await response.arrayBuffer()):response.text()
           }
-          for(let n=1;n<=12;n++){
+          // 公開網址的首頁、版本檔和 Service Worker 也須完成更新，再啟動全新瀏覽器。
+          const attempts=72
+          for(let n=1;n<=attempts;n++){
             try{
               const version=JSON.parse(await get('version.json'))
               if(version.commit!==GITHUB_SHA) throw Error('等待版本更新')
               if(version.rules!=='0.9') throw Error('規則版本不符')
-              const html=await get('')
+              const [html,live,front,sw]=await Promise.all([
+                get(''),get('version.json',false,false),get('',false,false),get('sw.js',false,false)
+              ])
+              if(JSON.parse(live).commit!==GITHUB_SHA||front!==html||!sw.includes(GITHUB_SHA))
+                throw Error('等待公開入口與離線檔案更新')
               const js=html.match(/src="([^"]+\.js)"/)?.[1]
               if(!js || !html.includes('仕途')) throw Error('缺少入口')
               const bundle=await get(js)
@@ -113,16 +120,27 @@ jobs:
               cached('index.html',html)
               cached(version.careerWorker,career)
               cached(js.match(/assets\/index-[\w-]+\.js$/)?.[0],bundle)
-              const page=bundle.match(/assets\/Career-[\w-]+\.js/)?.[0]
-              const css=bundle.match(/assets\/Career-[\w-]+\.css/)?.[0]
-              if(!page||!css)throw Error('找不到生涯試玩或樣式')
-              const [interfaceCode,style]=await Promise.all([get(page),get(css,true)])
-              cached(page,interfaceCode)
-              cached(css,style)
+              // 頁面分開載入，生涯、隔離推演和兩者共用的程式及樣式都必須能離線讀取。
+              const paths=[...new Set([html,bundle,career.toString('utf8')].flatMap(s=>s.match(/assets\/[\w-]+\.(?:js|css)\b/g)??[]))]
+              if(!paths.some(p=>/^assets\/snapshotWorker-[\w-]+\.js$/.test(p)))throw Error('查無存檔背景程式')
+              const modules=new Map()
+              await Promise.all(paths.map(async path=>{
+                const contents=await get(path,true)
+                cached(path,contents)
+                modules.set(path,contents)
+              }))
+              function component(name){
+                const files=paths.filter(p=>p.startsWith('assets/'+name+'-'))
+                const path=files.find(p=>p.endsWith('.js'))
+                if(!path||!files.some(p=>p.endsWith('.css')))throw Error('找不到頁面程式或樣式 '+name)
+                return modules.get(path).toString('utf8')
+              }
+              const interfaceCode=component('Career'),summit=component('Summit')
               const scenarios=['同一筆代付','十年前的舊案','判決後的人生','離開官場']
-              if(!['#career/samples','1979','1991',...scenarios].every(label=>interfaceCode.includes(label)))
+              if(!['全國篇','#career/samples','#career/summit','1979','1991',...scenarios].every(label=>interfaceCode.includes(label)))
                 throw Error('生涯報到或集中驗收入口不齊')
-              console.log(page,scenarios)
+              if(!summit.includes('開始隔離推演'))throw Error('查無獨立換屆推演')
+              console.log(paths,scenarios)
               const pack=JSON.parse(data)
               const manifest=JSON.parse(index)
               if(version.world!==manifest.revision||manifest.rules!==version.rules||manifest.coverage.blocked.length||
@@ -145,9 +163,23 @@ jobs:
               console.log(SITE,version,pack.entries.length,manifest.starts,manifest.coverage.press)
               break
             }catch(error){
-              if(n===12) throw error
+              if(n===attempts) throw error
               console.log(error.message)
-              await sleep(6000)
+              await sleep(10000)
             }
           }
           JS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: 用 Chromium 在公開站報到、存讀及離線進入試玩
+        run: |
+          test -n "$SITE"
+          export CHROME_BIN="$(command -v google-chrome)"
+          export SHITU_PAGES_SITE="$SITE"
+          npm run e2e -- --grep @pages --reporter=list --retries=1

@@ -4,13 +4,16 @@
 // node tools/career/high-risk.ts --targeted --seed 18 --year 2018 --until-year 2028 --lead 2 --rate 8 --staff --after 1
 // node tools/career/high-risk.ts --field --entry 1991 --seed 18 --year 2018 --lead 3 --rush --neglect --rate 6.6 --min-yuan 3000000 --min-units 10
 // --field 含 --targeted，依任職地、職級及公開職缺爭取地方實職，另以本人署名權為準。
+// --year 至 --until-year 限定接洽窗口。--to 限定觀察到的半月，--life 則經由正常待辦追至死亡。
+// --connected 只選專案卡列明跨區供水備援的工程，無從預知實際受災戶數與地點。
 // --min-units 只供 --field，按承包件數及畫面進度估算已施工件數，僅限新提議，不預判實損。
 // 分支請重列所用策略與窗口。可從提議當期改 --rate／--min-yuan，複測當期改 --repair，或申辯當期加 --repay。
 // --entry 為報到年，--year、--until-year 限制主動涉險的年份。未指定起點時從 2018 年起。
 // --place 用開局可選縣市編號。--neglect 在名冊可見「需加強覆核」時提前交辦，並略過覆核，供同案對照。
+// --household-yuan 指定全案只轉一次的家用金額。本人實收並簽辦，且餘額足夠時才轉入共同帳並選奢華。
 // --later 測事成酬謝，--counter 可接受對方改為事成酬謝的還價。未實付仍不得當作已受益。
 // --lead 為預定驗收前的半月數。--min-yuan 可為往來金額設定下限，還價與實收再核一次。
-// --from 另限最早接洽期，--to 限推進期，--work 可指定先前在專案清冊上看見的案號。
+// --from 另限最早接洽期，--to 限推進期。--work 僅供已知編號的同案複核，初次試演不預選案號。
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
@@ -19,7 +22,8 @@ import {defaults,edition,type Action,type Decision,type Setup} from '../../packa
 import {pending,parseAction,parseSetup,start,step} from '../../packages/career/game.ts'
 import {home,me,personPost} from '../../packages/career/society.ts'
 import {gradeName,placeName} from '../../packages/career/officials/regions.ts'
-import {mayServe} from '../../packages/career/officials/model.ts'
+import {financeView} from '../../packages/career/finance.ts'
+import {detained,mayServe} from '../../packages/career/officials/model.ts'
 import {dealsView} from '../../packages/career/deals.ts'
 import {regionView} from '../../packages/career/leadership.ts'
 import {justiceView} from '../../packages/career/justice.ts'
@@ -36,9 +40,11 @@ import {hash} from './sample/policy.ts'
 
 type Plan={seed:number;rate:number;staff:boolean;early:boolean;counter:boolean;later:boolean;repair:boolean;appeal:boolean;from?:number
   targeted?:boolean;guarded?:boolean;rush?:boolean;neglect?:boolean;place?:number;entry?:1979|1991;year?:number;untilYear?:number;lead?:number;work?:number;after?:number;to?:number;minimum?:number
-  field?:boolean;minUnits?:number;repay?:boolean;branch?:{at:number;actions:string}}
+  field?:boolean;connected?:boolean;life?:boolean;minUnits?:number;householdYuan?:number;repay?:boolean;branch?:{at:number;actions:string}}
 type Entry={t:number;action:Action}
-type Route={edition:string;engine:string;plan:Plan;setup:Setup;trace:Entry[];result:ReturnType<typeof report>}
+// 規則與操作策略各留一份摘要。更動選擇方式不影響同版指令重演，但須另行核對策略。
+const strategy=()=>hash(readFileSync(new URL('./high-risk.ts',import.meta.url),'utf8').replaceAll('\r\n','\n'))
+type Route={edition:string;engine:string;strategy?:string;plan:Plan;setup:Setup;trace:Entry[];result:ReturnType<typeof report>}
 function answer(d:Decision,plan:Plan){
   const list=d.options.filter(o=>!o.disabled)
   const selected=list.find(o=>/^(retain-|archivecopy-)|-(counsel|challenge)$/.test(o.id)||
@@ -53,11 +59,13 @@ type DealRow=ReturnType<typeof dealsView>['rows'][number]
 type Seen={
   id:number;place:string;name:string;from:number;last:number;post:string;scope:string
   contract?:string;due?:number;warning?:number;owner?:number
-  original?:string;observations?:{at:number;progress:number;built?:number;inspection:string;status:string;team:string}[]
+  backup?:string;original?:string;observations?:{at:number;progress:number;built?:number;inspection:string;status:string;team:string}[]
   received?:{at:number;id:string;cents:number};signed?:number
-  actions:{at:number;id:string}[];limits:{at:number;until:number;reason:string}[]
+  actions:{at:number;id:string;person?:{name:string;detail:string}}[];limits:{at:number;until:number;reason:string}[]
 }
+type Balances={personal:number;common:number}
 type Watch={
+  familyTransfer?:{at:number;receipt:string;cents:number;before:Balances;after:Balances}
   sites:Map<number,Seen>;posts:{at:number;title:string;grade:number;place?:string}[]
   offers:{at:number;title:string;post:string;choice:string}[]
 }
@@ -90,6 +98,8 @@ function fieldOffer(d:Decision,current:number){
 function fieldSurvey(card:Site,site:Seen,t:number){
   const original=card.site.find(f=>f.label.endsWith('承包'))?.value
   if(original)site.original=original
+  const backup=card.site.find(f=>f.label==='跨區供水備援')
+  if(backup)site.backup=backup.value
   const units=site.original?.match(/(\d+) 件，每件 /)?.[1]
   const built=units?Math.floor(Number(units)*card.progress/100):undefined
   const inspection=recorded(card,'查核'),team=recorded(card,'分工')
@@ -149,7 +159,9 @@ function screen(g:Game,d:Decision|null,plan:Plan,diary:Watch){
   const active=inspect?regionView(g,!!d).cards.filter(c=>relevant(plan,c)&&
     (review!==undefined?c.id===review:!['未達標','驗收通過'].includes(c.status))):[]
   const pairs=active.map(card=>{
-    const request=view?.requests.find(o=>matches(o,card)&&(!plan.guarded||o.id.split('-')[2]===String(card.id)))
+    const candidates=view?.requests.filter(o=>matches(o,card))??[]
+    const ambiguous=candidates.length>1||candidates.length===1&&active.some(c=>c.id!==card.id&&matches(candidates[0],c))
+    const request=ambiguous?undefined:candidates[0]
     const site=observeSite(g,card,request,diary)
     const survey=plan.field?fieldSurvey(card,site,t):undefined
     const warning=card.history.find(h=>h.label.includes('異常報告'))
@@ -164,21 +176,24 @@ function screen(g:Game,d:Decision|null,plan:Plan,diary:Watch){
     if(signed)site.signed??=t
     const days=request?.limit.includes('預定驗收')&&request.due!==undefined?request.due+1-t:undefined
     const reason=review!==undefined?(!receipt?'未見本案符合條件的實收憑證':!signed?'未見本人簽辦及警報回執':''):
-      current?current.next:!request?'未見可接洽的工程驗收事項。'+recorded(card,'你的職權'):
+      current?current.next:ambiguous?'同一地區有同名工程，無法從畫面確認接洽對象':!request?'未見可接洽的工程驗收事項。'+recorded(card,'你的職權'):
       !direct?'尚無可署名的承包原件。'+request.route:
       !view?.companies.some(c=>c.id===request.contract?.id)?'承包企業不在往來名冊':
       fixed?'已安排修正':!warning?'未收到異常報告':
       survey?.clear?'查核筆錄未發現本項隱患':
       !inWindow(plan,t)?'未在指定接洽期間':
       days===undefined||days>(plan.lead??2)?'未到指定驗收前時距':
+      plan.connected&&!card.site.some(f=>f.label==='跨區供水備援')?'本案未列跨區供水備援':
       plan.minUnits&&(survey?.built??0)<plan.minUnits?'按承包件數和當前進度估算未達指定件數':
       !view.left||g.energy<2?'本期無剩餘時段或精力不足':''
     if(reason)restriction(site,reason)
     return {site,card,request,direct,assigned,fixed,current,days,warning,reason,receipt,signed,survey}
   }).sort((a,b)=>Number(!!b.current)-Number(!!a.current)||Number(!b.reason)-Number(!a.reason)||
     (a.days??Infinity)-(b.days??Infinity)||(b.survey?.built??0)-(a.survey?.built??0)||a.card.id-b.card.id)
-  const busy=[...diary.sites.values()].some(m=>m.owner!==undefined&&m.warning!==undefined&&t<=Math.max(m.last+1,(m.due??m.last)+7))
-  return {d,post,governing,view,pairs,busy,review,role}
+  const busy=[...diary.sites.values()].some(m=>(!plan.connected||m.backup!==undefined)&&m.owner!==undefined&&m.warning!==undefined&&t<=Math.max(m.last+1,(m.due??m.last)+7))
+  // 不為無備援的案子推遲調任、主動接手或趕工。必到文書仍要回覆，已簽過的原件仍可回查。
+  const selected=plan.connected?pairs.filter(q=>q.site.backup!==undefined||q.current||q.site.signed!==undefined):pairs
+  return {d,post,governing,view,pairs:selected,busy,review,role}
 }
 type Screen=ReturnType<typeof screen>
 function logAction(g:Game,seen:Screen,diary:Watch,a:Action){
@@ -190,9 +205,26 @@ function logAction(g:Game,seen:Screen,diary:Watch,a:Action){
   if(work===undefined||!Number.isSafeInteger(work))return
   const found=diary.sites.get(work)
   if(found&&(a.type==='choose'||a.type==='works'||a.type==='deal')){
-    found.actions.push({at,id:a.type==='choose'?a.id:a.mode})
+    const staff=a.type==='works'&&a.mode==='assign'?pairs.find(v=>v.card.id===work)?.card.people.find(o=>o.id===a.person):undefined
+    found.actions.push({at,id:a.type==='choose'?a.id:a.mode,...(staff&&{person:{name:staff.name,detail:staff.detail}})})
     if(a.type==='choose'&&a.id==='retain-'+work&&d?.options.find(o=>o.id===a.id)?.confirm)found.warning??=at
   }
+}
+// 轉入家計的憑據與工程給付分列。同額也不能逕認兩筆來源相同。
+function applyRecorded(g:Game,a:Action,diary?:Watch){
+  if(!diary||a.type!=='finance'||a.mode!=='轉入家計'){step(g,a);return}
+  // 畫面以元顯示，收付原件與存檔的餘額比對一律以分計。
+  function balance():Balances{
+    const v=financeView(g)
+    return {personal:Math.round(v.personal*100),common:Math.round(v.joint*100)}
+  }
+  const before=balance(),at=g.w.t,receipt='cash-'+me(g).id+'-'+at+'-'+g.finance.serial
+  step(g,a)
+  const after=balance(),row=g.book.facts[receipt]
+  assert(row?.kind==='轉入家計'&&row.payment&&row.payment.cents===a.cents)
+  assert.equal(before.personal-after.personal,a.cents)
+  assert.equal(after.common-before.common,a.cents)
+  diary.familyTransfer={at,receipt,cents:row.payment.cents,before,after}
 }
 function targetAnswer(g:Game,d:Decision,plan:Plan,seen:Screen){
   const options=d.options.filter(o=>!o.disabled)
@@ -340,15 +372,35 @@ function positioning(g:Game,trace:Entry[],seen:Screen,plan:Plan):Action|undefine
 function forward(ticks:number):Action{
   return ticks===1?{type:'advance',ticks}:{type:'advance',ticks,watch:true}
 }
+function lifestyle(g:Game,plan:Plan,trace:Entry[],diary:Watch):Action|undefined{
+  const amount=plan.householdYuan
+  if(!amount||detained(me(g),g.w.t))return
+  if(trace.some(row=>row.action.type==='finance'&&row.action.mode==='轉入家計')){
+    if(home(g).budget!=='奢華')return {type:'budget',budget:'奢華'}
+    return
+  }
+  if(g.visits.length>=3||g.energy<2)return
+  const paid=[...diary.sites.values()].some(s=>s.signed!==undefined&&(s.received?.cents??0)>=amount*100)
+  if(paid&&financeView(g).personal>=amount)return {type:'finance',mode:'轉入家計',cents:amount*100}
+}
+// 可接洽的方案也會記錄未能成交的原因。存證與重播用當時可見資料重建同一份觀察，
+// 分支起點之前沿用實際操作，不套用新分支的接洽條件。重播一律只執行封存的指令。
+function observeStep(g:Game,d:Decision|null,plan:Plan,trace:Entry[],diary:Watch){
+  const seen=screen(g,d,plan,diary)
+  const proposal=d||plan.branch&&g.w.t<plan.branch.at?undefined:opportunities(g,plan,trace,seen)
+  return {seen,proposal}
+}
 function targeted(g:Game,plan:Plan,trace:Entry[],diary:Watch){
-  const end=plan.to??g.joined+40*24
+  const end=plan.to??g.joined+(plan.life?140:55)*24
   const from=Math.max(plan.from??0,((plan.year??1979)-1979)*24)
   while(!g.ended&&g.w.t<end){
     const t=g.w.t,d=pending(g),p=me(g)
-    if(!d&&p.seat===null&&p.departure&&t>p.departure.at+112&&!p.awaitingPost&&
-        !justiceView(g).some(h=>h.indictment&&!h.rulings.length))break
-    const seen=screen(g,d,plan,diary)
-    const intent=d?targetAnswer(g,d,plan,seen):opportunities(g,plan,trace,seen)??positioning(g,trace,seen,plan)
+    // 離任後保留本人收到的文書。實收、起訴、判決任一出現均續看至觀察期末，
+    // 避免在二審、死刑覆核或死緩考驗途中誤記為終局。
+    if(!plan.life&&!plan.to&&!d&&p.seat===null&&p.departure&&t>p.departure.at+112&&!p.awaitingPost&&
+        ![...diary.sites.values()].some(site=>site.received)&&!justiceView(g).some(h=>h.indictment||h.rulings.length))break
+    const {seen,proposal}=observeStep(g,d,plan,trace,diary)
+    const intent=d?targetAnswer(g,d,plan,seen):proposal??lifestyle(g,plan,trace,diary)??positioning(g,trace,seen,plan)
     let ticks=p.grade<2||!inWindow(plan,t)?6-t%6:Math.min(6-t%6,3)
     if(from>t)ticks=Math.min(ticks,from-t)
     for(const q of seen.pairs){
@@ -358,13 +410,14 @@ function targeted(g:Game,plan:Plan,trace:Entry[],diary:Watch){
     }
     const action=parseAction(intent??forward(Math.min(ticks,end-t)))
     logAction(g,seen,diary,action)
-    step(g,action)
+    applyRecorded(g,action,diary)
     trace.push({t,action})
     assert(trace.length<8000,'請核對待辦是否重複 · '+JSON.stringify(trace.slice(-3)))
   }
+  if(plan.life)assert(me(g).death,'餘生到達安全上限，未見死亡登記')
   if(g.ended&&me(g).death&&plan.after){
     const action=parseAction({type:'after',years:plan.after})
-    step(g,action)
+    applyRecorded(g,action,diary)
     trace.push({t:g.w.t,action})
   }
 }
@@ -449,10 +502,28 @@ const stamp=(day:number|undefined)=>day===undefined?undefined:dayLabel(day)
 // 只在收局後讀完整證物與判決。畫面觀察、事後查卷、實際執行分開輸出。
 function audit(g:Game,diary:Watch){
   const p=me(g),f=home(g)
+  const original=(source?:string)=>{
+    const fact=source?g.book.facts[source]:undefined
+    if(!fact||fact.subject!==p.id||fact.at>g.w.t)return
+    return {source:fact.id,kind:fact.kind,subject:fact.subject,at:fact.at,day:fact.day,date:stamp(fact.day),
+      actors:fact.actors,links:fact.links??[],text:fact.text}
+  }
+  const death=original(p.death?.source)
+  const stages=new Set(['報請核准','核准裁判','不核准','重算死緩','另案覆核','期滿教育複查','執行令',
+    '程序待核','執行待核','申請核對','按期續核','停止執行','執行前查核','執行死刑'])
   const proceedings=(g.cases.byPerson[p.id]??[]).map(id=>{
     const c=g.cases.files[id]
     const rounds=Object.values(g.cases.hearings).filter(h=>h.file===id&&h.person===p.id).map(h=>{
       const court=h.court,last=court?.judgments.at(-1)
+      // 同案可能有多輪裁判。只取本輪正本及直接引用它的程序原件，不把送達副本或他人的執行併進來。
+      const verdicts=court?.judgments.some(j=>j.kind==='死刑'||j.kind==='死緩')?new Set(court.judgments.map(j=>j.source)):undefined
+      const capitalRecords=verdicts?c.entries.flatMap(e=>{
+        const doc=original(e.source)
+        return doc&&(verdicts.has(doc.source)||stages.has(doc.kind)&&doc.links.some(k=>verdicts.has(k)))?[doc]:[]
+      }):undefined
+      // 死緩期滿、停止執行或服刑中病故都不能當作執行。戶籍登記須直接引用本輪執行原件。
+      if(death?.kind==='死亡'&&p.death?.cause==='司法執行'&&court?.executed!==undefined&&death.day===court.executed&&
+        capitalRecords?.some(doc=>doc.kind==='執行死刑'&&doc.day===death.day&&death.links.includes(doc.source)))capitalRecords.push(death)
       const reason=court?.executed!==undefined?'已實際執行':court?.progress??last?.reason??
         h.effect?.decision.reasons.join('。')??c.entries.at(-1)?.text
       return {round:h.round,opened:stamp(h.opened),previous:h.linkedCourts,
@@ -462,6 +533,7 @@ function audit(g:Game,diary:Watch){
         prosecution:court?.indictment,appeal:court?.appeal,defense:court?.defense,
         judgments:court?.judgments.map(j=>({date:stamp(j.day),kind:j.kind,months:j.months,reason:j.reason,source:j.source})),
         stage:court?.stage,approval:court?.approvedBy,authority:court?.approvalSource,order:stamp(court?.order),
+        orderSource:court?.orderSource,probationEnd:stamp(court?.probationEnd),capitalRecords,
         stopped:stamp(court?.stopped),final:stamp(court?.finalDay),execution:stamp(court?.executed),reason}
     })
     return {id,stage:c.stage,related:c.related,opened:c.at,filed:c.filed,closed:c.closed,
@@ -487,12 +559,13 @@ function audit(g:Game,diary:Watch){
   })
   const book=biography(g),estate=g.estate.settlement&&estateView(g)
   return {through:date(g.w.t),visible:{posts:diary.posts,offers:diary.offers,projects:[...diary.sites.values()]},
-    audit:{projects,proceedings},family:{personal:f.arrangement?.own,common:f.cash,debt:f.debt,unpaid:f.unpaid,
+    audit:{projects,proceedings,death},family:{transfer:diary.familyTransfer,personal:f.arrangement?.own,common:f.cash,debt:f.debt,unpaid:f.unpaid,
       settlement:g.estate.settlement,after:g.estate.at,summary:estate?.summary,details:estate?.detail,
       follow:estate?.records.filter(x=>x.at>g.w.t).slice(-8),recoveries:g.estate.recoveries},
     biography:{lead:book.lead,asOf:book.asOf,views:book.views,proof:hash(JSON.stringify(book)),
-      chapters:book.chapters.filter(c=>['紀律紀錄','家庭與財富','歷史影響'].includes(c.title))
-        .map(c=>({title:c.title,count:c.lines.length,last:c.lines.slice(-3)}))}}
+      chapters:book.chapters.filter(c=>c.title==='生平'&&!!death||['紀律紀錄','家庭與財富','歷史影響'].includes(c.title))
+        .map(c=>({title:c.title,count:c.lines.length,last:c.lines.slice(-3),
+          records:c.lines.filter(r=>r.kind==='死亡登記'||r.kind==='遺產清冊'||r.refs.some(i=>book.sources.some(s=>s.ref===i&&s.register==='裁判送達紀錄')))}))}}
 }
 
 function report(g:Game,trace:Entry[],diary?:Watch){
@@ -508,86 +581,108 @@ function report(g:Game,trace:Entry[],diary?:Watch){
   const cases=Object.values(g.cases.hearings).filter(h=>h.person===p.id).map(h=>({
     file:h.file,round:h.round,stage:h.court?.stage,progress:h.court?.progress,
     review:h.court?.approvalSource,finalDay:h.court?.finalDay,execution:h.court?.executed}))
+  const moneyIn=trace.find(row=>row.action.type==='finance'&&row.action.mode==='轉入家計')
+  const monthly=moneyIn?home(g).living?.filter(row=>row.at>=moneyIn.t&&row.budget==='奢華'):undefined
   return {until:g.w.t,grade:p.grade,departure:p.departure,cause:p.death?.cause,contracts,receipts,cases,
+    ...(moneyIn?{household:{moneyIn,monthly}}:{}),
     judgments:justiceView(g).flatMap(h=>h.rulings.map(r=>[r.date,r.kind])),count:trace.length,
     actions:hash(JSON.stringify(trace)),world:hash(JSON.stringify(g)),...(diary?{targeted:audit(g,diary)}:{})}
+}
+// 重播及分支共用同一條輸入路徑。只有實際執行過的前綴可以用來判斷同一期是否已提議。
+export function replayRiskInputs(g:Game,plan:Plan,rows:Entry[],until=Infinity){
+  const trace:Entry[]=[],diary=plan.targeted?watch():undefined
+  for(const row of rows){
+    if(row.t>=until)break
+    assert.equal(g.w.t,row.t)
+    const action=parseAction(row.action)
+    if(action.type==='advance'&&action.ticks>1)assert(action.watch,'跨期指令須依辦公桌提示停看')
+    if(action.type==='after')assert([1,5,10,30].includes(action.years),'續記須選用家屬頁的年限')
+    if(diary&&action.type!=='after')logAction(g,observeStep(g,pending(g),plan,trace,diary).seen,diary,action)
+    applyRecorded(g,action,diary)
+    trace.push({t:row.t,action})
+  }
+  return {trace,diary}
 }
 function run(plan:Plan,prior?:Route):Route{
   const setup=parseSetup({...defaults,year:plan.entry??1991,seed:plan.seed,party:true,place:plan.place??-1,major:'法律',
     background:'高幹子弟',difficulty:'寬鬆',married:true})
-  const g=start(setup,history.protected.map(row=>row.place)),trace:Entry[]=[],diary=plan.targeted?watch():undefined
+  const g=start(setup,history.protected.map(row=>row.place))
   // 分支仍由報到起算。只讀指定日期以前的操作，不能用舊局狀態替換工程、證據或裁判。
-  if(prior&&plan.branch){
+  if(prior){
+    assert(plan.branch)
     assert.equal(prior.engine,fingerprint())
     assert.equal(prior.edition,edition)
     assert.deepEqual(parseSetup(prior.setup),setup)
     assert.equal(hash(JSON.stringify(prior.trace)),plan.branch.actions)
-    for(const row of prior.trace){
-      if(row.t>=plan.branch.at)break
-      assert.equal(g.w.t,row.t)
-      const action=parseAction(row.action)
-      if(diary)logAction(g,screen(g,pending(g),plan,diary),diary,action)
-      step(g,action)
-      trace.push({t:row.t,action})
-    }
-    assert.equal(g.w.t,plan.branch.at,'分岔點必須是原操作實際抵達的半月')
   }
+  const {trace,diary}=replayRiskInputs(g,plan,prior?.trace??[],plan.branch?.at)
+  if(plan.branch)assert.equal(g.w.t,plan.branch.at,'分岔點必須是原操作實際抵達的半月')
   if(diary)targeted(g,plan,trace,diary)
   else route(g,plan,trace)
-  return {edition,engine:fingerprint(),plan,setup,trace,result:report(g,trace,diary)}
+  return {edition,engine:fingerprint(),strategy:strategy(),plan,setup,trace,result:report(g,trace,diary)}
 }
 function verify(r:Route){
   assert.equal(r.engine,fingerprint())
   assert.equal(r.edition,edition)
   assert(!r.setup.scenario&&!r.setup.route&&!r.setup.inspection&&!r.setup.trial&&!r.setup.mirror&&!r.setup.audition)
-  const g=start(parseSetup(r.setup),history.protected.map(row=>row.place)),diary=r.plan.targeted?watch():undefined
-  for(const row of r.trace){
-    assert.equal(g.w.t,row.t)
-    const action=parseAction(row.action)
-    if(action.type==='advance'&&action.ticks>1)assert(action.watch,'跨期指令須依辦公桌提示停看')
-    if(action.type==='after')assert([1,5,10,30].includes(action.years),'續記須選用家屬頁的年限')
-    if(diary&&action.type!=='after')logAction(g,screen(g,pending(g),r.plan,diary),diary,action)
-    step(g,action)
-  }
-  assert.equal(JSON.stringify(report(g,r.trace,diary)),JSON.stringify(r.result),'重播與原局分歧')
+  const g=start(parseSetup(r.setup),history.protected.map(row=>row.place))
+  const {trace:prefix,diary}=replayRiskInputs(g,r.plan,r.trace)
+  const actual=report(g,prefix,diary)
+  assert.equal(actual.actions,r.result.actions,'封存操作與原局分歧')
+  assert.equal(actual.world,r.result.world,'期末世界狀態與原局分歧')
+  // 序列化去除尚未發生的選填欄位，遇到差異直接顯示欄位及數值。
+  assert.deepEqual(JSON.parse(JSON.stringify(actual)),r.result,'重播紀錄與原局分歧')
 }
-const word={type:'string'} as const,flag={type:'boolean'} as const
-const {values:v}=parseArgs({options:{seed:word,rate:word,from:word,staff:flag,early:flag,counter:flag,later:flag,repair:flag,accept:flag,
-  targeted:flag,field:flag,'min-units':word,rush:flag,neglect:flag,place:word,entry:word,year:word,'until-year':word,to:word,lead:word,work:word,after:word,'min-yuan':word,
-  branch:word,at:word,repay:flag,save:word,replay:word}})
-if(v.replay){
-  const r=JSON.parse(readFileSync(v.replay,'utf8')) as Route
-  verify(r)
-  console.log('同版逐項重播相符',r.result.actions,r.result.world)
-}else{
-  assert((v.branch===undefined)===(v.at===undefined),'請同時指定分支原局與期別')
-  const prior=v.branch?JSON.parse(readFileSync(v.branch,'utf8')) as Route:undefined
-  const rate=Number(v.rate??9),seed=Number(v.seed??prior?.setup.seed??1)
-  assert(rate>0&&rate<=20)
-  const entry=Number(v.entry??prior?.setup.year??1991)
-  assert(entry===1979||entry===1991,'報到年限 1979 或 1991')
-  const begin=entry===1991?300:0,end=begin+960
-  const range=(raw:string|undefined,min:number,max:number)=>{
-    if(raw===undefined)return
-    const n=Number(raw)
-    assert(Number.isSafeInteger(n)&&min<=n&&n<=max,'請輸入 '+min+' 至 '+max+' 的整數')
-    return n
+if(import.meta.main){
+  const word={type:'string'} as const,flag={type:'boolean'} as const
+  const {values:v}=parseArgs({options:{seed:word,rate:word,from:word,staff:flag,early:flag,counter:flag,later:flag,repair:flag,accept:flag,
+    targeted:flag,field:flag,connected:flag,life:flag,'min-units':word,'household-yuan':word,rush:flag,neglect:flag,place:word,entry:word,year:word,'until-year':word,to:word,lead:word,work:word,after:word,'min-yuan':word,
+    branch:word,at:word,repay:flag,save:word,replay:word}})
+  if(v.replay){
+    const r=JSON.parse(readFileSync(v.replay,'utf8')) as Route
+    verify(r)
+    if(r.strategy!==strategy())console.warn('指令相符，原操作策略摘要缺失或不同。')
+    console.log('同版逐項重播相符',r.result.actions,r.result.world)
+  }else{
+    assert((v.branch===undefined)===(v.at===undefined),'請同時指定分支原局與期別')
+    const prior=v.branch?JSON.parse(readFileSync(v.branch,'utf8')) as Route:undefined
+    const rate=Number(v.rate??9),seed=Number(v.seed??prior?.setup.seed??1)
+    assert(rate>0&&rate<=20)
+    const entry=Number(v.entry??prior?.setup.year??1991)
+    assert(entry===1979||entry===1991,'報到年限 1979 或 1991')
+    assert(!v.life||v.to===undefined,'追至死亡與指定觀察截止日期請擇一')
+    const begin=entry===1991?300:0,end=begin+140*24
+    const range=(raw:string|undefined,min:number,max:number)=>{
+      if(raw===undefined)return
+      const n=Number(raw)
+      assert(Number.isSafeInteger(n)&&min<=n&&n<=max,'請輸入 '+min+' 至 '+max+' 的整數')
+      return n
+    }
+    const from=range(v.from,begin,end),to=range(v.to,Math.max(begin+1,from??0),end)
+    const targetedMode=v.targeted||v.field
+    const householdYuan=range(v['household-yuan'],1,10000000)
+    assert(targetedMode||householdYuan===undefined,'轉入家用限 --targeted 或 --field')
+    const startYear=range(v.year,entry,year(end))??(targetedMode&&from===undefined?2018:undefined)
+    const untilYear=range(v['until-year'],startYear??entry,year(end)),minimum=range(v['min-yuan'],0,50_000_000)
+    if(targetedMode){
+      const first=Math.max(begin,from??begin,((startYear??entry)-1979)*24)
+      const last=Math.min(to??begin+(v.life?140:55)*24,((untilYear??year(end))+1-1979)*24)
+      assert(first<last,'接洽窗口與觀察期間不重疊，請修正起訖')
+    }
+    const lead=range(v.lead,1,36),work=range(v.work,0,Number.MAX_SAFE_INTEGER),after=range(v.after,0,30)
+    assert(after===undefined||[0,1,5,10,30].includes(after),'家屬續看只開放 1、5、10 或 30 年')
+    assert(targetedMode||!v.life,'追至死亡請同時使用 --targeted 或 --field')
+    assert(v.field||!v.connected,'指定 --connected 時請同時使用 --field')
+    const minUnits=range(v['min-units'],0,Number.MAX_SAFE_INTEGER)
+    assert(v.field||minUnits===undefined,'指定 --min-units 時請同時使用 --field')
+    assert(targetedMode||[v.entry,startYear,untilYear,to,lead,work,after,minimum,v.rush,v.neglect,v.place].every(x=>x===undefined),'請同時使用 --targeted')
+    const branch=prior?{at:Number(v.at),actions:prior.result.actions}:undefined
+    if(branch)assert(Number.isSafeInteger(branch.at)&&branch.at>=begin&&branch.at<(to??end))
+    const extra:Partial<Plan>=targetedMode?{targeted:true,guarded:true,rush:v.rush,neglect:v.neglect,field:v.field,connected:v.connected,life:v.life,minUnits,householdYuan,
+      place:range(v.place,-1,99999)??prior?.setup.place,entry,year:startYear,untilYear,to,lead:lead??2,work,minimum,after:after??1}:{}
+    const row=run({seed,rate,from,branch,repay:!!v.repay,staff:!!v.staff,early:!!v.early,counter:!!v.counter,later:!!v.later,
+      repair:!!v.repair,appeal:!v.accept,...extra},prior)
+    if(v.save)writeFileSync(v.save,JSON.stringify(row)+'\n',{flag:'wx'})
+    console.log(JSON.stringify({plan:row.plan,engine:row.engine,...row.result}))
   }
-  const from=range(v.from,begin,end),to=range(v.to,Math.max(begin+1,from??0),end)
-  const targetedMode=v.targeted||v.field
-  const startYear=range(v.year,entry,year(end))??(targetedMode&&from===undefined?2018:undefined)
-  const untilYear=range(v['until-year'],startYear??entry,year(end)),minimum=range(v['min-yuan'],0,50_000_000)
-  const lead=range(v.lead,1,36),work=range(v.work,0,Number.MAX_SAFE_INTEGER),after=range(v.after,0,30)
-  assert(after===undefined||[0,1,5,10,30].includes(after),'家屬續看只開放 1、5、10 或 30 年')
-  const minUnits=range(v['min-units'],0,Number.MAX_SAFE_INTEGER)
-  assert(v.field||minUnits===undefined,'指定 --min-units 時請同時使用 --field')
-  assert(targetedMode||[v.entry,startYear,untilYear,to,lead,work,after,minimum,v.rush,v.neglect,v.place].every(x=>x===undefined),'請同時使用 --targeted')
-  const branch=prior?{at:Number(v.at),actions:prior.result.actions}:undefined
-  if(branch)assert(Number.isSafeInteger(branch.at)&&branch.at>=begin&&branch.at<(to??end))
-  const extra:Partial<Plan>=targetedMode?{targeted:true,guarded:true,rush:v.rush,neglect:v.neglect,field:v.field,minUnits,
-    place:range(v.place,-1,99999)??prior?.setup.place,entry,year:startYear,untilYear,to,lead:lead??2,work,minimum,after:after??1}:{}
-  const row=run({seed,rate,from,branch,repay:!!v.repay,staff:!!v.staff,early:!!v.early,counter:!!v.counter,later:!!v.later,
-    repair:!!v.repair,appeal:!v.accept,...extra},prior)
-  if(v.save)writeFileSync(v.save,JSON.stringify(row)+'\n',{flag:'wx'})
-  console.log(JSON.stringify({plan:row.plan,engine:row.engine,...row.result}))
 }

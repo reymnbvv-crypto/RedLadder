@@ -434,6 +434,11 @@
     gap:3px;margin:-7px 0;padding:6px 0 6px 10px;font-size:14px;letter-spacing:0}
   .st-locate svg{width:16px;height:16px}
 }
+@media(max-width:420px){
+  .st-context:has(.st-tag){grid-template-columns:minmax(0,1fr) auto}
+  .st-context:has(.st-tag)>span{grid-row:2;grid-column:1/-1}
+  .st-context:has(.st-tag)>a:first-child{justify-self:start;padding-right:0;border-right:0}
+}
 @media(max-width:365px){
   .st-clockhead{margin-bottom:8px;gap:1px;padding:7px 8px}
   .st-clockhead>div{flex-flow:row wrap;align-items:center;justify-content:space-between}

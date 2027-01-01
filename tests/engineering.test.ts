@@ -17,6 +17,7 @@ import {firstDay,periodOf,civilDay} from '../packages/career/time.ts'
 import {advanceWorks,canDirect,launch,localTeam,mitigate} from '../packages/career/works.ts'
 import {monitorSite,retainService,siteTest} from '../packages/career/workRisk.ts'
 import topics from '../data/scenarios/policy.json' with {type:'json'}
+import {replayRiskInputs} from '../tools/career/high-risk.ts'
 
 test('3510 診所保留七季進度及施工事故，後來的設備毀損另核，財力不折價',()=>{
   const s=newSociety(3510),place=2,topic=topics.findIndex(q=>q.id==='clinic')
@@ -42,6 +43,35 @@ beforeAll(()=>{
   opening=JSON.stringify(g)
 },60000)
 const fresh=():Game=>JSON.parse(opening)
+test('在任主管可查本期供水備援範圍，不預報事發地區和受災戶數。停職後不列調度名單',()=>{
+  const g=fresh(),v=g.works.at(-1)!
+  const backup=()=>regionView(g).cards.find(a=>a.id===v.id)!.site.find(f=>f.label==='跨區供水備援')
+  const before=JSON.stringify(g)
+  expect(backup()?.value).toContain('模擬水系')
+  expect(backup()?.value).not.toMatch(/受災|毀損|\d+ 戶/)
+  expect(JSON.stringify(g)).toBe(before)
+  me(g).custody={kind:'在押',from:g.w.t,source:'另卷'}
+  expect(backup()).toBeUndefined()
+})
+test('涉險重播還原未接洽的原因，只做封存操作，分支前不套用新金額',()=>{
+  const g=fresh(),v=g.works.at(-1)!,t=g.w.t
+  v.end=Math.ceil((t+1)/6)*6
+  const plan={targeted:true,guarded:true,field:true,seed:323,rate:6.6,minimum:50_000_000,lead:v.end-t,
+    staff:false,early:false,counter:false,later:false,repair:false,repay:false,appeal:true}
+  // 同日操作兩次，觀察兩次仍只留一筆連續的未達金額紀錄，不可看到第二項才執行第一項。
+  const rows=[{t,action:{type:'preference',value:'留在本地'}},{t,action:{type:'preference',value:'主動爭取'}}] as const
+  const branch=structuredClone(g),expected=structuredClone(g)
+  for(const {action} of rows)step(expected,action)
+  const result=replayRiskInputs(g,plan,[...rows])
+  expect(result.trace).toEqual(rows)
+  expect(result.diary!.sites.get(v.id)?.limits).toEqual([{at:t,until:t,reason:'按契約試算未達指定金額'}])
+  const end=JSON.stringify(expected)
+  expect(JSON.stringify(g)).toBe(end)
+  const copy=replayRiskInputs(branch,{...plan,branch:{at:t+1,actions:'原局'}},[...rows],t+1)
+  expect(copy.diary!.sites.get(v.id)?.limits).toEqual([])
+  expect(JSON.stringify(branch)).toBe(end)
+  expect(()=>replayRiskInputs(g,plan,[{...rows[0],t:t+1}])).toThrow()
+})
 function payment(g:Game){
   const v=g.works.at(-1)!,actor=me(g).id
   const target=targets(g,actor).find(t=>t.work===v.id)!

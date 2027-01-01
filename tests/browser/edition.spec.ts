@@ -1,10 +1,13 @@
 import {expect,test} from '@playwright/test'
+import {edition} from '../../packages/career/api.ts'
 
-test('頁面、版本檔與離線包使用同一建置識別，只淘汰本站舊快取',async({page:p})=>{
+test('頁面、版本檔與離線包使用同一建置識別，只淘汰本站舊快取',{tag:'@pages'},async({page:p,context})=>{
+  test.setTimeout(240000)
   // 初訪純資料檔，先在同一來源留下前一批快取，接著讓正式 SW 完整安裝及接管。
   const response=await p.goto('./version.json')
   expect(response?.ok()).toBe(true)
   const version=await response!.json()
+  expect(version.career).toBe(edition)
   const id:string=version.commit
   if(process.env.GITHUB_SHA)expect(id).toBe(process.env.GITHUB_SHA)
   else expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
@@ -25,7 +28,7 @@ test('頁面、版本檔與離線包使用同一建置識別，只淘汰本站�
   }
   await p.locator('.career-invite a[href="#career"]').click()
   const footer=p.locator('.st-colophon')
-  for(const part of [version.career,id.slice(0,8),'離線就緒'])await expect(footer).toContainText(part)
+  for(const part of [version.career,id.slice(0,8),'離線就緒'])await expect(footer).toContainText(part,{timeout:120000})
   await expect.poll(()=>p.evaluate(()=>caches.keys())).not.toContain(old)
   const local=await p.evaluate(async()=>{
     const registration=await navigator.serviceWorker.ready
@@ -52,6 +55,16 @@ test('頁面、版本檔與離線包使用同一建置識別，只淘汰本站�
     }
   })
   expect(local).toEqual({controller:id,cache:id,versionCached:false,other:true})
+  // 未造訪的試玩也必須能在安裝完成後斷網進入，包含獨立載入的高層程式與樣式。
+  await context.setOffline(true)
+  await p.reload()
+  await p.getByRole('link',{name:'情境試玩'}).click()
+  for(const title of ['同一筆代付','十年前的舊案','判決後的人生','離開官場'])
+    await expect(p.getByRole('heading',{name:new RegExp('^'+title)}).first()).toBeVisible()
+  await p.getByRole('link',{name:/中央換屆與施政/}).click()
+  await p.getByRole('button',{name:'開始隔離推演'}).click()
+  await expect(p.locator('.st-summit article h1')).toBeVisible()
+  if(process.env.SHITU_PAGES_SITE)console.log('公開站離線重載與隔離推演通過',p.url(),id,version.career)
 })
 
 test('舊頁面與控制器仍一致，離線可續玩，重連時網站換版會提醒並保留進度',async({page:p,context})=>{

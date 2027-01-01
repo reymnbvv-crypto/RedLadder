@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {recruit} from './blocs.ts'
+import {openMeeting} from './council.ts'
 import {connections} from './interests.ts'
 import {delegated,officeAssistant} from './orders.ts'
 import {family,inform,known,knownOriginal,officer,record,relative,tenure,unit,type Actor,type Tenure} from './events.ts'
@@ -12,7 +13,7 @@ import {story} from './works.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {holder,index,regionKey} from './officials/regions.ts'
 import {detained,mayServe} from './officials/model.ts'
-import {home,me,meet,town,type Society} from './society.ts'
+import {home,hooks,me,meet,town,type Society} from './society.ts'
 import {age,date,limit,roll,year,ym} from './time.ts'
 
 const forms=['現金','代付','實物','承諾'] as const
@@ -191,6 +192,14 @@ function agree(s:Society,d:Deal){
   if(d.broker!==undefined&&player(s,d))meet(s,d.broker,'共同參與請託',2)
   p.integrity=limit(p.integrity-1)
   recruit(s,d)
+  // 名單可能先於請託形成。只提醒本人仍有權表態的這一輪，不能重開已收到或已辦的議案。
+  if(d.target.kind==='人事推薦'&&s.w.national&&player(s,d)&&s.orders.人事==='重點親議'&&
+      (s.w.council?.mode??'重點親議')==='重點親議'&&witnessed(s,d)&&knownOriginal(s,actor(d),d.agreed)&&
+      !requestWindow(s,d.target,d.until).closed&&authority(s,d).direct){
+    const seat=s.w.seats[d.target.seat!],contest=seat.opening!.contest!
+    if(!contest.consult&&seat.person===null&&(seat.closedAt??Infinity)>t&&s.w.pending.includes(seat.id))
+      openMeeting(s.w,seat,contest,hooks(s,()=>{}),true)
+  }
   announce(s,d,(d.paid&&player(s,d)?(alreadyPaid&&d.form==='代付'?'家人已受益，原代付 '+money(d.cents)+'，本次不再收款。':received(s,d)):'尚未交付。')+'「'+d.target.label+'」尚未經手，可從辦公桌或「往來簿」辦理。')
 }
 function negotiate(s:Society,d:Deal){

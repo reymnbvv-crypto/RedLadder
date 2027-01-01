@@ -23,7 +23,7 @@ test('施政可在原位對讀，桌機並列、手機任選兩案，切換與�
   await expect(costs).toHaveCount(3)
   await expect(stories.last()).toContainText('由生產隊長決定試點名單，另派幹部核實缺糧戶，優先保障基本口糧。')
   await expect(buttons.last().locator('.st-condition')).toContainText('民意支持 57，略利執行')
-  await expect(buttons.last().locator('.st-cost')).toContainText('地方財力 49 → 47 點 · 精力 84 → 77 點')
+  await expect(buttons.last().locator('.st-cost')).toContainText('地方財力 49 → 47 點 · 精力 87 → 80 點')
   await expect(p.locator('.st-trend-note')).toHaveCount(1)
   await expect(buttons.last().locator('.st-forecast')).toContainText(/公共服務 ↑.*社會穩定 ↓/)
   const texts=await stories.allTextContents(),before=await buttons.allTextContents()

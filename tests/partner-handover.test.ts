@@ -131,6 +131,7 @@ test.each(['復職','逾期','僅到期日復職','交卷前停職','升遷'])('
     expect(workOrders(g)[0]).toMatchObject({paused:false,done:5,due})
     workFor(g)
   }
+  const lastWork=w.t
   w.t=due-1
   settle()
   w.t=due
@@ -143,7 +144,9 @@ test.each(['復職','逾期','僅到期日復職','交卷前停職','升遷'])('
   expect(network(g).pledges).toHaveLength(0)
   expect([p.merit,p.trust,a.merit,a.training]).toEqual([mine-earned,credit,other+earned,training+earned])
   expect(a.links.filter(([at,k,id])=>at===w.t&&k==='受教'&&id===p.id)).toHaveLength(earned)
-  expect(p.results?.filter(r=>r[0]===w.t&&r[4]==='培養幹部').length??0).toBe(earned)
+  const credited=p.results?.filter(r=>r[0]===w.t&&r[4]==='培養幹部')??[]
+  expect(credited).toHaveLength(earned)
+  if(earned)expect(credited[0][5]).toBe(lastWork)
 })
 
 test('交辦人停職時保留原期限，僅停該案，不能再邀協辦，復職可按原順序續辦',()=>{

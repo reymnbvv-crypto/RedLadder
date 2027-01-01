@@ -17,7 +17,7 @@ import {casesView} from './cases.ts'
 import {kinView} from './kin.ts'
 import {holdingsView,sharesOverview} from './holdings.ts'
 import {enterpriseValue,enterpriseView} from './enterprise.ts'
-import type {Game} from './life.ts'
+import {followingProject,type Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
 import {agencyName,boss,canRecommend,dutySeat,isCentral,gradeName,officeStats,placeName,regions,termCalendar,type Person} from './officials.ts'
 import {age,date,span,year,ym} from './time.ts'
@@ -127,7 +127,7 @@ export function display(g:Game,b:Bundle):View{
   if(moving)moving.disabled??='請先答覆辦公桌上的決定。'
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
   const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
-  const outstanding=g.projects.filter(v=>!v.result)
+  const outstanding=g.projects.filter(v=>!v.result).sort((a,b)=>a.due-b.due),tracked=followingProject(g)
   const relations=visibleNetwork(g),target=requestedOffice(w)
   const request=target?.agency?agencyName(target.agency,t):target?placeName(target.place,t):undefined
   const ap=relations.appointment
@@ -138,7 +138,7 @@ export function display(g:Game,b:Bundle):View{
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??carePolicy.elder)+' 個時段，已完成 '+g.care+' 個。':
     g.ended?'請至履歷、紀事與家庭帳回顧這一生。':outstanding.length?
-    '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。':goal
+    '待查驗 '+outstanding.length+' 件 · 最近一次在 '+ym(outstanding[0].due)+'。'+(tracked?'主持工作跟辦 '+tracked.followed+'／3 期。':''):goal
   const current=p.seat===null?undefined:w.seats[p.seat]
   const cycle=current&&w.national?termCalendar(current,t+1):undefined
   const profile:Fact[]=w.national&&active&&current?[
@@ -171,6 +171,8 @@ export function display(g:Game,b:Bundle):View{
     governance:isCentral(town(g))?[]:(['economy','budget','debt','work','service','stability','safety','support'] as const)
       .map(k=>({label:civicLabels[k],value:q[k]+'／100'})),
     region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
+      (g.fieldwork?.found.length?' · '+placeName(g.fieldwork.place,t)+'，最早一條於 '+date(g.fieldwork.found[0])+' 取得，半年內有效':'')+
+      (g.load&&g.load>=5?' · '+(g.load>=10?'負荷很重':'工作繁忙')+'，恢復放慢':'')+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     deadlines:atRisk(g),exchanges:exchangesView(g),homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),

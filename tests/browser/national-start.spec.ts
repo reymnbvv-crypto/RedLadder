@@ -5,7 +5,7 @@ const openings=[
 ] as const
 
 for(const [year,width,province] of [[1979,320,'廣東省'],[1991,1366,'四川省']] as const){
-  test(year+' 年選省報到，名冊、辦公桌與手動讀檔地點一致',async({page:p})=>{
+  test(year+' 年選省報到，名冊、辦公桌與手動讀檔地點一致',{tag:'@pages'},async({page:p})=>{
     test.setTimeout(240_000)
     await p.setViewportSize({width,height:800})
     await p.goto('./#career/new/'+year)

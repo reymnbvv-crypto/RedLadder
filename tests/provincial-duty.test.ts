@@ -2,8 +2,9 @@ import {expect,test} from 'vitest'
 import {beforeAdvance,knownOriginal,newBook,officer,tenure} from '../packages/career/events.ts'
 import {newFinance} from '../packages/career/finance.ts'
 import {answerWork,workAction,workDecision,workStep} from '../packages/career/leadership.ts'
-import {projectDecision,recallDecision,resolve,reviewProjects,scheduleEvents,type Game} from '../packages/career/life.ts'
+import {followProject,followingProject,projectDecision,recallDecision,resolve,reviewProjects,scheduleEvents,type Game} from '../packages/career/life.ts'
 import {holder,index,leave,regions} from '../packages/career/officials.ts'
+import {careerGuidance} from '../packages/career/officials/appointments.ts'
 import {initialize} from '../packages/career/officials/generation.ts'
 import {canDirect,topicOf} from '../packages/career/works.ts'
 
@@ -266,4 +267,86 @@ test('黨職工程受限後不能藉查核或舊警報代辦。下期由能履�
   expect(v.manager).not.toBe(p.id)
   expect(canDirect(g,v,w.people[v.manager])).toBe(true)
   expect(v.author).toBe(p.id)
+})
+
+test('首簽負責，主持另查原任三期跟辦。題目、原簽、回查結果與地方成效相同',()=>{
+  const check=(periods:number)=>{
+    const {g,w,p}=fixture()
+    scheduleEvents(g)
+    resolve(g,g.agenda[0].options[0].id)
+    g.agenda.shift()
+    const v=g.projects[0],key='portfolio/'+p.id+'/000001'
+    expect(v.followed).toBe(0)
+    for(let i=0;i<periods;i++){
+      followProject(g);followProject(g)
+      expect(v.followed).toBe(Math.min(3,i+1))
+      w.t++
+    }
+    v.capacity=100
+    w.t=v.due
+    reviewProjects(g)
+    expect(v.result).toBe('達標')
+    expect(followingProject(g)).toBeUndefined()
+    const file=g.book.facts[key+'/review']
+    expect(file.links).toContain(key)
+    expect(file.text).toContain('跟辦 '+Math.min(3,periods)+'／3')
+    return {lead:p.results!.at(-1)![3],merit:p.merit,origin:g.book.facts[key],local:g.locals[v.place]}
+  }
+  const signed=check(0),early=check(2),actual=check(4)
+  expect(signed.lead).toBe(false)
+  expect(early).toEqual(signed)
+  expect(actual.lead).toBe(true)
+  expect(actual.merit).toBeGreaterThan(signed.merit)
+  expect(actual.origin).toEqual(signed.origin)
+  expect(actual.local).toEqual(signed.local)
+})
+
+test('移交財政分工後不再補記主持，回到原席新任期也不能補記',()=>{
+  const {g,w,p,recuse}=fixture()
+  scheduleEvents(g)
+  resolve(g,g.agenda[0].options[0].id)
+  const v=g.projects[0]
+  followProject(g);w.t++
+  expect(followingProject(g)).toBe(v)
+  recuse()
+  followProject(g);w.t++
+  expect(v.followed).toBe(1)
+  delete w.businessPlans
+  p.terms.at(-1)!.to=w.t
+  p.terms.push({seat:p.seat!,from:w.t,reason:'回任'})
+  expect(followingProject(g)).toBeUndefined()
+  followProject(g)
+  expect(v.followed).toBe(1)
+})
+
+test.each([2,3])('第 2 級原任主持三期，調至第 %i 級後驗收。按實際經手級別查考，保留原卷與達標日',grade=>{
+  const {g,p,w}=fixture()
+  w.difficulty='標準'
+  scheduleEvents(g)
+  resolve(g,g.agenda[0].options[0].id)
+  g.agenda.shift()
+  const v=g.projects[0],key='portfolio/'+p.id+'/000001'
+  for(let i=0;i<3;i++){followProject(g);w.t++}
+  expect(v.followed).toBe(3)
+  const post=index(w).byPlace[1].find(s=>s.grade===grade&&!s.party&&s.person!==null)!
+  leave(w,w.people[post.person!],'調任')
+  leave(w,p,'調任')
+  p.seat=post.id;post.person=p.id
+  delete post.opening
+  w.pending=w.pending.filter(id=>id!==post.id)
+  if(grade>p.grade)p.inGrade=w.t
+  p.grade=grade
+  p.terms.push({seat:post.id,from:w.t,reason:grade===2?'平調':'提拔'})
+  w.t=v.due
+  v.capacity=100
+  reviewProjects(g)
+  expect(g.book.facts[key+'/review'].links).toContain(key)
+  expect(v.result).toBe('達標')
+  const row=p.results!.at(-1)!
+  expect(row[0]).toBe(v.due)
+  expect(row[3]).toBe(true)
+  expect(p.achievements!.at(-1)![0]).toBe(v.due)
+  expect(row[5]).toBe(v.lastWork)
+  expect(row[5]).toBeLessThan(p.terms.at(-1)!.from)
+  expect(careerGuidance(w,p,w.t).hints.some(h=>h.label==='本級考察')).toBe(grade===3)
 })

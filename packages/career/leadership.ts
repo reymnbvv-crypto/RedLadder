@@ -8,7 +8,7 @@ import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
 import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,planEffect,fundingText,rectificationCost,responsibility,isRecused,workOffice,workFunds} from './works.ts'
 import {limit,roll,ym} from './time.ts'
-import {acknowledgeWarning,siteDecision,siteManager,earlierWarning,respondToRecall,retainService,rescue,responseFees} from './workRisk.ts'
+import {acknowledgeWarning,backupService,siteDecision,siteManager,earlierWarning,respondToRecall,retainService,rescue,responseFees} from './workRisk.ts'
 import {money} from './family.ts'
 import {knownOriginal,officer,record,tenure} from './events.ts'
 import {mayServe,mayVote} from './officials/model.ts'
@@ -550,7 +550,7 @@ export function workAction(g:Game,a:Instruction,blocked:boolean){
   }else{
     x.supervised=t
     if(!x.led)v.quality+=p.skill>=70?7:4
-    x.led=true
+    x.led=true;x.ledAt=t
     minute(g,v,'親自督辦，每季另用 1 個時段和 4 點精力。')
   }
   ;(v.transfers??=[]).push([t,v.manager,v.executor])
@@ -563,7 +563,7 @@ export function supervise(g:Game,t:number){
     if(g.visits.length>=3||g.energy<12){v.quality-=3;note(g,'督辦',story(v).name+'未能按時到場，進度查驗打折。');continue}
     g.visits.push(-1);g.energy-=4
     v.quality+=g.energy>=30?3:1
-    v.player.supervised=t
+    v.player.supervised=t;v.player.ledAt=t
   }
 }
 function siteHistory(g:Game,v:Work){
@@ -577,6 +577,8 @@ function siteHistory(g:Game,v:Work){
     if(fact?.at<=g.w.t)rows.push({label:ym(fact.at)+' '+label,value:fact.text})
   }
   append(c.source,'承包',direct)
+  const backup=direct&&backupService(g,v)
+  if(backup)rows.push({label:'跨區供水備援',value:'調度範圍含'+backup+'。工程中斷可能波及鄰區。範圍依模擬水系列示，實際損失另查。'})
   for(const code of c.warnings??[])append(code,'簽收',direct)
   append(c.decision,'決定',direct)
   if(c.tested!==undefined&&direct&&v.done!==undefined){

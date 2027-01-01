@@ -378,22 +378,23 @@ export function governanceStep(g:Game){
     const pass=o.progress>=100
     o.state=pass?'達標':'未達標'
     const metric=q.metric as keyof Civic
-    const results=new Map<number,boolean>()
+    const results=new Map<number,{success:boolean;lead:boolean;at:number}>()
     for(const r of o.requests){
       if(!r.grant)continue
       const c=g.locals[r.place],localSuccess=r.work.reduce((sum,x)=>sum+x.change,0)>=94
       c[metric]=limit(c[metric]+(localSuccess?5:-2))
       if(metric!=='support')c.support=limit(c.support+(localSuccess?2:-1))
-      for(const item of r.work)results.set(item.by,localSuccess)
+      for(const item of r.work)results.set(item.by,{success:localSuccess,lead:false,at:item.at})
     }
     const former=w.people[o.owner],ownerTerm=former.terms.find(a=>a.seat===o.seat&&a.from===o.term)
-    const tenureTicks=Math.min(t,ownerTerm?.to??t)-o.from
-    if(tenureTicks>=12)results.set(o.owner,pass)
-    if(head&&head.id!==o.owner&&t-head.terms.at(-1)!.from>=12)results.set(head.id,pass)
-    if(desk&&t-desk.terms.at(-1)!.from>=12)results.set(desk.id,pass)
-    for(const [id,success] of results){
+    // 主持須在該職實際經手半年。先前的地方執行不能因驗收時剛接任省級職務改列主持。
+    if(desk&&t-desk.terms.at(-1)!.from>=12)results.set(desk.id,{success:pass,lead:false,at:t})
+    if(ownerTerm&&Math.min(t,ownerTerm.to??t)-o.from>=12)
+      results.set(o.owner,{success:pass,lead:true,at:o.from})
+    if(head&&head.id!==o.owner&&t-head.terms.at(-1)!.from>=12)results.set(head.id,{success:pass,lead:true,at:t})
+    for(const [id,{success,lead,at}] of results){
       const p=w.people[id]
-      if(!p.death)recordResult(p,t,q.field,success,id===o.owner||id===head?.id,id===o.owner||id===head?.id?'組織協調':undefined)
+      if(!p.death)recordResult(p,t,q.field,success,lead,lead?'組織協調':undefined,at)
     }
     const c=g.locals[o.place]
     c[metric]=limit(c[metric]+(pass?3:-2))

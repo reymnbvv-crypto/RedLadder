@@ -5,6 +5,19 @@ import type {OfficeWorld} from './officials/model.ts'
 import {conflicts} from './officials/regions.ts'
 import type {Society} from './society.ts'
 
+// 同一份收件原件會在每次派案、改派及調查時重查。只記住上次查到的行號，
+// 不保留交易本身、行為日期、迴避結論或權限。換局、讀檔及索引失效都核對原編號。
+const dealPosition=new WeakMap<Origin,number>()
+export function originDeal(s:Society,o:Origin){
+  if(o.deal===undefined)return
+  const rows=s.deals.rows,position=dealPosition.get(o)
+  if(position!==undefined&&rows[position]?.id===o.deal)return rows[position]
+  const found=rows.findIndex(row=>row.id===o.deal)
+  if(found<0)return
+  dealPosition.set(o,found)
+  return rows[found]
+}
+
 export function relatedOfficer(s:Society,id:number,other:number){
   return id===other||conflicts(s.w,id,other)||s.families[id]?.spouse?.officer===other||
     s.families[other]?.spouse?.officer===id||inLaws(s,id,other)
@@ -60,6 +73,6 @@ export function originConflict(s:Society,id:number,o:Origin){
     const f=s.book.facts[key]
     if(!f||f.at>s.w.t||f.actors.some(related)||related(f.office?.holder)||related(f.payment?.benefit))return true
   }
-  const d=o.deal&&s.deals.rows.find(x=>x.id===o.deal)
+  const d=o.deal&&originDeal(s,o)
   return !!d&&(related(d.benefit)||related(d.partner)||[d.actor,d.broker,d.signedBy].some(x=>x!==undefined&&relatedOfficer(s,id,x)))
 }

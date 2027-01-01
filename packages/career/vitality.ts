@@ -304,7 +304,7 @@ function attend(g:Game,id:number){
   followUp(g,p)
 }
 // 每半月只更新本人負荷和到期紀錄，普通人物按季納入。排程與亂數均可隨存檔重播。
-export function vitalityTick(g:Game):void{
+export function vitalityTick(g:Game,rest=false):void{
   if(g.w.player===null||g.ended)return
   initVitality(g)
   const p=me(g),world=g.vitality,t=g.w.t
@@ -316,7 +316,8 @@ export function vitalityTick(g:Game):void{
     return
   }
   if(healthy(p)){
-    const v=p.vital!,rest=g.focus==='休養調整'||g.schedule.includes('休養調整')
+    // 只認本期履行過的休養時段。方針可能已被自訂日程、接洽或照護覆蓋。
+    const v=p.vital!
     const recovering=!!v.disability||v.episode?.treatment==='休養治療'||v.episode?.treatment==='住院治療'
     const over=!recovering&&(g.energy<30||p.seat!==null&&!custody(p,t)&&g.exhaustion>0)
     v.fatigue=Math.max(0,Math.min(50,v.fatigue+(over?3:-1)-(rest||recovering?3:0)))

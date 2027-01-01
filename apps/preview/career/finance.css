@@ -5,7 +5,7 @@
 .st .st-finance h3 svg{width:19px}
 .st .st-family-nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;align-items:center}
 .st .st-family-nav button{font-weight:600;padding:8px 16px;min-height:42px}
-.st .st-family-nav button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff6e3}
+.st .st-family-nav button.st-quiet[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff6e3}
 .st .st-family-nav .st-muted{margin-left:auto}
 .st .st-finance .st-actions{flex-wrap:wrap}
 @media(max-width:630px){

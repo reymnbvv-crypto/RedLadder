@@ -61,8 +61,8 @@ export interface Person {
   partyFrom?:number
   field:string
   training:number
-  /** 最近三年核實過的工作。以點數整合卷宗，僅供當時的考察查對。 */
-  results?:[number,string,boolean,boolean,AssessmentDimension?][]
+  /** 近三年以驗收日入卷。延後回查另記經手日，分別核對任期與當級實績。 */
+  results?:[at:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension|null,handledAt?:number][]
   /** 每年只保留一筆代表性的主持成果，核實原件另由三年工作紀錄提供。 */
   achievements?:[number,string,AssessmentDimension?][]
   /** 同級同區年度考察，調升即失效。 */

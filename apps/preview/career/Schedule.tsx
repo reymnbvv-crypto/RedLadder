@@ -4,7 +4,7 @@ import {focuses,preferences,type View} from '../../../packages/career/api.ts'
 import {date} from '../../../packages/career/time.ts'
 import {Facts,Modal,Select,showIntent,type Play} from './ui.tsx'
 
-export const hints=['每個時段消耗 3 點精力，累積線索供查案。','每個時段消耗 5 點精力，督辦任期工作與承諾。','每個時段消耗 3 點精力，為下一次考察做準備。','每個時段消耗 4 點精力，爭取合作。','同住每個時段回復 1 點精力，兩地奔波消耗 2 點精力。','每個時段回復 7 點精力。過勞解除後逐步恢復健康。']
+export const hints=['每個時段消耗 3 點精力。全國篇同一分工持續調研可取得當地線索，半年後失效，已核實的原件保留。','每個時段消耗 5 點精力，督辦任期工作與承諾。','每個時段消耗 3 點精力，為下一次考察做準備。','每個時段消耗 4 點精力，爭取合作。','同住每個時段回復 1 點精力，兩地奔波消耗 2 點精力。','每個時段回復 7 點精力。過勞解除後逐步恢復健康。']
 export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照顧家庭';view:View;act:Play['act'];busy:boolean;close:()=>void}){
   const [focus,prefer]=useState(view.focus)
   const [destination,setDestination]=useState(view.preference)
@@ -33,7 +33,7 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
     <h3>長期方針</h3>
     <div className="st-filters">{focuses.map(f=><button key={f} aria-pressed={focus===f} onClick={()=>prefer(f)}>{f}</button>)}</div>
     <p className="st-muted">{hints[focuses.indexOf(focus)]}</p>
-    <p className="st-muted">{view.stamina}。半月自然回復約 5 至 11 點。精力低於 30 將影響工作與查核，持續過勞會降低精力上限。</p>
+    <p className="st-muted">{view.stamina}。自然恢復受年齡、健康、家計與近期負荷影響。精力低於 30 將影響工作與查核，持續過勞會降低精力上限。</p>
     <h3>去向意願</h3>
     <div className="st-filters">{preferences.map(value=><button key={value} aria-pressed={destination===value}
       onClick={()=>setDestination(value)}>{value}</button>)}</div>

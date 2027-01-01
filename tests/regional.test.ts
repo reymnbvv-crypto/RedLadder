@@ -258,10 +258,10 @@ test('查驗按案件所在地重驗財力、時段、過勞、線索與職權�
   expect(g.agenda).toHaveLength(0)
 },60000)
 
-test('已送議後兩次請益只餘兩點，不能透支回訪，仍可照原案送議',()=>{
+test.each([[22,3],[24,4]])('第 %i 期提案及兩次請益後餘 %i 點，須足四點才能回訪，仍可照原案送議',(at,left)=>{
   const g=start({...defaults,party:true})
   step(g,{type:'plan',focus:'主持工作',schedule:[]})
-  walk(g,16)
+  walk(g,at)
   while(pending(g))choose(g,pending(g)!.options.find(o=>!o.disabled)!.id)
   const view=policyView(g),topic=view.topics[0]
   step(g,{type:'policy',topic:topic.id,lead:topic.recommended??view.leads[0].id,fund:view.funds[0].id})
@@ -271,27 +271,34 @@ test('已送議後兩次請益只餘兩點，不能透支回訪，仍可照原�
     const id=g.contacts.find(id=>!visiting(g,id)&&contactActions(g,id).some(o=>!o.disabled&&o.id==='請益'))!
     step(g,{type:'visit',id,intent:'請益'})
   }
-  expect(g.energy).toBe(2)
+  expect(g.energy).toBe(left)
+  if(left===4){
+    expect(share().disabled).toBeUndefined()
+    choose(g,share().id)
+    expect(g.energy).toBe(0)
+    expect(g.mandates![0].shared).toBe(true)
+    return
+  }
   expect(share().disabled).toContain('4 點')
   expect(()=>choose(g,share().id)).toThrow()
   expect(g.mandates![0].status).toBe('送議')
   choose(g,'mandate-vote-0')
-  expect(g.energy).toBe(2)
+  expect(g.energy).toBe(left)
   expect(g.mandates![0].shared).toBe(false)
 },60000)
 
 test('休養使過勞從七降到四時不重扣上限，也不重發過勞警告',()=>{
   const g=start({...defaults,party:true})
   step(g,{type:'plan',focus:'主持工作',schedule:[]})
-  walk(g,18)
+  walk(g,25)
   expect([g.exhaustion,g.health]).toEqual([7,98])
-  expect(g.log.filter(v=>v.kind==='過勞').at(-1)?.date).toBe(date(15))
+  expect(g.log.filter(v=>v.kind==='過勞').at(-1)?.date).toBe(date(22))
   expect(routine(g,'熟練')).toBe('休養調整')
   expect(routine(g,'調研')).toBe('實地調研')
   step(g,{type:'plan',focus:'休養調整',schedule:[]})
-  walk(g,19)
+  walk(g,26)
   expect([g.exhaustion,g.health]).toEqual([4,98])
-  expect(g.log.some(v=>v.date===date(19)&&v.kind==='過勞')).toBe(false)
+  expect(g.log.some(v=>v.date===date(26)&&v.kind==='過勞')).toBe(false)
 },60000)
 
 test('模擬沿用可見線索與分工，未核實時不讀隱情，調研基線仍選首項',()=>{

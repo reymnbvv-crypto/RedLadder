@@ -22,6 +22,7 @@ export type Coordination={central:boolean;agency:string;role:string;advice:strin
 export type Directive={
   id:number;program:string;place:number;origin:Tenure;owner:number;from:number;revision:number
   stage:Stage;next:number;advisory?:string;quality:number;round:number;signed?:number;coSigned?:number
+  signedAt?:number;coSignedAt?:number;localAt?:number
   local?:number;method?:Method;petition?:Request;reply?:string;delay?:number;transfers?:{at:number;amount:number}[];expanded?:boolean
   outcome?:number;conclusion?:string;pending?:Tenure;last?:number
   tasks?:LocalTask[];task?:number
@@ -390,6 +391,7 @@ function begin(g:Game,d:Directive,p:Person,method:Method){
   }
   c.budget-=amount
   d.local=p.id
+  d.localAt=g.w.t
   d.method=method
   const duration=(method==='active'?8:12)+(d.delay??0),places=dispatch(g,d)
   paper(g,d,'地方啟動',location(g,d.place)+(method==='active'?'追加人手':method==='adapt'?'因地調整':'依核定方案辦理')+
@@ -420,7 +422,8 @@ function results(g:Game,d:Directive,p:Person){
   const source=d.evidence.at(-1)!,fact=g.book.facts[source]
   for(const a of d.tasks??[]){
     if(a.by===undefined||w.people[a.by].death||[d.owner,d.local,d.signed,d.coSigned].includes(a.by))continue
-    if((a.score??0)!==0)recordResult(w.people[a.by],w.t,q.field,a.score!>0,false,'組織協調')
+    const at=a.source?g.book.facts[a.source]?.at:undefined
+    if((a.score??0)!==0)recordResult(w.people[a.by],w.t,q.field,a.score!>0,false,'組織協調',at??a.at)
     if(!fact.actors.includes(officer(a.by))){
       const text='「'+q.topic+'」已驗收，'+location(g,a.place)+a.level+'的辦理結果已回報。'
       inform(g,source,officer(a.by),'通知',text,officer(p.id))
@@ -429,7 +432,10 @@ function results(g:Game,d:Directive,p:Person){
   }
   for(const id of new Set([d.owner,d.local,d.signed,d.coSigned])){
     if(id===undefined||w.people[id].death)continue
-    recordResult(w.people[id],w.t,q.field,success,id===d.signed,id===d.signed||id===d.coSigned?'組織協調':d.round?'改革':undefined)
+    // 同人兼數職只記一次，日期與所列分工匹配。驗收在場不重設原簽日期。
+    const at=id===d.signed?d.signedAt:id===d.coSigned?d.coSignedAt:id===d.local?d.localAt:d.from
+    const dimension=id===d.signed||id===d.coSigned?'組織協調':d.round?'改革':undefined
+    recordResult(w.people[id],w.t,q.field,success,id===d.signed,dimension,at??d.from)
     // 經手者只收自己須負責的核驗結果。交接後不列為驗收在場人，也不取得原件或後續議決權。
     if(!fact.actors.includes(officer(id))){
       const text='「'+q.topic+'」在'+location(g,d.place)+'驗收，'+civicLabels[metric(d)]+'變動 '+n+' 點。僅通知原經手人。'
@@ -481,7 +487,7 @@ function consult(g:Game,d:Directive,p:Person,mode:string){
       break
     }
     case '試點會商':
-      d.signed=p.id
+      d.signed=p.id;d.signedAt=t
       if(mode==='revise')d.quality++
       paper(g,d,'試點徵詢',agency(g,q.agency)+(mode==='revise'?'補查地方條件後':'按調研範圍')+'請'+agency(g,q.joint)+'會簽。',p,[counter,author])
       stage(g,d,'部門會簽',mode==='revise'?4:1)
@@ -492,7 +498,7 @@ function consult(g:Game,d:Directive,p:Person,mode:string){
         stage(g,d,'分歧上報')
       }else{
         if(mode==='amend')d.quality++
-        d.coSigned=p.id
+        d.coSigned=p.id;d.coSignedAt=t
         paper(g,d,'會簽意見',agency(g,q.joint)+(mode==='amend'?'要求縮小試點範圍，依修正方案執行。':'同意試點。'),p,[host,localPerson])
         stage(g,d,'地方承接',mode==='amend'?3:1)
       }
@@ -500,7 +506,7 @@ function consult(g:Game,d:Directive,p:Person,mode:string){
     case '分歧上報':
       if(mode==='adjust'){
         if(p.id===w.player)g.energy-=effortCost(mode)
-        d.quality++;d.round++;d.signed=p.id
+        d.quality++;d.round++;d.signed=p.id;d.signedAt=t
         paper(g,d,'修訂','縮小規模，補列地方人力與財力，送第二次會簽。',p,[counter])
         stage(g,d,'部門會簽',2)
       }else{
@@ -508,7 +514,7 @@ function consult(g:Game,d:Directive,p:Person,mode:string){
         if(!by)throw Error('會商意見須由未經手此案的在任人員傳達，暫無合適人選。')
         const agree=d.quality+Number(by.trust>55)+roll(w.seed,d.id,t,932,5)>=5
         paper(g,d,'上報處理','牽頭機關上報分歧。'+by.name+'傳達會商結果。'+(agree?'上級協調後同意限地試辦。':'上級未同意承辦方案，停止推行。'),by,[p,author,counter])
-        if(agree){d.signed=p.id;stage(g,d,'地方承接',2)}
+        if(agree){d.signed=p.id;d.signedAt=t;stage(g,d,'地方承接',2)}
         else archive(g,d,'未核准')
       }
       break
@@ -535,15 +541,16 @@ function consult(g:Game,d:Directive,p:Person,mode:string){
         }
         paper(g,d,'擇地推廣',q.topic+'有成效，請'+location(g,other.id)+'按當地條件再報實績。',p,[author,localLead(g,d,other.id)])
         d.place=other.id
-        d.expanded=true;d.signed=p.id
+        d.expanded=true;d.signed=p.id;d.signedAt=t
         d.quality=Math.max(0,d.quality-1)
         stage(g,d,'地方承接',2)
       }else{
-        d.round++;d.quality++;d.signed=p.id
+        d.round++;d.quality++;d.signed=p.id;d.signedAt=t
         paper(g,d,'再試','根據已報成效修訂方案，重新徵求會簽，不沿用上次核准。',p,[counter,author])
         stage(g,d,'部門會簽',3)
       }
       delete d.petition;delete d.reply;delete d.delay;delete d.local;delete d.method;delete d.coSigned;delete d.tasks
+      delete d.localAt;delete d.coSignedAt
   }
 }
 function autonomous(g:Game,d:Directive,p:Person){

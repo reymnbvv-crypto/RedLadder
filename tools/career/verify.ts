@@ -116,6 +116,7 @@ function simulate(seed:number,start:number,stress:Stress){
   for(let t=1;t<=start;t++)societyStep(s,t)
   if(start)s=JSON.parse(JSON.stringify(s))
   const w=s.w
+  if(w.national)w.difficulty='標準'
   auditKeys(w)
   const base={...w.totals},previous=base.vacancies.length
   const before={...w.council!.counts}

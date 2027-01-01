@@ -270,5 +270,6 @@ test('壓報後跨地調任，原簽只能覆函，簽收、壓報、現場清�
   report.conduct!.affected=c.impact!.excess
   expect(verdict().liability).toBe('失職')
   until(g,27)
-  expect(p.results?.at(-1)).toEqual([27,'農業',false,true,'危機處置'])
+  // 後來的覆函沒有現場職權。第 27 期復驗，第 4 期原簽才是經手日。
+  expect(p.results?.at(-1)).toEqual([27,'農業',false,true,'危機處置',4])
 })

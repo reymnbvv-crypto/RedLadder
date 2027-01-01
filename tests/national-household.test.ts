@@ -84,6 +84,11 @@ test('超高用度的短缺分列基本缺口和自選升級，授信用畢後�
   expect(f.living?.[0]).toMatchObject({borrowed:0,unpaid:-m.delta,comfort:0})
   expect(f.monthly[0][2]).toBe(m.income)
   expect(f.unpaid).toBe(-m.delta)
+  expect(f.living![0].gap).toBeUndefined()
+  const due=estimate(unpaid,f,3,0)
+  settle(unpaid,f,3,0,1979,true,true)
+  expect(f.living![1]).toMatchObject({basicGap:due.basicGap,upgradeGap:due.upgradeGap,
+    gap:{income:0,housing:0,travel:0,care:due.care,tuition:0,maintenance:0}})
 })
 
 let initial:string
@@ -156,6 +161,14 @@ test('隔離比較合法財產和利益款：同額轉入後維持奢華兩年�
     expect(f.cash).toBeLessThan(cash/5)
     expect(f.cash).toBeGreaterThan(0)
     expect(f.debt).toBe(0)
+    // 同一時點停止外來收入，再追三年。困難應出在自選支出，不該誤報基本生活不足。
+    const continued=structuredClone(f)
+    for(let t=49;t<=119;t+=2)settle(p,continued,t,here,g.w.seed,true,true)
+    expect(continued.cash).toBe(0)
+    expect(continued.debt).toBeGreaterThan(0)
+    expect(continued.unpaid).toBeGreaterThan(0)
+    expect(continued.living!.slice(-36).every(m=>!m.basicGap&&m.upgradeGap>0)).toBe(true)
+    expect(continued.living!.at(-1)!.comfort).toBe(0)
     const low=f.cash
     step(g,{type:'budget',budget:'適中'})
     g.w.t=49
@@ -167,7 +180,20 @@ test('隔離比較合法財產和利益款：同額轉入後維持奢華兩年�
     else expect(g.deals.rows.some(d=>d.actor===p.id)).toBe(false)
     const ledger=familyView(p,f,49,here).ledger
     expect(ledger.some(row=>row.kind==='年結'&&row.text.includes('自選升級'))).toBe(true)
-    return f.living
+    for(let t=51;t<=119;t+=2)settle(p,f,t,here,g.w.seed,true,true)
+    expect(f.cash).toBeGreaterThan(low)
+    expect(f.debt+(f.unpaid??0)).toBe(0)
+    return {months:f.living,annual:f.annual,continued:continued.annual}
   }
   expect(run(true)).toEqual(run(false))
 },15000)
+
+test('同一基層薪俸維持五年適中生活，不靠轉入、借款或延付',()=>{
+  const g=fresh(),f=home(g),p=me(g),here=town(g),cash=f.cash
+  for(let t=1;t<=119;t+=2)settle(p,f,t,here,g.w.seed,true,true)
+  expect(f.annual).toHaveLength(5)
+  expect(f.living).toHaveLength(60)
+  expect(f.living?.every(m=>m.budget==='適中'&&!m.basicGap&&!m.upgrade&&!m.borrowed&&!m.unpaid)).toBe(true)
+  expect(f.cash).toBeGreaterThan(cash)
+  expect(f.debt+(f.unpaid??0)).toBe(0)
+})

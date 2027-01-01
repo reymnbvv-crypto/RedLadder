@@ -69,6 +69,27 @@ function knownVacancies(w:OfficeWorld,other?:number){
   return {g,key,option}
 }
 
+test('平調騰出的實缺阻止連環平調，仍向有來源的下一級幹部開放提拔',()=>{
+  const w=initialize(1979,302,undefined,true),s=w.seats[67],old=w.seats[66]
+  const p=w.people[old.person!]
+  w.player=p.id
+  w.difficulty='標準'
+  leave(w,w.people[s.person!])
+  s.opening!.viaExchange=true
+  w.t=309
+  const {g,key,option}=knownVacancies(w)
+  expect(s.grade).toBe(p.grade+1)
+  expect(option(s).blocked).toBeUndefined()
+  registerAim(g,key(s))
+  expect(nominees(w,s,w.t,hooks,new Set()).some(r=>r.id===p.id)).toBe(true)
+  const lateral=index(w).byPlaceGrade[s.place][s.grade].find(q=>q.person!==null)!
+  w.player=lateral.person
+  w.aim=undefined
+  expect(option(s)).toBeUndefined()
+  expect(()=>registerAim(g,key(s))).toThrow()
+  expect(nominees(w,s,w.t,hooks,new Set()).some(r=>r.id===w.player)).toBe(false)
+})
+
 test('同地科員實缺可知但不得登記，異地平調在季度補員前滿三年仍能提名',()=>{
   const t=960,w=initialize(24,t,undefined,true)
   const [old,local]=index(w).byPlaceGrade[0][0].filter(s=>!s.party&&s.field==='綜合')

@@ -41,7 +41,7 @@ function agenda(g:Game){
   // 實缺只在已知範圍揭示，未開缺的機關可表達方向，無從得知其內部名單。
   for(const id of w.pending){
     const s=w.seats[id],o=s.opening,source=s.agency?notices.get(s.agency):known.get(s.place)
-    if(!o||!source||!activePost(s,t)||o.contest||o.viaExchange||s.grade<p.grade||s.grade>p.grade+1)continue
+    if(!o||!source||!activePost(s,t)||o.contest||o.viaExchange&&s.grade===p.grade||s.grade<p.grade||s.grade>p.grade+1)continue
     const until=t+12
     const {early,blocked}=postOpportunity(w,p,s,until)
     add({kind:'職位',key:'post/'+s.key+'/'+o.since,place:s.place,seat:s.id,since:o.since,from:t,until},

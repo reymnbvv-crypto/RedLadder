@@ -16,10 +16,12 @@
 4. **每批結束前逐項比對。** 對照[跨批驗收](DECISIONS.md#1d-跨批驗收)及[一輪優化限制](DECISIONS.md#1d-效能與停止條件)，按輪次與題號列出實作位置、實測、限制與未通過原因。特別區分自選超高消費與基本生活赤字、手動點首項與委託、正常生涯與隔離測例。已定案設計只有在實作與驗收證據齊備後才算交付。
 5. **交接到下一步。** 每個完整單元提交前更新[進度](PROGRESS.md#1d-執行進度)，寫明已完成範圍、待驗或失敗項、下一個具體操作。依[GitHub 交付方式](DECISIONS.md#1d-開發與-github-交付)核對實際提交與流程，在下一次進度更新補入連結。審查放在 `docs/reviews/`，測試、重播、抽樣及效能放在 `docs/validation/`，依[文件分類](docs/README.md#存放與維護)維護索引。1D.8 最後逐條回查六輪，分列自動驗證、部署、線上核對與待玩家試玩。
 
+**1D.8 樣本規模已調整。** [正式長局](docs/validation/CAREER_1D_SAMPLES.md)採兩年代各 30 局，配對舊版各 10 局。直接沿用已驗有效樣本，保留三檔難度、十種策略、重刑、完整餘生與自治世界，異常針對性補測。原有 1C.8.6 的 200 局封存繼續保留，不按舊數量重跑。
+
 ## 既有版本與事件規範
 
 - **1D 前的文件交接。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已寫入[正式規範](docs/specs/README.md)。普通事件以系統因果接續，人物取輕量設計。批量編稿先讀[工作單](docs/specs/EVENT_AUTHORING.md#交給作者的工作單)和[現版欄位](docs/specs/EVENT_DATABASE_SPEC.md)。通用觸發、延遲效果和人物傾向不能當作已可匯入的欄位。
-- **1C.8.6 已集中發布，待玩家驗收。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)與[試玩順序](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序)。
+- **1C.8.6 前版紀錄。** [三批共識](DECISIONS.md#1c86-收尾修正)、[外審複核及驗證](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)與[試玩順序](docs/validation/CAREER_1C_VALIDATION.md#1c86-試玩順序)。
 
 ## 接手與實作驗證
 
@@ -31,10 +33,11 @@
 
 ## 可以恢復的狀態
 
-- 公開生涯 1C.8.6 對應 [83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642)。後續修正版面測試的 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 通過 845 項 Vitest 和 79 項 Playwright，未再部署。文件更新不變更線上版本。
+- 本次全國篇採生涯 1D.8。[基層報到與試玩](README.md#全國篇試玩) · [分批驗收及六輪對照](docs/validation/CAREER_1D_VALIDATION.md#六輪核對表) · [長局](docs/validation/CAREER_1D_SAMPLES.md) · [效能](docs/validation/CAREER_1D_PERFORMANCE.md)。先以 [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions) 核對實際發布。確認公開站回報相同提交後，再更新交付紀錄。
+- 前版 1C.8.6 對應 [83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642)。後續修正版面測試的 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 通過 845 項 Vitest 和 79 項 Playwright，未再部署。文件更新不變更線上版本。
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
-- 1A、1B 由[皖閩篇](https://reymnbvv-crypto.github.io/RedLadder/#career)進入。先看[修正版實測與限制](docs/reviews/REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#皖閩篇驗收)。執行 `npm run career:verify -- 1` 快速驗證兩起點。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
-- **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](docs/validation/CAREER_1C_VALIDATION.md)、[長局與平衡基準](docs/validation/CAREER_1C_SAMPLES.md)、[等待時間](docs/validation/CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](docs/archive/HANDOFF_1C.md#1c-里程碑與並行分工)。保留 1C 六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 接續整合六系統。完整可玩版前不展開大規模史料採集。
+- 1A、1B 皖閩篇的獨立情境保留在[試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)。先看[修正版實測與限制](docs/reviews/REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#既有任免與家庭情境)。執行 `npm run career:verify -- 1` 驗證兩起點的正常與停招壓力長局。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
+- **[1C 正式計畫](DECISIONS.md#1c-正式開發計畫)的八批程式已整合。** 先看[四組試玩及審查結果](docs/validation/CAREER_1C_VALIDATION.md)、[長局與平衡基準](docs/validation/CAREER_1C_SAMPLES.md)、[等待時間](docs/validation/CAREER_1C_PERFORMANCE.md)和[里程碑紀錄](docs/archive/HANDOFF_1C.md#1c-里程碑與並行分工)。保留 1C 六輪 30 項選擇和[難度補充 B](DECISIONS.md#難度與貪腐風險)。1D 沿用六系統。大規模史料與事件採集、持續採集及編輯器完善仍待另議。
 - 1995 年試玩用種子 323。調整任免、自治或收支可能改變真實在任者，需重驗人事六段、交接、補件、議事與雙職家庭。用 `node tools/career/browser-turns.ts` 量實際操作，與建立生涯、匯入及重播分開記錄。
 - [生涯規則](packages/career/api.ts)的 edition 與世界版共同標記相容性，另比對資料摘要。系統建置期間可要求跨版重開，不投入舊規則轉檔。保留版本辨識及同版重播測試，勿覆寫舊局。
 - 0.9 從 [試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#play) 開雙劇本，[運行驗證](https://reymnbvv-crypto.github.io/RedLadder/#play/checks) 可重建兩份交接前進度。玩家的 IndexedDB、個人 JSON 不進主庫。換對話以 [第三批驗收](README.md#第三批驗收) 和 [瀏覽器測試](tests/browser/canal.spec.ts) 重現，不向玩家索取私人資料。

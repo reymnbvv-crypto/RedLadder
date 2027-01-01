@@ -1,10 +1,9 @@
 import type {Game} from './life.ts'
-import {me,town} from './society.ts'
+import {me} from './society.ts'
 import {detained,mayServe} from './officials/model.ts'
-import {workOrders} from './assignments.ts'
+import {plannedTime,workOrders} from './assignments.ts'
 import {homePromises,careSlots} from './household.ts'
 import {dealAlerts} from './deals.ts'
-import {canDirect} from './works.ts'
 
 export type Deadline={id:string;title:string;reason:string}
 // 依期限逐一放入，超出容量時取走耗時最多的一件，算出最多還能履行幾件。
@@ -41,18 +40,9 @@ export function atRisk(g:Game,skipped?:ReadonlySet<string>):Deadline[]{
   // 只攔在仍能補救的臨界點，之後若已無法趕上則不反覆打斷。
   const care=homePromises(g).filter(r=>r.done<r.need)
   if(!care.length&&(!active||!g.network?.pledges.length))return rows
-  let used=g.visits.length,energy=g.energy
-  if(active&&!p.supervision&&(t+1)%6===0)for(const v of g.works){
-    if(used>=3||energy<12)break
-    if(v.manager===p.id&&v.player?.direct&&v.place===town(g)&&!v.done&&canDirect(g,v,p)){used++;energy-=4}
-  }
-  const automatic=Math.min(3-used,careSlots(g,t+1))
-  let family=automatic
-  if(active){
-    const hours=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
-    const classes=g.course?Math.min(2,Math.max(0,(g.course.target-p.training)*6-(g.study??0))):0
-    for(const task of hours.slice(used+automatic+classes))if(task==='照顧家庭')family++
-  }
+  const day=active?plannedTime(g,t+1):undefined
+  const used=day?.used??g.visits.length
+  let family=day?.care??Math.min(3-used,careSlots(g,t+1))
   const trip=care.find(r=>r.key==='trip'&&r.due===t)
   if(trip&&!family)rows.push({id:'trip',title:trip.title,reason:'季末已沒有探親的空閒時段，繼續推進將記錄失約。'})
   const tasks=care.filter(r=>r.key!=='trip').map(r=>{

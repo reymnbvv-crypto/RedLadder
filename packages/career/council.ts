@@ -125,6 +125,29 @@ function isMember(w:OfficeWorld,s:Seat,c:Contest){
   if(!p||p.seat===null||p.grade<3||p.assignment||seatOf(w,p).place!==meetingPlace(s))return false
   return roles(w,s,c).board.includes(p)
 }
+// 只決定哪些議案送到本人桌前，不改到會資格、人選、票權或決議程序。
+function important(w:OfficeWorld,s:Seat,c:Contest,available:Candidate[],h:Hooks){
+  const place=meetingPlace(s)
+  if(!w.national)return s.grade>=(local(place)?2:4)
+  const member=w.people[w.player!],role=seatOf(w,member)
+  if(isCentral(place)){
+    // 組織與辦公機關可以跨部門列席，不表示每個部門每一級新設職位都須逐一親議。
+    if(s.grade===8||sameAgency(role,s)&&s.grade>=Math.max(4,role.grade-2)||
+       s.grade===7&&role.field!=='綜合'&&role.field===s.field)return true
+  }else{
+    const level=local(place)?2:provincial(place)?6:4
+    if(s.grade>=level&&(s.chief||s.committee||provincial(place)))return true
+    if(role.field===s.field&&s.grade>=(provincial(place)?5:level)&&
+       (role.field!=='綜合'||!!role.party===!!s.party))return true
+  }
+  const opening=s.opening!
+  if(opening.previous===member.id||opening.agent===member.id&&holder(w,s)===member)return true
+  if(available.some(a=>a.exception?.by===member.id&&a.exception.at<=w.t||
+    sponsor(w,w.people[a.id],w.t,s)===member.id||h.speaker?.(member.id,a.id)||
+    member.links.some(([at,,id])=>id===a.id&&at<=w.t&&w.t-at<48)))return true
+  // 具名補提機會只向確有主持權、本人推薦仍有效且人選能參評者送達。
+  return !!c.alternates?.some(a=>w.people[a.id].recommend?.by===member.id)&&additional(w,s,c).length>0
+}
 export function openMeeting(w:OfficeWorld,s:Seat,c:Contest,h:Hooks,force=false){
   if(!isMember(w,s,c)||c.decision<=w.t||c.consult||c.decision-s.opening!.since>=10)return
   const available=inOffice(w,c)
@@ -141,9 +164,13 @@ export function openMeeting(w:OfficeWorld,s:Seat,c:Contest,h:Hooks,force=false){
     promised.seat=s.id
     promised.name=prefer(w,s,w.people[promised.peer],available,h).id
   }
-  const key=s.grade>=(local(place)?2:4)||dispute
   const mode=ledger(w).mode
-  if(!force&&!promised&&mode!=='逐案親議'&&!(mode==='重點親議'&&key)&&!(mode==='委託日常'&&key&&dispute))return
+  if(!force&&!promised&&!dispute&&mode!=='逐案親議'){
+    if(mode==='委託日常')return
+    const split=w.national&&chair&&peer&&chair.id!==w.player&&peer.id!==w.player&&
+      prefer(w,s,peer,available,h).id!==other
+    if(!split&&!important(w,s,c,available,h))return
+  }
   c.consult={member:w.player!,stage:'會前',peer:opposite?.id,other}
 }
 function docket(w:OfficeWorld){
@@ -154,7 +181,7 @@ function docket(w:OfficeWorld){
     return c&&w.t<c.decision&&isMember(w,s,c)?[{s,c}]:[]
   }).sort((a,b)=>b.s.grade-a.s.grade||a.s.id-b.s.id)
 }
-function nextItem(w:OfficeWorld){
+export function nextItem(w:OfficeWorld){
   return docket(w).find(a=>a.c.consult&&a.c.consult.stage!=='已議')
 }
 export function hasMeeting(w:OfficeWorld){
@@ -177,7 +204,7 @@ export function planMeetings(w:OfficeWorld,mode:Mode,h:Hooks){
 }
 // 補提使用同一份當期名冊，不能把本人、配偶或另案已占用的幹部插入表決。
 function additional(w:OfficeWorld,s:Seat,c:Contest){
-  if(!c.alternates||c.consult?.stage!=='會前'||w.player===null)return []
+  if(!c.alternates||c.consult&&c.consult.stage!=='會前'||w.player===null)return []
   if(roles(w,s,c).chair?.id!==w.player)return []
   const others=new Set(w.pending.flatMap(i=>w.seats[i].opening?.contest?.candidates.map(a=>a.id)??[]))
   return c.alternates.filter(a=>!others.has(a.id)&&a.id!==w.player&&!conflicts(w,w.player!,a.id)&&
@@ -661,7 +688,8 @@ export function councilStep(w:OfficeWorld,h:Hooks,reserved:Set<number>){
     if(t<item.due)return true
     const by=w.people[item.by],p=w.people[item.id],s=w.seats[item.seat]
     if(by.seat===null||p.seat!==s.id||p.terms.at(-1)?.from!==item.from)return false
-    const files=p.results?.filter(v=>v[0]>=item.from)??[]
+    // 回訪只查提名後這一任已經手並且已驗收的工作。前職回查仍留在本人履歷。
+    const files=p.results?.filter(v=>v[0]<=t&&(v[5]??v[0])>=item.from)??[]
     if(!files.length)return false
     const won=files.filter(v=>v[2]).length*2>=files.length
     by.trust=clamp(by.trust+(won?1:-2))

@@ -92,7 +92,7 @@ test.describe('窄螢幕生涯操作',()=>{
     await expect(memo.locator('h1')).toHaveText('包產試點的名額')
     await expect(memo.locator('.st-promise-digest')).toHaveCount(0)
     await expect(memo.locator('.st-question')).toContainText('春荒口糧')
-    await expect(memo.locator('.st-cost').first()).toContainText('地方財力 49 → 47 點 · 精力 84 → 80 點')
+    await expect(memo.locator('.st-cost').first()).toContainText('地方財力 49 → 47 點 · 精力 87 → 83 點')
     for(const width of [1366,841,840,320]){
       await fit(p,width)
       // 來文有整體滑入動畫。待字型和動畫就緒，在同一畫面中量三欄，避免混用不同時間的座標。

@@ -23,9 +23,9 @@ beforeAll(()=>{
   initial=JSON.stringify(g)
 },45000)
 const fresh=():Game=>JSON.parse(initial)
-function tick(g:Game){
+function tick(g:Game,rest=false){
   g.w.t++
-  vitalityTick(g)
+  vitalityTick(g,rest)
 }
 const act=(g:Game,mode:VitalityAction['mode'])=>vitalityAction(g,{type:'vitality',mode})
 function choice(g:Game,care:string){
@@ -239,7 +239,7 @@ test('持續過勞和休養調整改變負荷，首次健康檔不覆蓋既有�
   rested.focus='休養調整'
   initVitality(active)
   expect([active.energy,active.health]).toEqual([24,93])
-  for(let i=0;i<6;i++){tick(active);tick(rested)}
+  for(let i=0;i<6;i++){tick(active);tick(rested,true)}
   expect(me(active).vital!.fatigue).toBeGreaterThan(me(rested).vital!.fatigue)
   expect(me(rested).vital!.habits).toBeGreaterThan(me(active).vital!.habits)
 })

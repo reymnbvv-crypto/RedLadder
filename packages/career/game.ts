@@ -34,10 +34,11 @@ import {agencyName,isCentral,province,regionKey} from './officials/regions.ts'
 import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,entryPlaces,places,title,type Hooks} from './officials.ts'
-import {type Game,appraisalCase,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine,orderAgenda,recallDecision} from './life.ts'
-import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,hooks} from './society.ts'
+import {type Game,appraisalCase,followProject,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine,orderAgenda,recallDecision} from './life.ts'
+import {recover,timetable} from './assignments.ts'
+import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,hooks} from './society.ts'
 import {estimate,expenseText,household,money,spend} from './family.ts'
-import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
+import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,careSlots,syncHousehold,owesCare} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
 import {recommendation} from './officials/appointments.ts'
 import {disputeStep,disputeAction,resolveDispute,disputeDecision} from './disputes.ts'
@@ -433,31 +434,54 @@ function courseOffer(g:Game){
     {id:'course-decline',title:'保留目前的工作安排',detail:'放棄本次名額。明年可重新競逐，也可自行排課。'}
   ],[{key:'requirement',label:'下一級要求',value:target+' 個月（試點）'},{key:'missing',label:'尚缺',value:left+' 個培訓時段'},{key:'deadline',label:'課程截止',value:ym(t+left)}])
 }
+// 調研線索只代表手上還能追查的材料。已核實的隱患、案件及過去的來文另有原件。
+export function fieldwork(g:Game,t:number,research=0){
+  if(!g.w.national)return
+  const p=me(g),seat=dutySeat(g.w,p),a=g.fieldwork
+  if(!seat||!mayServe(p,g.w.t)){
+    delete g.fieldwork
+    g.insight=0
+    return
+  }
+  const division=inspectionPost(g,p.id)?.id,place=town(g)
+  const since=p.assignment?.from??p.terms.at(-1)!.from
+  if(!a||a.place!==place||a.seat!==seat.id||a.since!==since||a.division!==division){
+    const lost=a&&g.insight>0
+    g.fieldwork={place,seat:seat.id,since,...(division===undefined?{}:{division}),found:[]}
+    g.insight=0
+    if(lost)note(g,'調研','分工或地區已變，未核實線索不再沿用。原卷和已查明的事實仍可查閱。',undefined,t)
+  }
+  const file=g.fieldwork!
+  // 督辦或收到來文後先用最早一筆。時效半年，連續留在同地調研也不會每半月發現新問題。
+  if(file.found.length>g.insight)file.found.splice(0,file.found.length-g.insight)
+  while(file.found.length&&file.found[0]+12<=t)file.found.shift()
+  const interval=research===1?5:research===2?4:p.skill>=80&&g.energy>=55?2:3
+  if(research&&(file.last===undefined||t-file.last>=interval)&&file.found.length<6){
+    file.found.push(t)
+    file.last=t
+  }
+  g.insight=file.found.length
+}
 function routine(g:Game,t:number){
   const p=me(g),f=home(g),place=town(g)
   // 部委日程照計精力、能力與考績。地方指標只由實際任職地或有承接地的政策變動。
   const q=isCentral(place)?undefined:g.locals[place]
-  const plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
-  let lessons=0,rest=0,research=0
+  let research=0
   const oldEnergy=g.energy
   supervise(g,t)
-  for(const [i,rawTask] of plan.entries()){
-    if(i<g.visits.length)continue
-    const due=g.course&&p.training<g.course.target&&lessons<2
-    const task=i===g.visits.length&&reservedCare(g,t)?'照顧家庭':due?'進修培訓':rawTask
+  const {slots,rest,care}=timetable(g,t,g.visits.length,g.energy)
+  for(const {i,task,energy} of slots){
     const lucky=(c:number,n:number)=>roll(g.w.seed,p.id,t,80+i*10+c,n)===0
-    if(task==='休養調整'){
-      g.energy=limit(g.energy+7);rest++
-    }else if(task==='照顧家庭'){
-      g.care++;g.energy=limit(g.energy+(f.apart>0?-2:1))
+    g.energy=energy
+    if(task==='休養調整')continue
+    if(task==='照顧家庭'){
+      g.care++
       if(lucky(1,3))f.harmony=limit(f.harmony+1)
-    }else if(g.energy<9){
-      g.energy+=2
+    }else if(task==='體力不足'){
       if(lucky(2,6))p.merit=limit(p.merit-1)
     }else if(task==='主持工作'){
       workFor(g)
       workOnPolicy(g)
-      g.energy-=5
       if(g.energy<30&&!lucky(3,2))continue
       if(lucky(1,p.merit<75?10:36)){
         if(q)q.work=limit(q.work+1)
@@ -465,9 +489,7 @@ function routine(g:Game,t:number){
       }
     }else if(task==='經營人脈'){
       if(lucky(7,p.trust<75?10:42))p.trust=limit(p.trust+1)
-      g.energy-=4
     }else if(task==='進修培訓'){
-      lessons++;g.energy-=3
       // 三個時段折合半個月。未占用的格子都能累積，零頭隨同版進度保存。
       if(p.training<36){
         g.study=(g.study??0)+1
@@ -475,7 +497,6 @@ function routine(g:Game,t:number){
       }
       if(lucky(4,p.skill<80?18:350))p.skill=limit(p.skill+1)
     }else{
-      g.energy-=3
       if(g.energy>=30)research++
       if(lucky(1,p.merit<75?16:70)){
         if(q)q.service=limit(q.service+1)
@@ -484,11 +505,18 @@ function routine(g:Game,t:number){
       if(lucky(2,p.skill<80?46:620))p.skill=limit(p.skill+1)
     }
   }
+  if(slots.some(s=>s.task==='主持工作'))followProject(g)
   // 疲憊時會自然放慢節奏。連續硬撐才累積長期負擔，一次休息無法消掉舊疾。
-  if(research)g.insight=Math.min(6,g.insight+1)
+  const next=recover(g,t,g.energy,g.lastRecovery??Math.max(85,oldEnergy),g.load??0,rest,care,g.visits.length)
+  if(g.w.national){
+    fieldwork(g,t,research)
+    g.load=next.load
+    if(next.warn)
+      note(g,'工作負荷','近期工作、外出或應急處置接連不斷，精力恢復放慢。可減少奔波、交辦日常或留出休養時段。',undefined,t)
+  }else if(research)g.insight=Math.min(6,g.insight+1)
   else if(t%6===0)g.insight=Math.max(0,g.insight-1)
-  const recovery=7+(g.energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)
-  g.energy=Math.min(g.health,limit(g.energy+recovery))
+  g.energy=next.energy
+  if(g.w.national)g.lastRecovery=g.energy
   const tired=g.energy<30
   g.exhaustion=tired?g.exhaustion+1:Math.max(0,g.exhaustion-(rest?3:1))
   if(tired&&g.exhaustion%4===0)g.health=Math.max(65,g.health-2)
@@ -496,6 +524,7 @@ function routine(g:Game,t:number){
   if(tired&&(oldEnergy>=30||g.exhaustion===4))
     note(g,'過勞','精力不足，現場查證與工作品質下降。調整方針可安排休養，連續四期過勞會影響健康。',undefined,t)
   g.visits=[]
+  return rest>0
 }
 function tick(g:Game){
   const w=g.w,p=me(g),t=w.t+1,f=home(g)
@@ -506,12 +535,13 @@ function tick(g:Game){
   const prior=inspectionPost(g,p.id),tour=p.assignment
   g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
   const personal=p.seat===null||!mayServe(p,w.t)
-  if(!personal)routine(g,t)
-  else{
+  const rested=!personal&&routine(g,t)
+  if(personal){
     g.care+=Math.min(Math.max(0,3-g.visits.length),careSlots(g,t))
     g.visits=[]
     g.exhaustion=Math.max(0,g.exhaustion-1)
     g.energy=Math.min(g.health,g.energy+6)
+    if(w.national){g.load=Math.max(0,(g.load??0)-3);g.lastRecovery=g.energy}
     g.briefing='本期無在職分工，按送達文書處理案件及家事。'
   }
   checkRetirements(g,t)
@@ -520,7 +550,8 @@ function tick(g:Game){
     evidence:(id,seat)=>Math.max(id===p.id?policyEvidence(g,seat):0,provinceEvidence(g,id,seat)),sync:()=>syncHousehold(g)
   },fixed?'1AB 試玩前史':undefined)
   if(g.start.scenario==='policy'&&!g.inspectionCareer)initInspectionCareer(g)
-  if(p.death)return
+  fieldwork(g,t)
+  if(p.death)return rested
   const post=inspectionPost(g,p.id)
   if(prior?.id!==post?.id){
     const end=prior?prior.title+'已交接，原卷授權收回。':''
@@ -551,7 +582,7 @@ function tick(g:Game){
     familyTick(g,last,personal)
     settleFamily(g)
     for(const [,text] of f.changes.slice(news))note(g,'家事',text)
-    return
+    return rested
   }
   if(g.course&&(p.training>=g.course.target||t>=g.course.due)){
     note(g,'培訓',p.training>=g.course.target?'進修結業，培訓已達本次選派目標。任用仍須另行考察。':'課程到期，已修時段保留，剩餘部分可自行排課。')
@@ -588,6 +619,7 @@ function tick(g:Game){
   workStep(g,last)
   approachStep(g)
   if(!fixed)incoming(g)
+  return rested
 }
 // 家計負責實際收付。這裡只建立可回查的原件，不會再扣款。親屬私帳另依告知時點處理。
 function receipts(g:Game,from:number){
@@ -647,7 +679,8 @@ function recordCosts(g:Game){
   }
 }
 
-export function step(g:Game,a:Action){
+// 驗收工具可讀取每期結算後的結果。觀察者不進入存檔或參與任何取樣與決定。
+export function step(g:Game,a:Action,observe?:()=>void){
   if(a.type==='after'){
     if(!g.ended||!me(g).death)throw Error('本人尚在世，不能推演身後家族。')
     estateAfter(g,a.years)
@@ -659,7 +692,8 @@ export function step(g:Game,a:Action){
   const settle=a.type==='choose'||a.type==='spend'?recordCosts(g):undefined
   const reply=a.type==='choose'?pending(g):null
   const remember=reply?delivery(g,reply).remember:undefined
-  execute(g,a,reply)
+  execute(g,a,reply,observe)
+  if(g.fieldwork)fieldwork(g,g.w.t)
   if(a.type==='choose')remember?.(g,a.id,logStart)
   settle?.(logStart)
   if(me(g).death||a.type!=='advance'&&seated!==me(g).seat)
@@ -720,7 +754,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
   if(a.type==='asset')checkAsset(g,a)
   if(a.type==='deal'&&a.mode!=='提議')currentDeal(g,a)
 }
-function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
+function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,observe?:()=>void){
   const choice=checkAction(g,a,reply)
   const w=g.w,t=w.t,p=me(g)
   switch(a.type){
@@ -776,17 +810,18 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
         const n=home(g).major.length
         const incapacity=p.vital?.disability?.source
         const seated=p.seat!==null,active=seated&&mayServe(p,w.t),confined=detained(p,w.t),lastPaper=g.exit.entries.length
-        tick(g)
+        const rested=tick(g)
         receipts(g,n)
         if(!g.ended){
           legacyTick(g)
-          vitalityTick(g)
+          vitalityTick(g,rested)
           if(!g.ended)orderAgenda(g)
           if(!g.ended&&g.orders.施政==='委託日常'&&g.agenda[0]?.kind==='施政'&&
             !w.offer&&!rightsDecision(g)&&!personalDecision(g)&&!deskDecision(g)&&!hasMeeting(w)&&!reviewOptions(w).length)
             fileRoutine(g)
         }
         const duty=patrolReminders(g)
+        observe?.()
         if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||

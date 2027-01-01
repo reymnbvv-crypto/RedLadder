@@ -18,7 +18,7 @@ import dossiers from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 type Project={
   id:number;from:number;due:number;seat:number;place:number;owner:number;supervisor:number|null;method:number
-  capacity:number;host?:number;result?:string;serial:number;lead:boolean;amendment?:{at:number;action:string}
+  capacity:number;host?:number;result?:string;serial:number;lead:boolean;followed?:number;lastWork?:number;amendment?:{at:number;action:string}
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'log'|'ended'> & {
   wording?:{until?:Record<string,number>;receipts?:Record<number,string>}
@@ -33,6 +33,8 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
   orders:import('./api.ts').Orders
   orderId:number
   insight:number;exhaustion:number;health:number
+  fieldwork?:{place:number;seat:number;since:number;division?:string;found:number[];last?:number}
+  load?:number;lastRecovery?:number
   joined:number;agenda:(Decision & {file?:number;original?:Original;assigned?:Tenure;approval?:Tenure})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
   disputes?:import('./disputes.ts').Representation[]
   directives?:import('./directives.ts').Directive[]
@@ -41,6 +43,19 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
   mandates?:Mandate[];network?:Network;study?:number
   course?:{target:number;due:number};offeredCourse?:string
   appraisal:string;partyReview:number;exam:number;documents:number;reputation:number
+}
+// 作出立卷決定就承擔原簽責任。主持成績另看原任期實際跟辦，三期即可，
+// 同一半月多格不重複。接任者自己的工作另記，不能為原任補記時段。
+export function followingProject(g:Game){
+  const p=me(g)
+  if(!g.w.national||p.assignment||p.seat===null||!g.projects.length||projectOfficer(g)!==p)return
+  return g.projects.find(v=>v.followed!==undefined&&v.followed<3&&!v.result&&v.due>g.w.t&&
+    v.owner===p.id&&v.seat===p.seat&&v.from>=p.terms.at(-1)!.from&&
+    !businessExcluded(g,p.id,v.place,dossiers[v.id].field))
+}
+export function followProject(g:Game){
+  const v=followingProject(g)
+  if(v&&v.lastWork!==g.w.t){v.followed=(v.followed??0)+1;v.lastWork=g.w.t}
 }
 export function appraisalCase(project:Project){
   const d=dossiers[project.id]
@@ -175,7 +190,13 @@ export function projectDecision(g:Game,{assigned,approval,...d}:Game['agenda'][n
   const options=projectOptions(g,i)
   const facts=d.facts.filter(f=>f.key!=='fatigue').map(f=>f.key==='budget'?{...f,value:g.locals[town(g)].budget+' 點'}:f)
   if(g.energy<30)facts.push({key:'fatigue',label:'精力不濟',value:'材料容易漏項，本案執行品質受影響。'})
-  return {...d,facts,options:d.options.map(o=>({...o,...options.find(x=>x.id===o.id)}))}
+  return {...d,facts,options:d.options.map(o=>{
+    const row={...o,...options.find(x=>x.id===o.id)}
+    // 只在隨文有已核實材料時標明關聯方案。重開比較或重讀來文不會再消耗線索。
+    const finding=facts.find(f=>f.key==='finding_'+o.id.split('-')[2])
+    if(g.w.national&&finding)row.risk=(row.risk??'')+'實地調研已核實與本方案相關的隱患，詳見隨文資料。'
+    return row
+  })}
 }
 function newProject(g:Game,t:number){
   const p=me(g),signer=g.w.national?projectOfficer(g):undefined
@@ -272,6 +293,7 @@ function file(g:Game,id:number,method:number){
     }
     schedule(g,{id:key+'/review',subject:String(v.serial),kind:'施政回查',day:firstDay(due)})
   }
+  if(w.national&&lead)v.followed=0
   g.projects.push(v)
   q.budget=limit(q.budget-cost)
   const benefit=change(q,plan.gain,gain)
@@ -286,7 +308,8 @@ function file(g:Game,id:number,method:number){
   g.documents++
   note(g,'立卷','「'+task.title+'」'+(lead?'議定':'單位採納你的建議')+'「'+task.plans[method].title+'」。'+
     balance(metrics.budget,initialFunds,q.budget)+'、'+balance('精力',initialEnergy,g.energy)+'。'+
-    benefit+'、'+sacrifice+'。'+ym(due)+' 回查'+task.review+'。',who?.id)
+    benefit+'、'+sacrifice+'。'+ym(due)+' 回查'+task.review+'。'+
+    (v.followed!==undefined?'在本任內安排三期「主持工作」跟辦，達標後可計主持實績。':''),who?.id)
 }
 // 只協助低階職員擬具例行報告。待同一期的重大來文都排定才辦，不改變原本的立卷順序。
 // 選案只看可見的條件及已揭示的調研結果，不讀隱藏的執行品質或尚未查明的隱患。
@@ -344,8 +367,10 @@ function review(g:Game,v:Project,t:number){
   change(q,metric,pass?2:-3)
   q.support=limit(q.support+(pass?4:-5));q.budget=limit(q.budget+(pass?3:-3))
   const effects=[...new Set<Metric>([metric,'support','budget'])].map(k=>impact(q,k,before[k])).join('、')
+  const led=v.lead&&(v.followed??3)>=3
   const result=lead+ym(v.from)+'「'+d.title+'」回查'+d.review+'。'+finding+
-    (pass?'成果達標，列入考核。':'未達承諾，原經手人須說明。')+(next?'原任地':'當地')+effects+'。'
+    (pass?'成果達標，列入考核。':'未達承諾，原經手人須說明。')+
+    (v.followed===undefined?'':'原任跟辦 '+v.followed+'／3 期，'+(led?'按主持工作核查。':'只列經手，原簽責任仍在。'))+(next?'原任地':'當地')+effects+'。'
   const facts:Decision['facts']=[{key:'origin',label:'原任地',value:placeName(v.place,v.from)},
     {key:'registered',section:'attachment',label:'登記時間',value:date(t)}]
   if(g.w.national){
@@ -359,8 +384,10 @@ function review(g:Game,v:Project,t:number){
       facts.push({key:'deadline',label:'答覆期限',value:date(t)+' 內由本人答覆'})
     }
   }
-  p.merit=limit(p.merit+(pass?4:-7));p.trust=limit(p.trust+(pass?2:-4))
-  recordResult(p,t,d.field,pass,v.lead,!g.w.national?undefined:plan.gain==='stability'?'穩定':plan.gain==='budget'||plan.gain==='debt'?'財政':undefined)
+  const partial=v.followed!==undefined&&!led
+  p.merit=limit(p.merit+(pass?partial?2:4:-7));p.trust=limit(p.trust+(pass?partial?1:2:-4))
+  const dimension=!g.w.national?undefined:plan.gain==='stability'?'穩定':plan.gain==='budget'||plan.gain==='debt'?'財政':undefined
+  recordResult(p,t,d.field,pass,led,dimension,v.lastWork??v.from)
   note(g,'復核',result,now??undefined)
   if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d.title+'」查驗結果',result,[
     {id:'reviewed-work',title:'收悉查驗結果',detail:'留存原案及查驗結果，不另占用主動時段。'}

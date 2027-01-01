@@ -170,12 +170,20 @@ for(const {a,b,basin} of waterLinks.links){
     linksByPlace.set(from,links)
   }
 }
-function affectedArea(s:Society,v:Work){
+function supplyAreas(s:Society,v:Work){
   const links=linksByPlace.get(v.place)
-  if(!links)return
+  if(!links)return []
   const active=new Set(activeRegions(s.w).map(r=>r.id))
-  if(!active.has(v.place))return
-  const available=links.filter(r=>active.has(r.place)&&s.locals[r.place])
+  return active.has(v.place)?links.filter(r=>active.has(r.place)&&s.locals[r.place]):[]
+}
+// 工程主管能查調度範圍，不能用推演結果提前知道哪一處會受損。
+export function backupService(s:Society,v:Work){
+  if(!v.contract||v.done!==undefined||!specification(v)?.linked)return
+  const links=supplyAreas(s,v)
+  if(links.length)return links.map(r=>r.basin+'（'+placeName(r.place,s.w.t)+'）').join('、')
+}
+function affectedArea(s:Society,v:Work){
+  const available=supplyAreas(s,v)
   if(available.length)return available[roll(s.w.seed,v.id,v.from,872,available.length)]
 }
 // 維護部門與原簽辦人各自留下處置記錄。一次毀損只製作一份清冊，供各人的調查引用。

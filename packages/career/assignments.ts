@@ -5,7 +5,7 @@ import {mayLead,mayServe,mayVote,type Person} from './officials/model.ts'
 import {activePost,conflicts,dutySeat,holder,placeName,sameAgency} from './officials/regions.ts'
 import {inspectionPost} from './inspectionCareer.ts'
 import {atWork,home,me,town} from './society.ts'
-import {reservedCare} from './household.ts'
+import {careSlots,careCredit} from './household.ts'
 import {canDirect} from './works.ts'
 import {limit,roll} from './time.ts'
 
@@ -13,7 +13,7 @@ type Duty={seat:number;from:number;post?:string}
 export type Pledge={
   id:number;due:number;task:'主持工作'|'帶教';done:number;start:number;partner?:number
   place:number;issuer:number;field:string;priority?:boolean
-  host?:Duty;other?:Duty;partnerAt?:number;assistant?:Duty;interrupted?:number
+  host?:Duty;other?:Duty;partnerAt?:number;assistant?:Duty;interrupted?:number;lastWork?:number
 }
 export type WorkOrder={
   key:string;person:number;name:string;task:Pledge['task'];title:string;detail:string;place:string
@@ -70,6 +70,7 @@ export function workFor(g:Game){
   const q=queue(g).find(q=>q.done<6&&q.due>g.w.t&&!workPaused(g,q))
   if(!q)return
   delete q.interrupted
+  if(q.task==='帶教')q.lastWork=g.w.t
   if(++q.done===6)delete q.priority
 }
 
@@ -107,34 +108,81 @@ export function sharedTask(g:Game,id:number){
     q.issuer===town(g)&&(w.national?!workPaused(g,q):!transferReason(g,q)))
 }
 
+const separate=(g:Game)=>home(g).spouse!==null&&home(g).home!==town(g)
+const lessonsLeft=(g:Game)=>g.course?Math.max(0,(g.course.target-me(g).training)*6-(g.study??0)):0
+
+// 先扣接洽和督辦，再排家庭預留與進修。缺精力未出席的課不抵堂數，後一格仍會補課。
+export function timetable(g:Game,t:number,used:number,energy:number,study=lessonsLeft(g),
+  elder=g.care,company=home(g).arrangement?.careAt){
+  const plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
+  const reserved=!!home(g).arrangement&&careSlots(g,t,elder,company)>0
+  let lessons=0,rest=0,care=0
+  const slots:{i:number;task:Game['focus']|'體力不足';energy:number}[]=[]
+  for(let i=used;i<plan.length;i++){
+    const due=g.course&&t<=g.course.due&&study>0&&lessons<2
+    let task:Game['focus']|'體力不足'=i===used&&reserved?'照顧家庭':due?'進修培訓':plan[i]
+    if(task==='休養調整'){energy=limit(energy+7);rest++}
+    else if(task==='照顧家庭'){energy=limit(energy+(separate(g)?-2:1));care++}
+    else if(energy<9){energy+=2;task='體力不足'}
+    else{
+      if(task==='進修培訓'){lessons++;study--}
+      energy-=task==='主持工作'?5:task==='經營人脈'?4:3
+    }
+    slots.push({i,task,energy})
+  }
+  return {slots,energy,study,rest,care,used}
+}
+
+export function plannedTime(g:Game,t:number,energy=g.energy,study=lessonsLeft(g),elder=g.care,company=home(g).arrangement?.careAt){
+  const p=me(g)
+  let used=t===g.w.t+1?g.visits.length:0
+  if(t%6===0&&!p.supervision)for(const v of g.works){
+    if(used>=3||energy<12)break
+    if(v.player?.direct&&v.manager===p.id&&v.place===town(g)&&!v.done&&v.end>=t&&canDirect(g,v,p)){
+      used++;energy-=4
+    }
+  }
+  return timetable(g,t,used,energy,study,elder,company)
+}
+
+// 排程試算與逐期執行使用同一恢復規則。試算只取已發生的奔波和本人已參與的危機。
+export function recover(g:Game,t:number,energy:number,before:number,prior:number,rest:number,care:number,used:number){
+  const f=home(g)
+  let gain=7+(energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)
+  if(!g.w.national)return {energy:Math.min(g.health,limit(energy+gain)),load:0,warn:false}
+  const p=me(g),years=Math.floor((t-p.birth)/24)
+  const travel=t===g.w.t+1&&g.visits.some(i=>i>=0&&g.w.people[i]&&atWork(g.w,g.w.people[i])!==town(g))
+  const strained=before-energy>=14||used===3||care>0&&separate(g)||travel
+  const crisis=g.crises?.some(c=>c.acts.some(a=>a.by===p.id&&a.at>=t-2&&a.at<=t))
+  const demand=Number(strained)+Number(travel)+Number(!!crisis)
+  const load=Math.min(12,Math.max(0,prior+(rest?-4:demand||-2)))
+  gain+=3-Math.floor(load/5)-(g.health<80?1:0)-(years>=55&&load>=3?1:0)
+  return {energy:Math.min(g.health,limit(energy+gain)),load,warn:load>=5&&prior<5}
+}
+
 // 只按已知日程估計，沒有模擬未來人事與突發事件。交卷期限內，後一件不能搶用前一件的格數。
 function forecast(g:Game,rows:WorkOrder[]){
-  const start=g.w.t,p=me(g),f=home(g),plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
-  let energy=g.energy,study=(g.course?Math.max(0,g.course.target-p.training)*6:0)-(g.study??0)
+  const start=g.w.t,a=home(g).arrangement
+  let load=g.load??0,before=g.lastRecovery??Math.max(85,g.energy)
+  let energy=g.energy,study=lessonsLeft(g),elder=g.care,company=a?.careAt??0
   for(let t=start+1;rows.some(r=>r.due>=t&&r.forecast<6&&!r.paused);t++){
-    let used=t===start+1?g.visits.length:0,classes=0
-    if(t%6===0&&!p.supervision)for(const v of g.works){
-      if(used>=3||energy<12)break
-      if(v.player?.direct&&v.manager===p.id&&!v.done&&v.end>=t&&canDirect(g,v,p)){used++;energy-=4}
+    const day=plannedTime(g,t,energy,study,elder,company)
+    study=day.study
+    if(a&&day.care){
+      const credit=careCredit(g,t,day.care,elder,company)
+      elder+=credit.elder
+      company+=credit.company
     }
-    for(let i=used;i<3;i++){
-      const task=i===used&&f.arrangement&&reservedCare(g,t)?'照顧家庭':
-        g.course&&t<=g.course.due&&study>0&&classes<2?'進修培訓':plan[i]
-      if(task==='休養調整')energy=limit(energy+7)
-      else if(task==='照顧家庭')energy=limit(energy+(f.apart>0?-2:1))
-      else if(energy<9)energy+=2
-      else if(task==='主持工作'){
-        energy-=5
-        const q=rows.find(r=>r.due>=t&&r.forecast<6&&!r.paused)
-        if(!q)break
-        if(t===start+1)q.next++
-        if(++q.forecast===6)q.eta=t
-      }else{
-        if(task==='進修培訓'){classes++;study--}
-        energy-=task==='經營人脈'?4:3
-      }
+    for(const slot of day.slots){
+      if(slot.task!=='主持工作')continue
+      const q=rows.find(r=>r.due>=t&&r.forecast<6&&!r.paused)
+      if(!q)break
+      if(t===start+1)q.next++
+      if(++q.forecast===6)q.eta=t
     }
-    energy=Math.min(g.health,limit(energy+7+(energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)))
+    const next=recover(g,t,day.energy,before,load,day.rest,day.care,day.used)
+    energy=before=next.energy
+    load=next.load
   }
 }
 export function workOrders(g:Game,withAssistants=true):WorkOrder[]{

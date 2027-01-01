@@ -37,7 +37,8 @@ export async function timed(page:Page,control:Locator,ready:string,input?:Buffer
   },{ready,input:!!input})
   if(input)await control.setInputFiles({name:'生涯.json',mimeType:'application/json',buffer:input})
   else await control.click()
-  const handle=await page.waitForFunction(()=>(window as Clock).fileTime,undefined,{timeout:600000})
+  // 匯入沒有快照的完整人生會逐項重播。量測以首個可操作畫面為準，超時另報。
+  const handle=await page.waitForFunction(()=>(window as Clock).fileTime,undefined,{timeout:input?3600000:600000})
   const point=await handle.jsonValue()
   await handle.dispose()
   if(point?.ms===undefined)throw Error(point?.error??'未取得操作時間')

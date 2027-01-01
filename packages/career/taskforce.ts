@@ -4,7 +4,7 @@ import {
   assignInspectionMission,canJoin,inspectionMerit,inspectionMission,inspectionPost,inspectors,releaseInspectionMission,
   type InspectionPost
 } from './inspectionCareer.ts'
-import {connections} from './interests.ts'
+import {connections,originDeal} from './interests.ts'
 import type {Hearing} from './justice.ts'
 import {mayServe} from './officials/model.ts'
 import {isCentral,parentOf,provincial} from './officials/regions.ts'
@@ -89,7 +89,7 @@ function conflict(s:Society,c:FileCase,q:{role:CaseRole;agency:Pick<Authority,'k
   const interest=(f:Fact)=>f.office?.holder===who||related(f.payment?.benefit)||
     related(f.payment?.from)||related(f.payment?.to)||f.actors.some(a=>a.startsWith('firm:')&&related(a))
   const deal=c.origins.some(o=>{
-    const d=o.deal?s.deals.rows.find(row=>row.id===o.deal):undefined
+    const d=o.deal?originDeal(s,o):undefined
     return !!d&&(d.actor===id||d.broker===id||d.signedBy===id||related(d.benefit)||related(d.partner))
   })
   return recusalDecision(q.j,q.agency.kind,{

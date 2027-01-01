@@ -428,19 +428,19 @@ function review(g:Game,c:Crisis){
     q.support=limit(q.support+(restored?1:-1))
   })
   // 同案同人只列一次實績。救援與善後不能頂替原簽責任，旁觀或收文均不算主持。
-  const credits=new Map<number,{ok:boolean;lead:boolean}>()
+  const credits=new Map<number,{ok:boolean;lead:boolean;at:number}>()
   for(const a of c.acts){
     if(a.phase==='reply'||a.by===undefined)continue
     const result=a.phase==='guard'?a.mode!=='delay'&&impact.households<1200:
       a.phase==='plan'?impact.households<1200||restored:a.phase==='rebuild'?durable&&restored:restored
     const prior=credits.get(a.by)
-    credits.set(a.by,{ok:result&&(prior?.ok??true),lead:true})
-    if(a.crew!==undefined&&!credits.has(a.crew))credits.set(a.crew,{ok:restored,lead:false})
+    credits.set(a.by,{ok:result&&(prior?.ok??true),lead:true,at:a.at})
+    if(a.crew!==undefined&&!credits.get(a.crew)?.lead)credits.set(a.crew,{ok:restored,lead:false,at:a.at})
   }
-  for(const [id,{ok,lead}] of credits){
+  for(const [id,{ok,lead,at}] of credits){
     const p=w.people[id]
     if(!p||p.death)continue
-    recordResult(p,w.t,scenarios[c.hazard].field,ok,lead,'危機處置')
+    recordResult(p,w.t,scenarios[c.hazard].field,ok,lead,'危機處置',at)
     p.merit=limit(p.merit+(ok?lead?2:1:-1))
   }
   const hadRole=credits.has(w.player!)

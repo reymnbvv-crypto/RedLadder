@@ -45,14 +45,15 @@ html:has(.st-story){scroll-padding-top:70px}
 .st-active .st-story :is(button,a){scroll-margin-top:76px}
 .st-top .st-shell{height:var(--st-bar-height,65px)}
 .st-brand{font:700 28px var(--serif);letter-spacing:.13em;white-space:nowrap}
-.st-top .st-brand{gap:12px}
+.st-top .st-brand{gap:12px;min-height:44px}
 .st-nav{gap:clamp(16px,2vw,34px);font-size:14px}
 .st-nav small{color:#cedccf}
-.st-nav a,.st-nav button{min-height:44px}
+.st-nav a,.st-nav button{min-height:44px;min-width:44px;justify-content:center}
 .st-top :is(a,button:enabled):hover{color:#ffcb81}
 .st-colophon{font-size:12px;color:var(--sub);border-top:1px solid var(--guide)}
 .st-colophon .st-shell{min-height:48px;gap:6px 18px;flex-wrap:wrap}
-.st-colophon .st-shell>div{gap:20px}
+.st-colophon .st-shell>div{gap:20px;font-size:14px}
+.st-colophon .st-shell>div>:is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
 .st-progress{position:fixed;inset:0 auto auto 0;height:4px;z-index:10;width:60%;background:linear-gradient(90deg,transparent,#c17f42,#ffdb8c,transparent);animation:st-progress 1.3s linear infinite}
 @keyframes st-progress{from{transform:translateX(-100%)}to{transform:translateX(170%)}}
 .st-turn{animation:st-turn 1s linear infinite}
@@ -211,6 +212,10 @@ html:has(.st-story){scroll-padding-top:70px}
 .st-modal-content h3{margin:22px 0 10px}
 .st-modal-content h3:first-child{margin-top:0}
 .st-explanation p{line-height:1.85}
+.st-explanation section{margin-top:20px}
+.st-guide-search{display:flex;align-items:flex-end;gap:8px}
+.st-guide-search label{flex:1}
+.st-guide-search .st-input input,.st-guide-search .st-quiet{min-height:44px}
 @media(max-width:1060px){
   .st{--edge:26px}
   .st-cover-content{padding-left:3%}
@@ -271,7 +276,7 @@ html:has(.st-story){scroll-padding-top:70px}
   .st-filters button{font-size:14px;padding:7px 10px}
   .st-samples{grid-template-columns:1fr;gap:16px}
   .st-samples .st-crop{aspect-ratio:2.5}
-  .st-teaser{grid-template-columns:39% minmax(0,1fr)}
+  .st-teaser{grid-template-columns:minmax(128px,39%) minmax(0,1fr)}
   .st-teaser .st-crop{padding:12px;font-size:13px}
   .st-teaser .st-crop span{font-size:13px}
   .st-teaser .st-crop b{font-size:26px}
@@ -290,6 +295,8 @@ html:has(.st-story){scroll-padding-top:70px}
 @media(max-width:420px){
   .st{--edge:14px}
   .st-top .st-nav{gap:13px}
+  .st-top .st-shell:has(.st-nav a[href="#career/desk"]){height:auto;min-height:56px;flex-wrap:wrap;gap:0 4px}
+  .st-top .st-nav:has(a[href="#career/desk"]){margin-left:auto;gap:4px}
   .st-front .st-brand{font-size:16px}
   .st-front .st-nav a{font-size:12px;gap:5px}
   .st-front .st-nav svg{width:16px}

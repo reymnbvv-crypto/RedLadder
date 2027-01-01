@@ -2,6 +2,7 @@ import type {FileCase,Issue,Origin} from './cases.ts'
 import {meetingPlace} from './council.ts'
 import {accountOwner,collect,duty,family,known,officer,readFile,receive,tenure,type Actor,type Exhibit,type Fact} from './events.ts'
 import type {RequestTarget} from './influence.ts'
+import {originDeal} from './interests.ts'
 import {conflicts,local,provincial,regionKey} from './officials.ts'
 import type {Society} from './society.ts'
 import {date,firstDay} from './time.ts'
@@ -79,7 +80,7 @@ function permit(s:Society,c:FileCase,id?:number){
   if(duty(s,c.id,id)!=='調查'||c.subjects.some(p=>p===id||conflicts(s.w,id,p)))throw denied()
   // 當事人以外，牽線人、實際簽辦人及本人家庭受益者亦須迴避。
   for(const o of c.origins){
-    const deal=o.deal!==undefined?s.deals.rows.find(d=>d.id===o.deal):undefined
+    const deal=originDeal(s,o)
     if(deal&&(deal.actor===id||deal.broker===id||deal.signedBy===id||personal(id,deal.benefit)))throw denied()
     if([o.fact,...(o.extra??[])].some(ref=>s.book.facts[ref]?.actors.some(a=>personal(id,a))))throw denied()
   }
@@ -127,7 +128,7 @@ const refunds=new Set(['退還代付','退還款項','退還實物'])
 // 到件日仍決定現行程序。僅以同一當事人、行為期間明確的原收據核對當時職務，不能認定已知情。
 export function originConductAt(s:Society,o:Origin){
   const f=s.book.facts[o.fact]
-  if(o.deal)return s.deals.rows.find(d=>d.id===o.deal)?.at??f.at
+  if(o.deal)return originDeal(s,o)?.at??f.at
   if(f.kind==='工程事故'&&f.conduct?.chain){
     const signed=s.book.facts[f.conduct.chain.decision]
     if(signed?.subject===o.subject&&signed.work===f.work&&signed.at<=f.at)return signed.at
@@ -215,7 +216,7 @@ function sameHouseholdBill(f:Fact,receipt:Fact){
 // 僅從已收件的線索找關聯原件。反向追查限同筆往來及同一收付款的退還，不掃描無關私人帳冊。
 function material(s:Society,origins:Origin[],pieces:Entry[]){
   const ids=new Set(origins.flatMap(o=>[o.fact,...(o.extra??[])]))
-  const deal=origins[0].deal===undefined?undefined:s.deals.rows.find(d=>d.id===origins[0].deal)
+  const deal=originDeal(s,origins[0])
   const accident=origins.some(o=>s.book.facts[o.fact]?.conduct?.chain)
   if(deal)for(const id of deal.links)ids.add(id)
   for(const p of pieces)if(p.evidence.channel==='送件'&&p.kind==='反證')ids.add(p.fact)

@@ -394,7 +394,12 @@ function assess(s:Society,p:Person,post:InspectionPost){
   const rating:Appraisal={at:t,score,count:work.length,grade:score<55?'待改進':score>=80&&good>0?'優秀':'稱職'}
   file.ratings.push(rating)
   file.cycle=0
-  if(work.length)recordResult(p,t,'紀檢監察',score>=55,post.role==='主管'&&score>=80,'廉政履職')
+  if(work.length){
+    const at=work.at(-1)!.at
+    // 考評當天剛轉任主管，不能把轉任前的承辦工作改列為主持。
+    const duty=at>=post.from?post:file.terms.findLast(q=>q.from<=at&&at<(q.until??Infinity))
+    recordResult(p,t,'紀檢監察',score>=55,duty?.role==='主管'&&score>=80,'廉政履職',at)
+  }
   let text='年度考評'+rating.grade+'，核對 '+work.length+' 項任務紀錄。'
   const quality=work.filter(q=>q.quality==='補正錯誤'||q.quality==='排除干預')
   if(quality.length||bad)text+='補正或排除干預 '+quality.length+' 項，失誤 '+bad+' 項。'

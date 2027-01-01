@@ -1,7 +1,7 @@
 import {difficulties,meetingModes,origins} from '../../../packages/career/api.ts'
-import {routes,key,type Plan} from './policy.ts'
+import {careers,routes,key,type Plan} from './policy.ts'
 
-export type Selection={year?:string;seed?:string;count?:string;difficulty?:string;route?:string;years?:string;orders?:string;shard?:string}
+export type Selection={suite?:string;year?:string;seed?:string;count?:string;difficulty?:string;route?:string;years?:string;orders?:string;shard?:string}
 function positive(value:string,limit:number){
   if(!/^[1-9]\d*$/.test(value)||Number(value)>limit)throw Error('超出允許範圍 1～'+limit+' · '+value)
   return Number(value)
@@ -21,7 +21,9 @@ export function plans(q:Selection={}){
   if(total>count)throw Error('分片數不能超過每個年代的種子數。')
   const years=q.years==='life'||q.years==='餘生'?'餘生':q.years&&q.years!=='auto'?positive(q.years,120):undefined
   const difficulty=fixed(q.difficulty,difficulties)
-  const route=fixed(q.route,[...routes,'無玩家'] as const)
+  const suite=fixed(q.suite,['baseline','career'] as const)
+  const route=fixed(q.route,[...routes,...careers,'固定首項'] as const)
+  if(suite==='career'&&(q.orders||route||years==='餘生'))throw Error('完整生涯清單含自治組，指定單一路線或委託時請另開分片。')
   if(route==='無玩家'&&(years==='餘生'||q.orders))throw Error('無玩家指定年數即可，沒有餘生和委託。')
   const choice=q.orders==='paired'?'paired':fixed(q.orders,meetingModes)
   const picks:Plan[]=[]
@@ -29,11 +31,11 @@ export function plans(q:Selection={}){
     const n=seed??i+1,idx=n-1
     for(const [k,year] of origins.entries()){
       if(q.year&&q.year!=='both'&&Number(q.year)!==year)continue
-      const r=route??routes[idx%routes.length]
+      const r=route??(suite==='career'?careers[idx%careers.length]:routes[idx%routes.length])
       const modes=r==='無玩家'?['自治'] as const:choice==='paired'?['逐案親議','委託日常'] as const:
-        [choice??meetingModes[(Math.floor(idx/15)+k)%meetingModes.length]]
+        [choice??(suite==='career'||careers.some(c=>c===r)||r==='固定首項'?'重點親議':meetingModes[(Math.floor(idx/15)+k)%meetingModes.length])]
       for(const orders of modes)picks.push({year,seed:n,route:r,orders,
-        difficulty:difficulty??difficulties[(idx+k)%difficulties.length],years:years??(r==='退休'?32:15)})
+        difficulty:difficulty??difficulties[(idx+k)%difficulties.length],years:years??(suite==='career'||careers.some(c=>c===r&&c!=='無玩家')||r==='固定首項'?46:r==='退休'?32:15)})
     }
   }
   if(!picks.length)throw Error('年代請指定 1979、1991 或 both。')

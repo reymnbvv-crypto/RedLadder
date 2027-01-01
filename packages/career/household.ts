@@ -337,16 +337,27 @@ export function familySpend(g:Game,id:string){
 }
 
 // 有公務日程時保留原來的方針和自訂安排。暫無日程者每月底可為兩件承諾各留一格。
-export function careSlots(g:Game,t:number){
+export function careSlots(g:Game,t:number,elderDone=g.care,companyDone=plan(g).careAt){
   const a=plan(g)
   if(detained(me(g),t))return 0
-  const elder=g.promise>=t&&g.care<(a.careNeed??carePolicy.elder)
-  const company=a.repair>=t&&a.careAt<carePolicy.companionship
+  const elder=g.promise>=t&&elderDone<(a.careNeed??carePolicy.elder)
+  const company=a.repair>=t&&companyDone<carePolicy.companionship
   const visit=a.visits&&t%6===5&&home(g).home!==town(g)
   if(t%2===1&&(elder||company)&&!hasSchedule(g))return Number(elder)+Number(company)
   return Number(visit||g.w.difficulty!=='寫實'&&t%2===1&&company||g.w.difficulty==='寬鬆'&&elder)
 }
 export const reservedCare=(g:Game,t:number)=>careSlots(g,t)>0
+// 交卷試算與實際照護共用同一分法。陪伴與長輩照護同時有效時，一格只認列一份。
+export function careCredit(g:Game,t:number,slots:number,elderDone:number,companyDone:number,automatic=false){
+  const a=plan(g)
+  if(a.repair<t)return {elder:slots,company:0}
+  if(g.promise<t)return {elder:slots,company:slots}
+  const company=Math.max(0,carePolicy.companionship-companyDone)
+  const elder=Math.max(0,(a.careNeed??carePolicy.elder)-elderDone)
+  const given=automatic&&slots===2&&company&&elder?1:
+    Math.min(company,a.repair<g.promise?slots:Math.max(0,slots-elder))
+  return {elder:slots-given,company:given}
+}
 // 手動排程仍有照護承諾。徵詢時不能用自動排班的空位判斷家庭負擔。
 export function owesCare(g:Game){
   const a=plan(g)
@@ -557,15 +568,8 @@ export function familyTick(g:Game,last:number,automaticCare=false){
     f.spouse.mobile=willing(f,t)
   }
   const care=Math.max(0,g.care-a.lastCare)
-  let available=care
-  if(g.promise>=t&&a.repair>=t){
-    // 兩份承諾各有一格時分開記。只剩一格或自行排班時，先滿足較早到期的一方。
-    const company=Math.max(0,carePolicy.companionship-a.careAt)
-    const elder=Math.max(0,(a.careNeed??carePolicy.elder)-a.lastCare)
-    if(automaticCare&&care===2&&company&&elder)available=1
-    else available=Math.min(company,a.repair<g.promise?care:Math.max(0,care-elder))
-    g.care-=available
-  }
+  const {elder,company:available}=careCredit(g,t,care,a.lastCare,a.careAt,automaticCare)
+  g.care-=care-elder
   a.lastCare=g.care
   if(f.home===town(g)){
     a.visits=false;a.review=-1;f.apart=0

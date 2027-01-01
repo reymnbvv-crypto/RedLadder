@@ -3,7 +3,7 @@
 // 建局、存讀及匯入各自計時。日期差採實際半月數，不能以按鈕上的預定推進期數分組。
 import assert from 'node:assert/strict'
 import {availableParallelism,cpus,totalmem} from 'node:os'
-import {existsSync} from 'node:fs'
+import {appendFileSync,existsSync,writeFileSync} from 'node:fs'
 import {published} from './heavy-fixture.ts'
 import {checkFiles,timed,memory} from './browser-files.ts'
 import {parseArgs} from 'node:util'
@@ -11,7 +11,7 @@ import {chromium,type Page} from '@playwright/test'
 import {preview} from 'vite'
 
 const word={type:'string'} as const,flag={type:'boolean'} as const
-const {values}=parseArgs({options:{run:word,commit:word,limit:word,details:flag,year:word,seed:word,width:word,step:word,files:flag,progress:flag,layouts:flag}})
+const {values}=parseArgs({options:{run:word,commit:word,limit:word,details:flag,year:word,seed:word,width:word,step:word,files:flag,progress:flag,layouts:flag,journal:word}})
 const year=Number(values.year??1979),seed=Number(values.seed??year),width=Number(values.width??1366)
 const step=values.step??'next',round=Number(values.run??1),height=width<600?720:890
 if(!Number.isSafeInteger(round)||round<1)throw Error('--run 應為正整數')
@@ -29,7 +29,7 @@ const choose='.st-memo .st-choices button:enabled'
 // 自動量測走「仍然推進」分支。只有實際跨過半月的點擊才算推進，提示視窗另記。
 const proceed='dialog[open] .st-promise-alert button.st-quiet:enabled'
 const endedAt='.st-memo .st-actions a[href="#career/life"]'
-type Reading={action:'推進'|'決定';before:string;after:string;button:string;title:string;next:string;ms:number;nextInViewport:boolean;overflowPx:number}
+type Reading={life:boolean;action:'推進'|'決定';before:string;after:string;button:string;title:string;next:string;ms:number;nextInViewport:boolean;overflowPx:number}
 function tick(s:string){
   const m=s.match(/^(\d{4}) 年 (\d+) 月(上|下)半月$/)
   if(!m)throw Error('無法解析日期 '+s)
@@ -64,14 +64,17 @@ async function open(page:Page){
   await page.getByLabel('世界種子').fill(String(seed))
   await page.getByRole('button',{name:'標準',exact:true}).click()
   const createMs=await timed(page,page.getByRole('button',{name:'確認報到',exact:true}),'.st-clockhead strong')
-  await page.locator('.st-content[aria-busy="false"] '+advance).waitFor({timeout:120000})
+  await page.locator('.st-content[aria-busy="false"] '+advance).waitFor({timeout:240000})
   if(tick(await page.locator('.st-clockhead strong').innerText())!==(year===1979?0:300)||
      !(await page.locator('.st-summary').innerText()).includes('標準'))throw Error('劇本或難度不符')
   return createMs
 }
 
 async function run(page:Page){
+  // 長局量測即時落盤。資料檔只附加已完成的點擊，存讀檔、重播另以整份報表確認。
+  if(values.journal)writeFileSync(values.journal,JSON.stringify({year,seed,width,height,step,round,build})+'\n',{flag:'wx'})
   const {ms:createMs,overflowPx:createOverflowPx}=await open(page)
+  if(values.journal)appendFileSync(values.journal,JSON.stringify({createMs,createOverflowPx})+'\n')
   const rows:Reading[]=[]
   const layouts:Array<Awaited<ReturnType<typeof layout>>&{row:number}>=[]
   let turns=0
@@ -91,6 +94,7 @@ async function run(page:Page){
       const memo=document.querySelector('.st-memo')
       const content=document.querySelector('.st-content')!
       const before=date(),old=title(),button=selectors.original??target.getAttribute('aria-label')??target.textContent!.trim()
+      const life=text('#clock-hint').includes('最多推進三年')
       const action=target.matches(selectors.advance+','+selectors.proceed)?'推進':'決定'
       // 從點擊事件到新畫面第一個可操作幀。在瀏覽器內計時，不計 Playwright 的等待與往返。
       target.addEventListener('click',()=>{
@@ -123,7 +127,7 @@ async function run(page:Page){
             if(usable&&(dialog?nextInViewport:heading&&clock)&&ready.checkVisibility({visibilityProperty:true,opacityProperty:true})){
               observer.disconnect()
               const overflowPx=Math.max(0,document.documentElement.scrollWidth-innerWidth)
-              w.turnTiming={reading:{action:dialog&&before===date()?'決定':action,before,after:date(),button,title:old,next:dialog?'履約期限提醒':title(),nextInViewport,overflowPx,ms:Math.round((performance.now()-start)*10)/10}}
+              w.turnTiming={reading:{life,action:dialog&&before===date()?'決定':action,before,after:date(),button,title:old,next:dialog?'履約期限提醒':title(),nextInViewport,overflowPx,ms:Math.round((performance.now()-start)*10)/10}}
             }else if(performance.now()-idle>5000){
               observer.disconnect()
               w.turnTiming={error:'畫面已更新，但日期、結果或操作不可見 '+JSON.stringify({after:date(),button,usable,heading,clock})}
@@ -134,12 +138,14 @@ async function run(page:Page){
       },{capture:true,once:true})
     },{advance:tickButton,choose,endedAt,original,proceed})
     await button.click()
-    const result=await page.waitForFunction(()=>(window as ObservedWindow).turnTiming,undefined,{timeout:60000})
+    // 量測超限也須留下原始時間。等待上限不作效能判準。
+    const result=await page.waitForFunction(()=>(window as ObservedWindow).turnTiming,undefined,{timeout:180000})
     const {reading,error}=await result.jsonValue()??{}
     await result.dispose()
     if(!reading)throw Error(error??'未能讀取回合時間')
     if(reading.action==='推進')turns++
     rows.push(reading)
+    if(values.journal)appendFileSync(values.journal,JSON.stringify(reading)+'\n')
     if(values.layouts){
       for(const w of [...[320,360,390,430,768,1366].filter(w=>w!==width),width])
         layouts.push({row:rows.length-1,...await layout(page,w)})
@@ -151,6 +157,7 @@ async function run(page:Page){
   const duration=(r:Reading)=>tick(r.after)-tick(r.before)
   if(advances.some(r=>duration(r)<1)||rows.some(r=>r.action==='決定'&&duration(r)!==0))throw Error('推進起訖有誤')
   const long=advances.filter(r=>duration(r)>=24),ordinary=advances.filter(r=>duration(r)<24)
+  const threeYears=long.filter(r=>r.life&&duration(r)===72)
   const late=ordinary.filter(r=>tick(r.before)-(year===1979?0:300)>=720)
   const crossings=advances.filter(v=>v.before.slice(0,4)!==v.after.slice(0,4))
   function summary(samples:Reading[]){
@@ -163,6 +170,7 @@ async function run(page:Page){
   const files=values.files?await checkFiles(page,createOverflowPx):undefined
   return {start:year,seed,difficulty:'標準',step,width,height,run:round,limit:values.limit?limit:null,ended,date,grade,createMs,createOverflowPx,files,heap:files?.heap??await memory(page),
     ordinary:summary(ordinary),early:summary(ordinary.filter(r=>!late.includes(r))),after30Years:summary(late),long:summary(long),
+    lifeThreeYears:summary(threeYears),otherLong:summary(long.filter(r=>!threeYears.includes(r))),
     advance:summary(advances),crossYear:summary(crossings),decision:summary(rows.filter(v=>v.action==='決定')),
     slow:rows.filter(v=>v.ms>=3000),rows:values.details||values.layouts?rows.map(r=>({...r,periods:duration(r)})):undefined,
     layouts:values.layouts?layouts:undefined}

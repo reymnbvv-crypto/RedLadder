@@ -12,6 +12,8 @@ type Budget=FamilyView['budget']
 type LivingMonth={
   at:number;budget:Budget;costs:number;upgrade:number;basicGap:number;upgradeGap:number
   borrowed:number;unpaid:number;comfort:number
+  // 只在基本用度入不敷出時記下本期項目，避免事後拿新居地與新薪俸還原舊帳。
+  gap?:{income:number;housing:number;travel:number;tuition:number;care:number;maintenance:number}
 }
 export type Partner={
   id:string;name:string;job:string;from:number;rate:number;reserve:number;resume:number;mobile:boolean
@@ -356,7 +358,8 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
     // post 已完成本月唯一一次扣款。只記本次周轉與未付，不把授信或積蓄當成薪俸。
     const months=f.living??=[]
     months.push({at:t,budget:f.budget,costs:m.costs,upgrade:m.upgrade,basicGap:m.basicGap,upgradeGap:m.upgradeGap,
-      borrowed:f.debt-debt+m.loan,unpaid:(f.unpaid??0)-owed,comfort:bonus})
+      borrowed:f.debt-debt+m.loan,unpaid:(f.unpaid??0)-owed,comfort:bonus,
+      gap:m.basicGap?{income:m.income,housing:m.housing,travel:m.travel,tuition:m.tuition,care:m.care,maintenance:m.outgoing}:undefined})
   }else{
     const stress=(f.pressure>1?3:0)+(f.apart>3&&f.apart%2===0?1:0)
     f.harmony=limit(f.harmony-stress+(!stress&&t%12===11&&f.harmony<78?1:0))

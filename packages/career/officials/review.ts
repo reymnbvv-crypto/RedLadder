@@ -6,11 +6,13 @@ import {boss,conflicts,holder,yearAt,title,local,provincial} from './regions.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 
 /** 補件須查近三年原件，較早的主持成果只留年度摘要。 */
-export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension){
+export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension,handledAt=t){
   const rows=p.results??=[]
   while(rows.length&&rows[0][0]<=t-72)rows.shift()
   // 一次驗收只入卷一次。專項任務另註實際主題，保留原業務線供查核分工。
-  rows.push(dimension?[t,field,success,lead,dimension]:[t,field,success,lead])
+  // 同期辦結可直接查首欄。延後回查保留經手日，同級調任仍可作本級實績，另查是否屬於新任期。
+  if(handledAt<t)rows.push([t,field,success,lead,dimension??null,handledAt])
+  else rows.push(dimension?[t,field,success,lead,dimension]:[t,field,success,lead])
   if(success&&lead){
     // 十年內各年度只保留一項主持紀錄，按驗收日入檔，跨任期仍跟隨原承辦人。
     const past=p.achievements??=[]

@@ -150,7 +150,15 @@ describe('中央專業仕途與一般人事程序',()=>{
     expect(eligibility(w,p.id,target.id,w.t+3,h)).toBe('')
     leave(w,former)
     w.aim={key:target.key!,kind:'職位',place:centre,seat:target.id,since:w.t,from:w.t,until:w.t+24}
-    next(s,1,true)
+    // 初報無人能證明「舊案接續」成果。空缺先補徵，滿三個月才按現有人選評議。
+    for(const until of [303,305,307]){
+      next(s,until-2-w.t,true)
+      expect(target.opening).toMatchObject({since:300,next:until,priority:'舊案接續'})
+      expect(target.person).toBeNull()
+      expect(w.offer).toBeNull()
+      expect(holder(w,office,false)).toBe(p)
+    }
+    next(s,2,true)
     expect(w.offer).toMatchObject({kind:'平調',seat:target.id})
     answerOffer(w,w.t,'accept',h)
     next(s,1,true)
@@ -158,7 +166,7 @@ describe('中央專業仕途與一般人事程序',()=>{
     expect(inspectionPost(s,p.id)).toBeUndefined()
     next(s,1,true)
     expect(holder(w,target,false)).toBe(p)
-    expect(p.terms.at(-1)).toMatchObject({seat:target.id,from:303,assessed:301,decided:302,predecessor:former.id})
+    expect(p.terms.at(-1)).toMatchObject({seat:target.id,from:309,assessed:307,decided:308,predecessor:former.id})
     expect(office.person).toBeNull()
     expect(view(s).post).toBeUndefined()
     for(let i=0;i<8;i++){act(s,'培訓');next(s,2)}

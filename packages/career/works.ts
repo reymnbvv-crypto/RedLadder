@@ -32,7 +32,7 @@ export type Work={
   contract?:Contract
   player?:{from:number;role:string;proposed?:number;checked?:number;direct?:boolean;assigned?:number
     badFit?:boolean;supervised?:number;ignored?:boolean;alert?:number;informed?:number;backed?:number;reviewHost?:Tenure
-    consulted?:boolean;follow?:boolean;advice?:string;led?:boolean;ordered?:number;staffed?:number;marks:[number,string][]}
+    consulted?:boolean;follow?:boolean;advice?:string;led?:boolean;ledAt?:number;ordered?:number;staffed?:number;marks:[number,string][]}
 }
 export const topicOf=(v:Work)=>topics[v.topic]
 export const story=(v:Work)=>stories[topicOf(v).id as keyof typeof stories]
@@ -253,9 +253,9 @@ export function mitigate(s:Society,v:Work,mode:NonNullable<Work['response']>,by=
   }else {v.quality-=8;q.work=limit(q.work+2)}
 }
 const risky=(v:Work)=>v.fault&&story(v).weak===v.plan
-function mark(p:Person|undefined,s:Society,v:Work,ok:boolean,lead:boolean,severity=1){
+function mark(p:Person|undefined,s:Society,v:Work,ok:boolean,lead:boolean,at:number,severity=1){
   if(!p)return
-  recordResult(p,s.w.t,topicOf(v).field,ok,lead)
+  recordResult(p,s.w.t,topicOf(v).field,ok,lead,undefined,at)
   if(p.seat===null)return
   p.merit=limit(p.merit+(ok?(lead?3:2):-2*severity))
   p.trust=limit(p.trust+(ok?1:-severity))
@@ -331,17 +331,25 @@ function finish(s:Society,v:Work){
   q.support=limit(q.support+(met?4:-5));q.stability=limit(q.stability+(met?3:-4))
   if(!met)q.debt=limit(q.debt+4)
   if(met&&['debt','audit'].includes(topicOf(v).id))q.debt=limit(q.debt-8)
+  // 正式官場分開原議與實際主持。原議人保留成績及責任，不能只憑署名取得主持紀錄。
+  const distinguish=w.national&&w.difficulty!==undefined
   const roles=new Set([v.author,v.manager,v.executor])
   for(const id of roles){
     if(id===w.player||id<0)continue
     if(!ok&&id===v.manager&&v.response==='修正'&&id!==v.author&&id!==v.executor)continue
-    mark(w.people[id],s,v,ok,id!==v.executor)
+    // 本季由交接後的主責與承辦實際推進。只負責原議者按原簽入卷。
+    const at=id===v.manager||id===v.executor?w.t:v.from
+    mark(w.people[id],s,v,ok,id!==v.executor&&(!distinguish||id===v.manager),at)
   }
   if(v.player&&w.player!==null){
     const p=v.player,severe=p.ignored||p.badFit&&!p.supervised||p.checked===v.from&&risky(v)&&p.proposed===v.plan
     const decision=p.consulted||p.led||p.assigned!==undefined
-    if(ok?decision||p.supervised!==undefined:severe||p.led||p.consulted&&!p.supervised&&!p.informed)
-      mark(w.people[w.player],s,v,ok,!!p.led||p.assigned!==undefined||v.author===w.player,severe?2:1)
+    if(ok?decision||p.supervised!==undefined:severe||p.led||p.consulted&&!p.supervised&&!p.informed){
+      const lead=!!p.led||p.assigned!==undefined||!distinguish&&v.author===w.player
+      // 查驗或交回日常督辦不能把早年的原議、委派改作新職主持。
+      const at=lead?Math.max(p.ledAt??p.from,p.staffed??p.from):distinguish&&p.consulted?p.from:p.supervised??p.from
+      mark(w.people[w.player],s,v,ok,lead,at,severe?2:1)
+    }
   }
   if(b&&a!==b&&a.id!==w.player&&b.id!==w.player&&!conflicts(w,a.id,b.id))jointWork(s,a,b,ok)
 }
@@ -358,7 +366,7 @@ function followUp(s:Society,v:Work){
   }
   if(v.pass!==ok){
     const owner=w.people[v.author]
-    if(owner.id!==w.player||v.player?.consulted)mark(owner,s,v,ok,false)
+    if(owner.id!==w.player||v.player?.consulted)mark(owner,s,v,ok,false,v.from)
   }
 }
 function quarter(s:Society,v:Work){

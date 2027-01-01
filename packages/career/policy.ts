@@ -23,7 +23,7 @@ export type Mandate={
   topic:string;seat:number;tenure:number;from:number;due:number;place:number;owner:number
   lead:number;desk:number;fund:number;cost:number;status:Status;progress:number
   collective:boolean;paper:boolean;votes:Vote[];record:Fact[]
-  work:{id:number;ticks:number}[]
+  work:{id:number;ticks:number;last?:number}[]
   slots?:number;handover?:boolean;through?:number
   receiver?:number|null;operator?:number|null;shared?:boolean;revised?:boolean;guarantee?:'政策'|'經費'
 }
@@ -458,7 +458,7 @@ function finish(g:Game,m:Mandate){
   // 原提案人的責任隨人，地方業績留在當年的地區。承辦人具名後才列入主持成果。
   const dimension=issue.id==='cadres'?'培養幹部':issue.id==='views'?'穩定':issue.id==='audit'?'廉政履職':
     ['township','market','investment'].includes(issue.id)?'改革':m.collective&&m.shared?'組織協調':undefined
-  recordResult(p,g.w.t,issue.field,pass,!m.paper,g.w.national?dimension:undefined)
+  recordResult(p,g.w.t,issue.field,pass,!m.paper,g.w.national?dimension:undefined,m.from)
   p.merit=limit(p.merit+(pass?(m.shared&&m.lead!==m.owner?4:6):-5))
   p.trust=limit(p.trust+(pass?3:-4))
   // 剛接手的人不獨占三年政績。按實際承辦時間保留貢獻，至少參與半年才列入考察。
@@ -467,7 +467,7 @@ function finish(g:Game,m:Mandate){
   for(const row of worked){
     const person=g.w.people[row.id],named=!!m.shared&&row.ticks===longest
     if(person.seat!==null){
-      recordResult(person,g.w.t,issue.field,pass,named,g.w.national?dimension:undefined)
+      recordResult(person,g.w.t,issue.field,pass,named,g.w.national?dimension:undefined,row.last??m.from)
       person.merit=limit(person.merit+(pass?(named?6:2):named?-4:-1))
     }
     if(person.id===m.lead)recordTie(g,person.id,pass?'合作':'分歧','「'+issue.name+'」'+m.status)
@@ -485,8 +485,8 @@ export function policyStep(g:Game){
     const operator=transfer(g,m),elapsed=w.t-m.from
     if(elapsed>0&&operator&&operator.id!==m.owner){
       const row=m.work.find(r=>r.id===operator.id)
-      if(row)row.ticks++
-      else m.work.push({id:operator.id,ticks:1})
+      if(row){row.ticks++;row.last=w.t}
+      else m.work.push({id:operator.id,ticks:1,last:w.t})
     }
     if(!elapsed||elapsed%12)continue
     const issue=subject(m),q=g.locals[m.place]

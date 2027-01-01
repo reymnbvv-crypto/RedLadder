@@ -16,7 +16,7 @@ export function Council({view,act,inspect,busy}:Play){
   </Modal>:null
   const exchange=view.decision?.facts.some(f=>f.key==='promise'||f.key==='exchange')
   const modes={
-    '重點親議':'要職、分歧與有約在先的個案送到桌前。其餘由班子照常辦理。',
+    '重點親議':'要職、分歧和既有承諾由你親議。全國生涯另依職掌、本人推薦與近期往來篩選重點。其餘由班子照常辦理。',
     '逐案親議':'本期尚未議決的案件和往後的任免都送到桌前。',
     '委託日常':'日常案件按考察辦理，分歧或已有約定仍會請你表態。委託不計為個人提名。'
   }

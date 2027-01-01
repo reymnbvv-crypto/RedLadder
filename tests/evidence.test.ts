@@ -3,6 +3,7 @@ import {defaults} from '../packages/career/api.ts'
 import {lodge,mergeFiles,type FileCase,type Origin} from '../packages/career/cases.ts'
 import {progressDeals,propose,type Deal} from '../packages/career/deals.ts'
 import {delegate,disclose,family,inform,known,officer,readFile,receive,record,relative,tenure,unit} from '../packages/career/events.ts'
+import {originDeal} from '../packages/career/interests.ts'
 import {admitOrigin,evidenceOptions,findings,investigate,relay,statement,submitProof,type Channel} from '../packages/career/evidence.ts'
 import {contractor,medicalCost,reimburse,transfer} from '../packages/career/finance.ts'
 import {start,step} from '../packages/career/game.ts'
@@ -39,6 +40,27 @@ function inquiry(g:Game,fact:string,overrides:Partial<Origin>={}){
   c.stage='初核'
   return c
 }
+
+test('跨期複核只復用往來位置，原件、索引、卷宗及世界改變都要讀取當前紀錄',()=>{
+  const g=fresh(),d=request(g),o=inquiry(g,d.paid!,{deal:d.id}).origins[0]
+  const snapshot=JSON.stringify(g)
+  expect(originDeal(g,o)).toBe(d)
+  expect(JSON.stringify(g)).toBe(snapshot)
+  const copy=JSON.parse(snapshot) as Game
+  const row=copy.deals.rows.find(r=>r.id===d.id)!
+  row.at++
+  expect(originDeal(copy,o)).toBe(row)
+  expect(originDeal(copy,o)?.at).toBe(d.at+1)
+  const another={...row,id:'另一筆往來'}
+  copy.deals.rows.unshift(another)
+  expect(originDeal(copy,o)).toBe(row)
+  o.deal=another.id
+  expect(originDeal(copy,o)).toBe(another)
+  expect(originDeal(g,o)).toBeUndefined()
+  o.deal=d.id
+  expect(originDeal(g,o)).toBe(d)
+  expect(JSON.stringify(g)).toBe(snapshot)
+})
 
 test('同源消息三次轉述仍是一份來源，受益、知情、簽辦和退還依機關實際取得的時間逐件認定',()=>{
   const g=fresh(),p=me(g),d=request(g),c=inquiry(g,d.paid!,{deal:d.id})

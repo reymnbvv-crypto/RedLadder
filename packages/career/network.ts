@@ -700,7 +700,7 @@ export function closePledges(g:Game,log:(text:string,id:number)=>void){
         p.trust=limit(p.trust-2)
         text+='未按約指導，研習未能結業。'
       }
-      if(w.national)recordResult(p,w.t,o.field,met,true,'培養幹部')
+      if(w.national)recordResult(p,w.t,o.field,met,true,'培養幹部',q.lastWork??q.start)
       recordTie(g,o.id,met?'帶教':'失約',text,undefined,undefined,q.task)
       meet(g,o.id,text,met?5:-5);log(text,o.id)
       return false

@@ -52,9 +52,10 @@ const trail:Move[]=['紀律','辦案','辦案'].map((prompt,i)=>({at:5,prompt,fi
 // 只建統計要讀的欄位。兩人一案、同日卸任、同份原件重複、一次更正、二審及減刑分開。
 function sample(){
   return {
-    w:{t:24,player:0,totals:{moved:1,crossed:0,exchanges:0,hired:2,retired:0},seats:[{grade:0},{grade:3,chief:true}],
-      people:[{id:0,grade:0,terms:[{from:0,seat:0}]},{id:1,grade:3,terms:[{from:0,seat:1,to:10}]}]},
-    detail:[0],contacts:[],blocs:{groups:{},byOfficer:{}},families:[{cash:200,debt:10,annual:[[23,50,60]]}],
+    w:{t:24,player:0,totals:{moved:1,crossed:0,exchanges:0,hired:2,retired:0},seats:[{grade:0,place:0,field:'農業',title:'縣農業部門辦事員'},
+      {grade:3,chief:true,place:0,field:'綜合',title:'縣長'}],
+      people:[{id:0,grade:0,tours:[],terms:[{from:0,seat:0,reason:'報到'}]},{id:1,grade:3,terms:[{from:0,seat:1,to:10}]}]},
+    detail:[0],contacts:[],blocs:{groups:{},byOfficer:{}},families:[{cash:200,debt:10,harmony:60,annual:[[23,50,60]]}],
     energy:45,health:82,insight:0,appraisal:'稱職',deals:{rows:[]},log:[],inspectionCareer:{profiles:{0:{terms:[{seat:0,term:0,from:7,until:14,track:'紀檢',qualified:true}]}},active:{}},
     book:{facts:{old:{kind:'處理決定',at:10},cor:{kind:'更正決定',at:11,links:['old']},j1:{kind:'二審改判',at:15},
       j2:{kind:'減刑裁定',at:16},[notice]:{kind:'立案通知',subject:0}}},
@@ -72,6 +73,8 @@ function sample(){
 }
 test('半月人年扣掉報到前史，跨年代與紀檢分工不重複，離任後改判另列',()=>{
   const result=measure(plan,sample(),0,prior,trail),{stats}=result
+  expect(result.player?.journey.posts).toMatchObject([{from:0,seat:0,grade:0,reason:'報到',central:false,
+    post:'安徽省滁縣地區鳳陽縣 縣革委會農業口幹事'}])
   expect(result.officerPeriods).toBe(33)
   expect(result.changes.moved).toBe(1)
   expect(result.player?.household).toMatchObject({cash:200,debt:10,deficit:1,years:1})
