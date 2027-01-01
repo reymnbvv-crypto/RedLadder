@@ -7,11 +7,11 @@
 | 要做的事 | 先讀 | 需要時再查 |
 | --- | --- | --- |
 | 接手開發 | [協作規則](../AGENTS.md) → [進度與待辦](../PROGRESS.md) → [交接](../HANDOFF.md) | [決策原文](../DECISIONS.md) |
-| 開發 1E 完整仕途 | [三組共識與完成標準](../DECISIONS.md#1e-完整仕途與接班) · [外審後決定](../DECISIONS.md#1e-外審後決定) · [第一段交接](../HANDOFF.md#1e-第一段交接) | [一般模式兩段六批](plans/PLAN_1E.md#一般模式分兩段) · [普通生涯驗收](plans/PLAN_1E.md#完整仕途驗收) |
+| 試玩 1E 完整仕途 | [三組共識與完成標準](../DECISIONS.md#1e-完整仕途與接班) · [外審後決定](../DECISIONS.md#1e-外審後決定) · [第一段交接](../HANDOFF.md#1e-第一段交接) | [第二段交接](../HANDOFF.md#1e-第二段交接) · [從基層報到](../README.md#全國篇試玩) · [兩年代實例](validation/CAREER_1E_SAMPLES.md#兩年代的完整仕途) |
 | 核對 1E | [分批驗收](validation/CAREER_1E_VALIDATION.md) · [獨立審查](reviews/REVIEW_1E.md) | [退離依據與試算](sources/LIFE_SOURCES.md) |
 | 設計事件 | [正式規範與適用範圍](specs/README.md) · [觸發、頻率與排程](specs/EVENT_TRIGGERS.md) | [延遲影響](specs/README.md#延遲影響與跨任期回查) · [人物與自治](specs/README.md#人物性格與自治官員) |
 | 批量編稿與審核 | [敘事、數值及工作單](specs/EVENT_AUTHORING.md) · [文稿資料庫規格 v1](specs/EVENT_DATABASE_SPEC.md) | [註冊行動](../packages/career/eventTypes.ts) · [正式文稿](../data/scenarios/eventBook.json) |
-| 試玩 1D 全國篇 | [報到、同案與高層推演](../README.md#全國篇試玩) · [版本與存讀](../HANDOFF.md#可以恢復的狀態) | [六輪核對](validation/CAREER_1D_VALIDATION.md#六輪核對表) · [平衡](validation/CAREER_1D_SAMPLES.md) · [等待時間](validation/CAREER_1D_PERFORMANCE.md) |
+| 追溯 1D 全國篇 | [報到、同案與高層推演](../README.md#全國篇試玩) · [版本與存讀](../HANDOFF.md#可以恢復的狀態) | [六輪核對](validation/CAREER_1D_VALIDATION.md#六輪核對表) · [平衡](validation/CAREER_1D_SAMPLES.md) · [等待時間](validation/CAREER_1D_PERFORMANCE.md) |
 | 追溯 1C.8.6 | [操作順序](validation/CAREER_1C_VALIDATION.md#1c86-試玩順序) | [三批交付、外審與複驗](archive/HANDOFF_1C.md#1c86-開發與驗證) |
 | 開發 1D | [八批交付表](../DECISIONS.md#1d-八批交付與驗收) · [執行進度](../PROGRESS.md#1d-執行進度) | [分批驗收](validation/CAREER_1D_VALIDATION.md) · [獨立審查](reviews/REVIEW_1D.md) |
 | 追溯 1D 立項 | [六大系統](plans/PLAN_GAME_DESIGN.md#07-第一版六個系統) · [議定範圍](../DECISIONS.md#1c-與-1d-討論範圍) | [長局基準](validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準) · [後續觀察](validation/CAREER_1C_SAMPLES.md#留給-1d-的平衡觀察) · [等待時間](../DECISIONS.md#等待時間) |
@@ -24,6 +24,7 @@
 
 | 版本 | 審查或複核 | 驗收或交付 |
 | --- | --- | --- |
+| 1E.1～1E.6 | [分批審查](reviews/REVIEW_1E.md) · [六批交付與 Actions](../PROGRESS.md#1e-升遷與接班) | [普通生涯與受控驗收](validation/CAREER_1E_VALIDATION.md) · [逐局觀察及限制](validation/CAREER_1E_SAMPLES.md) · [原始指令](validation/CAREER_1E.json) |
 | 1D.1～1D.8 | [分批審查](reviews/REVIEW_1D.md) · [外部試玩報告核對](reviews/REVIEW_1D_8_PLAYTEST.md) · [八批交付與 Actions](../PROGRESS.md#1d-執行進度) | [整合驗收](validation/CAREER_1D_VALIDATION.md#1d8-整體平衡與集中交付) · [30 局與重播](validation/CAREER_1D_SAMPLES.md) · [等待時間](validation/CAREER_1D_PERFORMANCE.md) |
 | 1C.8.6～1C.8.1 | [各批開發、外審與獨立複核](archive/HANDOFF_1C.md) | [集中試玩](validation/CAREER_1C_VALIDATION.md) · [抽樣](validation/CAREER_1C_SAMPLES.md) · [效能](validation/CAREER_1C_PERFORMANCE.md) |
 | 1C.1～1C.8 | [第一輪審查及修正對照](reviews/REVIEW_1C.md) | [八批與發布](archive/HANDOFF_1C.md#1c-里程碑與並行分工) |

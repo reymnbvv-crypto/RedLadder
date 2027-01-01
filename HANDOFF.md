@@ -4,11 +4,11 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 開發計畫](docs/plans/PLAN_1E.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
+依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 驗收與限制](docs/validation/CAREER_1E_VALIDATION.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
 
 ## 1E 第一段交接
 
-**1E 第一段 1E.1～1E.3 已完成，停在 1E.3。** 開發採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)。第一段沒有部署 Pages，公開版仍為下方的 1D.8。使用者已啟動第二段 1E.4～1E.6。依[目前進度](PROGRESS.md#1e-升遷與接班)接續，確認兩年代各有基層全程證據後才部署。正式長局總上限 16 局，不重開 1D 驗收。見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)、[獨立審查](docs/reviews/REVIEW_1E.md)及[試玩報告處理表](docs/reviews/REVIEW_1D_8_PLAYTEST.md)。
+一般模式分兩段。第一段 1E.1～1E.3 完成任用、培養、入仕與中央名冊，沿用 1D.8 線上版至第二段集中發布。以下為第一段歷史紀錄，最新狀態見[第二段交接](#1e-第二段交接)。
 
 ### 已驗證提交
 
@@ -20,13 +20,28 @@
 
 三批以各自通過驗證的提交為準，均略過部署與線上核對。1E.1 初版的到齡重算及 1E.2 初版的原卷格式斷言已修正，失敗紀錄、原因與複驗見[驗收](docs/validation/CAREER_1E_VALIDATION.md)。
 
-### 第二段接續位置
+## 1E 第二段交接
+
+**1E.4～1E.6 已完成，兩年代完整仕途與公開站均已驗收。** [逐批驗收](docs/validation/CAREER_1E_VALIDATION.md) · [獨立審查](docs/reviews/REVIEW_1E.md) · [外部試玩處理](docs/reviews/REVIEW_1D_8_PLAYTEST.md) · [逐局紀錄與限制](docs/validation/CAREER_1E_SAMPLES.md) · [集中交付](#可以恢復的狀態)
+
+| 批次 | GitHub main 與 Actions | Vitest | Chromium |
+| --- | --- | ---: | ---: |
+| 1E.4 當屆選任、分職交接 | [d6a8722](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53165832640) | 1,310 | 98 |
+| 1E.5 執政、連讀、修憲與交班 | [846b2c5](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53167067969) | 1,325 | 98 通過，1 失敗 |
+| 1E.6 提拔、糧案、退款與驗收工具 | [a67cdc1](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53168110558) | 1,327 | 99 |
+| 1E.6 隔離推演等待寫入 | [3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53169541112) | 1,327 | 99 |
+
+1E.5 完整驗證發現隔離修憲推演在持有寫入鎖時提早顯示表決結果，立即重新整理可能回到上一步。1E.6 首次整套通過仍保留[失敗原因與針對持鎖的修正](docs/reviews/REVIEW_1E.md#隔離推演重新整理)。普通生涯的 Worker 未變。
+
+### 同一世界的接續規則
 
 1. **人與時間。** 沿用[普通生涯](packages/career/game.ts)的 `g.w`、`w.player` 和 `w.people[id]`。每期半個月，`w.t` 從 1979 年第 0 期開始，1991 年第 300 期報到。中央委員任期用 `fromDay/toDay`，高層任期用公曆 `from/to`，均於起日生效、迄日失效。程序按實際日期查核，普通回合按期末結算。勿切換到獨立情境、替換人物、跳過中間年份或重建官場。
 2. **同屆名冊。** [中央選任](packages/career/officials/congress.ts)的 `publicRoster(w)` 供履歷查閱，`currentPrincipals(w,h,day)` 核對當日正式委員、黨權、調查及履職限制。傳入本局人事查核與實際議決日。候補、考察名單及上屆身分都不能當作正式人選。沿用 [1D.7](packages/career/summit.ts) 的逐層資格與程序，勿另選一次中央委員。身分與公職分別核對。
-3. **高層任期。** [中央實職](packages/career/officials/centralService.ts)只讀 `w.leadership.terms` 的有效決議，格式沿用 `Summit.terms`。1E.3 僅用[受控任期](tests/central-service.test.ts)核對交接。1E.4 要把普通生涯的入局、入常、總書記及分職選任結果接入此處，仍須處理拒選、落選、部分交班與續任。[人事日程](packages/career/officials.ts)的 `settleCentralPosts` 在普通退休前交回不相容原職。交職後 `p.seat` 可為空，`p.centralService.former` 僅記前職。當期職權應查 `servingOffice` 和相應任期，不能沿用地方權限。
+3. **高層任期。** [中央實職](packages/career/officials/centralService.ts)只讀 `w.leadership.terms` 的有效決議，格式沿用 `Summit.terms`。1E.3 的[受控任期](tests/central-service.test.ts)只驗交接。1E.4 由[普通生涯選任](packages/career/centralElection.ts)接入入局、入常、總書記及分職結果，逐項處理拒選、落選、部分交班與續任。[人事日程](packages/career/officials.ts)的 `settleCentralPosts` 在普通退休前交回不相容原職。交職後 `p.seat` 可為空，`p.centralService.former` 僅記前職。當期職權應查 `servingOffice` 和相應任期，不能沿用地方權限。
 4. **存檔與實測。** 保留[同版重播、版本辨識與舊檔匯出](packages/career/storage.ts)。兩年代的基層起點都保留。新起點用 `Setup.entry`，入職前沒有公職前史。1979 年寬鬆市委書記的[受控分支](tests/development.test.ts)在兩次培養性平調後可經競爭升任，沒有使用者原檔可據以判定個案。只暫緩平調與接受平調的結果分開記錄。
-5. **交付界線。** 1E.4、1E.5 驗證後逐批推送，不部署。1E.5 接回執政、跨屆決策、接班、餘生與[高層自動查閱](DECISIONS.md#1e-外審後決定)。1E.6 依[完整仕途驗收](docs/plans/PLAN_1E.md#完整仕途驗收)取得兩年代各一條基層至交班、餘生、結局的普通生涯證據，通過後才集中發布。這項驗收尚未開始，1D 的樣本、獨立情境和第一段受控任職均不能抵算。
+5. **執政與交班。** [普通生涯施政](packages/career/centralPolicy.ts)依本局任期及權限處理會商、執行、接班和跨屆回執。查閱可連讀，選擇、簽署、承諾、交接及本人回執仍須停下。卸任後查[餘生](packages/career/legacy.ts)及[傳記](packages/career/biography.ts)，不能用獨立情境取代。
+6. **驗收界線。** 1979-1 和 1991-1 都由基層任用、中央選任到總書記、施政、續任、推薦、逐職交班、舊案回查及自然死亡。各在當選前後用同局手動存讀，原指令 907、999 筆重播均與終局世界及傳記相符。[封存資料](docs/validation/CAREER_1E.json)可用[同版指令](docs/validation/CAREER_1E_SAMPLES.md#存讀與重播)核對。正式長局已達上限 16／16，不另抽樣或重開 1D 驗收。
+7. **後續觀察。** 四檔採同一積極策略，16 人曾任總書記，15 人續任，不能換算一般玩家登頂率。所有首任均由同屆進入政治局、常委再任總書記，12 人首任未滿 50 歲，8 人一度兼任總理。見[職務組合、精力、自治及家計限制](docs/validation/CAREER_1E_SAMPLES.md#觀察範圍與限制)。
 
 ## 1D 持續模式接手
 
@@ -63,8 +78,10 @@
 
 ## 可以恢復的狀態
 
-- 全國篇生涯 1D.8 已上線。[1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [基層報到與試玩](README.md#全國篇試玩) · [分批驗收及六輪對照](docs/validation/CAREER_1D_VALIDATION.md#六輪核對表) · [長局](docs/validation/CAREER_1D_SAMPLES.md) · [效能](docs/validation/CAREER_1D_PERFORMANCE.md)。
-- GitHub Pages 發布提交 [50ca765](https://github.com/reymnbvv-crypto/RedLadder/commit/50ca765323383be8c6c18f9c9156df2de2009459)（`50ca765323383be8c6c18f9c9156df2de2009459`）的[驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164481163763)、[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164485438958)、[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164485520041)及[資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271278)均通過。Actions 已比對公開[版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json)、首頁與離線快取的提交，核對生涯程式、史料分包與校驗值，並用 Chromium 在公開站驗證兩年代報到、手動存讀及離線試玩。
+- **GitHub Pages 現行生涯 1E.6。** [1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) · [試玩步驟](README.md#全國篇試玩) · [完整仕途](docs/validation/CAREER_1E_SAMPLES.md)。舊局可在存檔簿匯出保留，1E.6 另開新局。
+- **集中發布一次。** 兩年代完成後對已驗證的 [3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/commit/3ee08b5f0e0f1331eb2e2c894d592a34372242c5) 手動執行 [53172831053](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053)。[驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164658656376)、[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164663853908)、[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164663942001)均通過。公開站回報生涯 `1E.6`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。四項公開站 Chromium 實測通過。後續封存提交只更新文件和驗收紀錄，無須再次部署。
+- **前版 1D.8。** [分批驗收及六輪對照](docs/validation/CAREER_1D_VALIDATION.md#六輪核對表) · [長局](docs/validation/CAREER_1D_SAMPLES.md) · [效能](docs/validation/CAREER_1D_PERFORMANCE.md)。
+- 1D.8 的 GitHub Pages 發布提交 [50ca765](https://github.com/reymnbvv-crypto/RedLadder/commit/50ca765323383be8c6c18f9c9156df2de2009459)（`50ca765323383be8c6c18f9c9156df2de2009459`）的[驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164481163763)、[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164485438958)、[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164485520041)及[資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271278)均通過。Actions 已比對公開[版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json)、首頁與離線快取的提交，核對生涯程式、史料分包與校驗值，並用 Chromium 在公開站驗證兩年代報到、手動存讀及離線試玩。
 - 前版 1C.8.6 對應 [83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642)。後續修正版面測試的 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 通過 845 項 Vitest 和 79 項 Playwright，未再部署。文件更新不變更線上版本。
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 皖閩篇的獨立情境保留在[試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)。先看[修正版實測與限制](docs/reviews/REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#既有任免與家庭情境)。執行 `npm run career:verify -- 1` 驗證兩起點的正常與停招壓力長局。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。

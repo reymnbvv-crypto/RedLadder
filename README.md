@@ -38,7 +38,7 @@
 
 正常生涯將公職與中央委員身分分列。另從生涯首頁的「情境試玩」選「中央換屆與施政」，分開處理黨、政、軍職位與交班，對照政策分歧和國家主席任期條款。試玩使用獨立世界。
 
-[當前進度](PROGRESS.md#1e-升遷與接班) · [代表地區與保留席](docs/validation/CAREER_1D_VALIDATION.md) · [審查修正](docs/reviews/REVIEW_1D.md)
+[當前進度](PROGRESS.md#1e-升遷與接班) · [代表地區與保留席](docs/validation/CAREER_1D_VALIDATION.md) · [1E 審查修正](docs/reviews/REVIEW_1E.md) · [分批驗收](docs/validation/CAREER_1E_VALIDATION.md) · [兩條完整仕途與逐局紀錄](docs/validation/CAREER_1E_SAMPLES.md)
 
 ## 辦公桌與情境試玩
 
@@ -208,6 +208,7 @@
 | `npm run career:verify -- --stress` | 專業外流、鄰縣爭人、機關合併、多人受限兩起點各一次。 |
 | `node tools/career/routes.ts 6` | 兩個年代、六個種子、八條路線走到退休。加 `--stay` 單獨對照顧家並留在本地的 12 局。 |
 | `npm run career:competition -- --seed=101,614` | 兩年代、三檔難度、六種玩法逐半月推演。支援 `--year`、`--difficulty`、`--strategy`。 |
+| `node tools/career/acceptance1e.ts replay 1979-1 docs/validation/CAREER_1E.json` | 在 1E.6 執行 `npm run build` 後，重播封存的普通生涯並核對終局及傳記。可改用 1991-1。核對手動存讀時把 `replay` 改為 `verify`，須有 Chromium。詳見[操作和限制](docs/validation/CAREER_1E_SAMPLES.md#存讀與重播)。 |
 | `node tools/career/sample.ts replay docs/validation/CAREER_1D8_CAREER.json --id 1979/2/標準/一般工作/重點親議/46` | 先取 1D.8 對應版本。[1D.8 結案封存](docs/validation/CAREER_1D_SAMPLES.md)共 30 局。指令以其中一局示範同版重播。舊版配對已取消。 |
 | `node tools/career/sample.ts plan` | 保留 1C.8.6 基準使用的 200 局通用清單。通用清單及 `acceptance1d8.ts` 的原計畫不代表最終驗收數量。 |
 | `node tools/career/discovery.ts --samples 1024` | 固定任期、事實與機會，核對三檔監督強度、不同身分和正式移送。 |

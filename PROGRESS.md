@@ -1,6 +1,6 @@
 # 《仕途》開發進度
 
-[1E 開發計畫](docs/plans/PLAN_1E.md) · [1E 目前狀態](#1e-升遷與接班) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
+[1E 兩年代實測](docs/validation/CAREER_1E_SAMPLES.md) · [1E 目前狀態](#1e-升遷與接班) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
 
 ## 目前檔案架構
 
@@ -24,13 +24,14 @@
 - `data/scenarios/national.json`、`packages/career/officials.ts`、`officials/`、`society.ts` — 虛構職位、前史、接班匹配、任職、意向、家庭及地方結算。
 - `packages/career/officials/congress.ts`、`data/scenarios/centralCommittee.json` — 正常官場中央委員及候補選任、遞補與身分沿革。
 - `packages/career/{summit,summitPolicy}.ts`、`data/scenarios/{summit,summitPolicy}.json`、`apps/preview/career/Summit.tsx` — 獨立的高層換屆、政策分歧、任期及接班推演。
+- `packages/career/{centralElection,centralPolicy}.ts`、`officials/centralService.ts` — 普通生涯當屆選任、逐職交接、中央議程及接班。
 - `packages/career/history.ts`、`data/scenarios/careerHistory.json` — 開局保留席位、分省報刊及見報日。
 - `packages/career/council.ts`、`apps/preview/career/Council.tsx` — 幹部管理權、會前協調、表決、任用回訪、上級干預及議事簿。
 - `packages/career/{scenes,reviewScenario,voices}.ts`、`data/scenarios/careerScenes.json` — 1995 年的接任、補件、施政及人事情境，保留原任家庭前史。
 - `packages/career/officials/review.ts`、`network.ts`、`directory.ts`、`approach.ts` — 考察補件、雙向往來、承諾及有來源的局部情報。
 - `packages/career/{works,leadership,workRisk}.ts`、`data/scenarios/{works,waterLinks}.json`、`apps/preview/career/Regional.tsx` — 地方自治、重大卷宗、交接與責任。
 - `packages/career/policy.ts`、`data/scenarios/policy.json` — 自主施政、班子議事、任期目標及交接驗收。
-- `tools/career/sample.ts`、`sample/`、`acceptance1d8.ts`、`high-risk.ts` — 雙年代逐期統計、分片及封存重播。一般抽樣、刻意涉險與受控案卷分列。
+- `tools/career/sample.ts`、`sample/`、`acceptance1d8.ts`、`acceptance1e.ts`、`high-risk.ts` — 雙年代逐期統計、分片及封存重播。一般抽樣、刻意涉險與受控案卷分列。
 - `packages/career/{assignments,commitmentTime}.ts` — 三時段排程、實際負荷、恢復及履約期限提醒。
 - `packages/career/{game,life,service,view,commitments}.ts`、`data/scenarios/portfolios.json` — 兩代報到、施政、考察與家庭選擇，過濾玩家能見的狀態。
 - `apps/preview/career/`、`careerClient.ts`、`careerWorker.ts`、`snapshotWorker.ts` — 全國生涯與情境試玩頁面、本機推演與快照壓縮。
@@ -69,23 +70,27 @@
 
 ### 1E 升遷與接班
 
-**1E 第二段已進入整合驗收。** [各批提交與第二段接續位置](HANDOFF.md#1e-第一段交接)。 [1D.8 仍為線上版](#1d-執行進度)。[外審後決定](DECISIONS.md#1e-外審後決定)的只暫緩平調和高層自動查閱已實作。其餘[試玩核對結果](docs/reviews/REVIEW_1D_8_PLAYTEST.md)依[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)處理。
+**1E.6 已集中部署至 GitHub Pages，兩年代完整仕途及線上核對通過。** [第一段交接](HANDOFF.md#1e-第一段交接) · [第二段交接](HANDOFF.md#1e-第二段交接) · [完整生涯](docs/validation/CAREER_1E_SAMPLES.md) · [外審處理](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
 
-**[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
+[發布 3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053) 的驗證、部署與四項公開站 Chromium 通過。[1979](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本與交接](HANDOFF.md#可以恢復的狀態)。六批臨時計畫已結案，保留[長期決定](DECISIONS.md#1e-正式驗收與推演界線)。
+
+**一般模式分兩段**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
 
 - 1E.1（`a452f75`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53157997793)）完成四檔難度、到齡與任期、越級複核、日程實辦。1E.2（`9952903`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53160141338)）完成主動培養、有限協調、平調與原卷回執。
 - 1E.3（`b1f046d`，[Actions 通過 1,292 項 Vitest、98 項 Chromium](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53161098059)）新增省直、中央與領導秘書起點，核對當屆選任、兼任與交職。詳見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)與[獨立審查](docs/reviews/REVIEW_1E.md)。[中央實職](packages/career/officials/centralService.ts)按已決任期辦理，普通生涯從 1E.4 依當屆議決接入。
 - 1E.4（`d6a8722`，[Actions 通過 1,310 項 Vitest、98 項 Chromium](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53165832640)）已接通[入局、入常及登頂](packages/career/centralElection.ts)，逐職交接及受控選任通過。
 - 1E.5（`846b2c5`，[首次驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53167067969)）已接通[普通施政](packages/career/centralPolicy.ts)、任期修正、連讀、推薦與交班。隔離推演立即重讀曾退回前一步，已[修正寫入順序](docs/reviews/REVIEW_1E.md#隔離推演重新整理)並通過七項定向複驗。
-- 1E.6（`a67cdc1`，[Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53168110558)）已實作本級成果採認、分檔推薦與[兩項局部修正](docs/reviews/REVIEW_1E.md#1e6-完整生涯及外審追蹤)，定向驗證通過。正以[固定名單](tools/career/acceptance1e.ts)驗收完整生涯。先查 `node tools/career/acceptance1e.ts status`，不重抽、不擴樣。兩年代均取得全程、存讀和重播證據後才可集中部署。
+- 1E.6（`a67cdc1`，[Actions 通過 1,327 項 Vitest、99 項 Chromium](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53168110558)）已實作本級成果採認、分檔推薦與[兩項局部修正](docs/reviews/REVIEW_1E.md#1e6-完整生涯及外審追蹤)。[存檔修正版 3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53169541112) 再次通過同一規模的完整驗證。
+
+[固定名單](docs/validation/CAREER_1E_VALIDATION.md#固定名單結案)已完成 **16／16 局**，長局停止。兩年代各 8 局，同一積極策略下 16 人曾任總書記，15 人續任。後續需留意特殊同屆接班過於集中、初任偏早、總書記兼任總理和高難度區分。小樣本無法推算一般登頂率。不重開 1D 結案項目。
 
 #### 升遷與培養
 
-[三項共識](DECISIONS.md#1e-升遷與培養)及[四檔機會](DECISIONS.md#1e-入仕與登頂後的選擇)已記錄。1979 年寬鬆開局，約 50 歲起任市委書記，多次平調仍未升遷，個案成因未核。1E.2 [受控對照](tests/development.test.ts)連續兩次培養交流後仍能升任，非全局成功率。另查[高階補缺](docs/validation/CAREER_1D_VALIDATION.md#自治世界與職位供給)、競爭及換屆。
+依[升遷共識](DECISIONS.md#1e-升遷與培養)和[四檔設定](DECISIONS.md#1e-入仕與登頂後的選擇)驗收。[受控對照](tests/development.test.ts)在兩次培養交流後仍可升任。1979 寬鬆兩局均跨過正廳級，種子 1979 從市委書記只暫緩平調後升常務副省長，後任交通部長及總書記。舊局缺原檔，無法回推個案原因。見[逐局結果與限制](docs/validation/CAREER_1E_SAMPLES.md)。
 
 #### 普通生涯與高層推演銜接
 
-按[六項銜接共識](DECISIONS.md#1e-普通生涯與高層銜接)沿用 1D.7。依[正式完成標準](DECISIONS.md#1e-完整仕途與接班)，1979、1991 各須有從基層報到、同一人物與存檔當選總書記、執政、換屆、安排接班、交班至餘生結局的普通生涯證據。隔離情境不得抵算。使用者核定[正式長局](docs/validation/CAREER_1E_VALIDATION.md#第二段正式長局預先約定)最多 16 局。
+沿用 1D.7，按[六項銜接共識](DECISIONS.md#1e-普通生涯與高層銜接)及[正式完成標準](DECISIONS.md#1e-完整仕途與接班)驗收。兩年代首局均從基層任用、入局、入常至總書記，續任、施政、安排接班，分開交出黨職與國家職，收到繼任者的回執，直至自然死亡。換屆前後手動存讀及 [907、999 筆指令重播](docs/validation/CAREER_1E_SAMPLES.md#存讀與重播)均通過。保留舊檔匯出，1E.6 另開新局。
 
 ### 1D 執行進度
 
@@ -124,7 +129,7 @@
 
 ## 活躍文件導航
 
-- 1E 規劃 · [PLAN_1E.md](docs/plans/PLAN_1E.md) · [第一段交接](HANDOFF.md#1e-第一段交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [外審後決定](DECISIONS.md#1e-外審後決定) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
+- 1E 交付 · [兩年代長局](docs/validation/CAREER_1E_SAMPLES.md) · [第二段交接](HANDOFF.md#1e-第二段交接) · [第一段交接](HANDOFF.md#1e-第一段交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [外審後決定](DECISIONS.md#1e-外審後決定) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
 - 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [分批審查](docs/reviews/REVIEW_1D.md) · [1D.8 外部試玩報告核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
