@@ -11,3 +11,5 @@
 - [日程](../../tests/balanced-career.test.ts)核對方針、自訂時段、臨時業務、精力與培訓。實辦格數取自結算，留在同版存檔。桌機及窄螢幕入口見 [career](../../tests/browser/career.spec.ts) 及 [orders](../../tests/browser/orders.spec.ts)。
 
 本機四檔測例共 68 項通過，含修正測試出生年與同期其他退休者計數後複驗的 9 項退離案例。Chromium 定向 3 項通過，涵蓋報到、日程、不同難度、手機委託與離線重讀。完整驗證以各版提交的 Actions 為準。
+
+[初版 015f41d](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53156933745) 的 Actions 在政治支持測例中有 5 項失敗。已本機重現，1991 年原已核定退休日的人選被按生日重新排除。只有跨過 2015 年 3 月適用界線的女幹部升縣處級才須重算，其他人仍依原核定日期。原政治支持與退離測例共 20 項複驗通過，保留原競爭斷言。

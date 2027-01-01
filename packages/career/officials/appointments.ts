@@ -33,7 +33,9 @@ export function retireTick(birth:number,sex:Person['sex'],grade:number,national=
 // 原職須維持到交接日。升任後的到齡日依新職務核算，留任批件則只跟原職。
 export function roomToServe(w:OfficeWorld,p:Person,grade:number,start:number){
   if(p.retire<=start)return false
-  const recalculate=w.national&&(grade>=7&&grade>p.grade||p.sex==='女'&&p.grade<3&&grade>=3||!!p.terms.at(-1)?.extension)
+  // 沒有跨過適用界線時依原核定日。2015 年以前已屆 55 歲者不因升副處而改期。
+  const changed=p.sex==='女'&&p.grade<3&&grade>=3&&p.birth+55*24>=(2015-1979)*24+4
+  const recalculate=w.national&&(grade>=7&&grade>p.grade||changed||!!p.terms.at(-1)?.extension)
   return (recalculate?retireTick(p.birth,p.sex,grade,true):p.retire)>start+24
 }
 const currentRules=(t:number)=>{
