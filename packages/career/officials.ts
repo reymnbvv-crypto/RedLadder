@@ -1,5 +1,5 @@
 import {businessExcluded,inLawConflict} from './interests.ts'
-import {centralRoles,exclusive,hasCentralPost,substantive} from './officials/centralService.ts'
+import {centralRoles,fullTime,hasCentralPost,substantive} from './officials/centralService.ts'
 import {date,ym,isoEnd} from './time.ts'
 import {congressStep} from './officials/congress.ts'
 import {ballot,councilStep,openMeeting} from './council.ts'
@@ -34,15 +34,15 @@ export function withdrawActing(w:OfficeWorld,p:Person){
     if(opening?.agent===p.id)opening.agent=null
   }
 }
-export function leave(w:OfficeWorld,p:Person,reason?:'死亡'|'調任'){
+export function leave(w:OfficeWorld,p:Person,reason?:'死亡'|'調任'|'中央專職'){
   const s=w.seats[p.seat!],term=p.terms.at(-1)!
   if(!canTransfer(s.person,p.id,null)||s.opening||term.seat!==s.id||term.to!==undefined||term.from>w.t||
-    term.from===w.t&&reason!=='死亡')throw Error('交接前提無效 '+s.id)
-  // 死亡日精確到日。報到當期死亡保留該期任職痕跡，當日交還席位，次期才能另選。
+    term.from===w.t&&reason!=='死亡'&&reason!=='中央專職')throw Error('交接前提無效 '+s.id)
+  // 死亡及中央任免日期精確到日。報到當期即交職，保留該期任職痕跡，當日交還席位，次期才能另選。
   term.to=reason==='死亡'&&p.assignment?.from===w.t?w.t+1:Math.max(w.t,term.from+1)
   // 跟隨意願僅及當次任職。離任或改任後，即使回到原席仍須另行接洽。
   if(w.follow?.id===p.id)delete w.follow
-  if(term.extension&&reason===undefined&&p.retire===term.extension.until&&p.retire>w.t)
+  if(term.extension&&(!reason||reason==='中央專職')&&p.retire===term.extension.until&&p.retire>w.t)
     updateRetirement(w,p,Math.max(w.t+1,term.extension.from))
   s.person=p.seat=null
   // 任期已截止。跨職授權及津貼的歷史仍留在原專業分工與家計帳。
@@ -109,23 +109,32 @@ function updateRetirement(w:OfficeWorld,p:Person,due:number){
 export function settleCentralPosts(w:OfficeWorld,h:Hooks){
   if(!w.leadership)return
   const t=w.t,day=isoEnd(t),previous=isoEnd(t-1)
-  const people=new Set(w.leadership.terms.filter(r=>substantive(r.office)).map(r=>r.person))
+  // 月中人事日程、會議逐職決定及讀檔都可能回到本期。按每一筆生效或卸任記錄發出一次。
+  const ledger=w.leadership
+  if(ledger.notices?.at!==t)ledger.notices={at:t,sent:[]}
+  const {sent}=ledger.notices
+  const people=new Set<number>()
+  for(const row of ledger.terms){
+    if(!substantive(row.office)||row.from>day)continue
+    if(!row.to||row.to>previous||w.people[row.person]?.centralService)people.add(row.person)
+  }
   for(const id of people){
     const p=w.people[id]
     if(!p)throw Error('中央職務須對應本局人物。')
     const held=centralRoles(w,p,t).filter(r=>substantive(r.office))
-    const full=held.find(r=>exclusive(r.office))
+    const full=held.some(r=>fullTime(r.office))
     if(p.death||p.resigned!==undefined||p.departure?.reason==='開除'){
       delete p.centralService
       continue
     }
-    // 分任的黨職或軍委職務不要求立即交還地方職。任期內原職到齡只終止該席。
+    // 軍委主席可分任。總書記及專任國家職務在各自生效日交回原職。
     if(held.length&&p.seat!==null&&(full||p.retire<=t)){
-      const old=leave(w,p)
+      const old=leave(w,p,'中央專職')
       p.centralService={from:t,former:old.id}
+      if(p.assignment)p.tours.push({...p.assignment,until:Math.max(t,p.assignment.from+1)})
       delete p.assignment
       delete p.handover
-      if(p.id===w.player){delete w.pendingTour;delete w.aim}
+      if(p.id===w.player){w.offer=null;delete w.pendingTour;delete w.aim;delete w.follow;delete w.guidance}
       h.event({kind:'任免',seat:old.id,people:[id],text:p.name+'交回'+label(old,t)+'，繼續擔任'+held.map(r=>r.office).join('、')+'。原職交由組織另行補實。'})
     }
     if(held.length&&p.seat===null&&p.awaitingPost){
@@ -135,8 +144,11 @@ export function settleCentralPosts(w:OfficeWorld,h:Hooks){
     }
     for(const row of w.leadership.terms){
       if(row.person!==id||!substantive(row.office))continue
-      const start=row.from>previous&&row.from<=day
-      const end=row.to&&row.to>previous&&row.to<=day
+      const key=id+'-'+row.office+'-'+row.from
+      const start=row.from>previous&&row.from<=day&&!sent.includes(key)
+      const end=row.to&&row.to>previous&&row.to<=day&&!sent.includes(key+'-'+row.to)
+      if(start)sent.push(key)
+      if(end)sent.push(key+'-'+row.to)
       if(start||end)h.event({kind:'中央任免',people:[id],text:p.name+' · '+
         (start?row.from+' '+row.procedure+'，'+(row.renewed?'續任':'出任')+row.office+'。':'')+
         (end?row.to+' 卸任'+row.office+'。':'')})

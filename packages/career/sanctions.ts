@@ -416,7 +416,7 @@ function eligible(s:Society,p:Person,seat:Seat,q:Placement){
 // 原席已補、正在考察或已撤銷，均不撤換現任或取消考察。改由原地區同等空缺承接。
 export function resumeOffice(s:Society,person:number,seat?:number){
   const w=s.w,p=w.people[person],q=p?.awaitingPost,t=w.t
-  if(!q||q.secondLine||p.seat!==null||p.retire<=t||p.resigned!==undefined||p.death||!mayServe(p,t)||!mayRecruit(p,t))return false
+  if(!q||q.secondLine||p.seat!==null||p.retire<=t||p.resigned!==undefined||p.death||hasCentralPost(w,p)||!mayServe(p,t)||!mayRecruit(p,t))return false
   const old=w.seats[q.former]
   const seats=index(w),local=seats.byPlaceGrade[old.place][q.grade]
   let openings=[old,...local]
@@ -471,6 +471,12 @@ export function sanctionTick(s:Society){
       delete p.pendingRelease
     }
     if(!p.awaitingPost||p.death||p.resigned!==undefined)return false
+    if(hasCentralPost(w,p)){
+      p.centralService??={from:t,former:p.awaitingPost.former}
+      delete p.awaitingPost
+      delete p.departure
+      return false
+    }
     if(p.retire<=t){
       // 待職時沒有原席供人事日程交接。當期仍有原席且已辦退者不能重複計入。
       if(!p.departure||!['退休','提前退休','病退'].includes(p.departure.reason)){
@@ -558,7 +564,7 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
     p.payStep={...stamp.withheldPay}
     changes.push('恢復原職級待遇，其他案件的薪級限制照舊。')
   }
-  if(stamp.removal&&!remaining&&available&&!priorRemoval){
+  if(stamp.removal&&!remaining&&available&&!priorRemoval&&!hasCentralPost(s.w,p)){
     // 較早的處分可能已先撤銷，不把當時的待安排名單重新啟用。
     const waiting=before.awaitingPost
     const obsolete=waiting&&p.sanctionEffects!.some(e=>e.source===waiting.source&&e.removal&&e.corrected!==undefined)
@@ -572,7 +578,7 @@ export function correct(s:Society,old:SanctionState,next:SanctionSet,basis:'新�
       }
     }else delete p.awaitingPost
     restoreSchedule(s,p)
-  }else if(stamp.dismissal&&!p.death&&!other.some(e=>e.dismissal)&&p.retire<=t){
+  }else if(stamp.dismissal&&!p.death&&!other.some(e=>e.dismissal)&&p.retire<=t&&!hasCentralPost(s.w,p)){
     p.departure={at:p.retire,reason:'退休'}
     changes.push('原處分期間已到退休年齡，改核相應退休待遇。')
   }

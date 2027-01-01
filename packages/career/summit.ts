@@ -1,6 +1,7 @@
 import {exclusive} from './officials/centralService.ts'
 import data from '../../data/scenarios/summit.json' with {type:'json'}
-import {roll} from './time.ts'
+import committee from '../../data/scenarios/centralCommittee.json' with {type:'json'}
+import {civilDay,dayLabel,roll} from './time.ts'
 import {policyComplete,policyStep,policyView,recordPolicyBackground,type SummitPolicy} from './summitPolicy.ts'
 
 export type SummitOffice='公職'|'中央委員'|'政治局委員'|'政治局常委'|'總書記'|'黨軍委主席'|'國家主席'|'國家副主席'|'國家軍委主席'|'國務院總理'
@@ -35,9 +36,9 @@ export type SummitView={
 }
 export type SummitSetup={seed?:number;year?:2007|2012|2017|2022;historical?:boolean}
 type Schedule=typeof data.calendar[number]
-type Election=Exclude<SummitOffice,'公職'>
+export type Election=Exclude<SummitOffice,'公職'>
 const elected:Election[]=['中央委員','政治局委員','政治局常委','總書記','黨軍委主席','國家主席','國家軍委主席','國家副主席','國務院總理']
-const selection:Record<Election,string>={
+export const selection:Record<Election,string>={
   中央委員:'全國黨代會選舉',政治局委員:'中央委員會全體會議選舉',政治局常委:'中央委員會全體會議選舉',
   總書記:'中央委員會全體會議從本屆常委中選舉',黨軍委主席:'中央委員會決定黨中央軍委組成人員',
   國家主席:'全國人民代表大會選舉',國家副主席:'全國人民代表大會選舉',國家軍委主席:'全國人民代表大會選舉',
@@ -45,11 +46,18 @@ const selection:Record<Election,string>={
 }
 const ageOn=(birth:string,date:string)=>Number(date.slice(0,4))-Number(birth.slice(0,4))-Number(date.slice(5)<birth.slice(5))
 const invalid=()=>Error('本次換屆階段或職權已改變，請重查當期議程。')
-function calendar(year:number):Schedule{
-  const actual=data.calendar.find(c=>c.year===year)
+// 早期未核定的會期及席次只用於普通生涯推演。隔離情境的起點與截止仍由 newSummit、nextTerm 控制。
+const early=committee.elections.filter(q=>q.term<data.calendar[0].term).map(q=>{
+  const {earlyStanding:standing,national,premier}=data.projection
+  const year=Number(q.day.slice(0,4))
+  return {term:q.term,nationalTerm:q.term-6,year,bureau:q.full-standing,standing,
+    congress:q.day,plenum:dayLabel(civilDay(q.day)+1),national:(year+1)+'-'+national,premier:(year+1)+'-'+premier}
+})
+export function calendar(year:number):Schedule{
+  const actual=data.calendar.find(c=>c.year===year)??early.find(c=>c.year===year)
   if(actual)return actual
   const {congress,plenum,national,premier,bureau,standing}=data.projection
-  if(year<2027||year>data.projection.through||(year-2022)%5)throw invalid()
+  if(!Number.isSafeInteger(year)||year<2027||year>9998||(year-2022)%5)throw invalid()
   const offset=(year-2022)/5
   return {term:20+offset,nationalTerm:14+offset,year,bureau,standing,congress:year+'-'+congress,plenum:year+'-'+plenum,
     national:(year+1)+'-'+national,premier:(year+1)+'-'+premier}
@@ -98,24 +106,25 @@ export function mayPropose(source:string,total:number,sponsors=0){
 export function amendmentPasses(total:number,yes:number){
   return count(total)&&total>0&&count(yes)&&yes<=total&&yes*3>=total*2
 }
-function inForce(s:Summit){
+export function inForce(s:Summit){
   const a=s.amendment
-  return a.result==='已生效'&&a.proposed&&a.voted&&a.published&&a.effective&&
+  return a.result==='已生效'&&!!a.proposed&&!!a.voted&&!!a.published&&!!a.effective&&
     a.proposed<=a.voted&&a.voted<=a.published&&a.published<=a.effective&&a.effective<=s.date&&
     mayPropose(a.source??'',a.total,a.sponsors)&&amendmentPasses(a.total,a.yes??-1)
 }
-function electionDay(year:number,office:Election){
-  const c=calendar(year)
-  if(office==='中央委員')return c.congress
-  if(office==='國務院總理')return c.premier
-  return office.startsWith('國家')?c.national:c.plenum
+function electionDay(s:Summit,office:Election){
+  const c=calendar(s.year)
+  const planned=office==='中央委員'?c.congress:office==='國務院總理'?c.premier:office.startsWith('國家')?c.national:c.plenum
+  // 屆中補選按補選日查年齡和黨齡。尚在醞釀時，預查原定交接日。
+  return s.date>planned?s.date:planned
 }
 function twice(s:Summit,id:number,office:Election){
   return [s.year-5,s.year-10].every(year=>s.terms.some(r=>r.person===id&&r.office===office&&r.year===year))
 }
 // 資格只判斷制度及名冊順序。施政優劣、年齡慣例、接班意向留給本局考察。
+const candidate=(s:Summit,id:number)=>s.people[id]?.id===id?s.people[id]:s.people.find(p=>p?.id===id)
 export function summitEligibility(s:Summit,id:number,office:Election){
-  const p=s.people[id],day=electionDay(s.year,office)
+  const p=candidate(s,id),day=electionDay(s,office)
   if(!p||p.id!==id||!elected.includes(office))return '人選資料待核'
   if(!p.rights||!p.citizen)return '公民身分或政治權利不符'
   if(['中央委員','政治局委員','政治局常委','總書記'].includes(office)&&(!p.partyFrom||ageOn(p.partyFrom,day)<5))
@@ -145,16 +154,27 @@ function absent(s:Summit,id:number,office:Election){
   if(mode==='退休'||mode==='暫緩')return true
   return mode==='交班'&&head(office)
 }
-function judgment(s:Summit,p:SummitPerson,office:Election){
-  if(absent(s,p.id,office))return '本人不參加本職選任'
+const optingOut=(s:Summit,office:Election)=>held(s,s.player,office)?'本人主動交班':'本人不參選此職'
+export function judgment(s:Summit,p:SummitPerson,office:Election){
+  if(absent(s,p.id,office))return optingOut(s,office)
   const missing=summitEligibility(s,p.id,office)
-  if(missing)return missing
+  if(missing)return '資格未合，'+missing
   if(p.health<25||p.energy<12)return '健康或精力不足，未通過本輪履職評估'
   if(p.support<(head(office)?42:24))return '本次政治支持不足'
   return ''
 }
-function standing(s:Summit,p:SummitPerson,office:Election){
-  const age=ageOn(p.birth,electionDay(s.year,office))
+// 只要尚可爭取其中一職，就保留醞釀及徵詢。最後仍按每一職的實際資格與意向處理。
+const seeking=(s:Summit)=>elected.some(office=>!judgment(s,s.people[s.player],office))
+function intention(s:Summit){
+  switch(s.session.mode){
+    case '退休':return '本屆全面交班，各職依交接日卸任，最後交回尚在任的公職。'
+    case '暫緩':return '本屆暫不參選，依序交出高層職務，保留尚在任的公職。'
+    case '交班':return '本屆只考慮中央委員、政治局委員及常委，主要職務依序交接。'
+    case '參選':return '本屆逐職核對參選資格與本人意願。'
+  }
+}
+export function standing(s:Summit,p:SummitPerson,office:Election){
+  const age=ageOn(p.birth,electionDay(s,office))
   const incumbent=held(s,p.id,office)
   const senior=['政治局委員','政治局常委','總書記'].includes(office)
   const convention=senior&&age>=68?Math.min(21,(incumbent?6:8)+(age-68)*1.4):0
@@ -171,8 +191,14 @@ function standing(s:Summit,p:SummitPerson,office:Election){
   return trust+role+effort+handoff+(incumbent?3:0)+(past?1:0)+preference-convention-
     (promise(s,p.id,office)?9:0)
 }
-function ranking(s:Summit,office:Election,withdraw=false){
-  return s.people.filter(p=>(!withdraw||p.id!==s.player)&&!judgment(s,p,office))
+export function ranking(s:Summit,office:Election,withdraw=false){
+  // 普通生涯保留原世界編號，名單可以不連號。空席不參選，同一人物只比較一次。
+  const seen=new Set<number>()
+  return s.people.filter(p=>{
+    if(!p||seen.has(p.id)||withdraw&&p.id===s.player||candidate(s,p.id)!==p)return false
+    seen.add(p.id)
+    return !judgment(s,p,office)
+  })
     .map(p=>({id:p.id,score:standing(s,p,office)})).sort((a,b)=>b.score-a.score||a.id-b.id).map(a=>a.id)
 }
 function capacity(s:Summit,office:Election){
@@ -195,7 +221,7 @@ function install(s:Summit,office:Election,ids:number[],withdraw=false){
      s.terms.some(r=>r.office===office&&r.year===s.year))throw invalid()
   const previous=s.terms.filter(r=>r.office===office&&active(s,r))
   const p=s.people[s.player],mine=ids.includes(p.id)
-  const reason=withdraw?'本人主動交班':judgment(s,p,office)||'同屆比較由其他人選勝出'
+  const reason=withdraw?optingOut(s,office):judgment(s,p,office)||(office==='國務院總理'?'本屆未獲提名':'同屆比較落選')
   for(const r of previous){
     r.to=s.date
     r.reason=ids.includes(r.person)?'經本屆程序續任':r.person===s.player?reason:'本屆另選'
@@ -217,7 +243,7 @@ function install(s:Summit,office:Election,ids:number[],withdraw=false){
   const title=head(office)?(ids.length?s.people[ids[0]].name+'出任'+office:office+'人選尚待重議'):
     office+'本局追蹤名單共 '+ids.length+' 人'
   const outcome=mine?(previous.some(r=>r.person===p.id)?'你續任。':'你本屆入選。'):
-    (previous.some(r=>r.person===p.id)?'你卸任，':'你未入選，')+reason+'。'
+    (previous.some(r=>r.person===p.id)?'你卸任，':'')+reason+'。'
   record(s,selection[office]+'。'+title+'。'+outcome)
 }
 function elect(s:Summit,office:Election,withdraw:boolean){
@@ -375,6 +401,11 @@ function options(s:Summit){
   const options:SummitView['options']=[]
   const add=(id:string,title:string,detail:string)=>options.push({id,title,detail})
   const p=s.people[s.player],phase=s.phase
+  if((phase==='醞釀'||phase==='考察'||phase==='徵詢')&&!seeking(s)){
+    const title=phase==='醞釀'?'查閱換屆安排':phase==='考察'?'核對在任職務':'查閱徵詢紀錄'
+    add('read-'+phase,title,'本輪未列入人選。各職到交接日再依程序辦理。')
+    return options
+  }
   if(fromPhase(phase)){
     const reason=judgment(s,p,phase)
     const serving=held(s,p.id,phase)
@@ -398,7 +429,7 @@ function options(s:Summit){
     case '徵詢':
       add('consult','爭取同僚支持','當期支持充足時有利初選，危機尚未處理會削弱說服力。')
       add('independent','只請核實經歷','由本人履歷與實績接受比較。')
-      if(held(s,p.id,'總書記')&&!promise(s,p.id,'總書記'))
+      if(!absent(s,p.id,'總書記')&&held(s,p.id,'總書記')&&!promise(s,p.id,'總書記'))
         add('pledge','承諾本屆交出總書記','承諾擇期交接，仍須完成正式選任。臨時改口會讓同僚失望。')
       break
     case '黨職交接':
@@ -435,7 +466,7 @@ function options(s:Summit){
         }
       }else{
         add('premier-report','查閱國家主席提名','由現任國家主席提請決定，無權自行提名。')
-        if(choices.includes(s.player))add('withdraw','不參與總理選任','本屆不接受總理提名。')
+        if(choices.includes(s.player))add('withdraw',held(s,p.id,'國務院總理')?'總理交班':'不參與總理選任','本屆不接受總理提名。')
       }
       break
     }
@@ -470,7 +501,10 @@ export function summitView(s:Summit):SummitView{
     detail.push('原公職與每一項新身分分開記錄。這屆的結果不會直接決定下一屆。')
     if(s.successor!==undefined)detail.push('曾表達接班意向 · '+s.people[s.successor].name+'。須重新考察並正式選任。')
   }
-  if(s.phase==='考察'||s.phase==='徵詢')detail.push('本次考察包含'+(p.crisis>=35?'尚未解決的危機、':'')+'施政成果、個別支持與既有交班承諾。')
+  if(s.phase==='醞釀'||s.phase==='考察'||s.phase==='徵詢'){
+    detail.push(intention(s))
+    if(seeking(s))detail.push('本次考察包含'+(p.crisis>=35?'尚未解決的危機、':'')+'施政成果、個別支持與既有交班承諾。')
+  }
   if(fromPhase(s.phase)){
     const office=s.phase
     if(office==='中央委員')detail.push('本局只追蹤 '+data.sample.committee+' 個中央委員名額，其餘名額不在本次推演內。')
@@ -521,11 +555,16 @@ export function summitStep(source:Summit,id:string):Summit{
   switch(phase){
     case '動向':{
       a.mode=id==='retire'?'退休':id==='handoff'?'交班':id==='defer'?'暫緩':'參選'
-      record(s,'本屆意向 · '+a.mode+'。在任職務維持至個別交接日。')
+      record(s,'換屆意向 · '+intention(s))
       set(s,'醞釀',s.year+'-08-15')
       break
     }
     case '醞釀':{
+      if(id==='read-醞釀'){
+        record(s,'已查閱換屆安排，本人未列入本輪人選。')
+        set(s,'考察',s.year+'-09-15')
+        break
+      }
       a.assessment=id==='record'?'核實施政經歷':'跨部門協調'
       a.effort=id==='record'?(p.merit-p.crisis>=75?3:p.merit-p.crisis>=55?1:-2):
         p.skill>=80&&p.energy>=50?2:0
@@ -535,12 +574,15 @@ export function summitStep(source:Summit,id:string):Summit{
     }
     case '考察':{
       const issue=judgment(s,p,'中央委員')
-      record(s,issue?'考察意見 · '+issue+'。':'任職經歷與當期資格已查核，交付後續徵詢。')
+      record(s,id==='read-考察'?'現職及接續安排已核對，在任職務不提前移交。':
+        issue?'中央委員考察意見 · '+issue+'。':'任職經歷與當期資格已查核，交付後續徵詢。')
       set(s,'徵詢',s.year+'-10-01')
       break
     }
     case '徵詢':{
-      if(id==='pledge'){
+      if(id==='read-徵詢'){
+        a.voice='本人本輪未列入人選，已查閱徵詢紀錄'
+      }else if(id==='pledge'){
         s.promises.push({person:p.id,office:'總書記',year:s.year})
         a.voice='承諾本次交出總書記'
       }else if(id==='consult'){

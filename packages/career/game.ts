@@ -1,3 +1,4 @@
+import {answerCentral,centralTick} from './centralElection.ts'
 import {atRisk} from './commitmentTime.ts'
 import {oldWorkStep,workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
@@ -272,6 +273,7 @@ export function pending(g:Game):Decision|null{
   if(life)return life
   const duty=deskDecision(g)
   if(duty)return duty
+  if(g.centre?.letter)return g.centre.letter.decision
   const o=g.w.offer
   if(!o){
     const options=reviewOptions(g.w)
@@ -581,7 +583,7 @@ function tick(g:Game){
   }
   checkRetirements(g,t)
   societyStep(g,t,notify(g,last),{
-    departure:()=>exitTick(g),
+    departure:()=>{centralTick(g,hooks(g,notify(g,last)));exitTick(g)},
     evidence:(id,seat)=>Math.max(id===p.id?policyEvidence(g,seat):0,provinceEvidence(g,id,seat)),sync:()=>syncHousehold(g)
   },fixed?'1AB 試玩前史':undefined)
   if(g.start.scenario==='policy'&&!g.inspectionCareer)initInspectionCareer(g)
@@ -860,13 +862,28 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
         observe?.()
         if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==servingOffice(w,p)||duties!==centralDuties(w,p)||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
-          w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
+          g.centre?.letter||w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
           reviewOptions(w).length||congressDecision(w,3-g.visits.length)||beforeAdvance(g,p.id)||skipped&&atRisk(g,skipped).length)break
       }
       return
     }
     case 'choose':{
       if(!choice)throw Error('決定已失效或不具備條件。')
+      if(a.id.startsWith('high-')){
+        const before=p.seat
+        answerCentral(g,hooks(g,notify(g)),a.id)
+        if(before!==p.seat||p.seat===null){
+          exitTick(g)
+          syncHousehold(g)
+          if(p.seat===null){
+            w.offer=null
+            delete g.course
+            g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
+              !a.options[0]?.id.startsWith('mandate-'))
+          }
+        }
+        return
+      }
       if(a.id.startsWith('health-'))return answerVitality(g,a.id)
       if(a.id.startsWith('exit-'))return answerExit(g,a.id)
       if(a.id.startsWith('venture-'))return answerVenture(g,a.id)

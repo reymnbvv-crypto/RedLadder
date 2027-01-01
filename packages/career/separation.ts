@@ -4,8 +4,8 @@ import {officer,record,tenure,unit} from './events.ts'
 import {money,salary} from './family.ts'
 import {inspectionMission,inspectionPost} from './inspectionCareer.ts'
 import {note,type Game} from './life.ts'
-import {leave,placeName,provincial,retireTick,title,type Person} from './officials.ts'
-import {centralDuties,hasCentralPost} from './officials/centralService.ts'
+import {leave,placeName,provincial,regionId,retireTick,title,type Person} from './officials.ts'
+import {centralDuties,formerCentralDuty,hasCentralPost} from './officials/centralService.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {home,me,personPost,town,type Society} from './society.ts'
 import {age,date,dayLabel,firstDay,span,year,ym} from './time.ts'
@@ -21,7 +21,7 @@ type Paper={mode:Petition;stage:Stage;from:number;seat:number;term:number;source
   deadline?:number;reviewed?:Stage;handover?:number;why?:string;retire?:number;medical?:'病退'|'退職';heldAt?:number}
 type Entry={at:number;source:string;text:string}
 export type ExitFile={
-  entries:Entry[];request?:Paper;last?:string;service?:number;contribution?:number;registration?:number;raised?:boolean
+  entries:Entry[];request?:Paper;last?:string;service?:number;contribution?:number;credited?:number;registration?:number;raised?:boolean
   // 機關核定的例外或補入前史資料。未載明的涉密身分、審計及因公傷病均不臆測。
   confidentialUntil?:number;auditUntil?:number;essentialUntil?:number;minimum?:number;onDutyInjury?:string
 }
@@ -67,7 +67,7 @@ export function checkRetirements(g:Game,t:number){
   // 人事日程會先交職，家庭月結才會辦隨遷。不能到月結才檢查是否有權交職。
   if(w.resignation?.at===t&&w.player!==null){
     const q=w.people[w.resignation.person],f=home(g),s=f.spouse
-    if(!q||!s||s.officer!==q.id||q.seat===null||!mayServe(q,t)||q.pendingRelease||filed(g,q,t)){
+    if(!q||!s||s.officer!==q.id||q.seat===null||hasCentralPost(w,q,t)||!mayServe(q,t)||q.pendingRelease||filed(g,q,t)){
       if(s?.stage==='交接'){
         delete s.stage
         delete s.application
@@ -223,7 +223,7 @@ function pension(g:Game,p:Person){
   const permitted=year(t)<2025||months>=minimumMonths(year(t))
   const permille=service>=35?900:service>=30?850:service>=20?750:service>=15?700:600
   // 既有標準工資為劇本估值。待遇核定與職務交還分列，按月領取資格尚待查明時只保留年資。
-  const place=g.w.seats[last(p).seat].place
+  const place=formerCentralDuty(g.w,p)?regionId('central'):g.w.seats[last(p).seat].place
   p.pension={from:t-t%2+2,permille:permitted?permille:0,service,place}
   const amount=salary(p,p.pension.from,place)
   recordExit(g,'退休待遇',permitted?'按原任地'+placeName(place,t)+'、服務 '+service+' 年試算，從 '+ym(p.pension.from)+' 起每月約 '+money(amount)+'。':
@@ -308,8 +308,12 @@ export function exitTick(g:Game){
       delete x.last
     }
     if(detained(p,t))return
-    if(x.service!==undefined)x.service++
-    if(x.contribution!==undefined&&t%2===1)x.contribution++
+    // 同半月分次交接各項中央職務，服務年資和繳費月份仍只能累計一次。
+    if(x.credited!==t&&(x.service!==undefined||x.contribution!==undefined)){
+      if(x.service!==undefined)x.service++
+      if(x.contribution!==undefined&&t%2===1)x.contribution++
+      x.credited=t
+    }
     if(p.vital?.disability&&t-p.vital.disability.from>=24&&!x.request&&!x.registration){
       x.registration=t
       recordExit(g,'履職複查','連續一年未能正常履職，已報組織核對調整職務及病退鑑定條件。')
@@ -322,7 +326,8 @@ export function exitTick(g:Game){
   x.last=code
   x.service??=Math.max(0,p.departure.at-p.entered)
   x.contribution??=Math.floor(x.service/2)
-  recordExit(g,'離任',p.name+' · '+p.departure.reason+'。原任 '+title(g.w.seats[last(p).seat],t)+'，計 '+span(x.service)+
+  const previous=formerCentralDuty(g.w,p)??title(g.w.seats[last(p).seat],t)
+  recordExit(g,'離任',p.name+' · '+p.departure.reason+'。原任 '+previous+'，計 '+span(x.service)+
     '，履歷、案件和家事分別續記。')
   if(retired(p))pension(g,p)
   else delete p.pension

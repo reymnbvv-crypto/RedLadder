@@ -69,13 +69,13 @@
 
 ### 1E 升遷與接班
 
-**1E.1～1E.3 已完成並通過 Actions。** [各批提交與第二段接續位置](HANDOFF.md#1e-第一段交接)。 [1D.8 仍為線上版](#1d-執行進度)。[外審後決定](DECISIONS.md#1e-外審後決定)的只暫緩平調已實作，高層自動查閱留待 1E.5。其餘[試玩核對結果](docs/reviews/REVIEW_1D_8_PLAYTEST.md)依[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)處理。
+**1E 第二段已啟動。第一段已通過 Actions。** [各批提交與第二段接續位置](HANDOFF.md#1e-第一段交接)。 [1D.8 仍為線上版](#1d-執行進度)。[外審後決定](DECISIONS.md#1e-外審後決定)的只暫緩平調已實作，高層自動查閱留待 1E.5。其餘[試玩核對結果](docs/reviews/REVIEW_1D_8_PLAYTEST.md)依[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)處理。
 
 **[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
 
 - 1E.1（`a452f75`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53157997793)）完成四檔難度、到齡與任期、越級複核、日程實辦。1E.2（`9952903`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53160141338)）完成主動培養、有限協調、平調與原卷回執。
-- 1E.3（`b1f046d`，[Actions 通過 1,292 項 Vitest、98 項 Chromium](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53161098059)）新增省直、中央與領導秘書起點，核對當屆選任、兼任與交職。詳見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)與[獨立審查](docs/reviews/REVIEW_1E.md)。[中央實職](packages/career/officials/centralService.ts)按已決任期辦理，普通生涯的高層選舉仍待第二段。
-- 第二段待使用者啟動。1E.4 普通生涯入局、入常及登頂 → 1E.5 執政與交班 → 1E.6 完整生涯驗收、集中部署及線上核對。
+- 1E.3（`b1f046d`，[Actions 通過 1,292 項 Vitest、98 項 Chromium](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53161098059)）新增省直、中央與領導秘書起點，核對當屆選任、兼任與交職。詳見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)與[獨立審查](docs/reviews/REVIEW_1E.md)。[中央實職](packages/career/officials/centralService.ts)按已決任期辦理，普通生涯從 1E.4 依當屆議決接入。
+- 1E.4 已接通[入局、入常及登頂](packages/career/centralElection.ts)，逐職交接及受控選任通過。接續 1E.5 執政與交班 → 1E.6 完整生涯驗收、集中部署及線上核對。
 
 #### 升遷與培養
 
@@ -83,7 +83,7 @@
 
 #### 普通生涯與高層推演銜接
 
-按[六項銜接共識](DECISIONS.md#1e-普通生涯與高層銜接)沿用 1D.7。依[正式完成標準](DECISIONS.md#1e-完整仕途與接班)，1979、1991 各須有從基層報到、同一人物與存檔當選總書記、執政、換屆、安排接班、交班至餘生結局的普通生涯證據。隔離情境不得抵算。[抽樣上限](docs/plans/PLAN_1E.md#完整仕途驗收)是規劃建議。
+按[六項銜接共識](DECISIONS.md#1e-普通生涯與高層銜接)沿用 1D.7。依[正式完成標準](DECISIONS.md#1e-完整仕途與接班)，1979、1991 各須有從基層報到、同一人物與存檔當選總書記、執政、換屆、安排接班、交班至餘生結局的普通生涯證據。隔離情境不得抵算。使用者核定[正式長局](docs/validation/CAREER_1E_VALIDATION.md#第二段正式長局預先約定)最多 16 局。
 
 ### 1D 執行進度
 

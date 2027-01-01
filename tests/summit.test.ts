@@ -1,6 +1,8 @@
 import {describe,expect,it} from 'vitest'
-import {amendmentPasses,held,mayPropose,newSummit,summitEligibility,summitStep,summitView,
+import {amendmentPasses,calendar,held,mayPropose,newSummit,ranking,summitEligibility,summitStep,summitView,
   type Summit,type SummitOffice} from '../packages/career/summit.ts'
+import committee from '../data/scenarios/centralCommittee.json' with {type:'json'}
+import {civilDay} from '../packages/career/time.ts'
 
 const step=(s:Summit,id=summitView(s).options[0].id)=>summitStep(s,id)
 function until(initial:Summit,phase:Summit['phase'],year=initial.year){
@@ -18,7 +20,105 @@ const mine=(s:Summit,office:SummitOffice)=>held(s,s.player,office)
 const leader=()=>newSummit({year:2012})
 const division=()=>until(leader(),'修憲建議',2017)
 
+describe('普通生涯與隔離推演共用逐職條件',()=>{
+  it('早期名額按原屆縮放，閉幕後才開全會，普通日曆能越過隔離推演末屆',()=>{
+    for(const e of committee.elections.filter(a=>a.term<17)){
+      const c=calendar(Number(e.day.slice(0,4)))
+      expect(c.term).toBe(e.term)
+      expect(c.congress).toBe(e.day)
+      expect(civilDay(c.plenum)).toBe(civilDay(e.day)+1)
+      expect(c.bureau+c.standing).toBe(e.full)
+      expect(c.bureau).toBeGreaterThan(c.standing)
+      expect(c.national>c.plenum&&c.premier>c.national).toBe(true)
+    }
+    expect(calendar(2042)).toMatchObject({term:24,nationalTerm:18,congress:'2042-10-22',premier:'2043-03-11'})
+    expect(()=>calendar(2043)).toThrow()
+    expect(until(newSummit({year:2022}),'結束',2037).history.at(-1)?.text).toContain('末屆')
+  })
+  it('同一批非連號人物每人只比較一次，屆中補選按當期日核對年齡',()=>{
+    const s=leader(),a={...s.people[0],id:2004,birth:'1968-03-15'},b={...s.people[1],id:611}
+    s.player=a.id
+    s.terms=[]
+    s.people=[]
+    s.people[a.id]=a
+    s.people[b.id]=b
+    s.date='2013-03-14'
+    expect(ranking(s,'國家主席')).toEqual([b.id])
+    s.date='2013-03-15'
+    const ranked=ranking(s,'國家主席')
+    expect(ranked.toSorted((x,y)=>x-y)).toEqual([b.id,a.id])
+    expect(ranking(JSON.parse(JSON.stringify(s)),'國家主席')).toEqual(ranked)
+    s.people=[a,b,{...a}]
+    expect(ranking(s,'國家主席')).toEqual(ranked)
+    expect(ranking(s,'國家主席',true)).toEqual([b.id])
+    expect(ranking(s,'總書記')).toEqual([])
+  })
+})
+
 describe('分職選任與交接',()=>{
+  it('初次婉辭黨和國家軍委主席各記不參選，原任退出才記交班',()=>{
+    const first=until(leader(),'黨軍委主席')
+    expect(mine(first,'黨軍委主席')).toBe(false)
+    const out=step(first,'withdraw-黨軍委主席')
+    const military=until(out,'國家軍委主席')
+    const waived=step(military,'withdraw-國家軍委主席')
+    for(const s of [out,waived]){
+      expect(s.history.at(-1)?.text).toContain('本人不參選此職')
+      expect(s.history.at(-1)?.text).not.toMatch(/交班|卸任|落選/)
+    }
+    expect(mine(waived,'總書記')).toBe(true)
+    expect(mine(waived,'國家主席')).toBe(true)
+    expect(mine(waived,'黨軍委主席')).toBe(false)
+    expect(mine(waived,'國家軍委主席')).toBe(false)
+    const handoff=step(until(waived,'總書記',2017),'withdraw-總書記')
+    expect(handoff.history.at(-1)?.text).toContain('你卸任，本人主動交班')
+    expect(handoff.terms.find(r=>r.year===2012&&r.office==='總書記')?.reason).toBe('本人主動交班')
+  })
+  it('參選落敗與欠缺前置資格分開，未入局不得爭取常委',()=>{
+    const s=until(leader(),'中央委員')
+    Object.assign(s.people[s.player],{support:24,health:25,energy:12,skill:1,merit:1})
+    expect(ranking(s,'中央委員')).toContain(s.player)
+    const lost=step(s)
+    expect(lost.history.at(-1)?.text).toContain('同屆比較落選')
+    expect(summitView(lost).options.map(a=>a.title)).toEqual(['查閱本屆結果'])
+    expect(()=>step(lost,'withdraw-政治局委員')).toThrow()
+    const ineligible=step(lost)
+    expect(ineligible.history.at(-1)?.text).toContain('資格未合')
+    expect(ineligible.history.at(-1)?.text).not.toContain('落選')
+    expect(ranking(ineligible,'政治局常委')).not.toContain(s.player)
+  })
+  it.each(['retire','defer'])('全面交班或暫緩後，醞釀與徵詢不再競逐，未交職前仍保留任期（%s）',mode=>{
+    const prior=until(leader(),'動向',2017)
+    let s=step(prior,mode)
+    for(const phase of ['醞釀','考察','徵詢']){
+      expect(s.phase).toBe(phase)
+      expect(mine(s,'總書記')).toBe(true)
+      const options=summitView(s).options
+      expect(options.map(q=>q.id)).toEqual(['read-'+phase])
+      expect(JSON.stringify(options)).not.toMatch(/爭取|提交履職報告|參加比較/)
+      for(const id of ['consult','independent','pledge','record','coordinate','review'])expect(()=>step(s,id)).toThrow()
+      s=step(s)
+    }
+    expect(s.session.effort).toBe(0)
+    expect(s.session.voice).not.toContain('參加比較')
+    expect(ranking(s,'中央委員')).not.toContain(s.player)
+    const joined=until(s,'交接')
+    expect(joined.terms.filter(r=>r.person===s.player&&r.year===2017)).toHaveLength(0)
+    expect(joined.terms.find(r=>r.office==='總書記'&&r.year===2012)?.to).toBe('2017-10-25')
+    expect(joined.terms.find(r=>r.office==='國家主席'&&r.year===2012)?.to).toBe('2018-03-17')
+  })
+  it('部分交班保留委員、入局與入常的競爭，不能再承諾或參選主要職務',()=>{
+    const s=until(step(until(leader(),'動向',2017),'handoff'),'徵詢')
+    expect(summitView(s).options.map(a=>a.id)).toEqual(['consult','independent'])
+    expect(()=>step(s,'pledge')).toThrow()
+    const party=until(step(s,'consult'),'總書記')
+    expect(terms(party,'政治局常委').some(q=>q.person===s.player)).toBe(true)
+    expect(summitView(party).options.map(a=>a.title)).toEqual(['查閱本屆結果'])
+    expect(ranking(party,'總書記')).not.toContain(s.player)
+    const handoff=until(party,'交接')
+    expect(summitView(handoff).positions).toEqual(['中央委員','政治局委員','政治局常委'])
+    expect(handoff.terms.find(r=>r.year===2012&&r.office==='總書記')?.reason).toBe('本人主動交班')
+  })
   it('黨代會、全會與次春人大的程序按公報日期到達，委員身分不預先騰空原公職',()=>{
     for(const [year,committee,plenum,national,premier,politics,standing,partyTerm,npcTerm] of [
       [2007,'2007-10-21','2007-10-22','2008-03-15','2008-03-16',25,9,17,11],

@@ -8,6 +8,7 @@ import {cashOf,transfer} from './finance.ts'
 import {note,type Game} from './life.ts'
 import {death} from './mortality.ts'
 import type {Person} from './officials/model.ts'
+import {hasCentralPost,substantive} from './officials/centralService.ts'
 import {me,type Society} from './society.ts'
 import {age,firstDay,limit,roll,year,ym} from './time.ts'
 
@@ -210,7 +211,7 @@ export function vitalityDecision(g:Game):Decision|null{
   }
   return {kind:'健康',title:ill.condition+'的治療安排',body:'醫療人員建議儘快決定後續治療。治療可能改善病況，仍有失能或惡化的風險。',
     facts:[{key:'assessment',label:'評估時間',value:ym(ill.decision)},{key:'condition',label:'病況',value:ill.severity>=85?'危重':'較重'},
-      {key:'situation',label:'所在情況',value:confined??(p.seat===null?'離任後':'任職期間')}],options}
+      {key:'situation',label:'所在情況',value:confined??(p.seat!==null||hasCentralPost(g.w,p)?'任職期間':'離任後')}],options}
 }
 export function answerVitality(g:Game,id:string):void{
   const q=vitalityDecision(g),choice=q?.options.find(o=>o.id===id)
@@ -319,7 +320,7 @@ export function vitalityTick(g:Game,rest=false):void{
     // 只認本期履行過的休養時段。方針可能已被自訂日程、接洽或照護覆蓋。
     const v=p.vital!
     const recovering=!!v.disability||v.episode?.treatment==='休養治療'||v.episode?.treatment==='住院治療'
-    const over=!recovering&&(g.energy<30||p.seat!==null&&!custody(p,t)&&g.exhaustion>0)
+    const over=!recovering&&(g.energy<30||(p.seat!==null||hasCentralPost(g.w,p))&&!custody(p,t)&&g.exhaustion>0)
     v.fatigue=Math.max(0,Math.min(50,v.fatigue+(over?3:-1)-(rest||recovering?3:0)))
     if(t%6===0)v.habits=limit(v.habits+(rest?1:over&&v.habits>25?-1:0))
     const gap=v.fatigue>=30||custody(p,t)?4:interval(p,t)
@@ -331,6 +332,10 @@ export function vitalityTick(g:Game,rest=false):void{
     // 同屆名冊上的虛構成員共用健康與死亡登記。列入追蹤不建立私交，也不向本人公開病歷。
     const roster=g.w.roster
     if(roster)for(const id of [...roster.principals,...roster.reserves])group.add(id)
+    // 黨職與國家職務分期交班，卸任委員但仍有中央實職者繼續按季追蹤。
+    for(const row of g.w.leadership?.terms??[]){
+      if(substantive(row.office)&&!group.has(row.person)&&hasCentralPost(g.w,g.w.people[row.person]))group.add(row.person)
+    }
     for(const id of group)if(id!==p.id)enroll(g,id)
   }
   for(const file of g.cases.active){

@@ -23,6 +23,16 @@
       }
     },
     {
+      "id": "career.election",
+      "type": "career.election",
+      "role": "本人",
+      "stage": "分職選任",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "本次程序涉及哪一項職務？",
+      "background": "以本屆正式委員名冊和議決日的任職資格為準。各職的任期、提名與交接分別辦理。"
+    },
+    {
       "id": "career.congress",
       "type": "career.congress",
       "role": "候選人",

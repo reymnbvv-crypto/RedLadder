@@ -6,7 +6,8 @@ import {
   type Household,type PreviousHome
 } from './family.ts'
 import {type Game,enqueue,note} from './life.ts'
-import {boss,conflictsInPost,placeName,regions,type Person} from './officials.ts'
+import {boss,conflictsInPost,placeName,regionId,regions,type Person} from './officials.ts'
+import {formerCentralDuty,hasCentralPost} from './officials/centralService.ts'
 import {atWork,home,me,meet,personPost,town,type Society} from './society.ts'
 import {age,date,limit,month,roll,ym} from './time.ts'
 import {hasMeeting} from './council.ts'
@@ -94,12 +95,18 @@ export function initHousehold(g:Game){
   register(g,q)
 }
 
+// 交回地方職後按中央任地試算薪俸。退休、待職仍按最後的實際任地核算。
+function payPlace({w}:Society,p:Person){
+  if(p.seat===null&&(hasCentralPost(w,p)||formerCentralDuty(w,p)))return regionId('central')
+  return w.seats[p.terms.at(-1)!.seat].place
+}
 function syncPartner(s:Society){
   const {w}=s,t=w.t,f=home(s),spouse=f.spouse!,a=plan(s)
   const q=w.people[spouse.officer!],other=s.families[q.id]
   if((q.death?.at??Infinity)<=t)return
-  const there=q.seat===null?f.home:atWork(w,q)
-  const role=q.seat===null?spouse.job:personPost(w,q)
+  const present=q.seat!==null||hasCentralPost(w,q)
+  const there=present?atWork(w,q):f.home
+  const role=present||q.awaitingPost?personPost(w,q):spouse.job
   if(there!==f.home||role!==spouse.job){
     f.changes.push([t,'配偶'+q.name+' · '+placeName(there,t)+role+'。'])
     if(there!==f.home){
@@ -112,13 +119,13 @@ function syncPartner(s:Society){
   }
   spouse.job=role
   careerStep(s)
-  spouse.salary=partnerIncome(q,spouse,t,w.seats[q.terms.at(-1)!.seat].place)
+  spouse.salary=partnerIncome(q,spouse,t,payPlace(s,q))
   spouse.reserve=other.cash
   other.contributions={pay:spouse.salary,shared:estimate(me(s),f,t,town(s)).shared}
   other.home=f.home;other.harmony=f.harmony;other.apart=f.apart;other.pressure=f.pressure
   other.spouse!.job=personPost(w,me(s));other.spouse!.reserve=a.own
   if(other.children.length!==f.children.length)other.children=f.children.slice()
-  // 退休後不在現職席位的月結迴圈中，由此處結算其個人帳和退休收入。
+  // 無普通席位的配偶仍按當期分帳約定入帳一次，含中央履職、待職或退休。
   if(q.seat===null)settle(q,other,t,f.home,w.seed,true)
 }
 
@@ -139,7 +146,9 @@ export function syncHousehold(s:Society){
     if((ex.deceased??Infinity)<=t||ex.settled===t)continue
     const amount=maintenance(ex,t)
     const tuition=ex.guardian==='對方'?schooling(ex.children,t):0
-    if(!amount&&!tuition&&!ex.unreceived&&(ex.partner.officer===undefined||w.people[ex.partner.officer].seat!==null))continue
+    const q=ex.partner.officer===undefined?undefined:w.people[ex.partner.officer]
+    const separate=q?.seat===null&&!hasCentralPost(w,q)
+    if(!amount&&!tuition&&!ex.unreceived&&!separate)continue
     const outgoing=ex.guardian==='本人'?amount:0
     const paid=Math.min(amount-outgoing,available),repaid=Math.min(ex.unreceived??0,repayment)
     const incoming=paid+repaid
@@ -147,13 +156,13 @@ export function syncHousehold(s:Society){
     repayment-=repaid
     if(ex.unreceived||paid<amount-outgoing)ex.unreceived=(ex.unreceived??0)+amount-outgoing-incoming
     ex.paid+=outgoing;ex.received+=incoming
-    if(ex.partner.officer!==undefined){
+    if(q){
       ex.settled=t
-      const id=ex.partner.officer,other=s.families[id],q=w.people[id]
-      // 在職者的教育費由常規月結扣除，退休者只走退休金帳，須在此列支。
-      post(other,t,incoming,outgoing+(q.seat===null?tuition:0))
-      if(q.seat===null){
-        other.contributions={pay:partnerIncome(q,ex.partner,t,w.seats[q.terms.at(-1)!.seat].place),shared:0}
+      const other=s.families[q.id]
+      // 在職者（含中央專職）的教育費與生活費由常規月結扣除。退休者走退休金帳。
+      post(other,t,incoming,outgoing+(separate?tuition:0))
+      if(separate){
+        other.contributions={pay:partnerIncome(q,ex.partner,t,payPlace(s,q)),shared:0}
         settle(q,other,t,other.home,w.seed,true)
         delete other.contributions
       }

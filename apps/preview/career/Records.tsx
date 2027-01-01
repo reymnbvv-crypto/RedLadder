@@ -320,6 +320,17 @@ function Committee({view,inspect,busy}:Play){
   return <details className="st-committee">
     <summary>第{c.term}屆中央委員會名冊</summary>
     <p className="st-muted">{c.at} 選出 · 本局模擬名額。當選委員可與公職並存，專職調任以交接日為準。</p>
+    {view.centralReport&&<>
+      <h3>中央分工{view.centralReport.projected?' · 推演':''}</h3>
+      {['總書記','黨軍委主席','國家主席','國家副主席','國家軍委主席','國務院總理','政治局常委','政治局委員'].map(office=>{
+        const rows=view.centralReport!.cabinet.filter(a=>a.office===office)
+        return rows.length?<div key={office}><b>{office}</b><div className="st-filters">{rows.map(a=>
+          <button key={a.id} type="button" disabled={busy} onClick={()=>inspect(a.id)}>{a.name}{a.id===view.me.id?'（本人）':''}{rows.length===1?' · '+a.from:''}</button>
+        )}</div></div>:null
+      })}
+      <details><summary>近期中央公報</summary>{view.centralReport.history.map((a,i)=>
+        <p key={i}><small>{a.date}</small>　{a.text}</p>)}</details>
+    </>}
     <p>正式委員 {c.principals.length}／{c.full} 人　待遞補 {c.vacancies} 席</p>
     <div className="st-filters">{c.principals.map(person=>
       <button type="button" key={person.id} disabled={busy} onClick={()=>inspect(person.id)}>{person.name}{person.id===view.me.id?'（本人）':''}</button>)}</div>

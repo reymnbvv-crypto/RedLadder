@@ -30,6 +30,7 @@ import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
+import {centralReport} from './centralElection.ts'
 import {centralDuties,centralRoles,hasCentralPost,servingOffice} from './officials/centralService.ts'
 import {publicRoster,centralTitle} from './officials/congress.ts'
 import {intentView} from './directory.ts'
@@ -174,7 +175,7 @@ export function display(g:Game,b:Bundle):View{
   ]:[]
   const region=regionView(g,!!decision)
   const result:View={intent:intentView(g),commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
-    active,...centralOnly&&{centralOnly},
+    active,centralReport:centralReport(g),...centralOnly&&{centralOnly},
     ...roster&&{committee:{term:roster.term,at:roster.day??date(roster.at),full:roster.full,alternate:roster.alternate,
       vacancies:roster.vacancies,principals:roster.principals.map(member),reserves:roster.reserves.map(member)}},
     confined:detained(p,t),stopForNotice:stopForNotice(g),

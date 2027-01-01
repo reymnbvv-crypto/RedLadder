@@ -8,7 +8,7 @@
 
 ## 1E 第一段交接
 
-**1E 第一段 1E.1～1E.3 已完成，停在 1E.3。** 開發採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)。第一段沒有部署 Pages，公開版仍為下方的 1D.8。第二段待使用者啟動，從 1E.4 接續，不重開 1D 驗收。見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)、[獨立審查](docs/reviews/REVIEW_1E.md)及[試玩報告處理表](docs/reviews/REVIEW_1D_8_PLAYTEST.md)。
+**1E 第一段 1E.1～1E.3 已完成，停在 1E.3。** 開發採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)。第一段沒有部署 Pages，公開版仍為下方的 1D.8。使用者已啟動第二段 1E.4～1E.6。依[目前進度](PROGRESS.md#1e-升遷與接班)接續，確認兩年代各有基層全程證據後才部署。正式長局總上限 16 局，不重開 1D 驗收。見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)、[獨立審查](docs/reviews/REVIEW_1E.md)及[試玩報告處理表](docs/reviews/REVIEW_1D_8_PLAYTEST.md)。
 
 ### 已驗證提交
 

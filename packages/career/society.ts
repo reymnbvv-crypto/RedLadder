@@ -1,4 +1,4 @@
-import {centralDuties,hasCentralPost} from './officials/centralService.ts'
+import {centralDuties,formerCentralDuty,hasCentralPost} from './officials/centralService.ts'
 import {centralPeers} from './officials/congress.ts'
 import {civicLabels} from './api.ts'
 import {advanceWorks,type Work} from './works.ts'
@@ -48,6 +48,7 @@ export function town(s:Society){
     const moved=s.families[p.id]?.arrangement?.retiredHome
     if(moved?.from===p.pension.from)return moved.place
   }
+  if(formerCentralDuty(w,p))return regionId('central')
   const last=p.terms.at(-1)
   return last?w.seats[last.seat].place:p.home
 }
@@ -213,6 +214,12 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
       if(seat.person===null)continue
       const p=w.people[seat.person]
       settle(p,s.families[p.id],t,p.assignment?.place??seat.place,w.seed,full.has(p.id),p.id===w.player)
+    }
+    // 已交回普通席的中央幹部仍有一份薪資。夫妻分帳、玩家月結或兼任均不能重複入帳。
+    for(const {person:id} of w.leadership?.terms??[]){
+      const p=w.people[id],f=s.families[id]
+      if(p.seat!==null||id===w.player||!p.centralService||f.last>=t||!hasCentralPost(w,p))continue
+      settle(p,f,t,regionId('central'),w.seed,full.has(id))
     }
   }
   if(preset==='1AB 試玩前史'){

@@ -4,6 +4,7 @@ import {enqueue,type Game} from './life.ts'
 import {conflictsInPost,eligibility,index,placeName,province,regions,title,type Person,type Seat} from './officials.ts'
 import {reunionWait} from './officials/appointments.ts'
 import {detained,mayServe} from './officials/model.ts'
+import {hasCentralPost} from './officials/centralService.ts'
 import {home,me,town,type Society} from './society.ts'
 import {date,limit,roll,ym} from './time.ts'
 
@@ -28,6 +29,7 @@ export function outlook(g:Society){
   const f=home(g),q=partner(g),s=f.spouse!,a=plan(g)
   if(g.w.resignation)return date(g.w.resignation.at)+' 辦交接。'
   if(q.seat===null){
+    if(hasCentralPost(g.w,q))return '配偶仍在中央履職，須另辦交接，不能隨遷。'
     if(a.trust<45)return '希望先履行陪伴承諾，再決定住所。'
     if(s.stage==='退休')return s.pension==='無'?'已退休，可以遷居，無退休收入。':
       s.pension==='再就業'?'已退休，可以遷居，仍領再就業退休收入。':'已退休，可以遷居，仍領原任地計算的退休收入。'
@@ -111,9 +113,10 @@ function transferOptions(g:Game):Option[]{
 }
 export function resignReason(g:Game){
   const {w}=g,t=w.t,q=partner(g),f=home(g),a=plan(g)
+  if(hasCentralPost(w,q))return '配偶仍有中央實職，須分別辦理交接。'
   if(q.seat===null||w.resignation)return '已離任或正在交接。'
   if(!mayServe(q,t)||q.pendingRelease)return '配偶暫無交接資格。'
-  if(me(g).retire<=t+2)return '你即將退休，先等自己辦完交接。'
+  if(me(g).retire<=t+2&&!hasCentralPost(w,me(g)))return '你即將退休，先等自己辦完交接。'
   if(q.assignment)return '交流中，'+date(q.assignment.until)+' 回任後再談。'
   if(q.retire<=t+24)return '配偶希望保留退休收入，'+ym(q.retire)+' 再商量搬家。'
   if(w.pending.some(i=>w.seats[i].opening?.contest?.candidates.some(c=>c.id===q.id)))return '已列入考察，等這輪人事案落定再商量。'
@@ -197,7 +200,7 @@ export function careerChoice(g:Game,id:string):string|undefined{
 // 退休基數跟最後任地，不跟著住處改變。辭職後的薪資只來自後來找到的工作。
 export function partnerIncome(q:Person,s:Partner,t:number,place:number){
   if((q.death?.at??Infinity)<=t||detained(q,t)||q.departure?.reason==='開除')return 0
-  if(q.seat!==null)return salary(q,t,place)
+  if(q.seat!==null||q.centralService)return salary(q,t,place)
   if(q.awaitingPost||q.pendingRelease)return salary(q,t,place)
   if(q.pension)return salary(q,t,place)
   if(q.resigned===undefined)return Math.round(salary(q,t,place)*.65)
@@ -224,7 +227,7 @@ export function careerStep(g:Society){
     delete w.resignation
   }
   // 辭職後沿用人物的到齡日期，先結束工作或求職，再處理同日來文和收入。
-  if(q.seat===null&&!q.awaitingPost&&!q.pendingRelease&&!detained(q,t)&&q.departure?.reason!=='開除'&&
+  if(q.seat===null&&!hasCentralPost(w,q)&&!q.awaitingPost&&!q.pendingRelease&&!detained(q,t)&&q.departure?.reason!=='開除'&&
     s.stage!=='退休'&&(q.resigned===undefined||t>=q.retire)){
     s.pension=q.resigned===undefined?'公職':s.stage==='再就業'?'再就業':'無'
     s.stage='退休';s.job='已退休';delete s.application;delete s.jobReview
@@ -234,7 +237,7 @@ export function careerStep(g:Society){
     if(f.home!==here)a.review=t
   }
   if(w.reunion&&me(g).seat===null){
-    f.changes.push([t,'本人已離任，結束原團聚調動申請。'])
+    f.changes.push([t,(hasCentralPost(w,me(g))?'本人改任中央專職':'本人已離任')+'，結束原團聚調動申請。'])
     delete w.reunion
     delete s.application
   }
@@ -244,7 +247,7 @@ export function careerStep(g:Society){
     const done=q.seat!==null&&origin===f.home
     const changed=r.who==='配偶'&&r.place!==origin||r.who==='本人'&&r.place!==f.home
     if(q.seat===null||done||changed||t>=r.until){
-      const outcome=done?'雙方已同地任職，團聚申請結案。':q.seat===null?'配偶已離任，結束調動申請。':
+      const outcome=done?'雙方已同地任職，團聚申請結案。':q.seat===null?(hasCentralPost(w,q)?'配偶改任中央專職':'配偶已離任')+'，結束調動申請。':
         changed?'留任的一方已調離，原團聚申請失效。':'團聚申請屆期，未能同地任職。'
       f.changes.push([t,outcome])
       delete w.reunion;delete s.application
