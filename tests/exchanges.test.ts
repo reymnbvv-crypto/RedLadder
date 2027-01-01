@@ -12,7 +12,10 @@ let slate:string
 beforeAll(()=>{slate=JSON.stringify(start({...defaults,year:1991,scenario:'slate',seed:311}))},60000)
 const fresh=():Game=>JSON.parse(slate)
 const choose=(g:Game,id:string)=>step(g,{type:'choose',id})
-const first=(g:Game)=>choose(g,pending(g)!.options.find(o=>!o.disabled)!.id)
+function first(g:Game){
+  const options=pending(g)!.options.filter(o=>!o.disabled)
+  choose(g,(options.find(o=>o.id.startsWith('meeting-name-'))??options[0]).id)
+}
 const title=(g:Game,id:string)=>pending(g)!.options.find(o=>o.id===id)!.title
 const cases=(g:Game)=>g.w.pending.map(i=>g.w.seats[i]).filter(s=>s.opening?.contest?.consult).sort((a,b)=>a.id-b.id)
 

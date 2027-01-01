@@ -20,7 +20,7 @@ import {trialReport,type TrialFile} from './trial.ts'
 import {treasury,reviewImpact,procedureDay,type Report} from './adjudication.ts'
 
 export type Cause='舉報'|'審計'|'事故'|'巡視'|'關聯案件'|'例行監督'|'主動監督'|'自報'|'指定移送'
-export type Issue='利益交換'|'違規收受'|'失職'|'干預案件'|'來源核對'|'利益衝突'|'違規經商'
+export type Issue='利益交換'|'違規收受'|'失職'|'干預案件'|'來源核對'|'利益衝突'|'違規經商'|'誣告陷害'|'打擊報復'
 export type Origin={
   subject:number;cause:Cause;issue:Issue;place:number;at:number;fact:string
   deal?:string;work?:number;extra?:string[];mandatory:boolean;via?:string

@@ -398,12 +398,13 @@ export function holder(w:OfficeWorld,s:Seat,allowActing=true){
     !!w.seats[p.seat].party!==!!s.party||familyConflict(w,id,s,w.t)))return undefined
   return p
 }
-export function boss(w:OfficeWorld,id:number){
+// 例行請示可以找代理人。正式分工的送達可指定只查實任，不以代理席借用更高職權。
+export function boss(w:OfficeWorld,id:number,allowActing=true){
   const p=w.people[id]
   const work=p&&dutySeat(w,p)
   if(!work)return undefined
   if(p.assignment){
-    const host=holder(w,work)
+    const host=holder(w,work,allowActing)
     if(host&&host!==p&&!conflicts(w,id,host.id))return host
   }
   const {byPlace}=index(w)
@@ -416,7 +417,7 @@ export function boss(w:OfficeWorld,id:number){
       // 同權重沿用名冊第一位。不能優於已核定人選的席位，無須再查現任與代理資格。
       const weight=s.grade+(s.field===work.field||s.chief&&(!provincial(place)||s.grade>=7)?0:4)
       if(weight>=best)continue
-      const manager=holder(w,s)
+      const manager=holder(w,s,allowActing)
       if(!manager||manager===p||conflicts(w,id,manager.id))continue
       best=weight
       found=manager

@@ -12,7 +12,7 @@ type Data=Play['view']['deals']
 type Row=Data['rows'][number]
 type Benefits=Data['forms'][number]['people'][number]['id']
 
-const tabs=['接洽','往來簿','利益集團'] as const
+const tabs=['接洽','往來簿','利益集團','反映與申辯'] as const
 const answers={
   婉拒:['婉拒請託','不作承諾。已經交付的利益另行處理。'],
   報告迴避:['報告並迴避','向主管申報接洽情形，此後不再經手該案。'],
@@ -185,12 +185,32 @@ function Log({play,initial}:{play:Play;initial:string}){
 }
 export function Deals(play:Play){
   const [,,tab,id]=location.hash.split('/')
-  return <Ledger key={location.hash} play={play} deal={tab==='deal'?id:''} bloc={tab==='bloc'?id:''}/>
+  return <Ledger key={location.hash} play={play} deal={tab==='deal'?id:''} bloc={tab==='bloc'?id:''} disputes={tab==='disputes'}/>
 }
-function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
+function Disputes(play:Play){
+  const {view,act,busy}=play
+  const {notice,options,history}=view.disputes
+  const locked=busy||!!view.decision||!view.active||view.confined||view.ended
+  return <div className="st-grid st-disputes">
+    <section className="st-sheet">
+      <h2><FileText/>具名反映</h2>
+      {notice&&<p className="st-muted">{notice}</p>}
+      {view.decision&&<a href="#career/desk">先答覆「{view.decision.title}」<ArrowRight/></a>}
+      <Receipt play={play} match={a=>a.type==='dispute'}/>
+      {!!options.length&&<Options items={options} busy={locked}
+        choose={key=>void act({type:'dispute',key},'已送交處理，請留意後續來文。')}/>}
+    </section>
+    <section className="st-sheet">
+      <h2><Scale/>反映與處理紀錄</h2>
+      <p className="st-muted">只列本人得知的進度。受理後還須核實，處理結果以正式通知為準。</p>
+      {history.length?<Facts facts={history}/>:<p>目前沒有可查閱的紀錄。</p>}
+    </section>
+  </div>
+}
+function Ledger({play,deal,bloc,disputes}:{play:Play;deal:string;bloc:string;disputes:boolean}){
   const {view,busy,act}=play,v=view.deals
   const count=v.rows.filter(d=>d.open).length
-  const [current,go]=useState<typeof tabs[number]>(bloc?'利益集團':deal||count||!view.active?'往來簿':'接洽')
+  const [current,go]=useState<typeof tabs[number]>(disputes?'反映與申辯':bloc?'利益集團':deal||count||!view.active?'往來簿':'接洽')
   const [initial,setInitial]=useState(deal)
   const tab=!view.active&&current==='接洽'?'往來簿':current
   return <div className="st-deals">
@@ -199,6 +219,7 @@ function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
       {tabs.filter(t=>t!=='接洽'||view.active).map(t=><button className="st-quiet" key={t} aria-pressed={tab===t} onClick={()=>go(t)}>{t}</button>)}
       {!view.confined&&!view.ended&&<span className="st-muted">剩餘 {v.left} 個時段 · 精力 {view.energy}</span>}
     </nav>
+    {tab==='反映與申辯'?<Disputes {...play}/>:<>
     {!view.active&&<p className="st-muted">{view.confined||view.ended?'目前僅供查閱。':
       view.decision?<a href="#career/desk">先處理「{view.decision.title}」</a>:view.visits>=3||view.energy<2?'本期時段或精力不足，仍可查閱。':
       '現已離開原職或暫停履職。仍可退還符合條件的財物、停止互助或具名反映線索，每次占1 個時段及2 點精力。'}</p>}
@@ -223,5 +244,6 @@ function Ledger({play,deal,bloc}:{play:Play;deal:string;bloc:string}){
           <p className="st-muted">只有親自經手或確實得知的接洽才會記入往來簿。</p>}
       </section>
     </div>}
+    </>}
   </div>
 }

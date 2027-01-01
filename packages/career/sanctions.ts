@@ -42,7 +42,7 @@ const mitigate=(r:Finding,q:Circumstances)=>!!(q.surrender||q.merit||q.confessed
 
 // 下列輕重檔是虛構試點的裁量。只收已逐人核實的爭點，同一筆不能因原案和補件各處一次。
 function weight(r:Finding,q:Circumstances){
-  let level=r.liability==='利益交換'?(r.outcome?5:4):r.liability==='干預案件'?3:
+  let level=r.liability==='利益交換'?(r.outcome?5:4):['干預案件','誣告陷害','打擊報復'].includes(r.liability)?3:
     r.liability==='違規經商'?2:r.liability==='失職'&&r.disposition?2:1
   if(r.grave)level=Math.max(level+1,5)
   if(r.loss>0&&!r.grave)level++

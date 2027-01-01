@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1D.4'
+export const edition='1D.5'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -81,6 +81,7 @@ export type Action=
   |{type:'preference';value:typeof preferences[number]}
   |{type:'meeting';mode:typeof meetingModes[number]}
   |{type:'works';id:number;mode:'inspect'|'direct'|'assign'|'release'|'appeal'|'refer';person?:number}
+  |{type:'dispute';key:string}
   |{type:'directive';key:string}
   |{type:'province';key:string}
   |{type:'policy';topic:string;lead:number;fund:number}
@@ -132,6 +133,7 @@ export type View={
   council:import('./council.ts').CouncilView|null
   region:import('./leadership.ts').RegionView
   stamina:string
+  disputes:import('./disputes.ts').Disputes
   coordination:import('./directives.ts').Coordination
   province:import('./governance.ts').GovernanceView
   policy:import('./policy.ts').PolicyView

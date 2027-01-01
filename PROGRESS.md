@@ -63,9 +63,9 @@
 
 ### 1D 執行進度
 
-**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 4／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
+**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 5／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
 
-- **下一步**　核對 1D.4 當次驗證。接續整合 1D.5 個別支持、派系、自治反應、具名反映及人事會前操作。
+- **下一步**　1D.5 本機驗收完畢，推送後核對當次驗證。接續整合 1D.6 中央紀檢監察、重案與人生結局。
 - **待驗與差異**　各批以[獨立審查](docs/reviews/REVIEW_1D.md)與[驗收紀錄](docs/validation/CAREER_1D_VALIDATION.md)為據，隔離並行開發項目未經整合驗證不列為已交付。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
 - **效能**　[1991 直開前史](docs/validation/CAREER_1D_VALIDATION.md#1991-直開前史)名冊初篩一輪已複測，停止優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
 
@@ -74,8 +74,8 @@
 | 1D.1 全國官場與事件基礎 | [7ff848e](https://github.com/reymnbvv-crypto/RedLadder/commit/7ff848e34c0651d4cf6dd99c6a7cfac2c3438f58) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53027324619)及[資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53027324682)通過，未部署 | [兩年代 22 縣與分層官場](docs/validation/CAREER_1D_VALIDATION.md#1d1-可報到與可調入)，含精簡 1D.0，873 項 Vitest、81 項瀏覽器 |
 | 1D.2 完整仕途與家計 | [1692030](https://github.com/reymnbvv-crypto/RedLadder/commit/169203074f14b1ea9cea8fffdbaf2658f3c76fbf) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53032255181)通過，未部署 | [高階補缺、職務與待遇、奢華家計](docs/validation/CAREER_1D_VALIDATION.md#1d2-任用與家計)，含修正複驗共 911 項 Vitest、82 項瀏覽器 |
 | 1D.3 省級治理 | [8b207b2](https://github.com/reymnbvv-crypto/RedLadder/commit/8b207b288d2a9b8eaafa45219be1fa549c1c42e3) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53039751704)通過，未部署 | [地區差異、專案、危機、考察](docs/validation/CAREER_1D_VALIDATION.md#1d3-省級治理地方差異與危機)，含修正複驗共 964 項 Vitest、85 項瀏覽器 |
-| 1D.4 中央施政與交流 | 本機驗收完成，待核對 Actions | [雙向交流、七類來文及分層執行](docs/validation/CAREER_1D_VALIDATION.md#1d4-中央施政與交流)，含單工複驗共 999 項 Vitest、86 項瀏覽器 |
-| 1D.5 人際、派系與自治 | 並行準備，待整合驗收 | — |
+| 1D.4 中央施政與交流 | [2bf72e5](https://github.com/reymnbvv-crypto/RedLadder/commit/2bf72e5ad6ce38507e83bc7c5686f6a153fbe324) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53068731756)通過，未部署 | [雙向交流、七類來文及分層執行](docs/validation/CAREER_1D_VALIDATION.md#1d4-中央施政與交流)，含單工複驗共 999 項 Vitest、86 項瀏覽器 |
+| 1D.5 人際、派系與自治 | 本機驗收通過，待核對 Actions | [推薦、議事、反映與移交](docs/validation/CAREER_1D_VALIDATION.md#1d5-人際派系與自治)，含修正複驗共 1,058 項 Vitest、88 項瀏覽器 |
 | 1D.6 監督、司法與人生結局 | 並行準備，待整合驗收 | — |
 | 1D.7 高層仕途與歷史分歧 | 並行準備，待整合驗收 | — |
 | 1D.8 整體平衡與集中交付 | 並行準備，待整合驗收 | — |

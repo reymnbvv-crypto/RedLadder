@@ -266,6 +266,26 @@
       "background": "支援以實際撥付為準。交接後由現任重新核對需求與餘額。"
     },
     {
+      "id": "petition.reply",
+      "type": "petition.reply",
+      "role": "被反映人",
+      "stage": "分工核對",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "來信涉及你的分工，你準備怎麼說明？",
+      "background": "經辦人把分工表攤開，請你按當時到崗的情形核對。信上的說法尚待查證。"
+    },
+    {
+      "id": "petition.statement",
+      "type": "petition.statement",
+      "role": "具名人",
+      "stage": "說明",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "分工聯和你當初寫的內容有出入，要如何答覆？",
+      "background": "收件人已調出簽收聯。更正可以隨卷送核，最初的反映也會留在卷內。"
+    },
+    {
       "id": "joint.study",
       "type": "joint.study",
       "role": "調研經手人",

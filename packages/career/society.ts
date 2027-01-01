@@ -6,7 +6,7 @@ import {newBlocs,blocsTick,blocSpeaker,blocSupport,type BlocWorld} from './blocs
 import {newDeals,progressDeals,type DealWorld} from './deals.ts'
 import {influenceSupport} from './influence.ts'
 import {autonomousDeals} from './autonomy.ts'
-import {inspectionCareerTick,type InspectionCareer} from './inspectionCareer.ts'
+import {inspectionCareerTick,reviewDuties,type InspectionCareer} from './inspectionCareer.ts'
 import {newVisits,visitTick,type VisitWorld} from './visit.ts'
 import {sanctionTick} from './sanctions.ts'
 import {newCases,casesTick,type CaseWorld} from './cases.ts'
@@ -15,6 +15,7 @@ import {
   createOffices,staffStep,index,baseRegions,parentOf,isCentral,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
 } from './officials.ts'
+import {authorizedSigner} from './officials/appointments.ts'
 import {household,settle,pressure,type Household} from './family.ts'
 import {firstDay,limit,roll,ym} from './time.ts'
 
@@ -132,12 +133,13 @@ export function newSociety(seed:number,protectedCities?:readonly string[],nation
 }
 export function hooks(s:Society,event:Hooks['event']):Hooks{
   return {
+    reviewDuties:()=>reviewDuties(s),
     underInquiry:(id)=>!!s.cases.byPerson[id]?.some(key=>{
       const file=s.cases.files[key]
       return file.filed!==undefined&&s.cases.active.includes(key)&&
         ['立案','調查','核對','申辯','審理','批准','司法','執行'].includes(file.stage)
     }),
-    support:(id,seat)=>Math.min(3,Math.max(-3,backing(s,id,seat)+blocSupport(s,id,seat)+influenceSupport(s,id,seat))),
+    support:(id,seat,excluded)=>Math.min(3,Math.max(-3,backing(s,id,seat,excluded)+blocSupport(s,id,seat,excluded)+influenceSupport(s,id,seat))),
     speaker:(from,to)=>Math.min(3,Math.max(-3,speaker(s,from,to)+blocSpeaker(s,from,to))),
     political:(from,to,kind,detail)=>political(s,from,to,kind,detail),
     needs:place=>s.locals[place],
@@ -159,7 +161,7 @@ function localWork(s:Society,t:number){
     const second=partners(s,first,i,seats[rng(27)].person)
     if(second===null||first===second||second===w.player)continue
     const a=w.people[first],b=w.people[second]
-    if(a.assignment||b.assignment)continue
+    if(a.assignment||b.assignment||w.national&&(!authorizedSigner(w,a,t)||!authorizedSigner(w,b,t)))continue
     a.links.push([t,'共事',second]);b.links.push([t,'共事',first])
     const worked=a.skill+b.skill>105+roll(w.seed,i,t,22,42)
     jointWork(s,a,b,worked)

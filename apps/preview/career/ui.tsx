@@ -28,7 +28,7 @@ export const numbers=(first:number,last:number)=>Array.from({length:last-first+1
 export const showIntent=(view:View)=>view.active&&!view.confined&&!view.ended&&view.intent.options.length>0
 // 只讀執行後仍有權看到的回執。主動支出以同一次指令實際消耗的差額為準。
 export function outcome(before:View,next:View,action:Action,confirmation?:string){
-  if(before.t!==next.t||!['finance','relative','case','right','oversight','inspectionCareer','patrol','deal','visit','plan','priority','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
+  if(before.t!==next.t||!['finance','relative','case','right','oversight','inspectionCareer','patrol','deal','dispute','visit','plan','priority','bloc','asset','business','ventures','exit','vitality','legacy','estate'].includes(action.type))return
   const used=next.visits-before.visits
   const spent=before.energy-next.energy
   const changes=(['personal','joint','debt'] as const).filter(key=>before.finance[key]!==next.finance[key])

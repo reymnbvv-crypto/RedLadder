@@ -2,7 +2,7 @@ import {mayServe} from './officials/model.ts'
 import type {Fact} from './api.ts'
 import {enqueue,note,type Game} from './life.ts'
 import {atWork,me,meet,personPost,town} from './society.ts'
-import {boss,canRecommend,holder,type Person} from './officials.ts'
+import {boss,canRecommend,holder,sameOffice,type Person} from './officials.ts'
 import {hasMeeting} from './council.ts'
 import {network,outreach,recordTie,workload} from './network.ts'
 import {assignment,brief,recused} from './assignments.ts'
@@ -17,7 +17,7 @@ export function approachStep(g:Game){
   const elapsed=t-(n?.lastVisit??g.joined-18)
   if(elapsed<48||t%6!==0||elapsed<66&&roll(w.seed,p.id,t,221,3)!==0)return
   const available=(o:Person)=>o.id!==p.id&&!recused(g,o)&&o.retire>t+12&&
-    o.seat!==null&&holder(w,w.seats[o.seat],false)===o&&atWork(w,o)===town(g)
+    o.seat!==null&&holder(w,w.seats[o.seat],false)===o&&atWork(w,o)===town(g)&&sameOffice(w.seats[p.seat!],w.seats[o.seat])
   const nearby=g.contacts.map(id=>w.people[id]).filter(available)
   const first=boss(w,p.id)
   const junior=nearby.filter(o=>canRecommend(w,o.id,t)&&o.ambition>=45)
@@ -82,6 +82,15 @@ export function resolveApproach(g:Game,id:string){
   if(d?.kind!=='來訪'||d.file===undefined||!d.options.some(o=>o.id===id))throw Error('找不到這次來訪。')
   const [,kind,target,other]=id.split('-')
   const o=w.people[target===undefined?d.file:+target]
+  if(w.national&&kind!=='pass'){
+    const p=me(g),request=g.network?.requests?.findLast(r=>r.kind===kind&&r.person===o.id)
+    if(!request||p.seat!==request.host||p.terms.at(-1)!.from!==request.from||o.seat!==request.seat||
+      o.terms.at(-1)!.from>request.at||holder(w,w.seats[o.seat],false)!==o||holder(w,w.seats[p.seat],false)!==p||
+      recused(g,o)||kind==='work'&&boss(w,p.id)!==o||kind==='refer'&&!canRecommend(w,o.id,w.t)){
+      note(g,'來訪','任職或迴避條件已變，這次來意不再適用，沒有另作承諾。',o.id)
+      return true
+    }
+  }
   if(kind==='work'){
     note(g,'來訪',outreach(g,o,'承接要務'),o.id)
     return true
@@ -93,7 +102,7 @@ export function resolveApproach(g:Game,id:string){
   }
   const action=kind==='refer'?'推薦':'公開支持',due=w.t+12,rival=other===undefined?undefined:+other
   if(network(g).promiseTo)throw Error('已有未完成的約定。')
-  network(g).promiseTo={id:o.id,due,action,...(rival===undefined?{}:{rival})}
+  network(g).promiseTo={id:o.id,due,action,...w.national&&{from:w.t},...(rival===undefined?{}:{rival})}
   const text='答應最遲 '+date(due-1)+' 到'+o.name+'的人物檔案「'+action+'」。本次履約不必等兩個月再約。'+
     (rival===undefined?'':'已婉拒'+w.people[rival].name+'，若改替他出面將失信。')
   meet(g,o.id,text);recordTie(g,o.id,'約定',text,rival)

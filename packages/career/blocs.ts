@@ -3,9 +3,10 @@ import type {Option,RecordLine} from './api.ts'
 import type {Deal} from './deals.ts'
 import {inform,known,officer,record,tenure,unit,type Actor} from './events.ts'
 import {note,type Game} from './life.ts'
-import {sponsor} from './officials/appointments.ts'
+import {authorizedSigner,sponsor} from './officials/appointments.ts'
+import {conflictsInNomination} from './council.ts'
 import {detained,mayHold,mayServe} from './officials/model.ts'
-import {holder,regionKey} from './officials/regions.ts'
+import {holder,regionKey,sameOffice} from './officials/regions.ts'
 import {businessExcluded,relatedOfficer} from './interests.ts'
 import {me,type Society} from './society.ts'
 import {date,roll} from './time.ts'
@@ -19,6 +20,8 @@ type Circle={
 }
 export type BlocWorld={
   groups:Partial<Record<Actor,Circle>>;byOfficer:Record<number,Actor[]>;through?:number
+  // 被評者 → 親自收件人。僅記短期態度和來源，未加入任何互助集團者也能留下獨立意見。
+  views?:Record<number,Record<number,{source:string;until:number;stance:1|-1}>>
 }
 export const newBlocs=():BlocWorld=>({groups:{},byOfficer:{}})
 const modes=['探詢近況','爭取聲援','讓出聲援','停止互助','具名反映'] as const
@@ -46,9 +49,16 @@ function deal(s:Society,id:string){
 }
 function duty(s:Society,id:number){
   const p=s.w.people[id]
-  if(!p||p.seat===null||p.retire<=s.w.t)return
+  if(!p||p.seat===null||p.retire<=s.w.t||s.w.national&&p.supervision?.at===s.w.t)return
   const seat=s.w.seats[p.seat]
-  if(holder(s.w,seat,false)===p)return seat
+  if(s.w.national?authorizedSigner(s.w,p,s.w.t):holder(s.w,seat,false)===p)return seat
+}
+// 不能用旁人的知情或私交代替本人的表態。離任者保留經歷，不再以舊職出面。
+export function personalView(s:Society,from:number,to:number){
+  const row=s.blocs?.views?.[to]?.[from]
+  if(!row||from===s.w.player||s.w.t>=row.until||(s.book.facts[row.source]?.at??Infinity)>s.w.t||
+     row.stance>0&&(s.network?.help[from]?.[to]?.[3]??0)>s.w.t||!duty(s,from)||!duty(s,to)||relatedOfficer(s,from,to))return 0
+  return row.stance
 }
 function reindex(s:Society,c:Circle){
   const {groups,byOfficer}=s.blocs,members:Circle['members']={}
@@ -228,27 +238,40 @@ function viewOf(s:Society,c:Circle,from:number,to:number){
 }
 export function blocSpeaker(s:Society,from:number,to:number){
   const keys=s.blocs?.byOfficer[from]
-  if(!keys?.length||!s.blocs.byOfficer[to]||!duty(s,from)||!duty(s,to)||sponsor(s.w,s.w.people[to],s.w.t)===from)return 0
+  const opinion=personalView(s,from,to)
+  if(!opinion&&(!keys?.length||!s.blocs.byOfficer[to])||!duty(s,from)||!duty(s,to)||
+    sponsor(s.w,s.w.people[to],s.w.t)===from)return 0
+  if(opinion<0)return -1
   let value=0
-  for(const key of keys)value+=viewOf(s,s.blocs.groups[key]!,from,to)
-  return Math.sign(value)
+  for(const key of keys??[])value+=viewOf(s,s.blocs.groups[key]!,from,to)
+  return Math.sign(value)||opinion
 }
-export function blocSupport(s:Society,id:number,seat:number){
+export function blocSupport(s:Society,id:number,seat:number,excluded?:readonly number[]){
   const keys=s.blocs?.byOfficer[id],target=s.w.seats[seat],p=s.w.people[id]
-  if(!keys?.length||!target||target.closedAt!==undefined&&target.closedAt<=s.w.t||!duty(s,id)||!mayHold(p,s.w.t))return 0
+  const observers=s.blocs?.views?.[id]
+  if(!keys?.length&&!observers||!target||target.closedAt!==undefined&&target.closedAt<=s.w.t||!duty(s,id)||!mayHold(p,s.w.t))return 0
   const recommended=sponsor(s.w,p,s.w.t)
   const views=new Map<number,number>()
-  for(const key of keys){
+  function qualified(by:number){
+    if(by===id||by===recommended||excluded?.includes(by))return false
+    const role=duty(s,by)
+    return role&&sameOffice(role,target)&&role.grade>=target.grade&&(role.chief||role.committee||role.field===target.field)&&
+      !businessExcluded(s,by,target.place,target.field)&&(!s.w.national||!conflictsInNomination(s.w,target,by,excluded))
+  }
+  for(const key of keys??[]){
     const c=s.blocs.groups[key]!
     if(c.favored!==id&&c.rift?.against!==id)continue
     for(const person in c.members){
       const by=+person
-      if(by===id||by===recommended)continue
-      const role=duty(s,by)
-      if(!role||role.place!==target.place||role.grade<target.grade||!role.chief&&!role.committee&&role.field!==target.field||
-        businessExcluded(s,by,target.place,target.field))continue
+      if(!qualified(by))continue
       views.set(by,(views.get(by)??0)+viewOf(s,c,by,id))
     }
+  }
+  for(const person in observers){
+    const by=+person
+    if(!qualified(by))continue
+    const opinion=personalView(s,by,id)
+    if(opinion<0||opinion&&!views.get(by))views.set(by,opinion)
   }
   let value=0
   for(const v of views.values())value+=Math.sign(v)
@@ -259,6 +282,11 @@ export function blocSupport(s:Society,id:number,seat:number){
 export function blocsTick(s:Society){
   const {t,people,player}=s.w,b=s.blocs
   if(t%6||(b.through??-Infinity)>=t)return
+  if(b.views&&t%24===0)for(const id in b.views){
+    const row=b.views[+id]
+    for(const by in row)if(row[+by].until<=t)delete row[+by]
+    if(!Object.keys(row).length)delete b.views[+id]
+  }
   for(const c of Object.values(b.groups)){
     if(!c)continue
     let changed=false

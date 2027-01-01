@@ -74,6 +74,12 @@ export function recuseNomination(w:OfficeWorld,id:number,seat:number,since:numbe
 export function conflictsInContest(w:OfficeWorld,c:Contest,id:number){
   return !!c.recusals?.includes(id)||c.candidates.some(a=>a.id===id||conflicts(w,id,a.id)||inLawConflict(w,id,a.id))
 }
+// 初篩時只有同榜名單。成案後，排除名單另含已表態的主管，迴避關係只跟正式候選人比對。
+export function conflictsInNomination(w:OfficeWorld,s:Seat,by:number,excluded?:readonly number[]){
+  const contest=s.opening?.contest
+  if(contest)return conflictsInContest(w,contest,by)
+  return excluded?.some(id=>id===by||conflicts(w,by,id)||inLawConflict(w,by,id))??false
+}
 const seatOf=(w:OfficeWorld,p:Person)=>w.seats[p.seat!]
 const label=(w:OfficeWorld,s:Seat)=>placeName(s.place,w.t)+' '+title(s,w.t)
 function roles(w:OfficeWorld,s:Seat,c:Contest){
@@ -99,7 +105,7 @@ function inclination(w:OfficeWorld,s:Seat,v:Person,row:Candidate,h:Hooks){
   const same=old.field===s.field||p.field===s.field
   const fit=role.party?(v.goal==='培養後進'?p.grade<s.grade:old.party||p.party):same
   const continuity=old.place===s.place&&sameAgency(old,s)&&(!role.party||v.goal==='安穩任滿')
-  const mentoring=p.recommend?.by===v.id&&p.recommend.at>=w.t-48
+  const mentoring=sponsor(w,p,w.t)===v.id
   return (row.verified??row.score)+(fit?215:0)+(continuity?150:0)+(mentoring?390:0)+
     (h.speaker?.(v.id,p.id)??0)*145+pick(w.seed,v.id,s.opening!.since,p.id+s.id,301)
 }
@@ -255,10 +261,10 @@ export function meetingDecision(w:OfficeWorld,used:number,h:Hooks):Decision|null
   let body=''
   if(q.stage==='會前'){
     body=(available.length>1?'組織部門提出差額名單。':'補徵後仍僅一人入圍，須審議是否適任。')+(preside?'由你安排討論順序，也可請班子先談。':'你可以提出不同意見，主持人將綜合各方看法。')+'每一席各自表決。'
+    add('auto','依組織意見辦理','按考察與班子意見表態。本案不記為你個人提名。')
     for(const row of available)add('name-'+row.id,(preside?'提議 ':'建議 ')+w.people[row.id].name,caseText(w,row))
     for(const row of additional(w,s,c))add('extra-'+row.id,'補提 '+w.people[row.id].name,
       '你曾推薦的幹部，資格及調任意願已核。'+caseText(w,row),{risk:'補入差額名單須承擔用人責任。'})
-    add('auto','依組織意見辦理','按考察與班子意見表態。本案不記為你個人提名。')
   }else{
     const main=available.find(r=>r.id===q.nominee)!
     const opposed=!!peer&&q.other!==q.nominee

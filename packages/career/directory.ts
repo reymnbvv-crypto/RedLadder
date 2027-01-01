@@ -118,6 +118,8 @@ function elder(g:Game,o:Person){
     p.terms.some(r=>r.by===o.id)||!!c&&!!g.network?.ties[o.id]?.events.some(e=>['引薦','履約','請益','合作'].includes(e.kind)&&seniorAt(e.at))
 }
 export function retiredGuide(g:Game,o:Person){
+  if(g.w.national&&(o.death||!mayServe(o,g.w.t)||o.awaitingPost||
+    (o.departure?!['退休','提前退休','病退'].includes(o.departure.reason):o.retire>g.w.t)))return false
   return o.seat===null&&o.resigned===undefined&&o.id!==g.w.player&&o.id!==g.w.spouse&&elder(g,o)
 }
 export function underReview(w:OfficeWorld){
@@ -243,6 +245,7 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
     const v=w.seats[o.seat],canSpeak=goal&&sameOffice(v,goal)&&v.grade>=goal.grade&&(v.chief||v.committee||v.field===goal.field)
     if(o===lead)roles.push(supervisorLabel(g,p.id,o.id))
     if(o.id===sponsorId)roles.push('現任推薦人')
+    else if(w.national&&p.recommend?.by===o.id&&t>=p.recommend.at&&t-p.recommend.at<48)roles.push('原推薦目前不適用')
     if(board.includes(o))roles.push(v.field==='組織'?'組織線議事':'可參與議事')
     if(canSpeak&&!board.includes(o))roles.push('對口考察')
     if(!roles.length)roles.push('舊上級')
@@ -289,7 +292,7 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
   const rivals=add('競爭者','先列本次徵詢的具名消息和過往實際交手，再列本地同級同線人員。可向當事人或議事成員探詢，名冊相近只供推測。','目前沒有已知競爭或同線人選。')
   const reports=new Map<number,{event:Encounter;from:Person}>()
   if(review)for(const from of people)for(const event of evidence(from.id)){
-    if(event.vacancy===review.id&&event.at>=review.opening!.since&&event.other!==undefined){
+    if(event.vacancy===review.id&&event.at>=review.opening!.contest!.since&&event.at<=t&&event.other!==undefined){
       const old=reports.get(event.other)
       if(!old||from.id===event.other||old.from.id!==event.other&&old.event.at<event.at)reports.set(event.other,{event,from})
     }

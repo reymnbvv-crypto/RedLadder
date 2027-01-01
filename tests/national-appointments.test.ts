@@ -114,10 +114,10 @@ test('同地同級職缺依分工及任期判斷，短於登記期才滿任的�
   expect(nominees(w,other,w.t,hooks,new Set()).some(row=>row.id===p.id)).toBe(true)
 })
 
-test('跨區提拔在提名、議決及交接複核立案，意願清單不透露內部資料',()=>{
+test.each([0,1])('同地與跨區提拔在提名、議決及交接複核立案，意願清單不透露內部資料，目的地 %i',place=>{
   const t=960,w=initialize(24,t,undefined,true)
   const old=index(w).byPlaceGrade[0][0].find(s=>!s.party&&s.field==='綜合')!
-  const other=index(w).byPlaceGrade[1][1].filter(s=>!s.party&&s.field==='綜合')
+  const other=index(w).byPlaceGrade[place][1].filter(s=>!s.party&&s.field==='綜合')
   const [target,contact]=other,p=w.people[old.person!]
   w.player=p.id
   prepare(w,p,96)
@@ -129,6 +129,7 @@ test('跨區提拔在提名、議決及交接複核立案，意願清單不透�
   const active={...hooks,underInquiry:societyHooks(g,hooks.event).underInquiry}
   expect(active.underInquiry!(p.id)).toBe(true)
   expect(option(target)).toEqual(before)
+  expect(eligibility(w,p.id,target.id,t+2,active)).not.toMatch(/立案|調查|案件/)
   registerAim(g,key(target))
   expect(nominees(w,target,t,active,new Set()).some(row=>row.id===p.id)).toBe(false)
   staffStep(w,t+1,hooks)
@@ -144,11 +145,55 @@ test('跨區提拔在提名、議決及交接複核立案，意願清單不透�
   expect(target.opening!.contest).toBeUndefined()
 })
 
+test.each(['履職','黨權'] as const)('普通提拔逐期複核%s，不能以將來復權代替現時資格',scope=>{
+  const t=960,w=initialize(24,t,undefined,true)
+  const old=index(w).byPlaceGrade[0][0].find(s=>!s.party&&s.field==='綜合')!
+  const p=w.people[old.person!],party=scope==='黨權'
+  const target=(place:number)=>index(w).byPlaceGrade[place][1].find(s=>party?s.party&&s.field==='組織':!s.party&&s.field==='綜合')!
+  const local=target(0),remote=target(1)
+  w.player=p.id
+  w.difficulty='標準'
+  prepare(w,p,96)
+  open(w,local)
+  const listed=()=>nominees(w,local,t,hooks,new Set()).some(row=>row.id===p.id)
+  expect(listed()).toBe(true)
+  const ban={scope,from:t,until:t+1,source:'本期停權'}
+  for(const from of [t,t+2]){
+    p.restrictions=[{...ban,from,until:from+1}]
+    expect(listed()).toBe(false)
+    expect(eligibility(w,p.id,remote.id,t+2)).toContain('暫緩')
+  }
+  // 只停黨權不等於行政職也不能履職，其他任用限制另核。
+  if(party){
+    const civil=index(w).byPlaceGrade[0][1].find(s=>!s.party&&s.field==='綜合')!
+    expect(eligibility(w,p.id,civil.id,t+2)).toBe('')
+  }
+  p.restrictions=[ban]
+  staffStep(w,t+1,hooks)
+  expect(w.offer).toMatchObject({kind:'提拔',seat:local.id})
+  answerOffer(w,w.t,'accept',hooks)
+  const c=local.opening!.contest!
+  p.restrictions=[{...ban,from:w.t,until:c.start}]
+  expect(adjudicate(w,local,c,hooks).some(row=>row.id===p.id)).toBe(false)
+  p.restrictions=[ban]
+  staffStep(w,c.decision,hooks)
+  expect(c.winner).toBe(p.id)
+  p.restrictions=[{...ban,from:c.start,until:c.start+1}]
+  staffStep(w,c.start,hooks)
+  expect(old.person).toBe(p.id)
+  expect(local.person).toBeNull()
+  expect(local.opening!.contest).toBeUndefined()
+})
+
 test.each([true,false])('破格須先有本案批件，議決和交接時仍查實任簽核人，玩家=%s',player=>{
   const {w,p,s,t,report,current,approver}=early()
   if(!player)w.player=null
   expect(eligibility(w,p.id,s.id,t+2)).toContain('年資')
   expect(mayRequestEarly(w,p,s,t)).toBe(true)
+  p.restrictions=[{scope:'履職',from:t,until:t+1,source:'本人停職'}]
+  expect(mayRequestEarly(w,p,s,t)).toBe(false)
+  expect(report()).toEqual([])
+  delete p.restrictions
   expect(careerGuidance(w,p,t).hints.some(item=>item.label==='破格考察')).toBe(true)
   const rows=report()
   expect(rows).toHaveLength(1)
@@ -165,6 +210,25 @@ test.each([true,false])('破格須先有本案批件，議決和交接時仍查�
   w.t=c.start
   w.people[approver.person!].restrictions=[{scope:'履職',from:c.start,source:'測試停職'}]
   expect(eligibility(w,p.id,s.id,c.start)).toContain('審批人')
+  expect(p.seat).toBe(current.id)
+  expect(s.person).toBeNull()
+})
+
+test.each(['黨權','領導職'] as const)('破格不得用交接日的資格回補核准當期或議決時的%s限制',scope=>{
+  const {w,p,s,t,report,current,approver}=early()
+  const signer=w.people[approver.person!]
+  const ban={scope,from:t-23,until:t+1,source:'核准時停權'}
+  signer.restrictions=[ban]
+  expect(report()).toEqual([])
+  signer.restrictions=[]
+  const c=s.opening!.contest=shortlist(w,s,report(),hooks)
+  c.answer='accept'
+  w.t=c.decision
+  expect(adjudicate(w,s,c,hooks).map(row=>row.id)).toContain(p.id)
+  signer.restrictions=[ban]
+  expect(adjudicate(w,s,c,hooks)).toEqual([])
+  signer.restrictions=[{...ban,from:c.decision,until:c.start}]
+  expect(adjudicate(w,s,c,hooks)).toEqual([])
   expect(p.seat).toBe(current.id)
   expect(s.person).toBeNull()
 })

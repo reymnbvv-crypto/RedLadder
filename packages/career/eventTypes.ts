@@ -60,6 +60,13 @@ const proposal={vote:/^mandate-vote-\d+$/,share:/^mandate-share-\d+$/,return:/^m
 register('province.budget','省級財力會商','分配人','審議',{
   first:/^grant-\d+-first$/,second:/^grant-\d+-second$/,share:/^grant-\d+-share$/,hold:/^grant-\d+-hold$/,handover:/^grant-\d+-handover$/
 })
+const petition=(mode:string)=>new RegExp('^petition-\\d+-\\d+-'+mode+'$')
+register('petition.reply','分工核對','被反映人','分工核對',{
+  record:petition('record'),explain:petition('explain'),reserve:petition('reserve')
+})
+register('petition.statement','具名說明','具名人','說明',{
+  correct:petition('correct'),maintain:petition('maintain')
+})
 const joint=(mode:string)=>new RegExp('^joint-\\d+-\\d+-'+mode+'$')
 register('joint.study','部門調研','調研經手人','部門調研',{
   survey:joint('survey'),desk:joint('desk'),stop:joint('stop'),forward:joint('forward')

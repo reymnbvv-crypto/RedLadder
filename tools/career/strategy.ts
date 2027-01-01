@@ -35,6 +35,9 @@ export function choose(g:Game,d:Decision,strategy:Strategy,miss:boolean){
   const options=d.options.filter(o=>!o.disabled)
   const prefer=(...ids:string[])=>ids.find(id=>options.some(o=>o.id===id))??options[0].id
   const normal=()=>{
+    // 選人策略按行動識別碼維持舊有提名傾向。固定點第一項由抽樣工具另列。
+    const nomination=options.find(o=>o.id.startsWith('meeting-name-'))
+    if(nomination)return nomination.id
     if(strategy==='調研'||strategy==='留任')return options[0].id
     if(strategy==='新手')return prefer('course-decline','review-pass')
     if(d.kind==='施政')return daily(d,options)

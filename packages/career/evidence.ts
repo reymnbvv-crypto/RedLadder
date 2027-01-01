@@ -33,7 +33,7 @@ export type EvidenceRecord={
   claim?:'知情'|'不知情';claimAt?:number;subject?:number;outcome?:boolean;refundOf?:string;validOffice?:boolean
 }
 export type Finding={
-  subject:number;issue:Issue;liability:'未證實'|'澄清'|'失職'|'收受'|'利益交換'|'干預案件'|'違規經商'
+  subject:number;issue:Issue;liability:'未證實'|'澄清'|'失職'|'收受'|'利益交換'|'干預案件'|'違規經商'|'誣告陷害'|'打擊報復'
   reasons:string[];facts:string[];pieces:string[];sources:string[]
   proceeds:number;returned:number;loss:number;conductAt:number;grave:boolean
   group:string;references:{piece:string;fact:string;at:number;source:string}[]
@@ -147,7 +147,7 @@ const favorable=new Set(['工程追蹤','申報迴避','婉拒','拒絕','撤回
 const householdDialogue=new Set(['親屬冒名','核對代付','默許保留'])
 const dialogue=new Set(['達成約定','知情','主動索求','請託','政治引薦',...householdDialogue])
 const action=new Set(['關說','職權干預'])
-const orders=new Set(['簽辦','婉拒關說','干預案件','私下施壓','違規經商','帶險放行','警報簽收','任前取捨','防災警報簽收','災前壓報'])
+const orders=new Set(['具名失實反映','打擊報復批示','分工核對聯','簽辦','婉拒關說','干預案件','私下施壓','違規經商','帶險放行','警報簽收','任前取捨','防災警報簽收','災前壓報'])
 const incidents=new Set(['工程未達標','工程事故','任後回查'])
 const fieldRecords=new Set(['標段合約','品質複測','投用紀錄','現場損失清冊','受災戶聯名反映','救援處置','舊案回覆','災情清冊','災情核對'])
 function channelOf(f:Fact,selected:Fact[]):Channel|undefined{
@@ -260,7 +260,7 @@ function material(s:Society,origins:Origin[],pieces:Entry[]){
 }
 // 只從本次收件可追溯的材料決定手段。即使有可查方向，仍需逐項查權、核實。
 export function originChecks(s:Society,o:Origin){
-  const checks=new Set<Channel>([o.issue==='失職'?'現場':o.issue==='干預案件'||o.issue==='違規經商'?'職權':'查帳','反證'])
+  const checks=new Set<Channel>([o.issue==='失職'?'現場':['干預案件','違規經商','誣告陷害','打擊報復'].includes(o.issue)?'職權':'查帳','反證'])
   if(o.deal){checks.add('談話');checks.add('職權')}
   const {selected}=material(s,[o],[])
   for(const f of selected){
@@ -588,7 +588,20 @@ function review(s:Society,origins:Origin[],pieces:Entry[],spent:Set<string>,loss
     reasons.push('任前答覆及交接原件顯示，到任前已知業務重疊，交接時未申報。實際經營、收付或干預仍須另查。')
   }
   const exchanged=accepted&&agreed&&handled&&linked(handled.fact,agreed.fact.id)&&agreed.fact.at<=handled.fact.at
-  if(meddling){
+  // 指控、被反映者的答覆及最初收件都不能單獨證成惡意。需查得本人實任署名、
+  // 原已簽收且內容相反的同一份分工聯。具體任期不符的原件在 verify 中已排除。
+  const accusation=own.find(d=>d.piece.evidence.validOffice&&d.fact.office?.holder===who&&
+    (origin.issue==='誣告陷害'&&d.fact.kind==='具名失實反映'||origin.issue==='打擊報復'&&d.fact.kind==='打擊報復批示'))
+  const roster=accusation&&docs.find(d=>d.fact.kind==='分工核對聯'&&d.piece.evidence.validOffice&&
+    d.fact.subject!==subject&&d.fact.subject===accusation.fact.conduct?.affected&&
+    d.fact.at<=accusation.fact.at&&accusation.fact.links?.includes(d.fact.id)&&
+    d.fact.actors.includes(who)&&known(s,who,d.fact.id,accusation.fact.at).some(k=>k.how==='親歷'&&k.text===d.fact.text))
+  if(accusation&&roster){
+    result.liability=accusation.fact.kind==='打擊報復批示'?'打擊報復':'誣告陷害'
+    result.conductAt=accusation.fact.at
+    learned(roster.fact.at)
+    reasons.push('經手人已會核當日分工，仍'+(result.liability==='打擊報復'?'因個人分歧批示排斥承辦人。':'具名指稱同事未到任。')+'簽收聯、批註與任期均已核對。')
+  }else if(meddling){
     result.liability='干預案件';result.conductAt=meddling.fact.at
     reasons.push('已核實本人介入另一件案件的紀錄。')
   }else if(exchanged){

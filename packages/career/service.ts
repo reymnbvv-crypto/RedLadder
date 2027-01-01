@@ -101,7 +101,7 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
           case 'person':result.person=dossier(game.state,r.id);break
           case 'search':result.matches=findPeople(game.state,r.q);break
           case 'act':
-            await library.act(game,r.action,['spend','policy','directive','province','works','finance','relative','business','asset','deal','bloc','case','right','oversight','patrol','inspectionCareer','exit','vitality','ventures','estate','legacy','after'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack')||
+            await library.act(game,r.action,['spend','policy','directive','dispute','province','works','finance','relative','business','asset','deal','bloc','case','right','oversight','patrol','inspectionCareer','exit','vitality','ventures','estate','legacy','after'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack')||
               (r.action.type==='visit'&&['承接要務','培養後進','邀請協辦','公開支持','推薦'].includes(r.action.intent)))
             if(r.action.type==='visit')result.person=dossier(game.state,r.action.id)
             break

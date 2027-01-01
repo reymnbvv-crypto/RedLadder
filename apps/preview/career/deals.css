@@ -1,5 +1,10 @@
 .st-deals .st-note a,.st-deals .st-sheet>a{display:inline-flex;align-items:center;gap:6px;color:var(--leaf);font-weight:600}
 .st-deals .st-sheet{min-width:0}
+.st-disputes{overflow-wrap:anywhere}
+.st-disputes .st-facts>div{grid-template-columns:minmax(0,1fr);gap:4px}
+.st-disputes .st-facts dd{text-align:left}
+.st-disputes .st-facts dt{color:var(--rust)}
+.st-disputes .st-sheet>a{min-height:44px}
 .st-deals .st-sheet h3{margin-top:22px}
 .st-deals .st-terms{margin-top:22px}
 .st-deals .st-terms>.st-finance-inputs{margin:14px 0;align-items:end}

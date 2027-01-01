@@ -11,7 +11,7 @@ import type {Game} from '../packages/career/life.ts'
 import {answerOffer,boss,eligibility,leave,parentOf,province,baseRegions,isCentral,staffStep} from '../packages/career/officials.ts'
 import {deskView,supervisionTick} from '../packages/career/oversight.ts'
 import {assignCase,opening,teamDuty,teamTick} from '../packages/career/taskforce.ts'
-import {hooks,me,town} from '../packages/career/society.ts'
+import {hooks,me,newSociety,town} from '../packages/career/society.ts'
 
 let original:string
 beforeAll(()=>{
@@ -145,6 +145,25 @@ test('按當期在任幹部擇任，對照兩省不同機關與巡視巡察層�
   expect(canJoin(g,id,'專案',0)).toBe(false)
 })
 
+test('同級競聘比較同案人選，滿足履歷條件仍可落選並保留原分工',()=>{
+  const g=fresh(),p=competent(g)
+  initInspectionCareer(g,'紀檢')
+  tick(g,2);act(g,'培訓');tick(g,22)
+  const prior=inspectionPost(g,p.id)
+  act(g,'競聘',{role:'調查'})
+  const c=g.inspectionCareer!.choices[0]
+  const mine=c.pool.find(r=>r.person===p.id)!
+  const best=c.pool.toSorted((a,b)=>b.score-a.score||a.person-b.person)[0]
+  expect(best.person).not.toBe(p.id)
+  expect(best.score).toBeGreaterThanOrEqual(mine.score)
+  tick(g)
+  expect(c.winner).toBe(best.person)
+  tick(g)
+  expect(inspectionPost(g,p.id)).toEqual(prior)
+  expect(g.inspectionCareer!.choices).toHaveLength(0)
+})
+
+// 下列交接分支使用同一名冊與培訓，另在第 334 期競逐。勝負仍由當次全體人選比較。
 test('同級競聘不跳過培訓和交接，任用複核前可撤回，競聘不直接改行政級別',()=>{
   const g=fresh(),p=competent(g),grade=p.grade
   initInspectionCareer(g,'紀檢')
@@ -153,7 +172,7 @@ test('同級競聘不跳過培訓和交接，任用複核前可撤回，競聘�
   expect(JSON.stringify(g.inspectionCareer)).toBe(before)
   tick(g,2)
   act(g,'培訓')
-  tick(g,22)
+  tick(g,32)
   const prior=inspectionPost(g,p.id)!
   act(g,'競聘',{role:'調查'})
   expect(g.inspectionCareer!.choices[0].pool.length).toBeGreaterThanOrEqual(2)
@@ -262,7 +281,7 @@ test('人事徵詢先告知影響，交流到任才交卷。一般借調回任�
   w.nextTour=w.t+96
   tick(g,2)
   act(g,'培訓')
-  tick(g,22)
+  tick(g,32)
   act(g,'競聘',{role:'調查'})
   tick(g,8)
   const prior=inspectionPost(g,p.id)!,local=town(g)
@@ -367,7 +386,7 @@ test('提前撤回派駐、停權離崗或任務到期當期即撤掉專卷授�
 test('複核後交接前發生任用限制，保留原行政職務及分工，不得以過期申請強行調任',()=>{
   const g=fresh(),p=competent(g)
   initInspectionCareer(g,'紀檢')
-  tick(g,2);act(g,'培訓');tick(g,22)
+  tick(g,2);act(g,'培訓');tick(g,32)
   const original=inspectionPost(g,p.id)
   act(g,'競聘',{role:'調查'})
   tick(g)
@@ -447,7 +466,7 @@ test('原任調離，保留同缺合格名單至交接。尚未答覆的一般�
   initInspectionCareer(g,'紀檢')
   tick(g,2)
   act(g,'培訓')
-  tick(g,22)
+  tick(g,32)
   act(g,'競聘',{role:'調查'})
   const c=g.inspectionCareer!.choices[0]
   const former=inspectors(g,c.place,c.role).find(post=>post.id===c.incumbent)!
@@ -470,7 +489,7 @@ test('申請人本人答應先去交流或不再具備資格，原分工不強�
   initInspectionCareer(g,'紀檢')
   tick(g,2)
   act(g,'培訓')
-  tick(g,22)
+  tick(g,32)
   act(g,'競聘',{role:'調查'})
   const c=g.inspectionCareer!.choices[0],w=g.w
   w.offer={seat:p.seat!,kind:'借調',reason:'另徵詢',start:c.start+2,decision:c.start+1,until:c.start+14,candidates:[p.id]}
@@ -481,4 +500,31 @@ test('申請人本人答應先去交流或不再具備資格，原分工不強�
   expect(w.pendingTour?.kind).toBe('借調')
   expect(inspectionPost(g,p.id)?.role).toBe('承辦')
   expect(g.inspectionCareer!.choices).toHaveLength(0)
+})
+
+test('半月換期後在議決前核對專任限制，離開原職立刻交回當期身分',()=>{
+  const g=newSociety(25,undefined,true),w=g.w
+  w.t=288
+  initInspectionCareer(g)
+  const ps=inspectors(g).filter(q=>q.role==='主管').map(q=>w.people[q.person])
+  expect(ps.length).toBeGreaterThan(0)
+  const h=hooks(g,()=>{})
+  let verified=0
+  const check=h.reviewDuties!
+  h.reviewDuties=()=>{
+    check()
+    for(const p of ps)if(inspectionPost(g,p.id)){
+      expect(p.supervision?.at).toBe(w.t)
+      verified++
+    }
+  }
+  staffStep(w,289,h)
+  expect(verified).toBeGreaterThan(0)
+  const retained=ps.find(p=>inspectionPost(g,p.id)&&p.terms.at(-1)!.from<w.t)!
+  leave(w,retained,'調任')
+  expect(retained.supervision).toBeUndefined()
+  expect(retained.inspectionPay).toBeUndefined()
+  expect(inspectionPost(g,retained.id)).toBeUndefined()
+  inspectionCareerTick(g)
+  expect(g.inspectionCareer!.active[retained.id]).toBeUndefined()
 })

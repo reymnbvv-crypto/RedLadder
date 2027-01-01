@@ -39,6 +39,8 @@ import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,atWork,
 import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,reservedCare,careSlots,syncHousehold,owesCare} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
+import {recommendation} from './officials/appointments.ts'
+import {disputeStep,disputeAction,resolveDispute,disputeDecision} from './disputes.ts'
 import {directiveStep,directiveDecision,directiveAction} from './directives.ts'
 import {crisisStep,crisisDecision} from './crisis.ts'
 import {governanceStep,allocationDecision,provinceAction,provinceEvidence} from './governance.ts'
@@ -73,6 +75,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
   z.strictObject({type:z.literal('meeting'),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('works'),id:z.int().nonnegative(),mode:z.enum(['inspect','direct','assign','release','appeal','refer']),person:z.int().nonnegative().optional()}),
+  z.strictObject({type:z.literal('dispute'),key:z.string().min(1).max(160)}),
   z.strictObject({type:z.literal('directive'),key:z.string().min(1).max(160)}),
   z.strictObject({type:z.literal('province'),key:z.string().min(1).max(144)}),
   z.strictObject({type:z.literal('policy'),topic:z.string().min(1).max(32),lead:z.int().nonnegative(),fund:z.int().min(0).max(2)}),
@@ -272,6 +275,7 @@ export function pending(g:Game):Decision|null{
       const entry=recallDecision(g,g.agenda[0])
       if(entry.kind==='施政')return projectDecision(g,entry)
       if(entry.kind==='中期查驗'||entry.kind==='重大卷宗'||entry.kind==='舊案回訪')return workDecision(g,entry)
+      if(entry.options[0]?.id.startsWith('petition-'))return disputeDecision(g,entry)
       if(entry.options[0]?.id.startsWith('joint-'))return directiveDecision(g,entry)
       if(entry.options[0]?.id.startsWith('crisis-'))return crisisDecision(g,entry)
       if(entry.options[0]?.id.startsWith('grant-'))return allocationDecision(g,entry)
@@ -379,7 +383,7 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
   let reply=refer?'已提交後備培訓推薦，須經正式任免才算升遷。':train?
     (success?'取得業務指點。':'對方讓你先補齊手邊材料。'):
     (success?'分工獲認同，兩人共同承擔這份工作。':'兩人對時程意見不合。')
-  if(refer)other.recommend={by:p.id,at:t}
+  if(refer)other.recommend=recommendation(w,p.id)
   else if(train&&success){
     if(p.skill<100&&(p.skill<80||roll(w.seed,a.id,t,73,5)===0)){
       p.skill=limit(p.skill+1)
@@ -520,6 +524,7 @@ function tick(g:Game){
     crisisStep(g)
     governanceStep(g)
     directiveStep(g)
+    disputeStep(g)
   }
   if(p.seat===null||!mayServe(p,t)){
     g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
@@ -676,7 +681,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
   if(detained(p,t)&&!['advance','choose','right','case','estate','vitality'].includes(a.type))throw Error('人身受限期間只能處理准許的家事、醫療與案件。')
-  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','directive','province','preference','aim','visit','plan','priority'].includes(a.type)||
+  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','directive','dispute','province','preference','aim','visit','plan','priority'].includes(a.type)||
     a.type==='bloc'&&!personalBloc(a.mode)||
     a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
@@ -806,6 +811,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
           note(g,'家計','年末議定家用預算為'+budget+'。')
         }else if(a.id.startsWith('asset-'))assetResolve(g,a.id)
         else if(a.id.startsWith('contact-'))dealResolve(g,a.id)
+        else if(a.id.startsWith('petition-'))resolveDispute(g,a.id)
         else if(a.id.startsWith('inquiry-'))caseResolve(g,a.id)
         else if(a.id.startsWith('business-'))businessResolve(g,a.id)
         else if(a.id==='course-attend'){
@@ -827,6 +833,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null){
       return
     case 'meeting':setMode(w,a.mode,hooks(g,notify(g)));changeOrder(g,'人事',a.mode);return
     case 'works':workAction(g,a,!!pending(g));return
+    case 'dispute':disputeAction(g,a.key,!!pending(g));return
     case 'directive':directiveAction(g,a.key,!!pending(g));return
     case 'province':provinceAction(g,a.key,!!pending(g));return
     case 'policy':proposePolicy(g,a,!!pending(g));return

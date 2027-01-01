@@ -19,7 +19,7 @@ test('答應請託後從辦公桌找回原約，關說遭拒後重載也不能�
   await p.getByRole('link',{name:'人事',exact:true}).click()
   await p.getByLabel('查詢官員').fill('縣革委會綜合口組長')
   await button(p,'搜尋').click()
-  const contact=p.locator('.st-roll .st-contact').filter({hasText:'臨泉縣'})
+  const contact=p.locator('.st-roll .st-contact').filter({hasText:'同地任職'})
   await expect(contact).toHaveCount(1)
   const name=await contact.locator('strong').innerText()
   await contact.click()

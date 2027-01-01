@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {answerMeeting,ballot,hasMeeting,meetingDecision,openMeeting} from '../packages/career/council.ts'
+import {answerMeeting,appointmentBoard,ballot,conflictsInContest,hasMeeting,meetingDecision,meetingPlace,openMeeting} from '../packages/career/council.ts'
 import type {Deal} from '../packages/career/deals.ts'
 import {known,officer,record,tenure} from '../packages/career/events.ts'
 import {contractor,transfer} from '../packages/career/finance.ts'
@@ -8,9 +8,10 @@ import {start,step} from '../packages/career/game.ts'
 import {authority,influenceSupport,intervene,isRecused,recuseNomination,recuseWork,resolveRequests,targets,type RequestTarget} from '../packages/career/influence.ts'
 import {answerWork,regionView,workAction,workDecision,workStep} from '../packages/career/leadership.ts'
 import type {Game} from '../packages/career/life.ts'
-import {holder,index,leave,staffStep} from '../packages/career/officials.ts'
+import {holder,index,leave,regionId,staffStep} from '../packages/career/officials.ts'
+import {nominees} from '../packages/career/officials/appointments.ts'
 import {adjudicate,shortlist} from '../packages/career/officials/review.ts'
-import {hooks,me,meet,town} from '../packages/career/society.ts'
+import {hooks,me,meet,newSociety,town,type Society} from '../packages/career/society.ts'
 import {advanceWorks,canDirect,handover,localTeam,operatives} from '../packages/career/works.ts'
 
 const play=(scenario:'takeover'|'finance')=>start({...defaults,scenario,year:1991,seed:323})
@@ -18,7 +19,7 @@ const copy=(g:Game):Game=>JSON.parse(JSON.stringify(g))
 const job=(g:Game)=>g.works.find(v=>v.player?.follow)!
 const workTarget=(g:Game)=>targets(g,me(g).id).find(t=>t.work===job(g).id)!
 // 準備同一筆已付約定，直接檢查實際公務程序，不依賴議價時的隨機回覆。
-function agreement(g:Game,target:RequestTarget){
+function agreement(g:Society,target:RequestTarget){
   const p=me(g),t=g.w.t,benefit=officer(p.id),partner=contractor(g,target.place).id
   const id='influence-'+g.deals.rows.length,agreed=id+'/agreed',paid=id+'/paid'
   record(g,{id:agreed,actors:[benefit,partner],at:t,kind:'約定',text:target.label},[benefit,partner])
@@ -180,6 +181,75 @@ test('公用設備由現任部門簽辦，下一期核對地方財力與原任�
     if(deal.success)expect(g.book.facts[deal.outcome!].text).toContain('地方財力 7 → 3 點、就業 40 → 42 點、公共服務 40 → 38 點')
   }
 })
+
+let national:Society|undefined
+const openNational=()=>structuredClone(national??=newSociety(25,undefined,true))
+test('中央無地方設備可調。保留舊款及簽辦原件，跨地過問另查實際簽辦人與地方財力',()=>{
+  const g=openNational(),{w}=g,central=regionId('central'),areas=index(w).byPlace
+  const seat=areas[central].find(a=>a.agency==='planning'&&!a.party&&a.grade>=4&&holder(w,a,false))!
+  w.player=seat.person
+  const p=me(g),who=officer(p.id),before={...g.locals[central]}
+  expect(targets(g,p.id).some(r=>r.kind==='資源分配'&&r.place===central)).toBe(false)
+  const old=agreement(g,{kind:'資源分配',place:central,field:seat.field,label:'中央設備舊件'})
+  expect(authority(g,old)).toMatchObject({direct:false,lobby:false})
+  expect(()=>intervene(g,old,true)).toThrow()
+  // 受控舊件已付且簽過，以當期真實任職核對，不能回頭刪除收款或責任。
+  old.signedBy=p.id
+  old.intervention=old.id+'/intervention'
+  old.disposition=old.id+'/disposition'
+  for(const [id,kind] of [[old.intervention,'職權干預'],[old.disposition,'簽辦']]){
+    record(g,{id,kind,text:old.target.label,actors:[who],subject:p.id,office:tenure(w,p),
+      at:w.t,deal:old.id,links:[old.links.at(-1)!]},[who])
+    old.links.push(id)
+  }
+  const local=areas[0].find(a=>!a.party&&a.grade>=2&&a.field!=='財政'&&holder(w,a,false))!
+  const peer=w.people[local.person!]
+  peer.integrity=0;peer.ambition=100
+  meet(g,peer.id,'曾在地方共事',6)
+  const target=targets(g,p.id).find(r=>r.kind==='資源分配'&&r.place===local.place&&r.field===local.field)!
+  const d=agreement(g,target),budget=g.locals[local.place].budget
+  expect(authority(g,d)).toMatchObject({direct:false,lobbyId:peer.id})
+  intervene(g,d,false)
+  expect(d.signedBy).toBe(peer.id)
+  w.t++
+  resolveRequests(g);resolveRequests(g)
+  expect(old.success).toBe(false)
+  expect(g.locals[central]).toEqual(before)
+  expect(g.book.facts[old.outcome!].links).toEqual(expect.arrayContaining([old.paid,old.intervention,old.disposition]))
+  expect(known(g,who,old.paid!)).not.toHaveLength(0)
+  expect(d.success).toBe(true)
+  expect(g.locals[local.place].budget).toBe(budget-4)
+  w.player=peer.id
+  w.businessPlans=[{source:'移交財政',seat:local.id,start:peer.terms.at(-1)!.from,tour:false,mode:'調整分工',
+    duties:[{firm:'firm:test',places:[local.place],fields:['財政']}]}]
+  expect(targets(g,peer.id)).not.toContainEqual(target)
+},90000)
+
+test('縣職交地市會商，上級已移交相關業務或改派監督分工不得沿用舊背書',()=>{
+  const g=openNational(),{w}=g,h=hooks(g,()=>{})
+  const seat=index(w).byPlace[0].find(a=>a.grade===3&&holder(w,a,false))!
+  w.t++
+  leave(w,w.people[seat.person!])
+  const c=seat.opening!.contest=shortlist(w,seat,nominees(w,seat,w.t,h,new Set()),h)
+  const p=appointmentBoard(w,seat).find(o=>!conflictsInContest(w,c,o.id))!
+  w.player=p.id
+  const target=targets(g,p.id).find(r=>r.seat===seat.id)!
+  expect(meetingPlace(seat)).not.toBe(seat.place)
+  const d=agreement(g,target)
+  intervene(g,d,true)
+  const support=()=>influenceSupport(g,target.person!,seat.id)
+  expect(support()).toBe(1)
+  p.supervision={at:w.t,title:'紀檢分工'}
+  expect(support()).toBe(0)
+  delete p.supervision
+  expect(support()).toBe(1)
+  w.businessPlans=[{source:'申報迴避',seat:p.seat!,start:p.terms.at(-1)!.from,tour:false,mode:'申報迴避',
+    duties:[{firm:'firm:test',places:[meetingPlace(seat)],fields:[seat.field]}]}]
+  expect(support()).toBe(0)
+  expect(targets(g,p.id).some(r=>r.seat===seat.id)).toBe(false)
+  expect(authority(g,d)).toMatchObject({direct:false,lobby:false})
+  expect(g.book.facts[d.disposition!].office).toEqual(tenure(w,p))
+},90000)
 
 test('實際財政接班名冊只採本次有效背書，不改原始評分，表決獲選後仍可能交接失敗',()=>{
   const g=play('finance'),{w}=g,p=me(g)

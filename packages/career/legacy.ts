@@ -4,7 +4,7 @@ import {receiptOf} from './cases.ts'
 import {known,officer,record,tenure,unit,type Fact} from './events.ts'
 import {note,type Game} from './life.ts'
 import {recordTie} from './network.ts'
-import {link,recommendReason} from './officials/appointments.ts'
+import {link,recommendReason,recommendation} from './officials/appointments.ts'
 import {detained,type Person} from './officials/model.ts'
 import {holder,regionKey,title} from './officials/regions.ts'
 import {relatedOfficer} from './interests.ts'
@@ -144,7 +144,7 @@ function referral(g:Game,r:Request,agree:boolean){
     '婉拒替'+junior.name+'具名，未送出推薦。')
   write(g,agree?'具名推薦':'婉拒推薦',text,people,{links:[r.source],...(agree?{office:tenure(w,by)}:{})})
   if(agree){
-    junior.recommend={at:w.t,by:by.id}
+    junior.recommend=recommendation(w,by.id)
     link(w,by.id,junior.id,'推薦','獲薦')
     if(by.id===w.player)recordTie(g,junior.id,'提攜',text)
     if(junior.id===w.player)recordTie(g,by.id,'引薦',text)

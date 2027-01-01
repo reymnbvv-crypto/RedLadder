@@ -119,6 +119,9 @@ export function Relations(props:Play){
       </>}
     </section>
     <div className="st-sheet st-summary">
+      {!!(view.disputes.options.length||view.disputes.history.length)&&<section>
+        <a className="st-text" href="#career/ties/disputes">具名反映與處理紀錄<ArrowUpRight/></a>
+      </section>}
       <section><h2><ScrollText/>待履行承諾</h2><a className="st-text" href="#career/ties/promises">查閱與辦理承諾</a>{promises.length?promises.map((q,i)=><div key={q.person+'-'+i}>
         <Facts facts={[q]}/><button type="button" className="st-text" disabled={busy} onClick={()=>inspect(q.person)}>
           查閱{q.label}<ArrowUpRight/></button>

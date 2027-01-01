@@ -3,6 +3,7 @@ import {type Game,enqueue,note} from './life.ts'
 import {me,town,meet,civicTrend,type Civic} from './society.ts'
 import {conflicts,dutySeat,isCentral,local,placeName,provincial,title,reviewOptions} from './officials.ts'
 import {hasMeeting} from './council.ts'
+import {personalView} from './blocs.ts'
 import {agendaField} from './policy.ts'
 import {alignment,recordTie} from './network.ts'
 import {type Work,type Original,story,hiddenRisk,concern,topicOf,selectTopic,canDirect,operatives,localTeam,inOffice,handover,launch,mitigate,planCost,planDebt,planEffect,fundingText,rectificationCost,responsibility,isRecused,workOffice,workFunds} from './works.ts'
@@ -10,8 +11,8 @@ import {limit,roll,ym} from './time.ts'
 import {acknowledgeWarning,siteDecision,siteManager,earlierWarning,respondToRecall,retainService,rescue,responseFees} from './workRisk.ts'
 import {money} from './family.ts'
 import {knownOriginal,officer,record,tenure} from './events.ts'
-import {mayServe} from './officials/model.ts'
-import {businessExcluded} from './interests.ts'
+import {mayServe,mayVote} from './officials/model.ts'
+import {businessExcluded,relatedOfficer} from './interests.ts'
 import topics from '../../data/scenarios/policy.json' with {type:'json'}
 import stories from '../../data/scenarios/works.json' with {type:'json'}
 
@@ -324,8 +325,10 @@ export function answerWork(g:Game,id:string){
       minute(g,v,'調用預備費，保留原定工期。'+balance(civicLabels.budget,g.locals[v.place].budget+8,g.locals[v.place].budget)+'，用去 6 點精力。')
     }else if(command==='consult'){
       const board=localTeam(g,v.place).filter(b=>b!==me(g)&&g.w.seats[b.seat!].committee&&
-        !conflicts(g.w,b.id,me(g).id)&&!isRecused(g,b.id,v.id))
-      const vote=board.filter(b=>b.trust+alignment(g,b.id)*8>roll(g.w.seed,b.id,v.id,378,95))
+        !conflicts(g.w,b.id,me(g).id)&&!isRecused(g,b.id,v.id)&&
+        (!g.w.national||mayVote(b,g.w.t)&&!relatedOfficer(g,b.id,me(g).id)))
+      const vote=board.filter(b=>b.trust+alignment(g,b.id)*8+
+        personalView(g,b.id,me(g).id)*10>roll(g.w.seed,b.id,v.id,378,95))
       const ok=vote.length*2>board.length
       const jobs=g.locals[v.place].work
       mitigate(g,v,ok?'協調':'照舊',me(g).id)
@@ -461,7 +464,8 @@ function messenger(g:Game,v:Work){
   if(!x||v.place===town(g)||v.done)return
   const past=[x.assigned,v.executor,...g.circle.filter(c=>c.times>0).map(c=>c.id)]
   return past.flatMap(id=>id===undefined||!inOffice(g,id,v.place)||conflicts(g.w,p.id,id)||isRecused(g,id,v.id)?[]:[g.w.people[id]])
-    .find(b=>b.grade<p.grade&&(x.assigned===b.id||g.circle.some(c=>c.id===b.id&&c.times>0)))
+    .find(b=>b.grade<p.grade&&(!g.w.national||!relatedOfficer(g,p.id,b.id))&&
+      (x.assigned===b.id||g.circle.some(c=>c.id===b.id&&c.times>0&&c.last<=g.w.t)))
 }
 function effects(g:Game,v:Work,blocked:boolean){
   const p=me(g),here=town(g)===v.place,active=p.seat!==null&&mayServe(p,g.w.t)&&!p.supervision&&!v.done&&!g.ended&&!isRecused(g,p.id,v.id)
@@ -497,16 +501,30 @@ export function workAction(g:Game,a:Instruction,blocked:boolean){
   const p=me(g),x=engage(g,v),{w}=g,t=w.t
   g.energy-=action.cost;g.visits.push(-1)
   if(a.mode==='appeal'||a.mode==='refer'){
-    const other=contact!,pass=other.trust+alignment(g,other.id)*10+(other.goal==='安穩任滿'?-12:0)>roll(w.seed,other.id,v.id,395,101)
-    const intro=a.mode==='refer'
-    x.advice=other.name+(pass?intro?'接受引薦，協助承辦核對清單。':'願意轉呈意見，現任同意複核。':'婉拒過問，交由現任處理。')
+    const other=contact!,intro=a.mode==='refer',response=personalView(g,other.id,p.id)
+    // 舊部可自決是否出面。原任者的意見不等同現任核准，不能替空缺、迴避或停職者辦理。
+    const reserved=w.national&&((g.network?.help[other.id]?.[p.id]?.[3]??0)>t||response<0)
+    const fit=other.field===topicOf(v).field
+    const motive=w.national?(fit&&other.goal==='專業深耕'?8:!intro&&other.integrity>=75?6:0)+response*10:0
+    const willing=!reserved&&other.trust+alignment(g,other.id)*10+(other.goal==='安穩任滿'?-12:0)+motive>roll(w.seed,other.id,v.id,395,101)
+    const recipient=w.people[intro?v.executor:v.manager]
+    const current=recipient&&inOffice(g,recipient.id,v.place)&&!isRecused(g,recipient.id,v.id)&&
+      !relatedOfficer(g,p.id,recipient.id)&&(!intro||!relatedOfficer(g,other.id,recipient.id))
+    const pass=willing&&(!w.national||current)
+    x.advice=other.name+(pass?intro?'接受引薦，協助承辦核對清單。':'願意轉呈意見，現任同意複核。':
+      willing?'願意聯繫，現任分工仍待核對，本次未經手。':'婉拒過問，交由現任處理。')
     if(pass){
-      v.quality+=intro&&other.field===topicOf(v).field?9:5
+      v.quality+=intro&&fit?9:5
       if(intro&&w.people[v.executor]){
         other.links.push([t,'共事',v.executor]);w.people[v.executor].links.push([t,'共事',other.id])
       }
     }
-    recordTie(g,other.id,pass?intro?'引薦':'合作':'分歧',x.advice)
+    if(w.national){
+      const actors=[...new Set([officer(p.id),officer(other.id),...(pass?[officer(recipient.id)]:[])])]
+      record(g,{id:'relay-'+v.id+'-'+p.id,kind:intro?'舊部引薦':'舊部轉達',actors,at:t,text:x.advice,work:v.id,
+        subject:pass?recipient.id:undefined,office:pass?tenure(w,recipient):undefined},actors)
+    }
+    recordTie(g,other.id,pass?intro?'引薦':'合作':willing?'消息':'分歧',x.advice)
     minute(g,v,x.advice,other.id)
     return
   }

@@ -36,6 +36,8 @@ const samples:[string,string,string,string?][]=[
   ['policy.receipt','施政復核','reviewed-work'],
   ['policy.recall','舊案','correct field file-receipt'],
   ['province.budget','省級財力會商','0-first 0-second 0-share 0-hold 0-handover','grant-'],
+  ['petition.reply','分工核對','record explain reserve','petition-12-653-'],
+  ['petition.statement','具名說明','correct maintain','petition-12-653-'],
   ['joint.study','部門調研','survey desk stop forward','joint-36-5-'],
   ['joint.pilot','試點會商','pilot revise stop forward','joint-36-5-'],
   ['joint.sign','部門會簽','sign amend object forward','joint-36-5-'],

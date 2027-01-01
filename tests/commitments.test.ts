@@ -103,7 +103,7 @@ test('上級已具名與本人尚欠的推薦分列，推薦期滿自動移出�
 
 test('首次表態與具體人選可以回到議案，不能從清單直接替本人投票',()=>{
   const g=start({...defaults,year:1991,scenario:'slate',seed:311})
-  step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.startsWith('meeting-name-')&&!o.disabled)!.id})
   step(g,{type:'choose',id:'meeting-deal'})
   const view=display(g,archive),e=view.exchanges[0],r=view.commitments.find(r=>r.group==='議事')!
   expect(r).toMatchObject({status:'待我辦理',due:g.w.t,link:'#career/desk',people:[e.person,e.target]})

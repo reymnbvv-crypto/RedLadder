@@ -34,6 +34,7 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
   orderId:number
   insight:number;exhaustion:number;health:number
   joined:number;agenda:(Decision & {file?:number;original?:Original;assigned?:Tenure;approval?:Tenure})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
+  disputes?:import('./disputes.ts').Representation[]
   directives?:import('./directives.ts').Directive[]
   crises?:import('./crisis.ts').Crisis[]
   province?:import('./governance.ts').ProvinceFile
@@ -58,7 +59,7 @@ export function enqueue(g:Game,kind:string,title:string,body:string,options:Deci
 function urgency(d:Decision){
   const id=d.options[0]?.id
   if(id?.startsWith('rescue-')||id?.startsWith('crisis-'))return 0
-  if(['紀律','舊案','舊案回訪','中期查驗'].includes(d.kind))return 1
+  if(['紀律','分工核對','具名說明','舊案','舊案回訪','中期查驗'].includes(d.kind))return 1
   if(['任免','回任','交流','交接','重大卷宗','班子議事','任內分工','任中評議'].includes(d.kind))return 2
   if(id==='ack-result'||id==='reviewed-work')return 4
   return 3

@@ -12,6 +12,7 @@ import {me,hooks,town} from '../packages/career/society.ts'
 const play=(scenario:Scenario)=>start({...defaults,year:1991,scenario,seed:311})
 const choose=(g:Game,id:string)=>step(g,{type:'choose',id})
 const first=(g:Game)=>choose(g,pending(g)!.options.find(o=>!o.disabled)!.id)
+const nominate=(g:Game)=>choose(g,pending(g)!.options.find(o=>o.id.startsWith('meeting-name-')&&!o.disabled)!.id)
 const next=(g:Game)=>step(g,{type:'advance',ticks:1})
 const copy=(g:Game):Game=>JSON.parse(JSON.stringify(g))
 function cases(g:Game){
@@ -24,6 +25,31 @@ function branch(g:Game,method:string){
   next(q)
   return q
 }
+test('會前首項只交辦一席，已送達的各案都要手動答覆，委託範圍與任命日不變',()=>{
+  const g=play('slate'),w=g.w,[one,two]=cases(g)
+  const c=one.opening!.contest!,later=two.opening!.contest!
+  const {decision,start}=c,t=w.t
+  step(g,{type:'meeting',mode:'委託日常'})
+  const letter=pending(g)!
+  expect(letter.options[0]).toMatchObject({id:'meeting-auto',title:'依組織意見辦理'})
+  expect(letter.options.slice(1).map(o=>o.id)).toEqual(c.candidates.map(row=>'meeting-name-'+row.id))
+  expect(()=>next(g)).toThrow('決定')
+  expect(c.consult?.stage).toBe('會前')
+  first(g)
+  expect(c.consult).toMatchObject({method:'授權',stage:'已議'})
+  expect(c.consult?.nominee).toBeUndefined()
+  expect(c.consult?.vote).toBeUndefined()
+  expect(c.winner).toBeUndefined()
+  expect(c).toMatchObject({decision,start})
+  expect(one.person).toBeNull()
+  expect(w.t).toBe(t)
+  expect(g.orders.人事).toBe('委託日常')
+  expect(w.council?.mode).toBe('委託日常')
+  expect(later.consult?.stage).toBe('會前')
+  expect(pending(g)?.title).not.toBe(letter.title)
+  expect(pending(g)?.options[0].id).toBe('meeting-auto')
+  expect(()=>next(g)).toThrow('決定')
+},90000)
 test('同一缺額、同一名單，分歧擱置、查證通過和協調換人有不同交接',()=>{
   const g=play('finance'),[s]=cases(g),v=me(g)
   const c=s.opening!.contest!,[ally,alternative]=c.candidates
@@ -31,7 +57,7 @@ test('同一缺額、同一名單，分歧擱置、查證通過和協調換人�
   expect(g.w.people[ally.id].recommend?.by).toBe(v.id)
   expect(()=>next(g)).toThrow('決定')
   expect(()=>choose(g,'meeting-verify')).toThrow()
-  first(g)
+  nominate(g)
   expect(pending(g)?.facts.some(f=>f.label.includes('縣長')&&f.value.includes('有異議'))).toBe(true)
   expect(pending(g)?.facts.find(f=>f.label==='會前徵詢彙整')?.value).toContain('會前意見不等於表決結果')
   const used=copy(g);used.visits=[1,2,3]
@@ -60,7 +86,7 @@ test('名冊成形後因處分離職，會前撤下人選，已提出的議案�
   const g=play('finance'),c=cases(g)[0].opening!.contest!
   const [firstRow,second]=c.candidates
   const started=copy(g)
-  first(started)
+  nominate(started)
   for(const state of [g,started]){
     const p=state.w.people[firstRow.id]
     state.w.seats[p.seat!].person=null
@@ -87,12 +113,22 @@ test('整批調整逐案表態，承諾他案支持可兌現也能反悔，同�
   expect(p.name).toBeDefined()
   expect(pending(g)?.facts.some(f=>f.label==='先前承諾')).toBe(true)
   expect(pending(copy(g))).toEqual(pending(g))
+  const auto=copy(g)
+  expect(pending(auto)?.options[0]).toMatchObject({id:'meeting-auto',detail:expect.stringContaining(g.w.people[p.name!].name)})
+  first(auto)
+  expect(cases(auto)[1].opening!.contest!.consult?.nominee).toBeUndefined()
+  expect(auto.w.council!.promises.some(x=>x.by===auto.w.player)).toBe(true)
+  first(auto)
+  next(auto)
+  expect(auto.w.council!.minutes.some(x=>x.label.includes('履約'))).toBe(true)
+  expect(auto.w.council!.promises.some(x=>x.by===auto.w.player)).toBe(false)
+  expect(cases(auto).every(s=>s.person===null)).toBe(true)
   for(const kept of [true,false]){
     const b=copy(g)
     choose(b,'meeting-name-'+p.name)
     choose(b,'meeting-press')
     choose(b,kept?'meeting-vote-'+p.name:'meeting-abstain')
-    first(b)
+    nominate(b)
     choose(b,'meeting-delay')
     expect(pending(b)).toBeNull()
     next(b)
@@ -295,7 +331,7 @@ test('固定同一名冊、材料與提議，只有確實多次互援的班底�
   const g=play('finance'),s=cases(g)[0],w=g.w,t=w.t
   const id=s.opening!.contest!.candidates[0].id
   const [a,b]=committee(w,s.place).filter(p=>!w.seats[p.seat!].chief)
-  first(g)
+  nominate(g)
   const normal=copy(g)
   // 只補入兩次過往相助的證據。候選人能力、職位、初排和亂數保持相同。
   for(const at of [t-16,t-4]){

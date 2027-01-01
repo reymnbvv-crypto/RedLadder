@@ -85,6 +85,7 @@ export interface Person {
   terms:Term[]
   tours:Tour[]
   assignment?:Tour
+  /** 具名推薦隨簽署任期核對。過往提攜仍保留在雙方履歷。 */
   recommend?:{by:number;at:number}
   discipline?:number
   /** 任用、履職、交接、羈押和生死各自起算。舊壓力測例的 discipline 同時限制前兩者。 */
@@ -135,7 +136,7 @@ export interface Candidate {
   reason:string
   sponsor:number|null
   /** 以提名當日的原卷為準，補查期間不重抽能力或初排。 */
-  record?:{file:number;cross:number;support:number;failed:number;sponsorSeat:number|null}
+  record?:{file:number;cross:number;support:number;failed:number;sponsorSeat:number|null;sponsorAt?:number}
   verified?:number
   proof?:string
 }
@@ -200,13 +201,14 @@ export interface Offer {
   candidates:number[]
 }
 export interface Hooks {
+  reviewDuties?:()=>void
   underInquiry?:(id:number)=>boolean
   political?:(from:number,to:number,kind:'提名'|'支持'|'分歧'|'履約'|'失約'|'提攜',detail:string)=>void
   speaker?:(from:number,to:number)=>number
   needs?:(place:number)=>{budget:number;service:number;work:number;safety:number;support:number;economy?:number;stability?:number}
   family:(id:number)=>number
   evidence?:(id:number,seat:number)=>number
-  support?:(id:number,seat:number)=>number
+  support?:(id:number,seat:number,excluded?:readonly number[])=>number
   event:(msg:{text:string;people:number[];kind:string;seat?:number})=>void
   newcomer:(p:Person)=>void
 }

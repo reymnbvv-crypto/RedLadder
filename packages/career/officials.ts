@@ -4,7 +4,7 @@ import {adjudicate,recordResult,shortlist} from './officials/review.ts'
 import {mayJoin,mayHold,mayServe,mayVote,paySeniority} from './officials/model.ts'
 import type {Answer,Candidate,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
 import {boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,newRegionalPosts,isCentral,local,provincial,sameAgency,sameOffice,title,yearAt} from './officials/regions.ts'
-import {develop,fitsAim,recordSetback,requestedPlace,requestedOffice,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
+import {authorizedSigner,develop,fitsAim,recordSetback,requestedPlace,requestedOffice,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
 import {enroll,initialize,scheduleRetirement} from './officials/generation.ts'
 
 export type * from './officials/model.ts'
@@ -39,6 +39,8 @@ export function leave(w:OfficeWorld,p:Person,reason?:'死亡'|'調任'){
   // 跟隨意願僅及當次任職。離任或改任後，即使回到原席仍須另行接洽。
   if(w.follow?.id===p.id)delete w.follow
   s.person=p.seat=null
+  // 任期已截止。跨職授權及津貼的歷史仍留在原專業分工與家計帳。
+  if(w.national){delete p.supervision;delete p.inspectionPay}
   // 同期調任時補缺名冊正逐席重建。待新職生效後和同級交流一樣按現職統一複核。
   if(reason!=='調任')withdrawActing(w,p)
   s.opening={previous:p.id,since:w.t,next:w.t+1,agent:null,expires:w.t+6}
@@ -283,6 +285,8 @@ function evaluateOfficials(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
   for(const s of w.seats){
     if(s.person===null||s.person===w.player)continue
     const p=w.people[s.person]
+    // 年度新工作只歸當期實任人員。已簽舊案的回查仍按各案原始紀錄處理。
+    if(w.national&&!authorizedSigner(w,p,t))continue
     const draw=(channel:number,max:number)=>pick(w.seed,p.id,t,channel+32,max)
     const yearsLeft=(p.retire-t)/24
     const pressure=h.family(p.id)
@@ -473,6 +477,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
     // 預定遷居與薪資交接由同一期月結前的家庭同步完成。
   }
   tours(w,t,h)
+  if(w.national)h.reviewDuties?.()
   // 新設機關只有編制。逐席經提名、任用及交接補實，沒有追溯任期。
   if(w.national){
     const added=newRegionalPosts(w,t,w.protectedCities)

@@ -352,6 +352,15 @@ function assess(s:Society,p:Person,post:InspectionPost){
   }
   log(s,p.id,text)
 }
+// 人事先於專業分工月結。按新半月與現職核對兼任限制，不提前換班、發津貼或給案卷授權。
+export function reviewDuties(s:Society){
+  if(!s.inspectionCareer)return
+  for(const post of Object.values(s.inspectionCareer.active)){
+    const p=s.w.people[post.person]
+    if(status(s,post))p.supervision={at:s.w.t,title:post.title}
+    else delete p.supervision
+  }
+}
 export function inspectionCareerTick(s:Society){
   const w=s.inspectionCareer,t=s.w.t
   if(!w||t<0||t<w.last)return

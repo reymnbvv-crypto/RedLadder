@@ -40,7 +40,8 @@ export function Council({view,act,inspect,busy}:Play){
       <p>{board.position}。只能議決所管的人選。本人或配偶列入名單時須迴避。每一席都要分開投票，表態後仍須等候交接。</p>
       <p>親自提名並支持的人選上任滿一年後，按任內實績回訪。暫緩上會只退回補查，支持約定留待再議。主官多次投給不同人選，上級可能約談，持續僵持才會考慮調整班子。</p>
       <p>交換支持須雙方在首案都投給約定人選。即使人選落選，也要在後續表決回報。改投或棄權會失信，因迴避、離任或逾期無法表決則解除。</p>
-      <p>請按辦公桌上的人事議案逐案表態。等候議案或開票期間無須另找同僚。若企業也請你推薦人選，須另從往來簿辦理。</p>
+      <p>會前點選首項「依組織意見辦理」，只交由班子處理這一席，仍會核對先前承諾。日常委託設定不變。</p>
+      <p>等候議案或開票期間無須另找同僚。若企業也請你推薦人選，須另從往來簿辦理。</p>
       <h3>同席幹部</h3>
       <div className="st-filters">{board.members.map(m=><button key={m.id} disabled={busy} type="button"
         onClick={()=>{if(!linked)show(false);inspect(m.id)}}>{m.name}</button>)}</div>

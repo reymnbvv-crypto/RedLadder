@@ -2,7 +2,7 @@ import {assessmentDimensions,assessmentOf,type AssessmentDimension,type Candidat
 import {ym} from '../time.ts'
 import {dossier,eligibility,pick,priority,sponsor} from './appointments.ts'
 export {priority} from './appointments.ts'
-import {boss,holder,yearAt,title,local,provincial} from './regions.ts'
+import {boss,conflicts,holder,yearAt,title,local,provincial} from './regions.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 
 /** 補件須查近三年原件，較早的主持成果只留年度摘要。 */
@@ -61,24 +61,25 @@ export function procedure(s:Seat,t:number){
   return elect?'提名、考察及補選':'推薦、考察及任命'
 }
 
-function evidence(w:OfficeWorld,s:Seat,p:Person,t:number,focus:string,h:Hooks){
+function evidence(w:OfficeWorld,s:Seat,p:Person,t:number,focus:string,h:Hooks,excluded?:readonly number[]){
   const {file,failed,different,led,ability}=dossier(w,p,s,t,focus)
   const relevant=Math.max(file,h.evidence?.(p.id,s.id)??0)
   // 同一件事只採最有力的一份佐證。缺乏任內實績時仍可查核任職及交流經歷。
   const cross=Math.max(0,(ability?3:0)+(different?1:0)+(led?1:0)-failed)
   const record=Math.min(5,Math.max(0,relevant-failed))
-  return {file:record,cross,support:Math.max(-3,Math.min(3,h.support?.(p.id,s.id)??0)),failed}
+  return {file:record,cross,support:Math.max(-3,Math.min(3,h.support?.(p.id,s.id,excluded)??0)),failed}
 }
 
 // 只對正式入圍者查證，其他人不需要保存資料。初排與核實分數分開，後續請益不能補寫當時的履歷。
 export function shortlist(w:OfficeWorld,s:Seat,rows:Candidate[],h:Hooks):Contest{
   const t=w.t
   const focus=s.opening!.priority??=priority(w,s,h)
+  const excluded=w.national?rows.map(r=>r.id):undefined
   for(const row of rows){
     const p=w.people[row.id]
-    const facts=evidence(w,s,p,t,focus,h)
+    const facts=evidence(w,s,p,t,focus,h,excluded)
     const sponsorSeat=row.sponsor===null?null:w.people[row.sponsor].seat
-    row.record={...facts,sponsorSeat}
+    row.record={...facts,sponsorSeat,...w.national&&row.sponsor!==null&&{sponsorAt:p.recommend?.at}}
   }
   return {since:t,decision:t+1,start:t+2,candidates:rows,procedure:procedure(s,t),priority:focus}
 }
@@ -124,24 +125,28 @@ function verify(w:OfficeWorld,s:Seat,c:Contest,row:Candidate,h:Hooks){
     }
   }
   // 一次比較只認列一套補充資料。推薦者必須仍在原職，且有權出面。
-  const referred=row.sponsor!==null&&!c.recusals?.includes(row.sponsor)&&
-    sponsor(w,p,w.t)===row.sponsor&&w.people[row.sponsor].seat===facts.sponsorSeat
+  const excludedByCase=(by:number)=>c.recusals?.includes(by)||w.national&&c.candidates.some(r=>
+    r.id===by||conflicts(w,by,r.id)||inLawConflict(w,by,r.id))
+  const referred=row.sponsor!==null&&!excludedByCase(row.sponsor)&&
+    (!w.national||facts.sponsorAt===p.recommend?.at)&&
+    sponsor(w,p,w.t,s)===row.sponsor&&w.people[row.sponsor].seat===facts.sponsorSeat
   const passed=Math.min(2,facts.file)
   const cross=w.difficulty==='寫實'&&facts.cross<3?0:facts.cross
   const extra=method==='review-file'?facts.file:method==='review-cross'?cross:0
   const proof=Math.max(passed,extra)
-  const oldSupport=facts.support
-  const support=h.support?Math.max(-3,Math.min(3,h.support(row.id,s.id))):oldSupport
+  const excluded=w.national?[...c.candidates.map(r=>r.id),...(c.recusals??[])]:undefined
+  if(row.sponsor!==null)excluded?.push(row.sponsor)
   // 另聽取原單位現任主管意見。個案迴避、同榜競逐和已具名推薦的人不能重複出面。
   let opinion=0
   if(w.national&&s.grade>=3&&h.speaker){
     const manager=boss(w,p.id)
-    if(manager&&manager.seat!==null&&manager.id!==row.sponsor&&!c.recusals?.includes(manager.id)&&
-      !c.candidates.some(candidate=>candidate.id===manager.id)&&holder(w,w.seats[manager.seat],false)===manager&&
-      !inLawConflict(w,manager.id,p.id)&&!businessExcluded({w},manager.id,s.place,s.field)){
+    if(manager&&manager.seat!==null&&manager.id!==row.sponsor&&!excludedByCase(manager.id)&&
+      holder(w,w.seats[manager.seat],false)===manager&&!businessExcluded({w},manager.id,s.place,s.field)){
       opinion=Math.max(-2,Math.min(2,h.speaker(manager.id,p.id)))
+      if(opinion)excluded?.push(manager.id)
     }
   }
+  const support=h.support?Math.max(-3,Math.min(3,h.support(row.id,s.id,excluded))):w.national?0:facts.support
   row.verified=row.score+(proof+support+opinion-Math.min(3,facts.failed)+(referred?1:row.sponsor===null?0:-1))*100
   if(!referred&&row.sponsor!==null){row.sponsor=null;row.reason='原推薦已失效，改按本人履歷比較'}
   row.proof=proof>passed&&method==='review-cross'?'相關單位核實對口歷練':proof>passed?'原卷確認工作分工':

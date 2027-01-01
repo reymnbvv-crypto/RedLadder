@@ -21,7 +21,7 @@ test('經手地可收合，已查明線索與各方案實際代價不藏進附�
 
 test('人事交換分開顯示補核成本、回報條件與失信風險',()=>{
   const g=start({...defaults,year:1991,scenario:'slate',seed:311})
-  step(g,{type:'choose',id:pending(g)!.options[0].id})
+  step(g,{type:'choose',id:pending(g)!.options.find(o=>o.id.startsWith('meeting-name-')&&!o.disabled)!.id})
   const d=pending(g)!
   expect(d.facts.find(f=>f.key==='stance')?.section).toBe('position')
   expect(d.options.find(o=>o.id==='meeting-verify')?.cost).toBe('剩餘時段 3 → 2 個時段')

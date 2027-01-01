@@ -23,6 +23,7 @@ import {agencyName,boss,canRecommend,dutySeat,isCentral,gradeName,officeStats,pl
 import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
+import {disputesView} from './disputes.ts'
 import {coordination} from './directives.ts'
 import {governanceView} from './governance.ts'
 import {policyView} from './policy.ts'
@@ -165,7 +166,7 @@ export function display(g:Game,b:Bundle):View{
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     deadlines:atRisk(g),exchanges:exchangesView(g),homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
-    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),province:governanceView(g,!!decision),coordination:coordination(g,!!decision),
+    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),province:governanceView(g,!!decision),coordination:coordination(g,!!decision),disputes:disputesView(g,!!decision),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),

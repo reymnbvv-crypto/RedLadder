@@ -2,13 +2,13 @@ import {balance,civicLabels} from './api.ts'
 import type {Deal} from './deals.ts'
 import type {Society} from './society.ts'
 import {officer,record,tenure} from './events.ts'
-import {boss,eligibility,holder,local,placeName,regionKey,title,type Person} from './officials.ts'
+import {boss,eligibility,holder,isCentral,local,placeName,regionKey,title,type Person} from './officials.ts'
 import {mayServe} from './officials/model.ts'
 import {appointmentBoard,conflictsInContest,meetingPlace} from './council.ts'
 import {speaker} from './network.ts'
 import {businessExcluded,relatedOfficer} from './interests.ts'
 import {acknowledgeWarning} from './workRisk.ts'
-import {canDirect,currentSignature,isRecused,story} from './works.ts'
+import {canDirect,currentSignature,isRecused,story,workFunds} from './works.ts'
 import {limit,roll} from './time.ts'
 export {isRecused,recuseWork} from './works.ts'
 export {recuseNomination} from './council.ts'
@@ -38,13 +38,22 @@ function contacts(s:Society,id:number){
   if(holder(w,w.seats[p.seat],false)===p)peers.unshift(p)
   return peers
 }
+function excluded(s:Society,id:number,r:RequestTarget){
+  if(r.kind==='人事推薦'){
+    const a=s.w.seats[r.seat!]
+    return !a||businessExcluded(s,id,a.place,a.field)||businessExcluded(s,id,meetingPlace(a),a.field)
+  }
+  return businessExcluded(s,id,r.place,r.field??'')||r.kind==='資源分配'&&!workFunds(s,id,r.place)
+}
 function canRecommend(s:Society,p:Person,r:RequestTarget){
   const {w}=s,a=w.seats[r.seat!],c=a.opening!.contest!
-  return !businessExcluded(s,p.id,a.place,a.field)&&!conflictsInContest(w,c,p.id)&&appointmentBoard(w,a).includes(p)
+  return p.supervision?.at!==w.t&&!excluded(s,p.id,r)&&!conflictsInContest(w,c,p.id)&&appointmentBoard(w,a).includes(p)
 }
 function equipment(s:Society,p:Person){
   const a=s.w.seats[p.seat!]
-  return !a.party&&a.grade>=(local(a.place)?2:4)&&!businessExcluded(s,p.id,a.place,a.field)?a:undefined
+  // 這項調用以地方財力結算。部委人員仍可聯絡在任地方熟人，不能用本部門署名。
+  return !isCentral(a.place)&&!a.party&&a.grade>=(local(a.place)?2:4)&&
+    workFunds(s,p.id,a.place)&&!businessExcluded(s,p.id,a.place,a.field)?a:undefined
 }
 function available(s:Society,r:RequestTarget){
   const {w}=s
@@ -58,7 +67,7 @@ function available(s:Society,r:RequestTarget){
     return a?.place===r.place&&!!c&&c.since===r.since&&c.since<=w.t&&c.decision>w.t&&c.winner===undefined&&
       c.candidates.some(row=>row.id===r.person)&&!eligibility(w,r.person!,a.id,c.start)
   }
-  return r.kind==='資源分配'&&!!r.field
+  return r.kind==='資源分配'&&!isCentral(r.place)&&!!r.field
 }
 function authorized(s:Society,p:Person,r:RequestTarget){
   if(p.supervision?.at===s.w.t)return false
@@ -89,13 +98,13 @@ export function targets(s:Society,actor:number){
     if(!a||rows.some(r=>r.kind==='資源分配'&&r.place===a.place&&r.field===a.field))continue
     rows.push({kind:'資源分配',place:a.place,field:a.field,label:placeName(a.place,w.t)+' · 優先調用'+a.field+'部門公用設備'})
   }
-  return rows.filter(r=>!businessExcluded(s,actor,r.place,r.field??(r.seat===undefined?'':w.seats[r.seat].field)))
+  return rows.filter(r=>!excluded(s,actor,r))
 }
 function routes(s:Society,d:Deal){
   const r=d.target
   const contest=r.kind==='人事推薦'?s.w.seats[r.seat!]?.opening?.contest:undefined
   if(d.recused||r.kind==='工程驗收'&&isRecused(s,d.actor,r.work!)||
-    businessExcluded(s,d.actor,r.place,r.field??(r.seat===undefined?'':s.w.seats[r.seat].field))||
+    excluded(s,d.actor,r)||
     contest&&contest.since===r.since&&contest.recusals?.includes(d.actor))return {reason:'已申報迴避，不再經手本案。'}
   if(!available(s,r))return {reason:'原案已處理、名冊更動或不再受理。'}
   const eligible=contacts(s,d.actor).filter(p=>authorized(s,p,r))
