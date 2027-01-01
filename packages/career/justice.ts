@@ -162,7 +162,7 @@ function executable(s:Society,c:FileCase,h:Hearing,set:SanctionSet,prior?:Sancti
   h.decisionDay=day(s,c,h)
   h.keys=recovery(s,h.person,h.rows,h.keys,set.recovery,false,h.file,set)
   notice(s,c,person,prior?'更正決定':'處理決定',text+effect.changes.join(' '),set.day,true,set.source)
-  if(set.removal||set.dismissal)journal(s,c,'職務交接','依個人決定執行。其他職務及在任後任分開核對。',person,set.source)
+  if((set.removal||set.dismissal)&&!effect.priorRemoval)journal(s,c,'職務交接','依個人決定執行。其他職務及在任後任分開核對。',person,set.source)
   return effect
 }
 function offerRemedies(s:Society,c:FileCase,h:Hearing,after?:Application){

@@ -359,7 +359,12 @@ export function exitView(g:Game){
       q.deadline?'審批或異議期限 '+dayLabel(q.deadline)+'。':'等待核對。'))
   }else if(p.death)detail.push('本人於 '+date(p.death.at)+' 因'+p.death.cause+'去世。名下財物及家庭後續另有清冊。')
   else{
-    if(waiting(p))detail.push('已交回現職，仍有人事關係。待具備資格和合適空缺才安排再任。')
+    if(waiting(p)){
+      detail.push('已交回現職，仍有人事關係。待具備資格和合適空缺才安排再任。')
+      const q=p.awaitingPost!
+      if(g.w.national&&!q.rotation&&!q.restored&&q.grade<g.w.seats[q.former].grade)
+        detail.push('降職後先在原地等缺。原地未設現職級時，改查同省普通工作崗。全省都未設這類崗位，才查原籍省。')
+    }
     if(retired(p))detail.push('退休後不得行使原職權。舊案仍可重查，原任期的責任可再核對。')
     if(p.pension)detail.push('退休待遇按劇本試算，從 '+ym(p.pension.from)+' 起每月約 '+money(salary(p,Math.max(t,p.pension.from),town(g)))+'。')
     if(p.resigned!==undefined)detail.push('公職關係已終止。從業限制另依當期規定及原工作範圍計算。')

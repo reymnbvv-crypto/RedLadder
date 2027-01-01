@@ -687,15 +687,24 @@ function externalBasis(w:OfficeWorld,p:Person,s:Seat,t:number,focus:string,broad
     p.tours.some(q=>q.until<=t&&province[q.place]===area))return true
   const need=assessmentNeed(focus,s.field,s.agency)
   const reserve=reservedForDevelopment(w,p,t)
-  let first=Infinity,last=-Infinity,relevant=false,led=false
+  // 中央沒有正科席，地方的紀檢監察多為兼任分工。副處久缺一年仍無法接補，
+  // 擴查有組織協調或財政工作原件的地方幹部。只拓寬徵詢，不替換考題或授予辦案權。
+  const shortage=broad&&s.grade===3&&(s.agency==='discipline'||s.agency==='supervision')&&
+    s.opening!==undefined&&t-s.opening.since>=24
+  let first=Infinity,last=-Infinity,relevant=false,led=false,related=false
   for(const [at,field,ok,lead,dimension,handledAt=at] of p.results??[]){
     if(!ok||handledAt<p.inGrade||at<=t-72||at>t)continue
     first=Math.min(first,at);last=Math.max(last,at)
     led||=lead
     relevant||=matchesResult(focus,s.field,need,field,dimension)
+    if(shortage){
+      const subject=dimension??assessmentOf(field)
+      related||=subject==='組織協調'||subject==='財政'
+    }
   }
   // 擴查會多看工作相近的人，仍要有本級經手紀錄。省部級首輪另看跨年的對口表現。
   if(first===Infinity)return false
+  if(related&&led&&last-first>=24)return true
   const endorsed=reserve||!!backer
   if(s.grade<5)return relevant&&led&&(endorsed||broad&&last-first>=24)
   if(s.grade<7)return relevant&&led&&(endorsed&&last-first>=12||broad&&last-first>=24)

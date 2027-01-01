@@ -1,6 +1,7 @@
 import {parentPort,Worker,workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
 import {newSociety,societyStep} from '../../packages/career/society.ts'
+import {initInspectionCareer} from '../../packages/career/inspectionCareer.ts'
 import {coalition} from '../../packages/career/network.ts'
 import {age,date} from '../../packages/career/time.ts'
 import {holder,reconcileActing,placeName,gradeName,places,local,regionKey,type OfficeWorld,type Seat} from '../../packages/career/officials.ts'
@@ -31,8 +32,13 @@ function audit(w:OfficeWorld,shock?:Shock){
       if(p.terms.at(-1)?.to===undefined)throw Error('離任缺任期終點 '+p.id)
     }else if(w.seats[p.seat]?.person!==p.id||p.death)throw Error('席位未對應在世本人 '+p.id)
   }
-  if(transferred!==(shock?.out??0)||w.totals.hired!==w.people.length||w.totals.retired>absent||
-    w.people.length-absent!==w.seats.length-w.pending.length-(shock?.closed??0))throw Error('在職人數不守恆')
+  const active=w.people.length-absent,filled=w.seats.length-w.pending.length-(shock?.closed??0)
+  if(transferred!==(shock?.out??0)||w.totals.hired!==w.people.length||w.totals.retired>absent||active!==filled){
+    // 久缺續查可能跨過原觀察終點，仍要能找回失去任期或待職依據的人。
+    const away=w.people.filter(p=>p.seat===null&&!p.departure&&!p.awaitingPost).map(p=>p.id)
+    throw Error('在職人數不守恆 '+date(w.t)+' '+JSON.stringify({active,filled,absent,retired:w.totals.retired,
+      hired:w.totals.hired,people:w.people.length,expectedOut:shock?.out??0,away}))
+  }
   let empty=0
   const acting=new Set<number>(),reserved=new Set<number>()
   for(const s of w.seats){
@@ -116,7 +122,11 @@ function simulate(seed:number,start:number,stress:Stress){
   for(let t=1;t<=start;t++)societyStep(s,t)
   if(start)s=JSON.parse(JSON.stringify(s))
   const w=s.w
-  if(w.national)w.difficulty='標準'
+  // 與完整無玩家抽樣一致。直開前史仍按原口徑，報到當期才啟用專業分工。
+  if(w.national){
+    w.difficulty='標準'
+    initInspectionCareer(s)
+  }
   auditKeys(w)
   const base={...w.totals},previous=base.vacancies.length
   const before={...w.council!.counts}
@@ -126,6 +136,7 @@ function simulate(seed:number,start:number,stress:Stress){
   const grades=new Set<string>()
   let peakWorks=0,peakHandovers=0
   let longest=0
+  const inspectionGaps=new Map<number,{seat:number;key:string;since:number;elapsed:number}>()
   let maxOpen=0,pressure=0,restored:number|null=null
   let shock:Shock|undefined
   const handovers:Handover[]=[]
@@ -191,6 +202,10 @@ function simulate(seed:number,start:number,stress:Stress){
       for(const id of w.pending){
         const elapsed=t-w.seats[id].opening!.since
         longest=Math.max(longest,elapsed)
+        const seat=w.seats[id]
+        if(seat.grade===3&&(seat.agency==='discipline'||seat.agency==='supervision')&&
+          elapsed>(inspectionGaps.get(id)?.elapsed??-1))
+          inspectionGaps.set(id,{seat:id,key:seat.key??String(id),since:seat.opening!.since,elapsed})
         if(elapsed>=24){long.add(id);grades.add(gradeName(w.seats[id].grade,t))}
       }
     }catch(e){throw Error('種子 '+seed+' '+date(t)+' '+String(e))}
@@ -223,7 +238,7 @@ function simulate(seed:number,start:number,stress:Stress){
   return {seed,start,stop,stress,shock,live,ages,meetings,works,alliances:{peak,formed,dissolved,active:prior.size},people:w.people.length,retired:w.totals.retired-base.retired,
     promoted:w.totals.promoted-base.promoted,arrivals:w.totals.hired-base.hired,across:w.totals.crossed-base.crossed,
     gapAlerts:w.totals.gaps-base.gaps,flags,pressure,restored,maxOpen,open:w.pending.length,handovers,
-    long:[...long],grades:[...grades],longest,endLong,recover,
+    long:[...long],grades:[...grades],longest,endLong,recover,inspectionGaps:[...inspectionGaps.values()],
     median:percentile(vacancies,.5),p95:percentile(vacancies,.95),worst:percentile(vacancies,1),
     maxActing:w.totals.maxActing,tickP95:+percentile(periods,.95).toFixed(2),ms:Math.round(performance.now()-begin),
     bytes:seed===1&&typeof stress!=='string'?gzipSync(JSON.stringify(s)).byteLength:0}

@@ -29,6 +29,12 @@ export type Restriction={
 }
 export type SanctionEffect={
   withheldPay?:Person['payStep']
+  /** 待職中又降職，兩案均撤銷後仍按第一次降職前的本級起點核年資。 */
+  originalInGrade?:number
+  /** 原決定已完成交接。更正文書仍記撤職，但不再次撤掉合法取得的後任。 */
+  priorRemoval?:string
+  /** 新裁判要求再次交職，原案已執行的降級不重扣。 */
+  priorGradeLoss?:string
   source:string;from:number;corrected?:number
   removal:boolean;dismissal:boolean;expelled:boolean;gradeLoss:number;adjustPension?:boolean
 }
