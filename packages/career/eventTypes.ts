@@ -29,6 +29,20 @@ register('career.election','中央選任','本人','分職選任',{
   run:/^high-run-\d+$/,withdraw:/^high-withdraw-\d+$/,nominate:/^high-nominate-\d+-\d+$/,sign:/^high-sign-\d+$/,
   read:/^high-read-\d+$/,confirm:/^high-confirm-\d+$/
 })
+register('career.amendment','中央修憲','本人','任期條款',{
+  wide:/^high-law-wide-\d+$/,focus:/^high-law-focus-\d+$/,keep:/^high-law-keep-\d+$/,
+  defer:/^high-law-defer-\d+$/,committee:/^high-law-committee-\d+$/,vote:/^high-law-vote-\d+$/,
+  publish:/^high-law-publish-\d+$/
+})
+register('career.mandate','中央施政','本人','跨省專項',{
+  planrisk:/^high-policy-\d+-plan-risk-\d+$/,planmatch:/^high-policy-\d+-plan-match-\d+$/,plansurvey:/^high-policy-\d+-plan-survey-\d+$/,
+  planstop:/^high-policy-\d+-plan-stop-\d+$/,teamoffice:/^high-policy-\d+-team-office-\d+$/,team:/^high-policy-\d+-team-\d+-\d+$/,
+  floodself:/^high-policy-\d+-flood-self-\d+$/,floodlocal:/^high-policy-\d+-flood-local-\d+$/,flood:/^high-policy-\d+-flood-\d+-\d+$/,
+  checkoffice:/^high-policy-\d+-check-office-\d+$/,checkinspect:/^high-policy-\d+-check-inspect-\d+$/,checkcounter:/^high-policy-\d+-check-counter-\d+-\d+$/,
+  checkcancel:/^high-policy-\d+-check-cancel-\d+$/,checkapprove:/^high-policy-\d+-check-approve-\d+$/,recommend:/^high-policy-\d+-recommend-\d+-\d+$/,
+  promise:/^high-policy-\d+-promise-\d+-\d+$/,collective:/^high-policy-\d+-collective-\d+$/,read:/^high-policy-\d+-read-\d+$/,
+  receipt:/^high-policy-\d+-receipt-\d+$/
+})
 register('career.congress','中央人選','候選人','本人徵詢',{consent:/^congress-consent$/,report:/^congress-report$/,pass:/^congress-pass$/})
 register('career.review','考察核實','候選人','考察核實',{file:/^review-file$/,cross:/^review-cross$/,pass:/^review-pass$/})
 register('career.result','人事','候選人','考察結果',{ack:/^ack-result$/})

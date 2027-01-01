@@ -1,4 +1,5 @@
-import {answerCentral,centralTick} from './centralElection.ts'
+import {nationalPolicyTick,answerNationalPolicy} from './centralPolicy.ts'
+import {answerCentral,centralTick,answerReform} from './centralElection.ts'
 import {atRisk} from './commitmentTime.ts'
 import {oldWorkStep,workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
@@ -29,7 +30,7 @@ import {blocSchema,blocAction,personalBloc} from './blocs.ts'
 import {rightSchema,rightsDecision,answerRight,rightAction} from './justice.ts'
 import {caseSchema,caseAction,caseResolve} from './cases.ts'
 import {z} from 'zod'
-import {centralDuties,servingOffice} from './officials/centralService.ts'
+import {centralDuties,hasCentralPost,servingOffice} from './officials/centralService.ts'
 import {mayHold,mayServe,detained} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
 import {agencyName,isCentral,province,regionKey} from './officials/regions.ts'
@@ -579,11 +580,16 @@ function tick(g:Game){
     g.exhaustion=Math.max(0,g.exhaustion-1)
     g.energy=Math.min(g.health,g.energy+6)
     if(w.national){g.load=Math.max(0,(g.load??0)-3);g.lastRecovery=g.energy}
-    g.briefing='本期無在職分工，按送達文書處理案件及家事。'
+    g.briefing=hasCentralPost(w,p)?'本期按中央分工履職，日常交由各部門與地方辦理。':'本期無在職分工，按送達文書處理案件及家事。'
   }
   checkRetirements(g,t)
   societyStep(g,t,notify(g,last),{
-    departure:()=>{centralTick(g,hooks(g,notify(g,last)));exitTick(g)},
+    departure:()=>{
+      const committee=hooks(g,notify(g,last))
+      centralTick(g,committee)
+      if(!g.centre?.letter)nationalPolicyTick(g,committee)
+      exitTick(g)
+    },
     evidence:(id,seat)=>Math.max(id===p.id?policyEvidence(g,seat):0,provinceEvidence(g,id,seat)),sync:()=>syncHousehold(g)
   },fixed?'1AB 試玩前史':undefined)
   if(g.start.scenario==='policy'&&!g.inspectionCareer)initInspectionCareer(g)
@@ -871,7 +877,12 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       if(!choice)throw Error('決定已失效或不具備條件。')
       if(a.id.startsWith('high-')){
         const before=p.seat
-        answerCentral(g,hooks(g,notify(g)),a.id)
+        const committee=hooks(g,notify(g))
+        if(a.id.startsWith('high-policy-')){
+          answerNationalPolicy(g,committee,a.id)
+        }else if(a.id.startsWith('high-law-'))answerReform(g,committee,a.id)
+        else answerCentral(g,committee,a.id)
+        if(!g.centre?.letter)nationalPolicyTick(g,committee)
         if(before!==p.seat||p.seat===null){
           exitTick(g)
           syncHousehold(g)

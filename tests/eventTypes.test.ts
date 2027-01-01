@@ -18,6 +18,8 @@ const inspect='inspect-docket-183-'
 const samples:[string,string,string,string?][]=[
   ['career.offer','組織徵詢','accept postpone defer defer-lateral local province refuse interest-file interest-exit interest-reassign interest-hide'],
   ['career.election','中央選任','prepare-1 consent-2 partial-2 retire-2 run-3 withdraw-3 nominate-123-4 sign-5 read-6 confirm-7','high-'],
+  ['career.amendment','中央修憲','wide-1 focus-1 keep-1 defer-1 committee-1 vote-1 publish-1','high-law-'],
+  ['career.mandate','中央施政','plan-risk-1 plan-match-1 plan-survey-1 plan-stop-1 team-office-1 team-48-1 flood-self-1 flood-local-1 flood-48-1 check-office-1 check-inspect-1 check-counter-232-1 check-cancel-1 check-approve-1 recommend-48-1 promise-48-1 collective-1 read-1 receipt-1','high-policy-2017-'],
   ['career.congress','中央人選','congress-consent congress-report congress-pass'],
   ['career.review','考察核實','review-file review-cross review-pass'],
   ['career.result','人事','ack-result'],

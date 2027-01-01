@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BookOpen,CalendarDays,Download,FolderOpen,Landmark,RotateCcw,ScrollText} from 'lucide-react'
 import {edition} from '../../../packages/career/api.ts'
-import {newSummit,summitStep,summitView,type Summit as State,type SummitSetup} from '../../../packages/career/summit.ts'
+import {newSummit,readSummitThrough,summitReadId,summitStep,summitView,type Summit as State,type SummitSetup} from '../../../packages/career/summit.ts'
 import {base,Modal,Options,Timeline} from './ui.tsx'
 import './paper.css'
 import './game.css'
@@ -140,15 +140,19 @@ export function Summit(){
     const journal:Journal={kind:'summit',version:edition,setup,actions:[]}
     try{replace({journal,current:newSummit(setup)})}catch{warn('請檢查年份與推演種子。')}
   }
-  function choose(id:string){
-    if(!run||!j||replaying||view?.ended)return
-    try{void save({journal:{...j,actions:[...j.actions,id]},current:summitStep(run.current,id)})}
+  function choose(id?:string){
+    if(!run||!j||saving||replaying||view?.ended)return
+    try{
+      const {current,actions}=id===undefined?readSummitThrough(run.current):{current:summitStep(run.current,id),actions:[id]}
+      if(actions.length)void save({journal:{...j,actions:[...j.actions,...actions]},current})
+    }
     catch{warn('本項決定未能登記，原進度仍在。請重新核對本期選項。')}
   }
   async function load(file:File){
     try{replace(restore(await file.text()))}catch(e){warn(e instanceof Error?e.message:malformed)}
   }
   const next=j&&view&&replaying?view.options.find(o=>o.id===j.actions[cursor]):undefined
+  const readable=show&&!replaying&&summitReadId(show.current)
   return <div className="st st-summit">
     <header className="st-top" onClickCapture={e=>{
       if(dirty&&(e.target as Element).closest('a')&&(saving||!confirm('本頁推演尚未保存。請先匯出推演檔，仍要離開嗎？')))e.preventDefault()
@@ -180,10 +184,15 @@ export function Summit(){
               <button className="st-quiet" onClick={()=>seek(null)}>返回原進度</button>
             </div>
           </section>:view.ended?<button className="st-primary" disabled={saving} onClick={()=>seek(0)}>重播本局</button>:
-            <Options key={j.actions.length} busy={saving} choose={choose} question="本期決定" items={view.options.map(o=>({
-              ...o,confirm:consequential.test(o.title)?
-                '決定送出後會記入推演紀錄，無法在重播時改寫。':undefined
-            }))}/>}
+            <>
+              <Options key={j.actions.length} busy={saving} choose={choose} question={readable?'逐步查閱':'本期決定'} items={view.options.map(o=>({
+                ...o,confirm:consequential.test(o.title)?
+                  '決定送出後會記入推演紀錄，無法在重播時改寫。':undefined
+              }))}/>
+              {readable&&<p className="st-actions">
+                <button className="st-quiet" disabled={saving} onClick={()=>choose()}>讀到下一件須本人處理的事項</button>
+              </p>}
+            </>}
         </article>:<SetupForm setup={j?.setup??initial} begin={begin}/>}
         <div className="st-summit-files" role="complementary" aria-label="推演檔與紀事">
           <section className="st-sheet">

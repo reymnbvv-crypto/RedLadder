@@ -20,26 +20,34 @@ type Site={
 type RecordLine={date:string;text:string}
 type Cycle={
   year:number;owner:number;stage:Stage;proposal:Proposal;submitted:string;balance:number;sites:Site[]
+  due?:string;reply?:string
   decision?:'兩地推行'|'縮為試點'|'暫緩'|'未通過'|'不立項';started?:string
   lead?:number;disaster?:{date:string;by?:number;mode:string;loss:number}
   findings?:{date:string;by?:number;successes:number};successor?:number
-  reform?:{scheduled:string;authority:string;checked:string;effective?:string;scope:number[]}
+  reform?:{scheduled:string;authority:string;checked:string;due?:string;effective?:string;scope:number[]}
   follow?:{date:string;chair:number;passed:number};background?:RecordLine
 }
-export type SummitPolicy={areas:Record<number,Civic>;cycles:Cycle[]}
+export type SummitPolicy={
+  areas:Record<number,Civic>;cycles:Cycle[]
+  // 普通生涯逐期送達，名單與地方現況僅於本次辦理時傳入。
+  nominees?:number[]
+  ballot?:{year:number;passed:boolean;text:string}
+}
 
 const program=directions.programs.find(o=>o.agency===plan.program)!
 const hazard=hazards[plan.flood.kind as keyof typeof hazards]
 const period=(s:Summit)=>periodOf(civilDay(s.date))
 const here=(s:Summit,id:number)=>placeName(id,period(s))
 const campaign=(s:Summit)=>s.policy?.cycles.findLast(o=>o.year===s.year)
-const chief=(s:Summit)=>s.people.find(p=>held(s,p.id,'總書記'))
+const chief=(s:Summit)=>s.people.find(p=>p&&held(s,p.id,'總書記'))
 const unresolved=(s:Summit)=>s.policy?.cycles.filter(o=>o.year<s.year&&o.started&&!o.follow)??[]
 const entry=(s:Summit,text:string)=>s.history.push({date:s.date,text})
-const badge=(p:Officer)=>p.name+' · 曾任'+p.post+' · '+p.stance
+const badge=(s:Summit,p:Officer)=>p.name+' · '+(s.policy?.nominees?'現任':'曾任')+p.post+' · '+p.stance
 const fit=(p:Officer)=>p.health>=40&&p.energy>=20
-const available=(s:Summit)=>s.people.filter(p=>[1,2].includes(p.id)&&p.id!==s.player&&p.rights&&
+const cautious=(p:Officer)=>p.stance==='穩健'||p.stance==='安穩任滿'
+const available=(s:Summit)=>s.people.filter(p=>(s.policy?.nominees??[1,2]).includes(p.id)&&p.id!==s.player&&p.rights&&
   (held(s,p.id,'公職')||held(s,p.id,'中央委員')))
+const lastTerm=(s:Summit)=>!s.policy?.nominees&&s.year>=calendar.projection.through
 const invalid=()=>Error('請重新核對當屆分工、施政階段與簽辦人。')
 
 // 各屆沿用同一對地市的八項指標。收入、債務、完成的工事和災損均留給下屆。
@@ -80,6 +88,11 @@ export function recordPolicyBackground(s:Summit,date:string){
   }
 }
 function forward(s:Summit,o:Cycle,stage:Stage,date:string){
+  if(s.policy?.nominees){
+    o.stage=stage
+    o.due=date
+    return
+  }
   recordPolicyBackground(s,date)
   o.stage=stage
   s.date=date
@@ -89,10 +102,10 @@ function delegate(s:Summit,o:Cycle,id:number,task:'前期會商'|'跨省救援'|
   const p=available(s).find(p=>p.id===id)
   if(!p)return
   const crisis=task==='跨省救援'
-  const cautious=p.stance==='穩健',reluctant=crisis?o.lead===id:cautious&&o.proposal==='risk'
+  const reluctant=crisis?o.lead===id:cautious(p)&&o.proposal==='risk'
   const score=p.energy/2+p.support/3+p.health/4+(reluctant?-20:10)
   if(!fit(p)||score<roll(s.seed,id,o.year,crisis?2722:task==='驗收覆核'?2725:2721,100)){
-    entry(s,p.name+'婉謝'+task+'任務，改由主管部門按原分工承接。')
+    entry(s,p.name+'婉拒'+task+'任務，改由'+(crisis?'兩地先行處理':'主管部門按原分工承接')+'。')
     return
   }
   charge(p,crisis?11:7)
@@ -115,7 +128,14 @@ function start(s:Summit,mode:Proposal){
 
 // 中央會商與地方實支分開。主管部門、會簽方、財政部門齊備，才按當期核定範圍動支。
 function authorize(s:Summit,o:Cycle,late=false){
-  const p=s.people[o.owner],t=period(s),host=agencyName(program.agency,t),joint=agencyName(program.joint,t)
+  const p=s.people[s.player],t=period(s),host=agencyName(program.agency,t),joint=agencyName(program.joint,t)
+  const ballot=s.policy?.ballot
+  if(!late&&ballot?.year===o.year)entry(s,ballot.text)
+  if(s.policy?.nominees&&(ballot?.year!==o.year||!ballot.passed)&&o.proposal!=='stop'){
+    o.decision='未通過'
+    entry(s,'本案未獲集體議決通過，未撥款。')
+    return
+  }
   const backing=p.support+Math.round((p.merit-50)/3)-(fit(p)?0:15)
   const ok=host&&joint&&agencyName('finance',t)&&backing>=25&&o.balance>=6
   const risk=o.proposal!=='match'
@@ -162,11 +182,11 @@ function agree(s:Summit,o:Cycle,choice:string){
   if(choice!=='office')o.lead=delegate(s,o,Number(choice),'前期會商')
   authorize(s,o)
   forward(s,o,'汛情',(s.year+2)+'-'+plan.flood.monthDay)
-  entry(s,'本局汛情 · '+plan.flood.reason)
+  if(!s.policy?.nominees)entry(s,'本局汛情 · '+plan.flood.reason)
 }
 
 function flood(s:Summit,o:Cycle,mode:string){
-  const p=s.people[o.owner],self=mode==='self'
+  const p=s.people[s.player],self=mode==='self'
   const by=self?s.player:mode==='local'?undefined:delegate(s,o,Number(mode),'跨省救援')
   const lead=by===undefined?undefined:s.people[by]
   const cost=Math.min(o.balance,self?4:lead?3:1)
@@ -198,13 +218,16 @@ function flood(s:Summit,o:Cycle,mode:string){
 }
 // 以實際通行與橋況校正部門完工數。新撥的補助不能追溯抵銷已發生的災損。
 function verify(s:Summit,o:Cycle,mode:string){
-  const p=s.people[o.owner],independent=mode==='inspect'
+  const p=s.people[s.player],independent=mode==='inspect'
   if(o.decision==='暫緩'){
     if(mode==='cancel'){
       o.decision='未通過';entry(s,'勘查完成，未核准本屆新建。汛期損失留卷。')
     }else{
       authorize(s,o,true)
-      if(o.started)forward(s,o,'覆核',(s.year+4)+'-10-01')
+      if(o.started){
+        forward(s,o,'覆核',(s.year+4)+'-10-01')
+        if(s.policy?.nominees)return
+      }
     }
   }
   let by:number|undefined
@@ -239,7 +262,7 @@ function verify(s:Summit,o:Cycle,mode:string){
     const count=o.sites.filter(x=>x.grant>0).length
     const grade=successes===count?5:successes?1:-4
     assess(p,grade)
-    if(o.lead!==undefined){
+    if(o.lead!==undefined&&o.lead!==p.id){
       const lead=s.people[o.lead]
       assess(lead,grade)
       if(grade<0&&lead.stance==='改革'){
@@ -259,15 +282,27 @@ function extension(s:Summit,o:Cycle,authority:string,checked:string){
   const scheduled=(s.year+4)+'-04-01'
   const scope=o.sites.filter(r=>r.grant&&r.progress>=90&&r.loss<=10&&site(s,r.place).debt<60).map(r=>r.place)
   const date=checked<scheduled?scheduled:(s.year+5)+'-02-01'
+  o.reform={scheduled,authority,checked,scope,due:date}
+  if(s.policy?.nominees)return
   forward(s,o,'覆核',date)
-  o.reform={scheduled,authority,checked,scope,effective:scope.length?date:undefined}
-  for(const id of scope){
-    const c=site(s,id)
-    c.service=limit(c.service+2)
+  applyPolicyReforms(s)
+}
+// 到施行日才寫回地方及公布結果，跨半月保存的只有已核定方案。
+export function applyPolicyReforms(s:Summit){
+  for(const o of s.policy?.cycles??[]){
+    const reform=o.reform
+    if(!reform?.due||reform.due>s.date)continue
+    const {scope,authority,checked,scheduled}=reform
+    delete reform.due
+    if(scope.length)reform.effective=s.date
+    for(const id of scope){
+      const c=site(s,id)
+      c.service=limit(c.service+2)
+    }
+    entry(s,'本局養護改革 · 依 '+authority+' 立項、'+checked+' 驗收，'+(scope.length?
+      (s.date===scheduled?'如期':'延後')+'推行橋況與通行雙重考核，適用'+scope.map(id=>here(s,id)).join('、')+'。':
+      '沒有符合橋況、通行與負債條件的地區，暫不推行。'))
   }
-  entry(s,'本局養護改革 · 依 '+authority+' 立項、'+checked+' 驗收，'+(scope.length?
-    (date===scheduled?'如期':'延後')+'推行橋況與通行雙重考核，適用'+scope.map(id=>here(s,id)).join('、')+'。':
-    '沒有符合橋況、通行與負債條件的地區，暫不推行。'))
 }
 
 function succession(s:Summit,o:Cycle,choice:string){
@@ -275,7 +310,7 @@ function succession(s:Summit,o:Cycle,choice:string){
   const p=available(s).find(q=>q.id===Number(choice.split('-')[1]))
   delete s.successor
   if(p){
-    const conflict=p.stance==='穩健'&&o.proposal==='risk'&&o.findings?.successes===0
+    const conflict=cautious(p)&&o.proposal==='risk'&&o.findings?.successes===0
     const willing=fit(p)&&!conflict&&p.support+p.merit>=110
     if(willing){
       s.successor=o.successor=p.id
@@ -287,7 +322,7 @@ function succession(s:Summit,o:Cycle,choice:string){
         s.promises.push({person:o.owner,office:'總書記',year})
       entry(s,'另作承諾 · '+year+' 年換屆交出總書記職務，不以推薦人選當選為條件。其他職務分別交接。')
     }
-  }else entry(s,s.year>=calendar.projection.through?'末屆分工與施政結果已核對，後續換屆未作推演。':
+  }else entry(s,lastTerm(s)?'末屆分工與施政結果已核對，後續換屆未作推演。':
     '未提出接班意向。人選依考察、提名與選舉程序產生。')
   forward(s,o,'交接',(o.year+5)+'-06-30')
 }
@@ -332,19 +367,19 @@ function notices(s:Summit,o?:Cycle){
 const prefix=(s:Summit)=>'policy-'+s.year+'-'
 function actions(s:Summit){
   const p=s.people[s.player],head=chief(s),o=campaign(s)
-  const last=s.year>=calendar.projection.through
+  const last=lastTerm(s)
   const detail:string[]=[],options:Action[]=[]
   const add=(mode:string,title:string,body:string)=>options.push({id:prefix(s)+mode,title,detail:body})
   const next=()=>options.push(last?{id:'next',title:'結束本次推演',detail:'這是末屆，保留現任職務與未到期的原件，不再推演換屆。'}:
     {id:'next',title:'進入下一階段',detail:'按各職務現有任期與本局有效規定辦理交接。'})
-  if(!head||head.id!==p.id||o&&o.owner!==p.id){
+  if(!head||head.id!==p.id||o&&o.owner!==p.id&&!s.policy?.nominees){
     detail.push('目前沒有主持這項議程的職權。當年的分工與已生效決定保留。')
     if(head&&unresolved(s).length)
       add('receipt','查收原任期回執','現任按原案查驗，只登記回執，不再代表現任簽批。')
     else next()
     return {title:'任後回查',detail,options}
   }
-  detail.push('虛構施政推演 · '+p.name+' · 健康 '+p.health+'，精力 '+p.energy+'，支持 '+p.support+'。')
+  detail.push('虛構施政推演 · '+p.name+' · 健康 '+p.health+'，精力 '+p.energy+(s.policy?.nominees?'':'，支持 '+p.support)+'。')
   if(unresolved(s).length){
     add('receipt','核對上屆工事','在新一輪立項前查驗原有工事，由兩地支付養護費，按原分工回查。')
     return {title:'跨屆養護查驗',detail,options}
@@ -364,24 +399,29 @@ function actions(s:Summit){
         '會簽，財政部要求保留預備費。核准兩地時先後補助 6、2 點。支持不足可能縮為試點或暫停。')
       add('team-office','由主管部門辦理','維持原分工，行政首長及承辦人按部門權限辦理。')
       if(o.proposal!=='stop')for(const v of candidates)
-        add('team-'+v.id,'請'+v.name+'協調',badge(v)+'。可以婉拒。接受後參與試點協調，驗收結果列入考察。')
+        add('team-'+v.id,'請'+v.name+'協調',badge(s,v)+'。可以婉拒。接受後參與試點協調，驗收結果列入考察。')
       return {title:'部門會商與地方配套',detail,options}
     }
     case '汛情':{
-      detail.push('汛情與橋況均為隔離測例。'+plan.flood.reason)
+      detail.push((s.policy?.nominees?'本局推演 · ':'汛情與橋況均為隔離測例。')+plan.flood.reason)
       if(fit(p))add('flood-self','親赴一線，先轉移居民','動用預備額 4 點，需精力 16 點。'+hazard.evacuate+'。')
       else detail.push('健康或精力不足，請委派現任協調。')
-      for(const v of candidates)add('flood-'+v.id,'請'+v.name+'帶隊',badge(v)+'。願意承接時動用 3 點，計入本人危機處置經歷。')
+      for(const v of candidates)add('flood-'+v.id,'請'+v.name+'帶隊',badge(s,v)+'。願意承接時動用 3 點，計入本人危機處置經歷。')
       add('flood-local','兩省先行處置','撥應急款 1 點。'+hazard.repair+'，其他費用由地方籌措。')
       return {title:'跨省汛情 · 如何調度',detail,options}
     }
     case '覆核':{
       if(o.decision==='暫緩')detail.push('勘查表已齊，兩省仍要求核撥。重新會商最多可先辦一地，無法抵銷上次的災損。')
+      if(o.decision==='暫緩'&&s.policy?.nominees){
+        add('check-approve','重新會商，核准試點','如獲核准，先動工，次年再驗收。')
+        add('check-cancel','本屆結束研究','不再追加支出，保留勘查表與汛期記錄。')
+        return {title:'勘查回報 · 是否立項',detail,options}
+      }
       if(o.started||o.decision==='暫緩'){
         add('check-office','由原任分工彙報','按原分工核對完成度，保留餘款。')
         if(fit(p))add('check-inspect','親自抽查','消耗精力 10 點。對有缺口的橋梁逐地核准加固，最多各 2 點。')
         const alt=candidates.find(v=>v.id!==o.lead)
-        if(alt)add('check-counter-'+alt.id,'另請'+alt.name+'覆核',badge(alt)+'。另派一人查證，若發現進度落後可用餘款補強。')
+        if(alt)add('check-counter-'+alt.id,'另請'+alt.name+'覆核',badge(s,alt)+'。另派一人查證，若發現進度落後可用餘款補強。')
         if(o.decision==='暫緩')add('check-cancel','本屆結束研究','不再追加支出，保留勘查表與汛期記錄。')
       }else add('check-office','聽取兩省回報','核對既有災損及本屆未立項原因，不將未做的工程計入政績。')
       return {title:'兩地回報 · 進度與通行',detail,options}
@@ -391,7 +431,7 @@ function actions(s:Summit){
       for(const v of candidates){
         const experience=[o.lead===v.id?o.started?'試點協調':'前期會商':'',o.disaster?.by===v.id?'跨省救援':'',
           o.findings?.by===v.id?'驗收覆核':''].filter(Boolean).join('、')||'未經手本屆專項'
-        detail.push(badge(v)+' · '+experience+'。實績 '+v.merit+'，支持 '+v.support+'。')
+        detail.push(badge(s,v)+' · '+experience+'。'+(s.policy?.nominees?'':'實績 '+v.merit+'，支持 '+v.support+'。'))
         if(last)continue
         add('recommend-'+v.id,'建議考察'+v.name,'表明接班意向，保留本人去留。對方可婉拒，推薦不等於當選。')
         add('promise-'+v.id,'承諾交班，推薦'+v.name,'即使對方婉拒，仍承諾下屆交出總書記一職。其他任職另議。')
@@ -414,7 +454,22 @@ export function policyView(s:Summit):SummitView{
   if(s.phase!=='施政')throw invalid()
   const positions=s.terms.filter(r=>r.person===s.player&&r.from<=s.date&&(!r.to||r.to>s.date))
     .map(r=>r.office==='公職'?r.procedure:r.office)
-  return {date:s.date,...actions(s),history:s.history.map(r=>({...r})),positions,ended:false}
+  const view=actions(s),reply=campaign(s)?.reply
+  if(reply)view.detail.unshift(reply)
+  return {date:s.date,...view,history:s.history.map(r=>({...r})),positions,ended:false}
+}
+// 只取剛辦完的這一步。摘要先列答覆、實際承辦和本次實支，原始逐筆事件照常保留。
+export function policyDispatch(before:Summit,after:Summit,id:string){
+  const lines=after.history.slice(before.history.length).map(r=>r.text)
+  const old=campaign(before),o=campaign(after),mode=id.slice(prefix(before).length)
+  if(!old||!o||!/^(team|flood|check)-/.test(mode))return {summary:'',details:lines.join('')}
+  const by=mode.startsWith('team-')?o.lead:mode.startsWith('flood-')?o.disaster?.by:o.findings?.by
+  const who=by===undefined?mode.startsWith('flood-')?'兩地先行處理':'主管部門':after.people[by].name
+  const delegate=mode.match(/^(?:team|flood|check-counter)-(\d+)$/)
+  const n=delegate?lines.findIndex(text=>text.startsWith(after.people[Number(delegate[1])].name)&&/接受|婉拒/.test(text)):-1
+  const answer=n<0?'':lines.splice(n,1)[0]
+  const summary=answer+'實際接手 · '+who+'，中央本次支出 '+(old.balance-o.balance)+' 點。'
+  return {summary,details:lines.join('')}
 }
 export function policyStep(s:Summit,id:string):Summit{
   if(s.phase!=='施政'||id==='next'||!actions(s).options.some(x=>x.id===id))throw invalid()
@@ -426,5 +481,10 @@ export function policyStep(s:Summit,id:string):Summit{
   else if(o.stage==='覆核')verify(q,o,mode.slice(6))
   else if(o.stage==='接班')succession(q,o,mode)
   else throw invalid()
+  if(o&&!q.policy?.nominees){
+    const {summary}=policyDispatch(s,q,id)
+    if(summary)o.reply=summary
+    else delete o.reply
+  }
   return q
 }

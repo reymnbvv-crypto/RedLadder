@@ -180,3 +180,59 @@ test('僅交回總書記，當屆仍有其他職務可參加考察',()=>{
   finish(g)
   expect(centralRoles(g.w,p).some(a=>a.office==='黨軍委主席')).toBe(true)
 })
+
+function law(g:Game,mode:string){
+  const d=pending(g)!
+  expect(d.kind).toBe('中央修憲')
+  const id=d.options.find(o=>o.id.startsWith('high-law-'+mode+'-'))!.id
+  step(g,{type:'choose',id})
+}
+test('修正案逐筆建議、提議、表決及公布，改變第三屆主席資格，不影響總書記續任',()=>{
+  for(const approve of [true,false]){
+    const g=setup(2017),w=g.w,p=me(g)
+    finish(g)
+    when(g,'2018-01-19')
+    law(g,approve?'wide':'keep')
+    if(approve){
+      law(g,'committee')
+      expect(g.centre!.amendment.result).toBe('已提議')
+      when(g,'2018-03-11')
+      law(g,'vote')
+      expect(g.centre!.amendment.result).toBe('待公布')
+      expect(g.centre!.amendment.effective).toBeUndefined()
+      law(g,'publish')
+      expect(g.centre!.amendment.effective).toBe('2018-03-11')
+    }
+    when(g,'2018-03-17')
+    finish(g)
+    for(const year of [2022,2027]){
+      congress(g,year,w.roster!.principals)
+      finish(g)
+      when(g,calendar(year).national)
+      finish(g)
+    }
+    expect(centralRoles(w,p).some(q=>q.office==='總書記'&&q.renewed)).toBe(true)
+    expect(centralRoles(w,p).some(q=>q.office==='國家主席'&&q.year===2027)).toBe(approve)
+  }
+})
+test('未介入任期條款時循史實逐步生效，交班承諾只按當屆本人是否參選核銷',()=>{
+  const ordinary=setup(2017,false)
+  finish(ordinary)
+  when(ordinary,'2018-01-19')
+  expect(ordinary.centre!.amendment.result).toBe('已提議')
+  when(ordinary,'2018-03-11')
+  expect(ordinary.centre!.amendment).toMatchObject({result:'已生效',historical:true,yes:2958})
+  for(const retire of [false,true]){
+    const g=setup(2017)
+    finish(g)
+    g.centre!.promises.push({person:me(g).id,office:'總書記',year:2022})
+    congress(g,2022,g.w.roster!.principals)
+    act(g,retire?'retire':'prepare')
+    if(!retire){
+      while(!pending(g)?.title.startsWith('總書記'))act(g)
+      expect(pending(g)!.options[0].confirm).toContain('失信')
+    }
+    finish(g)
+    expect(g.centre!.promises[0].result).toBe(retire?'履約':'失信')
+  }
+})

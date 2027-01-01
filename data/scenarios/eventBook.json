@@ -33,6 +33,26 @@
       "background": "以本屆正式委員名冊和議決日的任職資格為準。各職的任期、提名與交接分別辦理。"
     },
     {
+      "id": "career.amendment",
+      "type": "career.amendment",
+      "role": "本人",
+      "stage": "任期條款",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "本次辦理的是哪一道修憲程序？",
+      "background": "中央建議與正式提議分開處理。表決按全體代表計算，通過並公布後才能適用。"
+    },
+    {
+      "id": "career.mandate",
+      "type": "career.mandate",
+      "role": "本人",
+      "stage": "跨省專項",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "本次要辦理哪一項分工或回報？",
+      "background": "按本屆實際職權辦理。原案、動支與地方回報留卷，已交班者只能查收本人舊案回執。"
+    },
+    {
       "id": "career.congress",
       "type": "career.congress",
       "role": "候選人",

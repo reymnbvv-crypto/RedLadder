@@ -1,6 +1,6 @@
 // 普通生涯的中央議程。人物、當屆委員、資歷和公職只取本局，與獨立推演共用日曆、資格及比較程序。
 import data from '../../data/scenarios/summit.json' with {type:'json'}
-import {calendar,judgment,ranking,selection,type Election,type Summit,type SummitPerson} from './summit.ts'
+import {calendar,initiative,proposal,vote,publish,judgment,ranking,selection,type Election,type Summit,type SummitPerson} from './summit.ts'
 import {type Decision,type Option} from './api.ts'
 import {type Game,note} from './life.ts'
 import {me,personPost} from './society.ts'
@@ -8,15 +8,15 @@ import {settleCentralPosts,type Hooks,type Person} from './officials.ts'
 import {currentPrincipals} from './officials/congress.ts'
 import {exclusive,servingOffice,substantive} from './officials/centralService.ts'
 import {checkRetirements} from './separation.ts'
-import {civilDay,dayLabel,firstDay,isoEnd,limit,periodOf,year} from './time.ts'
+import {civilDay,dayLabel,firstDay,isoEnd,limit,periodOf,roll,year} from './time.ts'
 
 type Office=Exclude<Election,'中央委員'>
 type Task={date:string;office:Office|'意向';cause?:string;nominee?:number;by?:number;accepted?:boolean}
-type Line={date:string;office:Task['office'];text:string;outcome?:string;cause?:string}
+type Line={date:string;office:Task['office']|'修憲';text:string;outcome?:string;cause?:string}
 type Letter={kind:'選擇'|'簽署'|'交接'|'查閱'|'回執';decision:Decision}
 export type CentralAgenda={
   year:number;queue:Task[];serial:number;session:Summit['session'];history:Line[];letter?:Letter
-  amendment:Summit['amendment'];promises:Summit['promises'];successor?:number
+  amendment:Summit['amendment'];promises:Summit['promises'];successor?:number;successorYear?:number
 }
 const party:Office[]=['政治局委員','政治局常委','總書記','黨軍委主席']
 const state:Office[]=['國家主席','國家軍委主席','國家副主席','國務院總理']
@@ -44,15 +44,15 @@ function result(g:Game,task:Task,text:string,personal:string,handing=false){
   if(personal)ask(c,task,handing?'交接':'查閱',task.office+' · '+(handing?'辦理交接':'選任公報'),text+' '+personal,
     [{id:handing?'confirm':'read',title:handing?'確認交接':'查閱結果',detail:handing?'核對生效日、本人分工及原職去向。':'本項已議決，查閱不變更結果。'}])
 }
-function profile(g:Game,p:Person,h:Hooks):SummitPerson{
+export function profile(g:Game,p:Person,h:Hooks):SummitPerson{
   const w=g.w,self=p.id===w.player,v=p.vital
   const support=p.seat===null?0:h.support?.(p.id,p.seat)??0
   const tie=w.roster?.principals.reduce((n,id)=>id===p.id?n:n+(h.speaker?.(id,p.id)??0),0)??0
   const good=p.results?.filter(a=>a[0]>w.t-72&&a[2]&&a[3]).length??0
-  return {id:p.id,name:p.name,birth:dayLabel(firstDay(p.birth)),partyFrom:dayLabel(firstDay(p.partyFrom!)),
+  return {id:p.id,name:p.name,birth:dayLabel(firstDay(p.birth)),partyFrom:p.partyFrom===undefined?'':dayLabel(firstDay(p.partyFrom)),
     citizen:true,rights:true,post:personPost(w,p),stance:p.goal,skill:p.skill,
     merit:limit(p.merit+Math.min(6,good*2)),support:limit(p.trust*.78+p.integrity*.22+support+Math.max(-6,Math.min(6,tie))),
-    health:v?.disability?0:self?g.health:limit(82-(v?.episode?.severity??0)*9),
+    health:v?.disability?0:self?g.health:limit(82-Math.ceil((v?.episode?.severity??0)/3)),
     energy:self?g.energy:limit(80-(v?.fatigue??0)),crisis:Math.max(0,60-p.integrity)}
 }
 // 臨時比較表只活在本次議決內。所有名額均用既有 person id，中央委員任期只讀，不寫回高層職務表。
@@ -148,7 +148,23 @@ function install(g:Game,h:Hooks,task:Task,office:Office,winners:number[],why:str
   const past=terms.some(a=>a.person===id&&a.office==='政治局常委'&&a.year<c.year)
   const personal=!involved?'':continuing&&prior?'本人仍在任，原任期不變。':won?(prior?'本人續任。':office==='總書記'&&!past?'本人經本屆依序入局、入常，通過特殊接班選任。':'本人當選。'):
     (prior&&!hold?'本人卸任。':'')+(why||'本次比較落選')+'。'
-  result(g,task,report,personal,won||prior&&!continuing&&!hold)
+  let pledge=''
+  if(!continuing&&office==='總書記'){
+    const promise=c.promises.find(v=>v.person===id&&v.year===c.year&&v.office===office&&!v.result)
+    if(promise){
+      const broken=task.accepted===true
+      promise.result=broken?'失信':'履約'
+      pledge=broken?'曾承諾交班，仍參選，失信於同僚。':'本屆未再參選，交班承諾已履行。'
+      const p=me(g)
+      p.trust=limit(p.trust+(broken?-7:1))
+    }
+    if(c.successorYear===c.year&&c.successor!==undefined){
+      pledge+='上屆推薦的'+w.people[c.successor].name+(winners.includes(c.successor)?'當選。':'未接任。')
+      delete c.successor
+      delete c.successorYear
+    }
+  }
+  result(g,task,report,personal+pledge,won||prior&&!continuing&&!hold)
   if(!hold&&(substantive(office)||changes)){
     checkRetirements(g,w.t)
     settleCentralPosts(w,h)
@@ -166,10 +182,13 @@ function elect(g:Game,h:Hooks,task:Task,office:Office,answer?:string){
       office==='政治局委員'?'只比較當屆正式委員，當選不改變現任公職。':
       office==='政治局常委'?'只比較本屆政治局委員。常委席次包含在政治局名額內。':
       '依當日職權與任職條件另行比較，本職當選不等同取得其他職務。'
+    const promised=c.promises.some(a=>a.person===id&&a.office===office&&a.year===c.year&&!a.result)
     ask(c,task,'選擇',office+' · '+(task.cause?'屆中接替':prior?'續任考察':'人選徵詢'),detail,[
-      {id:'run',title:prior?'接受續任考察':'參加本職選任',detail:selection[office]+'。須經實際比較。'},
+      {id:'run',title:prior?'接受續任考察':'參加本職選任',detail:selection[office]+'。須經實際比較。',
+        ...promised&&{confirm:'先前承諾本屆交出'+office+'，參選即使落選仍會失信。確定參選？'}},
       {id:'withdraw',title:prior?'交出本職':'本職不參選',detail:'本次只退出這一職，連帶需要本職資格的後續考察也會受影響。'}
-    ],[{label:'本次名額',value:(cap-(task.cause?before.length:0))+' 席'},{label:'原任',value:prior?'本人在任':'本人未任本職'}])
+    ],[{label:'本次名額',value:(cap-(task.cause?before.length:0))+' 席'},{label:'原任',value:prior?'本人在任':'本人未任本職'},
+      ...promised?[{label:'交班承諾',value:'曾承諾本屆交出'+office+'，再次參選會失信。'}]:[]])
     return
   }
   if(answer==='run'||answer==='withdraw')task.accepted=answer==='run'
@@ -232,7 +251,7 @@ export function answerCentral(g:Game,h:Hooks,id:string){
 function opening(g:Game,y:number):CentralAgenda{
   const prev=g.centre
   return {year:y,session:{mode:'參選',effort:0},history:prev?.history??[],serial:prev?.serial??0,queue:[],
-    promises:prev?.promises??[],successor:prev?.successor,amendment:prev?.amendment??{result:'待議',historical:true,total:data.reform.total}}
+    promises:prev?.promises??[],...prev?.successorYear===y&&{successor:prev.successor,successorYear:y},amendment:prev?.amendment??{result:'待議',historical:true,total:data.reform.total}}
 }
 export function centralTick(g:Game,h:Hooks){
   const w=g.w,r=w.roster,t=w.t
@@ -247,6 +266,7 @@ export function centralTick(g:Game,h:Hooks){
   }
   const c=g.centre
   if(!c||!w.leadership||c.year!==y||c.letter)return
+  if(c.year===2017&&reform(g,h))return
   if(on(cfg.national)&&!c.history.some(a=>a.office==='國家主席'&&a.date===cfg.national)){
     for(const office of state.slice(0,3))c.queue.push({date:cfg.national,office})
   }
@@ -268,5 +288,74 @@ export function centralReport(g:Game){
     id:q.person,name:w.people[q.person].name,office:q.office,from:q.from,procedure:q.procedure
   }))
   return {term:calendar(c.year).term,projected:c.year<2007||c.year>=2027,cabinet,
+    policy:g.nationalPolicy?.history.slice(-16).reverse(),amendment:c.amendment.result,
     history:c.history.slice(-12).reverse().map(a=>({date:a.date,text:(a.cause??'')+a.text+(a.outcome??'')}))}
+}
+
+// 修正案的四道程序按當期日期分別觸發。沿用同一部選任法規，不移動遊戲時間。
+function reform(g:Game,h:Hooks,answer?:string):boolean{
+  const c=g.centre!,a=c.amendment,law=data.reform
+  const day=a.result==='待議'?law.recommend:a.result==='醞釀中'?law.propose:
+    a.result==='已提議'?law.vote:a.result==='待公布'?law.promulgate:undefined
+  if(!day||periodOf(civilDay(day))!==g.w.t)return false
+  const involved=mine(g,'總書記',day)&&servingOffice(g.w,me(g))&&(a.result==='待議'||!a.historical)
+  if(involved&&!answer){
+    const n=++c.serial
+    const option=(id:string,title:string,detail:string)=>({id:'high-law-'+id+'-'+n,title,detail})
+    const choices=a.result==='待議'
+    const options=choices?[
+      option('wide','廣泛徵詢後提出建議','說明換屆與交接安排，尋求正式提議。'),
+      option('focus','集中爭取提議','較易形成正式提議，代表團對交班的顧慮可能降低表決支持。'),
+      option('keep','保留原文','主席、副主席仍各自限連任兩屆。'),
+      option('defer','暫緩本次建議','不交付本次程序，繼續沿用原條款。')]:
+      a.result==='醞釀中'?[option('committee','交由全國人大常委會審議','由常委會決定是否正式提議。')]:
+      a.result==='已提議'?[option('vote','核閱全體代表表決紀錄','贊成須達全體代表三分之二。')]:
+      [option('publish','確認主席團公布施行','公布後的選任才適用修正案。')]
+    c.letter={kind:choices?'選擇':'簽署',decision:{kind:'中央修憲',title:'國家主席、副主席 · 連續任職條款',
+      body:'本局推演只涉及主席、副主席的連續任職限制。總理、黨職和軍委規定各自適用。',
+      facts:[{label:'程序日',value:day},{label:'進度',value:a.result},...a.yes===undefined?[]:[{label:'贊成',value:a.yes+'／'+a.total+' 票'}]],options}}
+    return true
+  }
+  const s=centralPanel(g,h,day)
+  if(!s.people.some(p=>p.id===s.player))s.people.push(profile(g,me(g),h))
+  if(a.result==='待議'){
+    if(involved){a.historical=false;a.total=law.simulatedTotal}
+    initiative(s,answer??'law-wide')
+  }else if(a.result==='醞釀中')proposal(s,'law-committee')
+  else if(a.result==='已提議')vote(s)
+  else publish(s)
+  for(const row of s.history){
+    c.history.push({...row,office:'修憲'})
+    note(g,'中央修憲',row.date+' · '+row.text)
+  }
+  // 1 月兩道程序落在同一半月，3 月表決與公布同日，均逐筆處理。
+  return reform(g,h)
+}
+export function answerReform(g:Game,h:Hooks,id:string){
+  const c=g.centre
+  if(!c?.letter||c.letter.decision.kind!=='中央修憲'||!c.letter.decision.options.some(o=>o.id===id))throw invalid()
+  delete c.letter
+  if(!reform(g,h,id.slice(5,id.lastIndexOf('-'))))centralTick(g,h)
+}
+
+// 兩個會議分開計算，同一委員在同一會議只計一次。關係與派系經既有議事意見入口計入。
+export function consultLeadership(g:Game,h:Hooks,id:string){
+  const c=g.centre!,s=g.nationalPolicy!,p=me(g),w=g.w,plan=s.cycles.at(-1)?.proposal
+  const lead=Number(id.split('-')[4]),day=isoEnd(w.t)
+  const panel=centralPanel(g,h,day),support=profile(g,p,h).support
+  const consult=(office:'政治局常委'|'政治局委員')=>{
+    const members=panel.people.filter(a=>panel.terms.some(r=>r.office===office&&r.year===c.year&&r.person===a.id&&alive(r.from,r.to,day)))
+    const objections=members.filter(a=>{
+      if(a.id===p.id)return false
+      const coalition=(h.speaker?.(a.id,p.id)??0)+(Number.isInteger(lead)?h.speaker?.(a.id,lead)??0:0)
+      const caution=a.stance==='安穩任滿'&&plan==='risk'||a.stance==='爭取主政'&&plan==='match'
+      const weight=35+support*.4+coalition*8+(plan==='survey'?10:0)-(caution?18:0)
+      return roll(w.seed,a.id,c.year,office==='政治局常委'?941:942,100)>=weight
+    })
+    const yes=members.length-objections.length
+    return {passed:yes>members.length/2,text:office+'贊成 '+yes+'／'+members.length+
+      (objections.length?'，'+objections.slice(0,2).map(q=>q.name).join('、')+'等對配套與分工持保留意見。':'。')}
+  }
+  const a=consult('政治局常委'),b=consult('政治局委員')
+  s.ballot={year:c.year,passed:a.passed&&b.passed,text:a.text+b.text}
 }

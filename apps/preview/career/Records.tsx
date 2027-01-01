@@ -328,6 +328,9 @@ function Committee({view,inspect,busy}:Play){
           <button key={a.id} type="button" disabled={busy} onClick={()=>inspect(a.id)}>{a.name}{a.id===view.me.id?'（本人）':''}{rows.length===1?' · '+a.from:''}</button>
         )}</div></div>:null
       })}
+      {view.centralReport.amendment!=='待議'&&<p>主席、副主席連任條款修正案 · {view.centralReport.amendment}</p>}
+      {!!view.centralReport.policy?.length&&<details><summary>施政紀錄與跨屆回報</summary>{view.centralReport.policy.map((a,i)=>
+        <p key={i}><small>{a.date}</small>　{a.text}</p>)}</details>}
       <details><summary>近期中央公報</summary>{view.centralReport.history.map((a,i)=>
         <p key={i}><small>{a.date}</small>　{a.text}</p>)}</details>
     </>}

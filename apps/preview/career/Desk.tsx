@@ -10,6 +10,7 @@ import {month,year} from '../../../packages/career/time.ts'
 import {amount,Contact,Facts,Modal,numbers,Receipt,Select,showIntent,Timeline,type Play} from './ui.tsx'
 
 import {DecisionSheet} from './Decision.tsx'
+import {centralReadId} from './centralRead.ts'
 import {commitmentAction,PromiseDigest} from './Commitments.tsx'
 import {hints,Plan} from './Schedule.tsx'
 function Orders({view,act,busy,close}:Play&{close:()=>void}){
@@ -83,6 +84,7 @@ export function Scores({view}:{view:View}){
 export function Desk(props:Play){
   const {view,inspect,busy}=props
   const {me,family,decision:d,ended}=view
+  const readable=centralReadId(view)
   const memo=useRef<HTMLElement>(null)
   function locate(){
     const target=memo.current?.querySelector<HTMLElement>(d?'.st-choices button:enabled,.st-compare-toggle[aria-expanded="true"]':'.st-clock button:enabled')
@@ -117,12 +119,18 @@ export function Desk(props:Play){
       <section className="st-sheet st-dispatch">
         <header className="st-dochead"><span><ClipboardPenLine/>{ended?'生涯回顧':d?d.kind:view.active?'辦公桌':'生活紀事'}</span>
           {d&&<span className="st-available">{3-view.visits} 個時段 · 精力 {view.energy} 點</span>}
-          <small className={ended?'':'st-main-stamp'}>{d?'本人須答':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small>
+          <small className={ended?'':'st-main-stamp'}>{readable?'公報查閱':d?'本人須答':(view.start.scenario||view.start.route||view.start.mirror?'接任 ':'入仕 ')+view.elapsed}</small>
           {!ended&&<button type="button" disabled={busy} onClick={locate} className="st-locate" aria-label={d?'前往答覆選項':'前往推進選項'}>
-            {d?'本人須答':'推進選項'}<ChevronDown aria-hidden="true"/></button>}
+            {readable?'逐步查閱':d?'本人須答':'推進選項'}<ChevronDown aria-hidden="true"/></button>}
         </header>
         <article ref={memo} key={view.t+':'+d?.title+':'+d?.kind} aria-live="polite" className="st-memo">
-          {d?<DecisionSheet play={props}/>:<>
+          {d?<>
+            <DecisionSheet play={props}/>
+            {readable&&<p className="st-actions">
+              <button className="st-quiet" type="button" disabled={busy} onClick={props.readCentral}>讀到下一件須本人處理的事項</button>
+              <small>只查閱本期選任公報及施政結果，逐筆存檔。</small>
+            </p>}
+          </>:<>
             <h1>{ended?me.name+'的一生':!view.active?me.post:view.t===(view.start.year===1979?0:300)?'報到第一天':'工作簡報'}</h1>
             <p>{ended?view.exit.detail[0]:view.briefing}</p>
             {view.active&&!!view.duty.offers.length&&<div className="st-review-link">

@@ -429,3 +429,5 @@ export function vitalityView(g:Game){
     .map(({at,text,source})=>({at,text,source}))
   return {summary:conditionSummary(p),detail,records,options:options(g)}
 }
+
+export {state as vitalState}

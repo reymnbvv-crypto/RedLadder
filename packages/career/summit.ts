@@ -277,7 +277,7 @@ function historicalLaw(s:Summit){
 function nationalElection(s:Summit){
   set(s,'國家主席',calendar(s.year).national)
 }
-function initiative(s:Summit,id:string){
+export function initiative(s:Summit,id:string){
   const a=s.amendment
   if(a.result!=='待議'||!a.historical&&!thisTerm(s,s.player,'總書記'))throw invalid()
   if(id==='law-keep'||id==='law-defer'){
@@ -297,17 +297,17 @@ function initiative(s:Summit,id:string){
 }
 // 支持以萬分比計算，只在換算整票時捨去餘數。提議與全體代表表決分開衡量。
 function proposalBacking(s:Summit){
-  const p=s.people[s.player]
+  const p=candidate(s,s.player)!
   const broken=s.promises.some(q=>q.person===s.player&&q.office==='總書記'&&q.year===s.year&&q.result==='失信')
   const extra=s.amendment.approach==='集中提議'?data.reform.simulation.sponsorGain:0
   return Math.max(0,Math.min(10000,p.support*55+p.merit*25+p.health*10+p.energy*10-p.crisis*25-(broken?1000:0)+extra*100))
 }
 function ballotBacking(s:Summit){
-  const p=s.people[s.player]
+  const p=candidate(s,s.player)!
   const reservations=s.amendment.approach==='集中提議'?data.reform.simulation.debateLoss:0
   return Math.max(0,Math.min(10000,p.support*40+p.merit*40+p.health*10+p.energy*10-p.crisis*25-reservations*100))
 }
-function proposal(s:Summit,id:string){
+export function proposal(s:Summit,id:string){
   const a=s.amendment
   if(a.result!=='醞釀中'||!a.recommended)throw invalid()
   const delegates=id==='law-representatives',score=proposalBacking(s)
@@ -327,7 +327,7 @@ function proposal(s:Summit,id:string){
   record(s,'第 '+(delegates?term:term-1)+' 屆'+a.source+(delegates?'聯署 '+a.sponsors+' 人，':'')+'正式提請全國人大審議修正案草案。')
   set(s,'修憲表決',data.reform.vote)
 }
-function vote(s:Summit){
+export function vote(s:Summit){
   const a=s.amendment
   if(a.result!=='已提議'||!a.proposed||!mayPropose(a.source??'',a.total,a.sponsors))throw invalid()
   const {yes,no,abstain}=data.reform
@@ -341,7 +341,7 @@ function vote(s:Summit){
   if(approved)set(s,'修憲公布',data.reform.promulgate)
   else nationalElection(s)
 }
-function publish(s:Summit){
+export function publish(s:Summit){
   const a=s.amendment
   if(!a.voted||a.result!=='待公布')throw invalid()
   a.published=s.date;a.effective=s.date;a.result='已生效'
@@ -475,6 +475,41 @@ function options(s:Summit){
     case '交接':add('transfer','辦理分工與交接','查閱已生效的任命及逐職交接，核對下階段可執行的職權。');break
   }
   return options
+}
+
+// 同一個選任或主席令指令，可能只是旁觀，也可能使本人交職、履約或簽署。
+// 只開放已核對的查閱項目，表決、交接、施政與跨屆回執一律留給本人。
+export function summitReadId(s:Summit){
+  const {phase,player}=s
+  if(phase==='施政'||phase==='結束')return
+  const choices=options(s)
+  if(choices.length!==1)return
+  const id=choices[0].id
+  if(fromPhase(phase)){
+    if(id==='elect-'+phase&&judgment(s,s.people[player],phase)&&!held(s,player,phase)&&!promise(s,player,phase))return id
+    return
+  }
+  switch(id){
+    case 'read-醞釀':case 'read-考察':case 'read-徵詢':case 'law-publish':case 'premier-report':
+      return id
+    case 'law-historical':case 'law-committee':
+      if(s.amendment.historical)return id
+      return
+    case 'premier-sign':{
+      const q=s.session.premier
+      if(q&&q.by!==player&&q.person!==player&&!held(s,player,'國務院總理')&&!promise(s,player,'國務院總理'))return id
+    }
+  }
+}
+
+export function readSummitThrough(source:Summit){
+  let current=source
+  const actions:string[]=[]
+  for(let id=summitReadId(current);id;id=summitReadId(current)){
+    current=summitStep(current,id)
+    actions.push(id)
+  }
+  return {current,actions}
 }
 
 const labels:Record<Phase,string>={

@@ -46,6 +46,11 @@ export function biography(g:Game):Biography{
     add('生平',date(q.from),'中央選任',q.route+'第'+q.term+'屆'+q.role+(q.order?'，本局候補第 '+q.order+' 順位。':'。'),'本局中央委員名冊')
     if(q.to!==undefined&&q.to<=t)add('生平',date(q.to),'中央選任','第'+q.term+'屆'+q.role+'任期結束，'+q.vacated+'。','本局中央委員名冊')
   }
+  for(const q of w.leadership?.terms??[])if(q.person===p.id){
+    add('仕途履歷',q.from,q.renewed?'續任':'當選',q.office+' · '+q.procedure,'中央任職登記')
+    if(q.to)add('仕途履歷',q.to,'交接',q.office+' · '+(q.reason??'卸任'),'中央任職登記')
+  }
+  for(const row of g.nationalPolicy?.history??[])add('歷史影響',row.date,'中央施政',row.text,'施政原件與回報')
   if(p.partyFrom!==undefined&&p.partyFrom<=t)add('生平',ym(p.partyFrom),'政治面貌','入黨。其後變更另按送達決定記載。','本人基本檔案')
   const paper=(heading:Heading,kind:string,source:string,register=kind)=>{
     // 一份原件可能先有傳聞，後來才有局部通知。文字與日期都取自同一份可見記錄。

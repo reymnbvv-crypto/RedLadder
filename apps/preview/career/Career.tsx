@@ -12,6 +12,7 @@ import {Register,Samples,Start} from './Start.tsx'
 import {Files} from './Files.tsx'
 import {download,Recovery} from './Recovery.tsx'
 import {Desk} from './Desk.tsx'
+import {centralReadId,readCentralNotices} from './centralRead.ts'
 import {Family,Journal,Life,Person,Team} from './Records.tsx'
 import './paper.css'
 import './game.css'
@@ -151,6 +152,27 @@ export function Career(){
       report('');working(false);lock.current=false
     }
   }
+  async function readCentral(){
+    if(lock.current||dirty||!view||state.current.view!==view||!centralReadId(view)||screen()!=='desk')return
+    setReceipt(undefined)
+    pause.current=false
+    lock.current=true;working(true);warn('');tell('')
+    positions.current={};window.scrollTo(0,0)
+    const moved=()=>screen()!=='desk'||location.hash!==route
+    try{
+      const count=await readCentralNotices(state.current,()=>pause.current||moved(),async(action,n)=>{
+        report('正在查閱第 '+n+' 份中央來文…')
+        const next=await send({type:'act',action})
+        publish(next)
+        return next
+      })
+      if(count&&!moved()&&!state.current.dirty)tell('已查閱 '+count+' 份中央來文。'+(pause.current?'已暫停。':''))
+    }catch(e){
+      warn(e instanceof Error?e.message:'查閱中斷，請核對最後一次存檔。')
+    }finally{
+      report('');working(false);lock.current=false
+    }
+  }
   async function run(request:Request,panel?:Page,success?:string){
     if(lock.current)return
     if(state.current.dirty&&['create','sample','load','import'].includes(request.type)&&!confirm(lost))return
@@ -230,7 +252,7 @@ export function Career(){
     return !!result
   }
   const session={data,busy,run}
-  const play:Play={...session,receipt,view:view!,busy:busy||!!dirty,act,inspect,forward}
+  const play:Play={...session,receipt,view:view!,busy:busy||!!dirty,act,inspect,forward,readCentral}
   const save=()=>void run({type:'manual'},undefined,'已另存手動檔。')
   const warning=<div className="st-toast" role={alert||dirty?'alert':'status'}>
     {dirty||alert?<><span>{alert} {dirty&&'尚未保存，請先手動另存或匯出。'}</span>
