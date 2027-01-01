@@ -8,11 +8,25 @@
 
 ## 1E 第一段交接
 
-**1E 採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)，第一段已啟動。** 依[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)及[獨立審查](docs/reviews/REVIEW_1E.md)接續進度，交接中央名冊、兼任與存檔規則後停在 1E.3。第二段啟動後接續 1E.4～1E.6，驗收通過後集中部署一次。每段內逐批推送及核對 Actions，無須逐批請示。
+**1E 第一段 1E.1～1E.3 已完成，停在 1E.3。** 開發採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)。第一段沒有部署 Pages，公開版仍為下方的 1D.8。第二段待使用者啟動，從 1E.4 接續，不重開 1D 驗收。見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)、[獨立審查](docs/reviews/REVIEW_1E.md)及[試玩報告處理表](docs/reviews/REVIEW_1D_8_PLAYTEST.md)。
 
-[外部試玩核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)已核對受審版本、程式與既有資料，未重現局內結果。[兩項玩法已定案](DECISIONS.md#1e-外審後決定)，1E.2 只暫緩平調仍可獲提拔徵詢，1E.5 可自動查閱高層純通知。其餘按[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)辦理。標準難度腳本反覆暫緩平調，與使用者寬鬆局實際平調後停滯須分案查核。
+### 已驗證提交
 
-1E 以[兩年代普通生涯走完全程](DECISIONS.md#1e-完整仕途與接班)為完成標準。接手時注意 1D.7 的獨立高層情境、1D.8 的 30 局及下方持續模式授權都僅適用於 1D。1E 的[驗收規劃](docs/plans/PLAN_1E.md#完整仕途驗收)尚無實測結果。
+| 批次 | GitHub main 與 Actions | Vitest | Chromium |
+| --- | --- | ---: | ---: |
+| 四檔、退離與任用 | [a452f75](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53157997793) | 1,264 | 96 |
+| 組織培養、實缺與平調 | [9952903](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53160141338) | 1,273 | 96 |
+| 入仕、當屆名冊與交職 | [b1f046d](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53161098059) | 1,292 | 98 |
+
+三批以各自通過驗證的提交為準，均略過部署與線上核對。1E.1 初版的到齡重算及 1E.2 初版的原卷格式斷言已修正，失敗紀錄、原因與複驗見[驗收](docs/validation/CAREER_1E_VALIDATION.md)。
+
+### 第二段接續位置
+
+1. **人與時間。** 沿用[普通生涯](packages/career/game.ts)的 `g.w`、`w.player` 和 `w.people[id]`。每期半個月，`w.t` 從 1979 年第 0 期開始，1991 年第 300 期報到。中央委員任期用 `fromDay/toDay`，高層任期用公曆 `from/to`，均於起日生效、迄日失效。程序按實際日期查核，普通回合按期末結算。勿切換到獨立情境、替換人物、跳過中間年份或重建官場。
+2. **同屆名冊。** [中央選任](packages/career/officials/congress.ts)的 `publicRoster(w)` 供履歷查閱，`currentPrincipals(w,h,day)` 核對當日正式委員、黨權、調查及履職限制。傳入本局人事查核與實際議決日。候補、考察名單及上屆身分都不能當作正式人選。沿用 [1D.7](packages/career/summit.ts) 的逐層資格與程序，勿另選一次中央委員。身分與公職分別核對。
+3. **高層任期。** [中央實職](packages/career/officials/centralService.ts)只讀 `w.leadership.terms` 的有效決議，格式沿用 `Summit.terms`。1E.3 僅用[受控任期](tests/central-service.test.ts)核對交接。1E.4 要把普通生涯的入局、入常、總書記及分職選任結果接入此處，仍須處理拒選、落選、部分交班與續任。[人事日程](packages/career/officials.ts)的 `settleCentralPosts` 在普通退休前交回不相容原職。交職後 `p.seat` 可為空，`p.centralService.former` 僅記前職。當期職權應查 `servingOffice` 和相應任期，不能沿用地方權限。
+4. **存檔與實測。** 保留[同版重播、版本辨識與舊檔匯出](packages/career/storage.ts)。兩年代的基層起點都保留。新起點用 `Setup.entry`，入職前沒有公職前史。1979 年寬鬆市委書記的[受控分支](tests/development.test.ts)在兩次培養性平調後可經競爭升任，沒有使用者原檔可據以判定個案。只暫緩平調與接受平調的結果分開記錄。
+5. **交付界線。** 1E.4、1E.5 驗證後逐批推送，不部署。1E.5 接回執政、跨屆決策、接班、餘生與[高層自動查閱](DECISIONS.md#1e-外審後決定)。1E.6 依[完整仕途驗收](docs/plans/PLAN_1E.md#完整仕途驗收)取得兩年代各一條基層至交班、餘生、結局的普通生涯證據，通過後才集中發布。這項驗收尚未開始，1D 的樣本、獨立情境和第一段受控任職均不能抵算。
 
 ## 1D 持續模式接手
 
