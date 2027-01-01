@@ -69,7 +69,7 @@
 
 ### 1E 升遷與接班
 
-**1E 已完成規劃，尚未開發或測試。** [1D.8 仍為線上版](#1d-執行進度)。下一步待使用者提供新的 1D AI 審查報告，先依[開工前安排](docs/plans/PLAN_1E.md#開工前)核對版本及問題，更新各批範圍。收到報告不自動啟動開發。
+**1E 已完成規劃及[外部試玩報告核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)，尚未開發或測試。** [1D.8 仍為線上版](#1d-執行進度)。外審四局為標準難度、同一種子，另有兩條一般生涯及一局獨立高層推演。已對照程式，未另跑局。見[各批核對重點](docs/plans/PLAN_1E.md#外審與各批的對應)，待使用者啟動 1E。
 
 **[六批開發計畫](docs/plans/PLAN_1E.md#六批開發與驗收)**　1E.1 任用與退離 → 1E.2 培養與職缺 → 1E.3 入仕與中央選任 → 1E.4 普通生涯登頂 → 1E.5 執政與交班 → 1E.6 整體驗收及集中部署。六批均待啟動。
 
@@ -121,7 +121,7 @@
 - 1E 規劃 · [PLAN_1E.md](docs/plans/PLAN_1E.md) · [開工前交接](HANDOFF.md#1e-開工前交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
-- 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [審查紀錄](docs/reviews/REVIEW_1D.md)
+- 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [分批審查](docs/reviews/REVIEW_1D.md) · [1D.8 外部試玩報告核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
 - 1D 執行 · [正式開發計畫](DECISIONS.md#1d-正式開發計畫) · [持續模式接手](HANDOFF.md#1d-持續模式接手) · [跨批驗收](DECISIONS.md#1d-跨批驗收) · [效能與停止條件](DECISIONS.md#1d-效能與停止條件) · [GitHub 交付](DECISIONS.md#1d-開發與-github-交付)
 - 1D 設計 · [官場規模與開放範圍](DECISIONS.md#1d-第一輪-官場規模與開放範圍) · [完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷) · [省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政) · [派系、政治鬥爭、自治與人事](DECISIONS.md#1d-第四輪-派系政治鬥爭自治官員與人事權力) · [中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧) · [開局與整體平衡](DECISIONS.md#1d-第六輪-開局與整體平衡)
 - [文件總索引](docs/README.md) · [交接](HANDOFF.md) · [1D.0 納入首批](DECISIONS.md#1d0-納入首批) · [1C 與 1D 範圍](DECISIONS.md#1c-與-1d-討論範圍) · [1D 平衡基準](docs/validation/CAREER_1C_SAMPLES.md#交給-1d-的平衡基準)
