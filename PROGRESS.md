@@ -73,7 +73,7 @@
 
 **[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
 
-- 第一段 1E.1（`a452f75`，已修正 2015 年前原核定日重算）已完成四檔難度、到齡與任期、越級複核、日程實辦。見[驗收](docs/validation/CAREER_1E_VALIDATION.md)及[分批審查](docs/reviews/REVIEW_1E.md)。1E.2 已完成主動培養、有限協調、平調與回執。接續 1E.3 入仕與中央選任。完成後交接，維持現行 Pages。
+- 第一段 1E.1（`a452f75`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53157997793)）已完成四檔難度、到齡與任期、越級複核、日程實辦。見[驗收](docs/validation/CAREER_1E_VALIDATION.md)及[分批審查](docs/reviews/REVIEW_1E.md)。1E.2 已完成主動培養、有限協調、平調與回執，補驗玩家專案原卷與自治記功。接續 1E.3 入仕與中央選任。完成後交接，維持現行 Pages。
 - 第二段待接續。1E.4 普通生涯登頂 → 1E.5 執政與交班 → 1E.6 完整生涯驗收、集中部署及線上核對。
 
 #### 升遷與培養

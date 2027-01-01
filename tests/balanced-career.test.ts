@@ -38,10 +38,11 @@ test('原議達標留在經手履歷，原簽、委派及親辦分別認定，�
     expect(v.author).toBe(p.id)
     return p.results!.at(-1)!
   }
-  for(const role of ['自治','原議'] as const)
-    expect(check(role)).toEqual([row.from+6,topics[topic].field,true,false,null,row.from])
+  const source={kind:'work',id:row.id}
+  expect(check('自治')).toEqual([row.from+6,topics[topic].field,true,false,null,row.from])
+  expect(check('原議')).toEqual([row.from+6,topics[topic].field,true,false,null,row.from,source])
   for(const role of ['委派','親辦'] as const)
-    expect(check(role)).toEqual([row.from+6,topics[topic].field,true,true,null,row.from+(role==='委派'?1:2)])
+    expect(check(role)).toEqual([row.from+6,topics[topic].field,true,true,null,row.from+(role==='委派'?1:2),source])
 })
 
 function clear(g:Game){
