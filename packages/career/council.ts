@@ -3,7 +3,7 @@ import {mayVote} from './officials/model.ts'
 import type {Candidate,Contest,Hooks,OfficeWorld,Person,Seat} from './officials/model.ts'
 import {committee,isCentral,sameAgency,conflicts,holder,regionId,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
 import {shortlist} from './officials/review.ts'
-import {clamp,eligibility,pick,sponsor} from './officials/appointments.ts'
+import {allowedDestination,clamp,eligibility,offerWait,pick,sponsor} from './officials/appointments.ts'
 import {date,ym} from './time.ts'
 import {businessExcluded,inLawConflict} from './interests.ts'
 import type {Decision,Fact,Option} from './api.ts'
@@ -633,9 +633,10 @@ function adjust(w:OfficeWorld,place:number,r:Rivalry,h:Hooks,reserved:Set<number
   const t=w.t,party=w.people[r.secretary],gov=w.people[r.mayor]
   for(const a of party.trust<=gov.trust?[party,gov]:[gov,party]){
     const old=seatOf(w,a)
-    if(reserved.has(a.id)||a.assignment||a.holdUntil>t||a.retire<=t+24||a.id===w.player&&(w.offer||w.pendingTour))continue
+    if(reserved.has(a.id)||a.assignment||a.holdUntil>t||a.retire<=t+24||a.id===w.player&&(w.offer||w.pendingTour||offerWait(w,a.grade,t)))continue
     for(const next of index(w).byGrade[a.grade]){
       if(next.chief||next.place===place||province[place]!==province[next.place]||next.person===null||next.person===w.player||reserved.has(next.person))continue
+      if(a.id===w.player&&!allowedDestination(w,next.place,t))continue
       const b=holder(w,next,false)
       if(!b||b.retire<=t+24||conflicts(w,a.id,b.id)||eligibility(w,a.id,next.id,t,h)||eligibility(w,b.id,old.id,t,h))continue
       if(a.terms.at(-1)!.from>=t||b.terms.at(-1)!.from>=t)continue

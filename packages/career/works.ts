@@ -255,7 +255,8 @@ export function mitigate(s:Society,v:Work,mode:NonNullable<Work['response']>,by=
 const risky=(v:Work)=>v.fault&&story(v).weak===v.plan
 function mark(p:Person|undefined,s:Society,v:Work,ok:boolean,lead:boolean,at:number,severity=1){
   if(!p)return
-  recordResult(p,s.w.t,topicOf(v).field,ok,lead,undefined,at)
+  recordResult(p,s.w.t,topicOf(v).field,ok,lead,undefined,at,
+    ok&&p.id===s.w.player&&v.player&&v.done===s.w.t?{kind:'work',id:v.id}:undefined)
   if(p.seat===null)return
   p.merit=limit(p.merit+(ok?(lead?3:2):-2*severity))
   p.trust=limit(p.trust+(ok?1:-severity))

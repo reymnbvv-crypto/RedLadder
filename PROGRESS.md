@@ -73,12 +73,12 @@
 
 **[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
 
-- 第一段 1E.1（初版 `015f41d`，已修正 2015 年前原核定日重算）已完成四檔難度、到齡與任期、越級複核、日程實辦。見[驗收](docs/validation/CAREER_1E_VALIDATION.md)及[分批審查](docs/reviews/REVIEW_1E.md)。接續 1E.2 培養與職缺 → 1E.3 入仕與中央選任。完成後交接，維持現行 Pages。
+- 第一段 1E.1（`a452f75`，已修正 2015 年前原核定日重算）已完成四檔難度、到齡與任期、越級複核、日程實辦。見[驗收](docs/validation/CAREER_1E_VALIDATION.md)及[分批審查](docs/reviews/REVIEW_1E.md)。1E.2 已完成主動培養、有限協調、平調與回執。接續 1E.3 入仕與中央選任。完成後交接，維持現行 Pages。
 - 第二段待接續。1E.4 普通生涯登頂 → 1E.5 執政與交班 → 1E.6 完整生涯驗收、集中部署及線上核對。
 
 #### 升遷與培養
 
-[三項共識](DECISIONS.md#1e-升遷與培養)及[四檔機會](DECISIONS.md#1e-入仕與登頂後的選擇)已記錄。1979 年寬鬆開局，約 50 歲起任市委書記，多次平調仍未升遷，個案成因未核。列入 1E.2，分開核對等待期、[高階補缺](docs/validation/CAREER_1D_VALIDATION.md#自治世界與職位供給)、競爭及換屆。
+[三項共識](DECISIONS.md#1e-升遷與培養)及[四檔機會](DECISIONS.md#1e-入仕與登頂後的選擇)已記錄。1979 年寬鬆開局，約 50 歲起任市委書記，多次平調仍未升遷，個案成因未核。1E.2 [受控對照](tests/development.test.ts)連續兩次培養交流後仍能升任，非全局成功率。另查[高階補缺](docs/validation/CAREER_1D_VALIDATION.md#自治世界與職位供給)、競爭及換屆。
 
 #### 普通生涯與高層推演銜接
 

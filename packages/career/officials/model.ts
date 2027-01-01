@@ -10,6 +10,7 @@ export interface Term {
   assessed?:number
   decided?:number
   procedure?:string
+  development?:boolean
   extension?:{at:number;by:number;from:number;until:number}
   reviews?:{at:number;result:string;basis:string}[]
   exception?:Candidate['exception']
@@ -55,6 +56,8 @@ export function assessmentOf(field:string):AssessmentDimension|undefined{
     default:return assessmentDimensions.find(d=>d===field)
   }
 }
+export type ResultSource={kind:'project'|'work';id:number}
+export type ReviewFile={experience:string;gaps:string;receipts:(ResultSource&{at:number;lead:boolean})[]}
 export interface Person {
   central?:import('./congress.ts').Membership[]
   id:number
@@ -69,10 +72,14 @@ export interface Person {
   field:string
   training:number
   /** 近三年以驗收日入卷。延後回查另記經手日，分別核對任期與當級實績。 */
-  results?:[at:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension|null,handledAt?:number][]
+  results?:[at:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension|null,handledAt?:number,source?:ResultSource][]
+  /** 本人上次參加核實的回執。沒有核實的來函不改寫。 */
+  assessment?:ReviewFile&{at:number;seat:number;priority:string;proof:string}
   /** 每年只保留一筆代表性的主持成果，核實原件另由三年工作紀錄提供。 */
   achievements?:[number,string,AssessmentDimension?][]
   /** 同級同區年度考察，調升即失效。 */
+  /** 當次實任職級已協調過退居二線，避免逐缺挪走原任。 */
+  coordinatedSince?:number
   reserve?:{at:number;grade:number;place:number}
   feedback?:{at:number;grade:number;priority:string;field:string;agency?:string}
   /** 開放年份之前、沒有特定席位及職權的工作經歷。 */
@@ -139,6 +146,7 @@ type Earner=Pick<Person,'grade'|'restrictions'|'payStep'>
 export const payGrade=(p:Earner,t:number)=>Math.max(0,Math.max(p.grade,p.payStep&&p.payStep.from<=t?p.payStep.grade:0)-(p.restrictions?.filter(r=>r.scope==='降低薪級'&&applies(r,t)).length??0))
 export const paySeniority=(p:Earner,t:number)=>p.restrictions?.reduce((cut,r)=>r.scope==='晉薪'&&applies(r,t)?Math.min(cut,r.from):cut,t)??t
 export interface Candidate {
+  development?:boolean
   /** 越級批件只及本人本職與這一筆出缺。提早一級的批件不能轉用。 */
   exception?:{by:number;reason:string;at:number;leap?:{from:number;to:number;since:number}}
   id:number
@@ -146,11 +154,11 @@ export interface Candidate {
   reason:string
   sponsor:number|null
   /** 以提名當日的原卷為準，補查期間不重抽能力或初排。 */
-  record?:{file:number;cross:number;support:number;failed:number;sponsorSeat:number|null;sponsorAt?:number}
+  record?:{file:number;cross:number;support:number;failed:number;sponsorSeat:number|null;sponsorAt?:number;personal?:ReviewFile}
   verified?:number
   proof?:string
 }
-export type Answer='accept'|'defer'|'refuse'|'local'|'province'
+export type Answer='accept'|'defer'|'defer-lateral'|'refuse'|'local'|'province'
 export type Review='review-file'|'review-cross'|'review-pass'
 export type Preference='服從安排'|'留在本地'|'爭取交流'|'爭取黨務'|'主動爭取'
 export interface Contest {
@@ -234,6 +242,7 @@ export interface OfficeWorld {
   /** 兩個正常開局共用全國名冊。隔離試玩保留原分區與任職前史。 */
   national?:boolean
   protectedCities?:string[]
+  guidance?:{at:number;seat:number;from:number;text:string}
   aim?:{key:string;kind:'地區'|'職位'|'部門';place:number;agency?:string;seat?:number;since?:number;from:number;until:number}
   renewals?:Record<number,{seat:number;at:number;next:number;result:string;rotation?:boolean}>
   council?:import('../council.ts').CouncilState
@@ -247,6 +256,8 @@ export interface OfficeWorld {
   player:number|null
   offer:Offer|null
   nextOffer:number
+  /** 半年內不詢本人平調，不延後提拔、借掛職或配偶的徵詢。 */
+  lateralUntil?:number
   nextTour?:number
   pendingTour?:Offer
   preference?:Preference

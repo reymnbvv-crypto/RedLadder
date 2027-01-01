@@ -129,6 +129,8 @@ test('徵詢可拒絕、暫緩，借調與掛職期滿回任。考察落選保�
   const retained=p.seat
   advance(w,24,h)
   expect(w.offer?.kind).toBe('借調')
+  expect(()=>answerOffer(w,24,'defer-lateral',silent)).toThrow('只有平調')
+  expect(w.lateralUntil).toBeUndefined()
   expect(()=>staffStep(w,25,h)).toThrow('答覆')
   for(const a of ['defer','refuse'] as const){
     const copy=structuredClone(w)

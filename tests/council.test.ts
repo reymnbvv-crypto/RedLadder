@@ -282,6 +282,12 @@ test('持續僵持先約談，再由上級安排雙向合格的平調，留任�
   councilStep(w,h,new Set())
   expect(me(g).seat).toBe(old.id)
   w.t=w.council!.conflict[place].change!
+  for(const limits of [{lateralUntil:w.t+1},{deferred:{scope:'local',place,until:w.t+1}}]){
+    const limited=copy(g)
+    Object.assign(limited.w,limits)
+    councilStep(limited.w,hooks(limited,()=>{}),new Set())
+    expect(me(limited).seat).toBe(old.id)
+  }
   councilStep(w,h,new Set())
   expect(me(g).terms.at(-1)?.reason).toBe('班子調整')
   expect(me(g).grade).toBe(old.grade)

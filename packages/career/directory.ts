@@ -7,7 +7,7 @@ import type {Game} from './life.ts'
 import type {KnownNetwork,Network} from './network.ts'
 import {activePost,agencyName,activeRegions,isCentral,boss,committee,conflicts,dutySeat,gradeName,holder,index,local,parentOf,placeName,province,provincial,sameAgency,sameOffice,title,
   type OfficeWorld,type Person,type Seat} from './officials.ts'
-import {allowedDestination,fitsAim,postOpportunity,requestedOffice,sponsor} from './officials/appointments.ts'
+import {destinationWait,offerTerms,fitsAim,postOpportunity,requestedOffice,sponsor} from './officials/appointments.ts'
 import {atWork,me,personPost,town} from './society.ts'
 import {date,ym} from './time.ts'
 
@@ -35,7 +35,7 @@ function agenda(g:Game){
     }else if(!known.has(place))known.set(place,source)
   }
   const add=(aim:Intention,text:string,source:string,detail:string,blocked?:string)=>{
-    const limits=!allowedDestination(w,aim.place,t)?'受本地或省內方針限制':undefined
+    const limits=destinationWait(w,aim.place,t)||undefined
     items.push({aim,view:{key:aim.key,title:text,source,detail,blocked:blocked||limits}})
   }
   // 實缺只在已知範圍揭示，未開缺的機關可表達方向，無從得知其內部名單。
@@ -79,7 +79,7 @@ function targetLabel(w:OfficeWorld,a:Intention){
 export function intentView(g:Game):View['intent']{
   const {w}=g,a=w.aim,items=agenda(g)
   const alive=a&&a.from<=w.t&&w.t<a.until&&(a.seat===undefined||fitsAim(w,w.seats[a.seat],w.t))
-  return {current:alive&&items.length?targetLabel(w,a)+' · 至 '+ym(a.until)+' 前':'',options:items.map(x=>x.view)}
+  return {limits:items.length?offerTerms(w):[],current:alive&&items.length?targetLabel(w,a)+' · 至 '+ym(a.until)+' 前':'',options:items.map(x=>x.view)}
 }
 export function checkAim(g:Game,key:string){
   const items=agenda(g)

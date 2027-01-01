@@ -16,7 +16,7 @@ const contact='contact-deal-325-401-0-'
 const right='right-receipt-2-r1-'
 const inspect='inspect-docket-183-'
 const samples:[string,string,string,string?][]=[
-  ['career.offer','組織徵詢','accept postpone defer local province refuse interest-file interest-exit interest-reassign interest-hide'],
+  ['career.offer','組織徵詢','accept postpone defer defer-lateral local province refuse interest-file interest-exit interest-reassign interest-hide'],
   ['career.congress','中央人選','congress-consent congress-report congress-pass'],
   ['career.review','考察核實','review-file review-cross review-pass'],
   ['career.result','人事','ack-result'],

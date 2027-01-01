@@ -64,7 +64,7 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
 }
 
 function Posting({view,act,busy}:Play){
-  const {options,current}=view.intent
+  const {options,current,limits}=view.intent
   const [key,pick]=useState('')
   const byKey=new Map(options.map(o=>[o.key,o]))
   const choice=byKey.get(key)??options.find(o=>!o.blocked)??options[0]
@@ -73,6 +73,7 @@ function Posting({view,act,busy}:Play){
     <h3>任用去向</h3>
     <p aria-live="polite">{current||'尚未提出具體意願'}</p>
     <p className="st-muted">表達意願不占時段或精力。能否任用仍取決於實缺、資格、競爭與組織安排。</p>
+    {!!limits?.length&&<Facts facts={limits}/>}
     <Select label="已知去向" value={choice.key} options={[...byKey.keys()]} onChange={pick} disabled={busy}
       format={key=>{const o=byKey.get(key)!;return o.title+(o.blocked?'（暫不可選）':'')}}/>
     <div aria-live="polite">
@@ -328,6 +329,16 @@ export function Life(play:Play){
         <Scores view={view}/>
         <p className="st-note">{view.goal}</p>
         <Facts facts={view.bio}/>
+        {view.reviewReceipt&&<section>
+          <h3>最近一次考察回執</h3>
+          <strong>{view.reviewReceipt.heading}</strong>
+          <p>{view.reviewReceipt.summary}</p>
+          {view.reviewReceipt.files.length?<details>
+            <summary>已採認且可回查的原卷 · {view.reviewReceipt.files.length} 件</summary>
+            {view.reviewReceipt.files.map((f,i)=>f.work===undefined?<p key={i}>{f.text}</p>:
+              <a key={i} className="st-text" href={'#career/desk/work/'+f.work}>{f.text} · 查閱工程卷宗</a>)}
+          </details>:<p className="st-muted">本次無法逐件指認可回查的採認原卷。</p>}
+        </section>}
         <h3>任職年表</h3>
         <div className="st-dates"><Facts facts={me.terms}/></div>
         <p className="st-muted">{takeover?'接任於 '+view.bio.find(b=>b.label==='接任日期')?.value:'起點 '+start.year+' 年'}　·　世界種子 {start.seed}</p>

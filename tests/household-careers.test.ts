@@ -1,10 +1,13 @@
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {estimate,familyView,money,rates,salary,willing} from '../packages/career/family.ts'
-import {pending,start,step} from '../packages/career/game.ts'
+import {parseAction,pending,start,step} from '../packages/career/game.ts'
 import {familyTick,offerFacts,syncHousehold} from '../packages/career/household.ts'
 import type {Game} from '../packages/career/life.ts'
-import {eligibility,index,leave} from '../packages/career/officials.ts'
+import {destinationWait,offerTerms,offerWait,postOpportunity,reunionWait} from '../packages/career/officials/appointments.ts'
+import {date} from '../packages/career/time.ts'
+import {intentView} from '../packages/career/directory.ts'
+import {eligibility,index,leave,recordResult,regionId} from '../packages/career/officials.ts'
 import {checkRetirements} from '../packages/career/separation.ts'
 import {home,me,personPost,societyStep,town} from '../packages/career/society.ts'
 
@@ -403,4 +406,67 @@ test('收到求職來文後可以花錢或周轉，重新核對共同存款才�
   choose(loan,'job-search')
   expect(low.cash).toBe(before-Math.round(rates(w.t)[1]/2))
   expect(low.spouse!.stage).toBe('求職')
+})
+
+test('同一份平調徵詢，半年內只暫緩平調仍可接提拔，暫緩一般徵詢則兩者都停',()=>{
+  const {g,w,p,place}=apart()
+  w.nextOffer=0
+  const origin=town(g)
+  const target=index(w).byPlaceGrade[place][p.grade].find(s=>s.person!==null&&s.person!==w.spouse&&
+    w.people[s.person].terms.at(-1)!.from<w.t&&!eligibility(w,p.id,s.id,3))!
+  ask(g);choose(g,'reunion-self')
+  leave(w,w.people[target.person!])
+  w.pending.unshift(w.pending.pop()!)
+  tick(g)
+  expect(w.offer?.kind).toBe('平調')
+  const t=w.t,until=t+12
+  for(const id of ['defer','defer-lateral'])expect(option(g,id).detail).toContain(date(until))
+  w.deferred={scope:'province',place:origin,until:t+48}
+  w.nextTour=t+40
+  expect(pending(g)?.facts.filter(f=>['prior','tour'].includes(f.key??''))).toHaveLength(2)
+  const general=copy(g)
+  choose(general,'defer')
+  step(g,parseAction({type:'choose',id:'defer-lateral'}))
+  const saved=copy(g)
+  expect(offerWait(w,p.grade,t)).toContain(date(until))
+  expect(offerWait(w,p.grade+1,t)).toBe('')
+  expect(offerWait(general.w,p.grade+1,t)).toContain(date(until))
+  expect(offerWait(general.w,p.grade,t)).toContain('一般徵詢')
+  expect(offerWait(w,p.grade,until-1)).toContain('暫緩平調')
+  expect(offerWait(w,p.grade,until)).toBe('')
+  expect(offerWait(general.w,p.grade+1,until)).toBe('')
+  for(const s of [saved,g,general]){
+    const a=s.w,b=me(s)
+    expect(a.deferred).toEqual({scope:'province',place:origin,until:t+48})
+    expect(a.nextTour).toBe(t+40)
+    const waits=offerTerms(a)
+    expect(intentView(s).limits).toEqual(waits)
+    expect(waits.find(x=>x.key==='prior')?.value).toContain(date(t+48))
+    expect(waits.find(x=>x.key==='tour')?.value).toContain(date(t+40))
+    expect(reunionWait(a,b,place)).toContain(date(until))
+    step(s,{type:'preference',value:'爭取交流'})
+    expect(offerWait(a,b.grade,t)).toContain(date(until))
+    expect(destinationWait(a,origin,t)).toBe('')
+    expect(destinationWait(a,regionId('gd-guangning'),t)).toContain(date(t+48))
+    expect(destinationWait(a,regionId('gd-guangning'),t+48)).toBe('')
+    // 複核原平調後，騰出同一個本地副科實缺，按相同年資與成績走提名。
+    tick(s)
+    Object.assign(b,{merit:96,skill:96,trust:96,integrity:96,training:12,inGrade:-80})
+    recordResult(b,t-30,b.field,true,true)
+    recordResult(b,t-3,b.field,true,true)
+    const job=index(a).byPlaceGrade[origin][1].find(x=>x.person!==null&&!x.party&&x.field===b.field)!
+    leave(a,a.people[job.person!])
+    a.pending.unshift(a.pending.pop()!)
+    a.aim={kind:'職位',key:'promote',seat:job.id,place:origin,since:a.t,from:a.t,until:a.t+12}
+    expect(eligibility(a,b.id,job.id,a.t+3)).toBe('')
+    expect(!!postOpportunity(a,b,job,until).blocked).toBe(s===general)
+    tick(s)
+    expect(a.offer?.kind).toBe(s===general?undefined:'提拔')
+    if(a.offer){
+      expect(a.offer.seat).toBe(job.id)
+      expect(option(s,'defer-lateral')).toBeUndefined()
+      expect(()=>choose(s,'defer-lateral')).toThrow()
+    }
+  }
+  expect(saved.w.offer).toEqual(g.w.offer)
 })

@@ -17,9 +17,9 @@ import {casesView} from './cases.ts'
 import {kinView} from './kin.ts'
 import {holdingsView,sharesOverview} from './holdings.ts'
 import {enterpriseValue,enterpriseView} from './enterprise.ts'
-import {followingProject,type Game} from './life.ts'
+import {appraisalCase,followingProject,type Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
-import {agencyName,boss,canRecommend,dutySeat,isCentral,gradeName,officeStats,placeName,regions,termCalendar,type Person} from './officials.ts'
+import {agencyName,boss,canRecommend,dutySeat,isCentral,gradeName,officeStats,placeName,regions,termCalendar,title,type Person} from './officials.ts'
 import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
@@ -32,7 +32,7 @@ import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
 import {centralTitle} from './officials/congress.ts'
 import {intentView} from './directory.ts'
-import {careerGuidance,requestedOffice,sponsor} from './officials/appointments.ts'
+import {offerTerms,careerGuidance,requestedOffice,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
 
 const inclinations:Record<string,string>={
@@ -113,6 +113,27 @@ import {estateView,estateTime} from './estate.ts'
 import {venturesView} from './ventures.ts'
 import {commitments} from './commitments.ts'
 import {legacySummary} from './legacy.ts'
+// 提名當期留的是本人已採認材料的出處。每次閱覽仍依當前可見卷宗查原件。
+export function reviewReceipt(g:Game,region:View['region']):View['reviewReceipt']{
+  const p=me(g),review=p.assessment
+  if(!review||review.at>g.w.t)return
+  const files:NonNullable<View['reviewReceipt']>['files']=[]
+  for(const ref of review.receipts){
+    if(ref.at>review.at)continue
+    const prefix=ym(ref.at)+' 驗收 · '+(ref.lead?'主持':'參與')+' · '
+    if(ref.kind==='project'){
+      const row=g.projects.find(v=>v.serial===ref.id&&v.owner===p.id&&v.due===ref.at&&v.result==='達標')
+      if(row)files.push({text:prefix+appraisalCase(row)})
+    }else{
+      const work=g.works[ref.id],card=region.cards.find(v=>v.id===ref.id)
+      if(card&&work?.player&&work.id===ref.id&&work.done===ref.at&&work.pass)
+        files.push({text:prefix+card.place+'「'+card.title+'」',work:ref.id})
+    }
+  }
+  const s=g.w.seats[review.seat]
+  return {heading:date(review.at)+' · '+placeName(s.place,review.at)+' '+title(s,review.at),
+    summary:'本次重視「'+review.priority+'」。'+review.proof+'。'+review.experience+review.gaps,files}
+}
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
   const last=g.log.at(-1)
@@ -147,6 +168,7 @@ export function display(g:Game,b:Bundle):View{
     ...(cycle?[{label:'下次'+cycle.name,value:ym(cycle.next)+(retirementForecast(p,t)<=cycle.next?'，需先辦到齡交接。':'，提前半年考察。')}]:[]),
     {label:'預計到齡',value:ym(retirementForecast(p,t))+'，按現職及當期制度試算。'}
   ]:[]
+  const region=regionView(g,!!decision)
   const result:View={intent:intentView(g),commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
     active,confined:detained(p,t),stopForNotice:stopForNotice(g),
     exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
@@ -154,7 +176,7 @@ export function display(g:Game,b:Bundle):View{
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[
       active?{label:'難度與去向',value:difficulty+' · '+w.preference}:{label:'難度',value:difficulty},
       ...(active&&request!==undefined&&w.follow?[{label:'跟隨意願',value:request+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
-      ...(active&&w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
+      ...(active?offerTerms(w):[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
         [{label:'接任日期',value:date(g.joined)},{label:'入仕時間',value:ym(p.entered)+' · 從業 '+span(t-p.entered)},{label:'學歷與業務',value:p.education+' · '+p.field+'（原專業未載）'}]:
         [{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major}]),
       {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:inspectionPost(g,p.id)?.title??(p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field)},
@@ -170,7 +192,7 @@ export function display(g:Game,b:Bundle):View{
       {label:'最近評語',value:g.appraisal}],
     governance:isCentral(town(g))?[]:(['economy','budget','debt','work','service','stability','safety','support'] as const)
       .map(k=>({label:civicLabels[k],value:q[k]+'／100'})),
-    region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
+    region,reviewReceipt:reviewReceipt(g,region),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
       (g.fieldwork?.found.length?' · '+placeName(g.fieldwork.place,t)+'，最早一條於 '+date(g.fieldwork.found[0])+' 取得，半年內有效':'')+
       (g.load&&g.load>=5?' · '+(g.load>=10?'負荷很重':'工作繁忙')+'，恢復放慢':'')+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),

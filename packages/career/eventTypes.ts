@@ -21,7 +21,7 @@ const living={
   resign:/^resign-talk$/,home:/^job-home$/,search:/^job-search$/
 }
 register('career.offer','組織徵詢','候選人','組織徵詢',{
-  accept:/^accept$/,postpone:/^postpone$/,defer:/^defer$/,local:/^local$/,province:/^province$/,refuse:/^refuse$/,
+  accept:/^accept$/,postpone:/^postpone$/,defer:/^defer$/,lateral:/^defer-lateral$/,local:/^local$/,province:/^province$/,refuse:/^refuse$/,
   file:/^interest-file$/,exit:/^interest-exit$/,reassign:/^interest-reassign$/,hide:/^interest-hide$/
 })
 register('career.congress','中央人選','候選人','本人徵詢',{consent:/^congress-consent$/,report:/^congress-report$/,pass:/^congress-pass$/})

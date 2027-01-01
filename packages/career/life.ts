@@ -387,7 +387,8 @@ function review(g:Game,v:Project,t:number){
   const partial=v.followed!==undefined&&!led
   p.merit=limit(p.merit+(pass?partial?2:4:-7));p.trust=limit(p.trust+(pass?partial?1:2:-4))
   const dimension=!g.w.national?undefined:plan.gain==='stability'?'穩定':plan.gain==='budget'||plan.gain==='debt'?'財政':undefined
-  recordResult(p,t,d.field,pass,led,dimension,v.lastWork??v.from)
+  recordResult(p,t,d.field,pass,led,dimension,v.lastWork??v.from,
+    pass&&v.owner===p.id?{kind:'project',id:v.serial}:undefined)
   note(g,'復核',result,now??undefined)
   if(pass&&g.orders.施政==='逐案親議')enqueue(g,'施政復核','核閱「'+d.title+'」查驗結果',result,[
     {id:'reviewed-work',title:'收悉查驗結果',detail:'留存原案及查驗結果，不另占用主動時段。'}

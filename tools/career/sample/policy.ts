@@ -217,7 +217,8 @@ export function response(plan:Plan,d:Decision,offer?:string,ready=true){
   const active=['熟練遊玩','積極升遷','人際經營','高風險謀利'].includes(plan.route)
   let options=(choices as Record<string,string>)[type]??''
   if(type==='career.offer'){
-    if((passive||family)&&offer!=='提拔'||offer==='平調'&&active&&ready)options='defer local refuse'
+    if(offer==='平調'&&active&&ready)options='lateral defer local refuse'
+    else if((passive||family)&&offer!=='提拔')options='defer local refuse'
     else if(!active&&offer==='借調')options='defer refuse'
   }else if(type==='career.review'&&!active)options='pass'
   else if(type==='career.training'&&passive)options='decline'

@@ -69,7 +69,7 @@ export function policyEvidence(g:Game,seat:number){
   }
   return proof
 }
-function scope(seat:Seat|undefined){
+export function scope(seat:Seat|undefined){
   if(!seat)return '離任回顧'
   if(!seat.grade)return '經辦調研'
   if(!boardLevel(seat))return seat.party?'黨務分工':'部門專案'

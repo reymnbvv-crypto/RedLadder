@@ -40,13 +40,13 @@ import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,hooks} 
 import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,careSlots,syncHousehold,owesCare} from './household.ts'
 import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
-import {recommendation} from './officials/appointments.ts'
+import {deferTerms,offerTerms,needsRotation,recommendation} from './officials/appointments.ts'
 import {disputeStep,disputeAction,resolveDispute,disputeDecision} from './disputes.ts'
 import {congressDecision,answerCongress} from './officials/congress.ts'
 import {directiveStep,directiveDecision,directiveAction} from './directives.ts'
 import {crisisStep,crisisDecision} from './crisis.ts'
 import {governanceStep,allocationDecision,provinceAction,provinceEvidence} from './governance.ts'
-import {proposePolicy,policyDecision,policyEvidence,workOnPolicy,policyStep} from './policy.ts'
+import {scope as policyScope,proposePolicy,policyDecision,policyEvidence,workOnPolicy,policyStep} from './policy.ts'
 import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
@@ -267,9 +267,11 @@ export function pending(g:Game):Decision|null{
       const entry=g.w.pending.map(i=>g.w.seats[i]).find(s=>s.opening?.contest?.answer==='accept'&&!s.opening.contest.review)
       if(!entry)throw Error('未找到待核的職缺。')
       const c=entry.opening!.contest!
+      const file=c.candidates.find(r=>r.id===g.w.player)?.record?.personal
       return {kind:'考察核實',title:'考察補件 · '+title(entry,g.w.t),body:'本次重視「'+c.priority+'」。可請人查證一項既有紀錄。其他人也有機會主動補件。',
         facts:[{key:'place',label:'擬任地',value:placeName(entry.place,g.w.t)},{key:'deadline',label:'比較日期',value:date(c.decision)},
-          {key:'remaining',label:'本期剩餘',value:(3-g.visits.length)+' 個時段'}],
+          {key:'remaining',label:'本期剩餘',value:(3-g.visits.length)+' 個時段'},
+          ...file?[{key:'personalFile',label:'本人送審履歷',value:file.experience+file.gaps}]:[]],
         options:options.map(v=>v.id==='review-pass'?v:g.visits.length>=3?{...v,disabled:'本半月時段已用完'}:
           {...v,cost:balance('剩餘時段',3-g.visits.length,2-g.visits.length,'個時段')})}
     }
@@ -307,6 +309,19 @@ export function pending(g:Game):Decision|null{
     {key:'hereBalance',label:'現職預估月餘',value:money(stay.delta)},
     {key:'thereBalance',label:'赴任預估月餘',value:money(go.delta)},
     {key:'handover',label:'預定交接',value:date(o.start)}]
+  if(o.kind==='平調'&&p.seat!==null){
+    const current=g.w.seats[p.seat],active=inspectionPost(g,p.id)
+    const training=s.opening?.contest?.candidates.find(a=>a.id===p.id)?.development
+    const delta=go.delta-stay.delta
+    const rotation=needsRotation(g.w,p,o.start)
+    const scope=(post:typeof current)=>placeName(post.place,t)+' '+title(post,t)+'（'+post.field+' · '+policyScope(post)+'）'
+    const experience=current.place!==s.place?(province[current.place]===province[s.place]?'省內異地':'跨省或中央地方交流'):
+      current.agency!==s.agency?'跨機關任職':current.field!==s.field?'同地跨業務分工':'同地轉換職務'
+    facts.push({key:'lateralScope',label:'平調職掌',value:(active?active.title+'（'+active.track+' · '+active.role+'）':scope(current))+' → '+scope(s)+'。'},
+      {key:'lateralExperience',label:'歷練變化',value:experience+'，同級年資保留。'+
+        (rotation?'到任後可補本級輪崗經歷。':'')+(training?'培養交流接續原有提拔等待時間。':'一般平調到任後留任兩年。')+'仍須另經提拔考察。'},
+      {key:'lateralBalance',label:'家庭月餘差額',value:(delta>0?'+':'')+money(delta)+'（赴任減現職，按現有家庭安排，不含一次搬遷費）。'})
+  }
   if(tour){
     const host=s.agency?agencyName(s.agency,t)+' · '+s.field:placeName(s.place,t)+' · 由'+title(s,t)+'帶教'
     facts.push({key:'host',label:'接收機關',value:host+(o.until?'，預計 '+date(o.until)+' 回任。':'')})
@@ -330,8 +345,7 @@ export function pending(g:Game):Decision|null{
   const origin=town(g),away=origin!==s.place,cross=province[origin]!==province[s.place]
   const prior=g.w.deferred
   const restricted=prior&&prior.until>t?prior:undefined
-  if(restricted)facts.push({section:'position',key:'prior',label:'原有意願',value:date(restricted.until)+' 前'+
-    (restricted.scope==='local'?'只考慮本地':'不跨省')+'，這次仍在範圍內。'})
+  for(const fact of offerTerms(g.w))facts.push({section:'position',...fact})
   const care=owesCare(g),moving=away&&f.home!==s.place&&!!f.spouse
   if(care)facts.push({section:'position',key:'care',label:'照護承諾',value:'交接期間原有照護與陪伴約定照常計算。'})
   const business=businessOffer(g)
@@ -346,10 +360,11 @@ export function pending(g:Game):Decision|null{
       detail:(tour?'保留交流名額，回任日順延至 '+date(o.until!+2)+'。':'照常參加考察，獲選才生效。')+
         '延至 '+date(o.start+2)+' 交接，屆時再核資格。'})
   }
-  options.push({id:'defer',title:'申請暫緩',detail:'退出本次，半年內暫緩徵詢。'+(tour?'同類交流兩年後再詢。':'')})
-  if(away&&restricted?.scope!=='local')options.push({id:'local',title:'兩年內只考慮本地',detail:'退出本次徵詢，保留任職地內的升遷與調整。'})
-  if(cross&&!restricted)options.push({id:'province',title:'兩年內暫不跨省',detail:'退出本次徵詢，仍接受同省不同地區的安排。'})
-  options.push({id:'refuse',title:'婉拒調動',detail:'留任完成手頭工作，一年三個月內不再徵詢。'})
+  if(o.kind==='平調')options.push({id:'defer-lateral',title:'只暫緩平調',detail:'退出本次，為期半年。'+deferTerms(g.w,true,false)})
+  options.push({id:'defer',title:o.kind==='平調'?'暫緩一般徵詢':'申請暫緩',detail:'退出本次，為期半年。'+deferTerms(g.w,false,tour)})
+  if(away&&restricted?.scope!=='local')options.push({id:'local',title:'兩年內只考慮本地',detail:'退出本次徵詢，'+date(t+48)+' 前只考慮任職地內的升遷與調整。'})
+  if(cross&&!restricted)options.push({id:'province',title:'兩年內暫不跨省',detail:'退出本次徵詢，'+date(t+48)+' 前只考慮省內安排。'})
+  options.push({id:'refuse',title:'婉拒調動',detail:'留任完成手頭工作，'+date(t+30)+' 前不再徵詢。'})
   return {
     kind:'組織徵詢',topic:tour?'交流':'任職',title:o.kind+' · '+placeName(s.place,t),body:(tour?s.field+'工作組':title(s,t)+'（'+gradeName(s.grade,t)+'）')+'。'+o.reason,
     facts,options
@@ -848,7 +863,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       if(w.offer){
         const id=a.id==='postpone'?'accept':businessAnswer(g,a.id)??a.id
         if(id==='pending')return
-        if(id!=='accept'&&id!=='defer'&&id!=='refuse'&&id!=='province'&&id!=='local')throw Error('須答覆組織徵詢。')
+        if(id!=='accept'&&id!=='defer'&&id!=='defer-lateral'&&id!=='refuse'&&id!=='province'&&id!=='local')throw Error('須答覆組織徵詢。')
         answerOffer(w,t,id,hooks(g,notify(g)),a.id==='postpone')
       }else if(a.id.startsWith('meeting-')){
         const from=g.log.length

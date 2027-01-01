@@ -1,5 +1,5 @@
 import {businessExcluded,inLawConflict} from './interests.ts'
-import {ym} from './time.ts'
+import {date,ym} from './time.ts'
 import {congressStep} from './officials/congress.ts'
 import {ballot,councilStep,openMeeting} from './council.ts'
 import {canTransfer} from '../domain/authority.ts'
@@ -7,7 +7,7 @@ import {adjudicate,recordResult,shortlist} from './officials/review.ts'
 import {mayJoin,mayHold,mayServe,mayVote,paySeniority} from './officials/model.ts'
 import type {Answer,Candidate,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
 import {regionId,boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,newRegionalPosts,isCentral,local,provincial,sameAgency,sameOffice,title,yearAt} from './officials/regions.ts'
-import {authorizedSigner,develop,fitsAim,recordSetback,requestedPlace,requestedOffice,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
+import {developmentRoute,developmentTransfer,needsRotation,offerWait,roomToServe,tenureDue,deferTerms,authorizedSigner,develop,fitsAim,recordSetback,requestedPlace,requestedOffice,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
 import {enroll,initialize,scheduleRetirement} from './officials/generation.ts'
 
 export type * from './officials/model.ts'
@@ -59,6 +59,7 @@ function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
   if(!nomination||c.winner!==p.id||s.opening.contest!==c)throw Error('交接人選與決定不符')
   const promoted=s.grade>p.grade
   const fulfilled=fitsAim(w,s,t)
+  const development=!promoted&&nomination.development
   const old=leave(w,p,'調任')
   if(!promoted)old.opening!.viaExchange=true
   const reason=nomination.exception?'破格提拔':promoted?'提拔':'平調'
@@ -71,9 +72,11 @@ function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
   s.person=p.id
   p.seat=s.id
   p.terms.push(term)
-  p.holdUntil=t+48
+  if(development)term.development=true
+  p.holdUntil=development?Math.max(p.holdUntil,t+1):t+48
   if(p.id===w.player){
-    w.nextOffer=t+48
+    w.nextOffer=Math.max(w.nextOffer,p.holdUntil)
+    delete w.guidance
     const request=requestedOffice(w)
     if(request&&sameOffice(request,s))delete w.follow
     if(fulfilled)delete w.aim
@@ -86,12 +89,12 @@ function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
   if(old.place!==s.place)w.totals.moved++
   if(province[old.place]!==province[s.place])w.totals.crossed++
   p.grade=s.grade
-  p.setbacks=0
+  if(!development)p.setbacks=0
   const due=retireTick(p.birth,p.sex,s.grade,w.national)
   updateRetirement(w,p,due)
   const manager=boss(w,p.id)
   if(manager)link(w,p.id,manager.id,'共事')
-  h.event({kind:'任免',seat:s.id,people:[p.id],text:p.name+'經'+c.procedure+'，由'+label(old,t)+reason+'為'+label(s,t)+'，即日交接。'})
+  h.event({kind:'任免',seat:s.id,people:[p.id],text:p.name+'經'+c.procedure+'，由'+label(old,t)+reason+'為'+label(s,t)+'，即日交接。'+(development?'本次培養交流沿用同級年資與提拔等待時間。':'')})
 }
 function updateRetirement(w:OfficeWorld,p:Person,due:number){
   if(due===p.retire)return
@@ -118,6 +121,11 @@ function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>,cache?:Map<nu
   const extras:Candidate[]=[]
   const candidates=nominees(w,s,t,h,reserved,extras,cache)
   if(!candidates.length){o.next=t+2;return}
+  const me=self(w)
+  if(me&&s.grade===me.grade+1&&developmentRoute(w,me,t)&&!candidates.some(x=>x.id===me.id)&&
+    !reserved.has(me.id)&&!w.offer&&!w.pendingTour&&!offerWait(w,s.grade,t)&&allowedDestination(w,s.place,t)&&
+    tenureDue(me,s.grade)<=t&&!eligibility(w,me.id,s.id,t+2,h)&&roomToServe(w,me,s.grade,t+2))
+    reportDevelopment(w,me,'這輪提拔初選另有人選。可補強對口工作或爭取具名推薦，後續仍須另查實缺。')
   const c=shortlist(w,s,candidates,h)
   if(extras.length)c.alternates=extras
   o.contest=c
@@ -132,6 +140,7 @@ function propose(w:OfficeWorld,s:Seat,h:Hooks,reserved:Set<number>,cache?:Map<nu
     const cause=previous?'前任'+previous.name+(previous.resigned!==undefined?'辭職':previous.seat===null?'交接':'調離')+'後出缺。':'新設職務首次補實。'
     const reason=cause+'你'+player.reason+
       '，進入'+c.procedure+'程序。本次重視「'+c.priority+'」，接受徵詢仍須比較實績。'
+    if(kind==='提拔')delete w.guidance
     w.offer={seat:s.id,kind,reason,decision:c.decision,start:c.start,candidates:candidates.map(x=>x.id)}
     h.event({kind:'考察',seat:s.id,people:[p.id],text:'組織徵詢你是否願意'+kind+'至'+label(s,t)+'。'})
   }
@@ -210,6 +219,7 @@ export function answerOffer(w:OfficeWorld,t:number,answer:Answer,h:Hooks,postpon
   const offer=w.offer, me=self(w)
   if(!me||!offer||t!==w.t||t>=offer.decision)throw Error('徵詢已結束')
   const s=w.seats[offer.seat]
+  if(answer==='defer-lateral'&&(offer.kind!=='平調'||s.grade!==me.grade))throw Error('只有平調徵詢可只暫緩平調。')
   if(offer.kind==='借調'||offer.kind==='掛職'){
     if(answer==='accept')w.pendingTour=postpone?{...offer,start:offer.start+2,until:offer.until!+2}:offer
   }else{
@@ -221,16 +231,18 @@ export function answerOffer(w:OfficeWorld,t:number,answer:Answer,h:Hooks,postpon
   // 接受時僅預留本案的決定與交接日；正式到任後才有現職留任期限。
   // 暫緩期滿後本地任免可以恢復，避免同一批借調連續擠掉正式考察。
   const skipTour=answer==='defer'&&(offer.kind==='借調'||offer.kind==='掛職')
-  if(skipTour)w.nextTour=t+48
-  w.nextOffer=answer==='accept'?offer.start+(postpone?3:1):t+(answer==='defer'?12:answer==='refuse'?30:1)
+  if(skipTour)w.nextTour=Math.max(w.nextTour??0,t+48)
+  if(answer==='defer-lateral')w.lateralUntil=Math.max(w.lateralUntil??0,t+12)
+  else w.nextOffer=Math.max(w.nextOffer,answer==='accept'?offer.start+(postpone?3:1):t+(answer==='defer'?12:answer==='refuse'?30:1))
   if(answer==='local'||answer==='province'){
     w.deferred={scope:answer,place:w.seats[me.seat!].place,until:t+48}
   }
   if(answer==='refuse')me.trust=clamp(me.trust-3)
   w.offer=null
-  const text={accept:'同意參與'+offer.kind+'程序，仍按原職辦事。',defer:'已向組織說明家庭困難，半年內暫緩徵詢。'+(skipTour?'同類交流兩年後再詢，期間可主動爭取。':''),
-    local:'兩年內只考慮現任地職缺，仍可參加當地考察。',province:'兩年內不跨省調動，仍可參加省內考察。',
-    refuse:'婉拒本次徵詢，一年多內將另覓人選，組織評價受影響。'}[answer]
+  const text={accept:'同意參與'+offer.kind+'程序，仍按原職辦事。',defer:'已申請暫緩徵詢。'+deferTerms(w,false,skipTour),
+    'defer-lateral':'已退出本次平調。'+deferTerms(w,true,false),
+    local:date(t+48)+' 前只考慮現任地職缺，仍可參加當地考察。',province:date(t+48)+' 前不跨省調動，仍可參加省內考察。',
+    refuse:'婉拒本次徵詢，至 '+date(w.nextOffer)+' 前將另覓人選，組織評價受影響。'}[answer]
   h.event({kind:'人事',seat:s.id,people:[me.id],text:text+(postpone?'如能成行，已另約延後一個月報到。':'')})
 }
 function tourBlocked(w:OfficeWorld,p:Person,t:number,h:Hooks){
@@ -331,7 +343,7 @@ function evaluateOfficials(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
 // 同級交流必須在兩個方向都符合資格時成對交接，沒有合適人選就列入下一輪。
 function rotate(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
   const candidates:Person[][]=index(w).byGrade.map(()=>[])
-  // 同級輪調會重新進入兩年交接期。先為省內已知的廳級缺額保留合資格人選，
+  // 一般同級輪調會重新進入兩年交接期。先為省內已知的廳級缺額保留合資格人選，
   // 必要的歷練與到期輪崗仍執行。提拔須另走考察、比較與交接。
   const needs=w.seats.filter(s=>s.grade>=5&&(s.person===null||w.people[s.person].retire<=t+48))
   for(const s of w.seats){
@@ -366,10 +378,11 @@ function rotate(w:OfficeWorld,t:number,h:Hooks,reserved:Set<number>){
         if(next.place!==old.place&&(h.family(a.id)>=60||h.family(b.id)>=60))continue
         if(province[next.place]!==province[old.place]&&a.goal!=='跨省歷練'&&b.goal!=='跨省歷練')continue
         for(const [p,s] of [[a,next],[b,old]] as const){
+          const development=developmentTransfer(w,p,s,t)
           p.terms.at(-1)!.to=t
-          p.terms.push({seat:s.id,from:t,reason:'同級交流',predecessor:p===a?b.id:a.id})
+          p.terms.push({seat:s.id,from:t,reason:'同級交流',predecessor:p===a?b.id:a.id,...development&&{development}})
           p.seat=s.id
-          p.holdUntil=t+48
+          p.holdUntil=t+(development?1:48)
           s.person=p.id
         }
         if(next.place!==old.place)w.totals.moved+=2
@@ -438,6 +451,76 @@ export function reviewContinuation(w:OfficeWorld,s:Seat,p:Person,h:Hooks){
   ;(term.reviews??=[]).push({at:t,result:'限期留任',basis})
   updateRetirement(w,p,until)
   h.event({kind:'換屆',seat:s.id,people:[p.id,by.id],text:label(s,t)+' '+p.name+'，'+basis+'。調任另核。'})
+}
+function reportDevelopment(w:OfficeWorld,p:Person,text:string){
+  if(p.id===w.player&&p.seat!==null)
+    w.guidance={at:w.t,seat:p.seat,from:p.terms.at(-1)!.from,text}
+}
+// 有實缺時先處理符合培養方向的提拔或必需的輪崗。每人同時仍只列入一案。
+function priorityVacancy(w:OfficeWorld,current:number[],reserved:Set<number>,h:Hooks){
+  const p=self(w),t=w.t
+  if(!p||p.seat===null||reserved.has(p.id)||w.offer||w.pendingTour||!developmentRoute(w,p,t))return
+  const rotation=needsRotation(w,p,t+2),grade=p.grade+Number(!rotation)
+  if(offerWait(w,grade,t)||tenureDue(p,grade)>t||!roomToServe(w,p,grade,t+2))return
+  let best=-1,fit=-1
+  for(let i=0;i<current.length;i++){
+    const s=w.seats[current[i]],o=s.opening!
+    if(s.grade!==grade||o.contest||o.next>t||o.placement||rotation&&o.viaExchange||
+      !allowedDestination(w,s.place,t)||eligibility(w,p.id,s.id,t+2,h))continue
+    const match=Number(fitsAim(w,s,t))*8+Number(w.preference==='爭取黨務'&&s.party===true)*4+
+      Number(p.field===s.field)*2+Number(province[w.seats[p.seat].place]===province[s.place])
+    if(match>fit){fit=match;best=i}
+  }
+  if(best>0)current.unshift(...current.splice(best,1))
+}
+// 半年研判。只有已具備考察條件、確無可用實缺且原任可另辦二線時才進行一次協調。
+// 先用副本核對替補名單，不改原席。同一職級任期最多協調一席，不預定接班人。
+export function reviewDevelopment(w:OfficeWorld,h:Hooks,reserved:Set<number>){
+  const t=w.t,p=self(w)
+  if(t%12||!p||p.seat===null||reserved.has(p.id)||w.offer||w.pendingTour||offerWait(w,p.grade+1,t))return
+  const route=developmentRoute(w,p,t)
+  if(!route||h.underInquiry?.(p.id))return
+  if(needsRotation(w,p,t+2)){
+    reportDevelopment(w,p,'組織考慮安排交流，還缺同級歷練。'+(p.grade<5?'完成本級掛職也可採計。':'可留意不同分工的同級實缺。'))
+    return
+  }
+  const grade=p.grade+1
+  if(tenureDue(p,grade)>t||!roomToServe(w,p,grade,t+2))return
+  const targets=index(w).byGrade[grade].filter(s=>allowedDestination(w,s.place,t)&&!eligibility(w,p.id,s.id,t+2,h))
+  if(!targets.length)return
+  if(targets.some(s=>s.opening&&!s.opening.contest&&!s.opening.placement))return
+  const prior=w.guidance
+  if(!prior||prior.at+12<=t)reportDevelopment(w,p,'組織正按'+route+'方向留意人選，目前尚無合適的提拔空缺，仍須等候正式徵詢。')
+  const proposal=t+1,start=proposal+2
+  if(t<75||grade<5||p.coordinatedSince===p.inGrade||t-p.inGrade<(w.difficulty==='暢玩'?72:96)||
+    !roomToServe(w,p,grade,start)||!developmentRoute(w,p,proposal))return
+  const post=index(w).byPlaceGrade[regionId('central')][8].find(a=>a.party&&a.field==='組織')
+  const by=post&&holder(w,post,false)
+  if(!by||by===p||!authorizedSigner(w,by,t)||by.handover!==undefined||reserved.has(by.id)||h.underInquiry?.(by.id)||
+    conflicts(w,by.id,p.id)||inLawConflict(w,by.id,p.id))return
+  for(const s of targets){
+    if(s.person===null||s.person===w.spouse||s.person===by.id||reserved.has(s.person)||
+      eligibility(w,p.id,s.id,start,h))continue
+    const old=w.people[s.person],term=old.terms.at(-1)!
+    if(old.retire<=t+2||old.retire>t+12||old.retire!==retireTick(old.birth,old.sex,old.grade,true)||term.extension||
+      t-term.from<48||old.assignment||old.handover!==undefined||old.pendingRelease||w.resignation?.person===old.id||
+      old.retirementHeld!==undefined||!authorizedSigner(w,old,t)||!mayHold(old,t)||h.underInquiry?.(old.id)||
+      conflicts(w,by.id,old.id)||inLawConflict(w,by.id,old.id)||businessExcluded({w},by.id,s.place,s.field))continue
+    const trial:Seat={...s,person:null,opening:{previous:old.id,since:t,next:t+1,agent:null,expires:t+6}}
+    const candidates=nominees(w,trial,proposal,h,reserved)
+    if(!candidates.some(q=>q.id===p.id)||!candidates.some(q=>q.id!==p.id))continue
+    const basis='半年內到齡，經'+by.name+'核准先行交接，原定 '+ym(old.retire)+' 辦理退休'
+    ;(term.reviews??=[]).push({at:t,result:'退居二線',basis})
+    leave(w,old)
+    s.opening!.priority=trial.opening!.priority
+    old.departure={at:t,reason:'卸任'}
+    old.awaitingPost={source:'coord-'+s.id+'-'+t,from:t,former:s.id,grade,restored:false,rotation:true,secondLine:true}
+    ;(w.reassignments??=[]).push(old.id)
+    p.coordinatedSince=p.inGrade
+    reportDevelopment(w,p,'組織將按'+route+'方向核對接補人選。仍須通過提名、考察和交接。')
+    h.event({kind:'換屆',seat:s.id,people:[old.id,by.id],text:label(s,t)+' '+old.name+'退居二線。'+basis+'，原職次期公開考察。'})
+    return
+  }
 }
 // 屆前留下研判。屆中出缺由正常補缺程序處理。已完成交接者不再按舊職議決。
 function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
@@ -540,6 +623,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
     if(o.agent!==null)agents.add(o.agent)
     if(c)for(const a of c.candidates)occupied.add(a.id)
   }
+  if(w.national)priorityVacancy(w,current,occupied,h)
   for(const id of current){
     const s=w.seats[id]
     fill(w,s,h,occupied,agents,cache)
@@ -556,6 +640,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
   councilStep(w,h,occupied)
   congressStep(w,h)
   if(t%24===0)evaluateOfficials(w,t,h,occupied)
+  if(w.national&&w.player!==null)reviewDevelopment(w,h,occupied)
   reconcileActing(w)
   if(t%6===0){
     w.supply=gradeForecast(w,t,h.family)

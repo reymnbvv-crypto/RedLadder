@@ -1,18 +1,19 @@
 import {assisted} from '../api.ts'
-import {assessmentDimensions,assessmentOf,type AssessmentDimension,type Candidate,type Contest,type Hooks,type OfficeWorld,type Person,type Review,type Seat} from './model.ts'
+import {assessmentDimensions,assessmentOf,type AssessmentDimension,type Candidate,type Contest,type Hooks,type OfficeWorld,type Person,type Review,type ResultSource,type ReviewFile,type Seat} from './model.ts'
 import {ym} from '../time.ts'
-import {dossier,eligibility,pick,priority,sponsor} from './appointments.ts'
+import {developmentTransfer,dossier,eligibility,pick,priority,sponsor} from './appointments.ts'
 export {priority} from './appointments.ts'
 import {boss,conflicts,holder,yearAt,title,local,provincial} from './regions.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 
 /** 補件須查近三年原件，較早的主持成果只留年度摘要。 */
-export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension,handledAt=t){
+export function recordResult(p:Person,t:number,field:string,success:boolean,lead:boolean,dimension?:AssessmentDimension,handledAt=t,source?:ResultSource){
   const rows=p.results??=[]
   while(rows.length&&rows[0][0]<=t-72)rows.shift()
   // 一次驗收只入卷一次。專項任務另註實際主題，保留原業務線供查核分工。
   // 同期辦結可直接查首欄。延後回查保留經手日，同級調任仍可作本級實績，另查是否屬於新任期。
-  if(handledAt<t)rows.push([t,field,success,lead,dimension??null,handledAt])
+  if(source)rows.push([t,field,success,lead,dimension??null,handledAt,source])
+  else if(handledAt<t)rows.push([t,field,success,lead,dimension??null,handledAt])
   else rows.push(dimension?[t,field,success,lead,dimension]:[t,field,success,lead])
   if(success&&lead){
     // 十年內各年度只保留一項主持紀錄，按驗收日入檔，跨任期仍跟隨原承辦人。
@@ -65,12 +66,26 @@ export function procedure(s:Seat,t:number){
 }
 
 function evidence(w:OfficeWorld,s:Seat,p:Person,t:number,focus:string,h:Hooks,excluded?:readonly number[]){
-  const {file,failed,different,led,ability}=dossier(w,p,s,t,focus)
-  const relevant=Math.max(file,h.evidence?.(p.id,s.id)??0)
+  const {file,failed,different,led,ability,ledHere,matchedHere,span}=dossier(w,p,s,t,focus)
+  const extra=h.evidence?.(p.id,s.id)??0
+  const relevant=Math.max(file,extra)
   // 同一件事只採最有力的一份佐證。缺乏任內實績時仍可查核任職及交流經歷。
   const cross=Math.max(0,(ability?3:0)+(different?1:0)+(led?1:0)-failed)
   const record=Math.min(5,Math.max(0,relevant-failed))
-  return {file:record,cross,support:Math.max(-3,Math.min(3,h.support?.(p.id,s.id,excluded)??0)),failed}
+  const facts={file:record,cross,support:Math.max(-3,Math.min(3,h.support?.(p.id,s.id,excluded)??0)),failed}
+  if(p.id!==w.player)return facts
+  // 只有本人留存本次送審材料。日後補進的成績與同月同題的其他卷宗均不得回填。
+  const receipts:ReviewFile['receipts']=[]
+  const recent=(p.results??[]).filter(([at,,success])=>success&&at>t-72&&at<=t&&at>=p.entered)
+  if(file>=extra&&record)for(const [at,,,lead,,,source] of recent){
+    if(source)receipts.push({...source,at,lead})
+  }
+  const experience='近三年達標 '+recent.length+' 件，'+(ledHere?'有':'無')+'本級主持、'+
+    (matchedHere?'有':'無')+'本級對口成果，'+(different?'有':'無')+'跨地或跨機關經歷。'
+  const missing=[!ledHere&&'本級主持',!matchedHere&&'本級對口成果',!different&&'跨地或跨機關歷練',
+    s.grade>=7&&span<24&&'相隔一年以上的本級達標紀錄'].filter(Boolean)
+  const gaps=missing.length?'可再補強'+missing.join('、')+'。':'相關經歷已有紀錄，仍須綜合比較。'
+  return {...facts,personal:{experience,gaps,receipts}}
 }
 
 // 只對正式入圍者查證，其他人不需要保存資料。初排與核實分數分開，後續請益不能補寫當時的履歷。
@@ -80,6 +95,7 @@ export function shortlist(w:OfficeWorld,s:Seat,rows:Candidate[],h:Hooks):Contest
   const excluded=w.national?rows.map(r=>r.id):undefined
   for(const row of rows){
     const p=w.people[row.id]
+    if(developmentTransfer(w,p,s,t))row.development=true
     const facts=evidence(w,s,p,t,focus,h,excluded)
     const sponsorSeat=row.sponsor===null?null:w.people[row.sponsor].seat
     row.record={...facts,sponsorSeat,...w.national&&row.sponsor!==null&&{sponsorAt:p.recommend?.at}}
@@ -156,6 +172,12 @@ function verify(w:OfficeWorld,s:Seat,c:Contest,row:Candidate,h:Hooks){
     passed?'例行核實近期工作':'以已有任職經歷參評'
   if(row.exception)row.proof+=row.exception.leap?'，上級越級審批已複核':'，上級破格審批已複核'
   if(opinion&&p.id===w.player)row.proof+=opinion>0?'，現任主管支持調任':'，現任主管有保留'
+  if(p.id===w.player&&facts.personal){
+    // 只列實際整卷認列的佐證。改採歷練核實、或例行核實只採部分時不臆測是哪一卷。
+    const full=proof>0&&proof===facts.file&&(method==='review-file'||proof===passed)
+    p.assessment={at:w.t,seat:s.id,priority:c.priority,proof:row.proof,
+      ...facts.personal,receipts:full?facts.personal.receipts:[]}
+  }
 }
 export function adjudicate(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){
   const rows=c.candidates.filter(row=>(row.id!==w.player||c.answer==='accept')&&!eligibility(w,row.id,s.id,c.start,h))

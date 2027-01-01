@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1E.1'
+export const edition='1E.2'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -108,7 +108,7 @@ export type FamilyView={
   agreements:Fact[];breakdown:Fact[];ledger:RecordLine[];options:Option[]
 }
 export type View={
-  intent:{current:string;options:{key:string;title:string;source:string;detail:string;blocked?:string}[]}
+  intent:{current:string;limits?:Fact[];options:{key:string;title:string;source:string;detail:string;blocked?:string}[]}
   orders:Orders
   kin:ReturnType<typeof import('./kin.ts').kinView>
   holdings:ReturnType<typeof import('./holdings.ts').holdingsView>
@@ -137,6 +137,7 @@ export type View={
   exchanges:ReturnType<typeof import('./council.ts').exchangesView>
   homePromises:ReturnType<typeof import('./household.ts').homePromises>
   council:import('./council.ts').CouncilView|null
+  reviewReceipt?:{heading:string;summary:string;files:{text:string;work?:number}[]}
   region:import('./leadership.ts').RegionView
   stamina:string
   disputes:import('./disputes.ts').Disputes
