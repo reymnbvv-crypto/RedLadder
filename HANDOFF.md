@@ -4,7 +4,13 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-**1D 八批開發及集中交付已完成。** 依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1D 正式開發計畫與六輪原文](DECISIONS.md#1d-正式開發計畫)、[文件索引](docs/README.md)和[事件規範](docs/specs/README.md)。以使用者最新決定校正設計，以[執行進度](PROGRESS.md#1d-執行進度)定位下一項工作。舊提案、交付及抽樣結果保留作背景。
+依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 開發計畫](docs/plans/PLAN_1E.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
+
+## 1E 開工前交接
+
+**目前只完成規劃。** 使用者另請 AI 審查 1D 成果，報告尚未收到。待提供後依[開工前安排](docs/plans/PLAN_1E.md#開工前)核對受審版本、證據與影響，分列併入批次及待辦。現有的 [1D 分批審查](docs/reviews/REVIEW_1D.md)另行保留。待使用者啟動 1E 再實作與測試。
+
+1E 以[兩年代普通生涯走完全程](DECISIONS.md#1e-完整仕途與接班)為完成標準。接手時注意 1D.7 的獨立高層情境、1D.8 的 30 局及下方持續模式授權都僅適用於 1D。1E 的[驗收規劃](docs/plans/PLAN_1E.md#完整仕途驗收)尚無實測結果。
 
 ## 1D 持續模式接手
 
