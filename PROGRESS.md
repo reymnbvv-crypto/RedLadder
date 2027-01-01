@@ -69,9 +69,12 @@
 
 ### 1E 升遷與接班
 
-**1E 已完成規劃及[外部試玩報告核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)，尚未開發或測試。** [1D.8 仍為線上版](#1d-執行進度)。外審四局為標準難度、同一種子，另有兩條一般生涯及一局獨立高層推演。已對照程式，未另跑局。見[各批核對重點](docs/plans/PLAN_1E.md#外審與各批的對應)，待使用者啟動 1E。
+**1E 已定案，第一段尚未啟動，未開發或測試。** [1D.8 仍為線上版](#1d-執行進度)。[外審後決定](DECISIONS.md#1e-外審後決定)已納入 1E.2 只暫緩平調及 1E.5 高層自動查閱。其餘[試玩核對結果](docs/reviews/REVIEW_1D_8_PLAYTEST.md)依[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)處理。
 
-**[六批開發計畫](docs/plans/PLAN_1E.md#六批開發與驗收)**　1E.1 任用與退離 → 1E.2 培養與職缺 → 1E.3 入仕與中央選任 → 1E.4 普通生涯登頂 → 1E.5 執政與交班 → 1E.6 整體驗收及集中部署。六批均待啟動。
+**[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
+
+- 第一段待啟動。1E.1 任用與退離 → 1E.2 培養與職缺 → 1E.3 入仕與中央選任。完成後交接，維持現行 Pages。
+- 第二段待接續。1E.4 普通生涯登頂 → 1E.5 執政與交班 → 1E.6 完整生涯驗收、集中部署及線上核對。
 
 #### 升遷與培養
 
@@ -118,7 +121,7 @@
 
 ## 活躍文件導航
 
-- 1E 規劃 · [PLAN_1E.md](docs/plans/PLAN_1E.md) · [開工前交接](HANDOFF.md#1e-開工前交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
+- 1E 規劃 · [PLAN_1E.md](docs/plans/PLAN_1E.md) · [開工前交接](HANDOFF.md#1e-開工前交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [外審後決定](DECISIONS.md#1e-外審後決定) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
 - 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [分批審查](docs/reviews/REVIEW_1D.md) · [1D.8 外部試玩報告核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
