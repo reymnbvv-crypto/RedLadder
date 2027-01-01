@@ -65,6 +65,13 @@
 
 **[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　履約與迴避、手機排程、收付及文稿校驗完成。[C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright 及線上核對，已集中部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)。B 批舊測試誤判滑入動畫，僅修正測試後 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 全數通過，未再部署。見[外審複核與各批紀錄](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)。該版抽樣作歷史基準，1D.8 已取消舊版配對。
 
+### 後續版本的升遷與接班
+
+**方向已確認，細節仍在討論，尚未開發。** [1D.8 已凍結](#1d-執行進度)。延伸[普通生涯與高層選任](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧)，目標是從基層以同一人物走到總書記並繼續執政。寬鬆應有登頂機會，新增暢玩讓大部分關鍵決策得當的玩家很有機會登頂。先前討論的比例僅供設計參考。
+
+- **共用制度。** 四檔依年代、身分與職務區分退休、卸任、升遷資歷、破格和中央選任。保留年輕幹部培養、地方主政、中央專業及較晚接班等路徑。難度影響培養、機會和競爭。史料與遊戲估算分列，見[退離依據](docs/sources/LIFE_SOURCES.md)及[高層選任程序](docs/plans/PLAN_GAME_DESIGN.md#06-最高領導人)。
+- **架構與待議方案。** 沿用現有人事、換屆及補缺流程，控制改動範圍。1979 年開局的試玩回饋提到，約 50 歲起擔任市委書記，多次平調仍未升遷。個案成因未核。待議的是為培養幹部而平調後的留任限制，以及合適職位已有人時，如何安排原任合理卸任或調往實缺，再讓接班人接受考察。現有[高階補缺觀察](docs/validation/CAREER_1D_VALIDATION.md#自治世界與職位供給)另列。
+
 ### 1D 執行進度
 
 **1D.1～1D.8 均已驗證，全國篇 1D.8 已集中部署至 GitHub Pages 並完成線上核對。** 依[凍結與結案條件](DECISIONS.md#1d-版本凍結與結案條件)結案。[1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991)。
@@ -102,6 +109,7 @@
 
 ## 活躍文件導航
 
+- [後續版本的升遷與接班](#後續版本的升遷與接班) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 
 - 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [審查紀錄](docs/reviews/REVIEW_1D.md)
