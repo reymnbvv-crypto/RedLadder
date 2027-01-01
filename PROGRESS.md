@@ -67,10 +67,10 @@
 
 ### 1D 執行進度
 
-**持續模式，使用者已啟動 1D.1～1D.8，本機已驗收 7／8 批。** 由主對話連續執行[八批計畫](DECISIONS.md#1d-八批交付與驗收)，含修正、逐批推送驗證及最後一次集中發布。
+**1D.8 已凍結，1D.1～1D.7 已驗證。** 依[強制收尾與結案條件](DECISIONS.md#1d-版本凍結與結案條件)完成現有驗收和一次集中部署，不另開開發、調校或審查。
 
-- **下一步**　1D.1～1D.7 的 Actions 均已驗證。1D.8 已封存 [5367f32 的 28 局和指定複驗](docs/validation/CAREER_1D_SAMPLES.md#先期樣本與指定複驗)，修正[中央紀委久缺、降職安置、改判及同案重複撤職](docs/validation/CAREER_1D_VALIDATION.md#待職改判與名冊驗證)。本機通過型別、建置、1,249 項 Vitest、96 項 Playwright 及 3 項公開站設定的本機演練。接續核對 60 局與 20 對、自治壓力、餘生、重刑及等待時間。尚未集中部署。
-- **待驗與差異**　各批以[獨立審查](docs/reviews/REVIEW_1D.md)與[驗收紀錄](docs/validation/CAREER_1D_VALIDATION.md)為據，隔離並行開發項目未經整合驗證不列為已交付。每次接續依[交接步驟](HANDOFF.md#1d-持續模式接手)比對實際提交、測例及流程結果，更新本區與下表。已提交、已通過驗證和已部署分開記錄。
+- **下一步**　1D.1～1D.7 的 Actions 均已驗證。1D.8 已封存 [5367f32 的 28 局和指定複驗](docs/validation/CAREER_1D_SAMPLES.md#先期樣本與指定複驗)，修正[中央紀委久缺、降職安置、改判及同案重複撤職](docs/validation/CAREER_1D_VALIDATION.md#待職改判與名冊驗證)。本機通過型別、建置、1,249 項 Vitest、96 項 Playwright 及 3 項公開站設定的本機演練。接續既有 60 局、最多 20 對及已啟動的專項，彙整後集中部署並核對公開站。
+- **驗收依據**　[已完成的獨立審查](docs/reviews/REVIEW_1D.md)和[驗收紀錄](docs/validation/CAREER_1D_VALIDATION.md)分開列示。只修復阻斷項目並針對性複驗，非阻斷問題列入[後續修正版](#1d-後續修正版待辦)。
 - **效能**　[1991 直開前史](docs/validation/CAREER_1D_VALIDATION.md#1991-直開前史)名冊初篩一輪已複測，停止優化。1D.8 另已完成後段案件查詢的一輪調整及同局 344 步複測，仍超限但可操作，停止優化。按問題記錄量測、已用輪次、複測與停止理由。同一問題跨批接續。[生活紀事跨三年可接受十秒，超限只優化一輪](DECISIONS.md#1d-效能與停止條件)，仍超限但可正常遊玩就接續交付。
 
 | 里程碑 | 狀態 | 已驗範圍、提交與 Actions、審查及驗收連結 |
@@ -82,7 +82,16 @@
 | 1D.5 人際、派系與自治 | [b0a2fa3](https://github.com/reymnbvv-crypto/RedLadder/commit/b0a2fa3a45385bdcaf277dcc2df8972e153042c6) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53073605402)通過，未部署 | [推薦、議事、反映與移交](docs/validation/CAREER_1D_VALIDATION.md#1d5-人際派系與自治)，含修正複驗共 1,058 項 Vitest、88 項瀏覽器 |
 | 1D.6 監督、司法與人生結局 | [1ecb2d6](https://github.com/reymnbvv-crypto/RedLadder/commit/1ecb2d6f5d991f32132c0c5769851a5fb3be709a) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53078867414)通過，未部署 | [歷代監督制度、同案管轄與人生結局](docs/validation/CAREER_1D_VALIDATION.md#1d6-監督司法與人生結局)，含修正複驗共 1,107 項 Vitest、88 項瀏覽器，另存[正常涉險指令](docs/validation/CAREER_1D6_RISK.json) |
 | 1D.7 高層仕途與歷史分歧 | [81c359d](https://github.com/reymnbvv-crypto/RedLadder/commit/81c359d644bddb918871e6610024182d1ee14f30) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53084216586)通過，未部署 | [正常官場與高層推演](docs/validation/CAREER_1D_VALIDATION.md#1d7-中央委員與高層推演)，另存[三屆名冊與逐期指令](docs/validation/CAREER_1D7_COMMITTEE.json) |
-| 1D.8 整體平衡與集中交付 | 整合驗收中 | [長局規模調整](DECISIONS.md#1d-跨批驗收)後 1979、1991 各 30 局，另與 1C.8.6 配對各 10 局。保留三檔難度、十種策略、重刑、餘生及自治專項，異常分開補測 |
+| 1D.8 整體平衡與集中交付 | [整合修正 4c1c2af](https://github.com/reymnbvv-crypto/RedLadder/commit/4c1c2afbf6c108b5aeb57063abd85216f15abb00) · [驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53110671800)和[交接](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53110671790)通過，未部署 | [長局規模調整](DECISIONS.md#1d-跨批驗收)後 1979、1991 各 30 局，另與 1C.8.6 每年代配對最多 10 局。保留三檔難度、十種策略、重刑、餘生及自治專項，現有測試完成即停 |
+
+### 1D 後續修正版待辦
+
+以下僅記錄觀察及證據，不阻擋集中發布。後續版本另行決定是否處理。
+
+- **升遷難度與平衡。** 標準難度已有較快升任廳局和省部的案例。將獨榜接補、實績認列及實際競爭分開記錄。以[完整分布](docs/validation/CAREER_1D_SAMPLES.md)為準，不以指定錄取比例校準。
+- **日程與事件頻率。** 保留平穩年、重大危機、議事及委託的觀察差異。精力與家計按實際選擇判讀，超高消費的長期負擔是預期設計。
+- **效能。** [同局複測](docs/validation/CAREER_1D_PERFORMANCE.md)仍有超限，已完成約定的一輪優化，停止調整。
+- **重刑。** [正常報到](docs/validation/CAREER_1D_VALIDATION.md#正常報到的重刑路線)和[受控案卷](docs/validation/CAREER_1D_VALIDATION.md#同一工程的六個司法對照)分列。未證實的正常生涯路徑保留實測阻因，留待後續版本。
 
 ### 持續保留與待查
 
