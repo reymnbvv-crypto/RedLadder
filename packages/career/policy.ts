@@ -142,6 +142,7 @@ function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number,
   if(g.ended||!seat)return '目前沒有在任職務。'
   if(me(g).supervision?.at===g.w.t||inspectionPost(g,me(g).id))return '現任紀檢監察職務，原行政席位不再授予施政權。'
   if(me(g).assignment)return '回任後可再提案。'
+  if(isCentral(seat.place))return '中央職務改由機關提出調研或會辦。過往地方卷宗仍可回查。'
   if(seat.party&&!mayVote(me(g),g.w.t))return '黨內職權受限，不能以原職提案或主持議事。'
   if(policyHolder(g,seat)!==me(g))return '目前無此席位的正式職權。'
   if(g.w.businessPlans&&!proposals(g,seat).length)return '已調整分工，本地施政提議交由其他同事。'

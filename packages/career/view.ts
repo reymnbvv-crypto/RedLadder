@@ -19,17 +19,18 @@ import {holdingsView,sharesOverview} from './holdings.ts'
 import {enterpriseValue,enterpriseView} from './enterprise.ts'
 import type {Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
-import {boss,canRecommend,gradeName,officeStats,placeName,regions,termCalendar,type Person} from './officials.ts'
+import {agencyName,boss,canRecommend,dutySeat,isCentral,gradeName,officeStats,placeName,regions,termCalendar,type Person} from './officials.ts'
 import {age,date,span,year,ym} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
+import {coordination} from './directives.ts'
 import {governanceView} from './governance.ts'
 import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
 import {intentView} from './directory.ts'
-import {careerGuidance,requestedPlace,sponsor} from './officials/appointments.ts'
+import {careerGuidance,requestedOffice,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
 
 const inclinations:Record<string,string>={
@@ -47,7 +48,8 @@ function card(g:Game,p:Person,lead?:number):Officer{
   const place=p.seat===null&&last?w.seats[last.seat].place:here
   const relation=p.id===w.player?'本人':p.id===w.spouse?'配偶':p.seat===null?'已卸任':lead===p.id?supervisorLabel(g,me(g).id,p.id):c?.times?
     (c.respect>=67?'互相信任':c.respect<40?'意見分歧':'曾經往來'):c?.reason==='直屬上司'?'前上司':
-    c?.reason??(here===town(g)?'同地任職':'未曾接洽')
+    c?.reason??(here!==town(g)?'未曾接洽':!isCentral(here)?'同地任職':
+      dutySeat(w,p)?.agency===dutySeat(w,me(g))?.agency?'同機關任職':'其他機關')
   return {id:p.id,name:p.name,age:age(p.birth,t),place:placeName(place,t),post:personPost(w,p),
     grade:gradeName(p.grade,t),relation}
 }
@@ -121,7 +123,8 @@ export function display(g:Game,b:Bundle):View{
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
   const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result)
-  const relations=visibleNetwork(g),request=requestedPlace(w)
+  const relations=visibleNetwork(g),target=requestedOffice(w)
+  const request=target?.agency?agencyName(target.agency,t):target?placeName(target.place,t):undefined
   const ap=relations.appointment
   if(ap&&!ap.kept){
     const target=dossier(g,ap.person),intent=target.actions.find(o=>o.id===ap.action)
@@ -145,7 +148,7 @@ export function display(g:Game,b:Bundle):View{
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[
       active?{label:'難度與去向',value:difficulty+' · '+w.preference}:{label:'難度',value:difficulty},
-      ...(active&&request!==undefined&&w.follow?[{label:'跟隨意願',value:placeName(request,t)+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
+      ...(active&&request!==undefined&&w.follow?[{label:'跟隨意願',value:request+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
       ...(active&&w.deferred&&w.deferred.until>t?[{label:'暫緩安排',value:ym(w.deferred.until)+' 前'+(w.deferred.scope==='local'?'只考慮本地':'不跨省')}]:[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
         [{label:'接任日期',value:date(g.joined)},{label:'入仕時間',value:ym(p.entered)+' · 從業 '+span(t-p.entered)},{label:'學歷與業務',value:p.education+' · '+p.field+'（原專業未載）'}]:
         [{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major}]),
@@ -156,13 +159,13 @@ export function display(g:Game,b:Bundle):View{
       ...(active?hints:[]),
       ...assessmentSummary(w),
       {label:'最近評語',value:g.appraisal}],
-    governance:(['economy','budget','debt','work','service','stability','safety','support'] as const)
+    governance:isCentral(town(g))?[]:(['economy','budget','debt','work','service','stability','safety','support'] as const)
       .map(k=>({label:civicLabels[k],value:q[k]+'／100'})),
     region:regionView(g,!!decision),stamina:'健康上限 '+g.health+' · 調研線索 '+g.insight+'/6'+
       (g.exhaustion?' · 過勞 '+g.exhaustion+' 期':'')+(g.energy<30?'。情報與督辦效果下降，建議安排休養。':''),
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     deadlines:atRisk(g),exchanges:exchangesView(g),homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
-    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),province:governanceView(g,!!decision),
+    relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),province:governanceView(g,!!decision),coordination:coordination(g,!!decision),
     focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),
@@ -170,6 +173,6 @@ export function display(g:Game,b:Bundle):View{
     family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed().map(({source,...entry},i)=>
       ({...entry,text:g.wording?.receipts?.[g.log.length-1-i]??entry.text})),news:pressAt(b,t,regions[town(g)].province),briefing,objective}
-  result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request===undefined?undefined:placeName(request,t)})
+  result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request})
   return result
 }

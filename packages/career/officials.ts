@@ -3,8 +3,8 @@ import {canTransfer} from '../domain/authority.ts'
 import {adjudicate,recordResult,shortlist} from './officials/review.ts'
 import {mayJoin,mayHold,mayServe,mayVote,paySeniority} from './officials/model.ts'
 import type {Answer,Candidate,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
-import {boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,newRegionalPosts,isCentral,local,provincial,sameAgency,title,yearAt} from './officials/regions.ts'
-import {develop,fitsAim,recordSetback,requestedPlace,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
+import {boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,newRegionalPosts,isCentral,local,provincial,sameAgency,sameOffice,title,yearAt} from './officials/regions.ts'
+import {develop,fitsAim,recordSetback,requestedPlace,requestedOffice,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
 import {enroll,initialize,scheduleRetirement} from './officials/generation.ts'
 
 export type * from './officials/model.ts'
@@ -36,6 +36,8 @@ export function leave(w:OfficeWorld,p:Person,reason?:'死亡'|'調任'){
     term.from===w.t&&reason!=='死亡')throw Error('交接前提無效 '+s.id)
   // 死亡日精確到日。報到當期死亡保留該期任職痕跡，當日交還席位，次期才能另選。
   term.to=reason==='死亡'&&p.assignment?.from===w.t?w.t+1:Math.max(w.t,term.from+1)
+  // 跟隨意願僅及當次任職。離任或改任後，即使回到原席仍須另行接洽。
+  if(w.follow?.id===p.id)delete w.follow
   s.person=p.seat=null
   // 同期調任時補缺名冊正逐席重建。待新職生效後和同級交流一樣按現職統一複核。
   if(reason!=='調任')withdrawActing(w,p)
@@ -65,7 +67,8 @@ function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
   p.holdUntil=t+48
   if(p.id===w.player){
     w.nextOffer=t+48
-    if(requestedPlace(w)===s.place)delete w.follow
+    const request=requestedOffice(w)
+    if(request&&sameOffice(request,s))delete w.follow
     if(fulfilled)delete w.aim
   }
   if(promoted){
@@ -260,13 +263,14 @@ function suggestTour(w:OfficeWorld,t:number,h:Hooks){
   const last=me.tours.at(-1)
   if(last&&t-last.until<(w.preference==='爭取交流'?3:me.tours.length>=2?7:4)*24)return
   const origin=w.seats[me.seat]
+  const request=requestedOffice(w)
   const preferred=w.aim&&w.aim.until>t&&w.aim.kind!=='職位'?w.aim.place:requestedPlace(w)
   const type=(preferred===undefined?me.tours.length%2===0:province[preferred]===province[origin.place])?'借調':'掛職'
-  const incoming=index(w).byGrade[Math.min(me.grade+1,w.national?8:6)].filter(s=>s.place!==origin.place&&s.person!==null&&s.person!==w.spouse&&(!s.party||me.party)&&allowedDestination(w,s.place,t)&&!familyConflict(w,me.id,s,t+2)&&holder(w,s)&&
+  const incoming=index(w).byGrade[Math.min(me.grade+1,w.national?8:6)].filter(s=>(s.place!==origin.place||!sameAgency(s,origin))&&s.person!==null&&s.person!==w.spouse&&(!s.party||me.party)&&allowedDestination(w,s.place,t)&&!familyConflict(w,me.id,s,t+2)&&holder(w,s)&&
     (type==='借調'?province[s.place]===province[origin.place]:province[s.place]!==province[origin.place]))
   if(!incoming.length)return
   const same=incoming.filter(s=>s.field===me.field)
-  const targets=incoming.filter(s=>w.aim&&w.aim.until>t?fitsAim(w,s,t):s.place===preferred)
+  const targets=incoming.filter(s=>w.aim&&w.aim.until>t?fitsAim(w,s,t):!!request&&sameOffice(request,s))
   const pool=targets.length?targets:same.length?same:incoming
   const host=pool[pick(w.seed,me.id,t,24,pool.length)]
   const reason='接收單位需要'+host.field+'方面人手，擬由'+w.people[host.person!].name+'指導。'+

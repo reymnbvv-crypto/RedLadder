@@ -2,7 +2,7 @@ import {ym} from '../time.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import {assessmentOf,mayHold,mayLead,mayServe,mayVote,type AssessmentDimension,type Candidate,type Hooks,type LinkKind,type OfficeWorld,type Person,type Seat,type Supply} from './model.ts'
-import {boss,conflicts,familyConflict,gradeName,holder,index,isCentral,local,prefecture,province,provincial,regionId,regions,sameAgency,yearAt} from './regions.ts'
+import {activePost,boss,conflicts,familyConflict,gradeName,holder,index,isCentral,local,prefecture,province,provincial,regionId,regions,sameAgency,sameOffice,yearAt} from './regions.ts'
 
 // 人事抽籤獨立於家庭事件、姓名和介面查詢。引數包含任免發生時間和席位。
 export function pick(seed:number,id:number,t:number,channel:number,n:number){
@@ -62,11 +62,14 @@ export function trainingNeed(p:Person,t:number,grade:number){
 function partyReady(p:Person,grade:number,t:number){
   return p.party&&p.partyFrom!==undefined&&p.partyFrom<=t-(grade>=5?72:grade>=3?24:0)
 }
-export function requestedPlace(w:OfficeWorld){
+export function requestedOffice(w:OfficeWorld){
   const a=w.follow
   if(!a||w.t>=a.until||w.preference!=='爭取交流')return
   const contact=w.people[a.id]
-  if(contact?.seat===a.seat&&!contact.assignment&&w.seats[a.seat].person===contact.id)return w.seats[a.seat].place
+  if(contact?.seat===a.seat&&holder(w,w.seats[a.seat],false)===contact)return w.seats[a.seat]
+}
+export function requestedPlace(w:OfficeWorld){
+  return requestedOffice(w)?.place
 }
 export function allowedDestination(w:OfficeWorld,place:number,t:number){
   const d=w.deferred
@@ -77,11 +80,11 @@ export function allowedDestination(w:OfficeWorld,place:number,t:number){
 // 指名職缺的意願只對當次出缺生效，不能隨同一席位的下次交接復活。
 export function fitsAim(w:OfficeWorld,s:Seat,t:number):boolean{
   const a=w.aim
-  if(!w.national||!a||t<a.from||t>=a.until||s.closedAt!==undefined&&s.closedAt<=t)return false
+  if(!w.national||!a||t<a.from||t>=a.until||!activePost(s,t))return false
   if(a.kind==='職位')return a.place===s.place&&a.seat===s.id&&s.person===null&&
     a.since!==undefined&&s.opening?.since===a.since&&a.since<=t
   if(a.kind==='部門')return a.place===s.place&&!!a.agency&&a.agency===s.agency
-  return a.place===s.place||a.place===prefecture[s.place]||a.place===province[s.place]
+  return !isCentral(s.place)&&(a.place===s.place||a.place===prefecture[s.place]||a.place===province[s.place])
 }
 function experienced(w:OfficeWorld,p:Person,t:number,minimum:number){
   let ticks=0
@@ -98,8 +101,9 @@ function rotationPlan(w:OfficeWorld,p:Person,at:number){
     plan.next-plan.at<=12&&p.terms.at(-1)!.from<=plan.at)return plan
 }
 function transferBlock(w:OfficeWorld,p:Person,s:Seat,start:number,h?:Hooks){
-  if(!w.national||p.seat===null||w.seats[p.seat].place===s.place)return ''
-  if(!mayServe(p,w.t)||!mayServe(p,start)||h?.underInquiry?.(p.id))return '跨區調任暫緩，須先核實履職條件'
+  if(!w.national||p.seat===null||sameOffice(w.seats[p.seat],s))return ''
+  if(!mayServe(p,w.t)||!mayServe(p,start)||h?.underInquiry?.(p.id))
+    return (w.seats[p.seat].place===s.place?'跨機關':'跨區')+'調任暫緩，須先核實履職條件'
   if(p.grade!==s.grade)return ''
   const plan=rotationPlan(w,p,w.t)
   if(!plan)return ''
@@ -132,6 +136,7 @@ function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false,ea
     return '現職已交接，須重查任用資格'
   if(w.resignation?.person===id||p.handover!==undefined)return '離職交接中'
   if(s.closedAt!==undefined&&t>=s.closedAt)return '原席已撤銷'
+  if(w.national&&isCentral(s.place)&&!activePost(s,t))return '當期尚無此機關編制'
   if(!mayHold(p,t,s.grade)||s.grade>0&&!mayLead(p,t))return '考察暫停'
   if(p.assignment&&p.assignment.until>t)return '交流至 '+ym(p.assignment.until)+'，回任後再審'
   if(p.holdUntil>t)return !explain?'留任':'現職留任至 '+ym(p.holdUntil)+' 方可調整'
@@ -213,7 +218,8 @@ export function sponsor(w:OfficeWorld,p:Person,t:number){
 }
 // 先看當地上一輪施政結果。優先項跟著職缺保存，補徵或複核不得臨時改題。
 export function priority(w:OfficeWorld,s:Seat,h?:Hooks){
-  const needs=h?.needs?.(s.place)
+  // 部委按職掌考察，不把中央的地區索引當作地方施政成績。
+  const needs=isCentral(s.place)?undefined:h?.needs?.(s.place)
   const localNeed=w.national&&!s.agency&&s.grade>=3
   if(needs&&Math.min(needs.budget,needs.work,needs.service,needs.safety,needs.support,
     localNeed?needs.stability??100:100,localNeed?needs.economy??100:100)<40){
@@ -422,8 +428,8 @@ export function dossier(w:OfficeWorld,p:Person,s:Seat,t:number,focus:string){
   let past=0
   for(const [at,field,dimension] of p.achievements??[])if(at>t-240&&at<=t-72)
     past+=matchesResult(focus,s.field,need,field,dimension)?2:1
-  const different=p.tours.some(a=>a.until<=t&&a.place!==current.place)||p.terms.some(a=>
-    w.seats[a.seat].place!==current.place||!sameAgency(w.seats[a.seat],current))
+  const different=p.tours.some(a=>a.until<=t&&(a.place!==current.place||isCentral(a.place)&&!sameAgency(w.seats[a.seat],current)))||p.terms.some(a=>
+    !sameOffice(w.seats[a.seat],current))
   const led=leading>0||current.chief||p.terms.some(a=>w.seats[a.seat].chief)
   const managed=focus==='班子協調'&&(!!current.party||p.terms.some(a=>w.seats[a.seat].party))
   const trained=focus==='培養幹部'&&p.links.some(([at,kind])=>kind==='推薦'&&at>=t-72&&at<=t)
@@ -583,7 +589,7 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
   const family=w.reunion?reunionCandidates(w,s,reserved,h):undefined
   const applicant=w.player===null?undefined:w.people[w.player]
   // 科員也能異地平調。本人選擇爭取交流時，接收地先查對口實缺，騰出的原職留待正常增補。
-  const requested=requestedPlace(w)
+  const request=requestedOffice(w),requested=request?.place
   const aimed=!!applicant&&fitsAim(w,s,t)
   const lateral=s.grade===0&&w.national&&(w.preference==='爭取交流'||aimed)&&applicant?.grade===0&&
     (aimed||(requested===undefined?applicant.field===s.field:s.place===requested))&&!s.opening?.viaExchange&&
@@ -630,7 +636,7 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
     if(id===null||reserved.has(id)||family?.includes(id))return
     const p=w.people[id]
     if(id===w.player&&(!openToPlayer||p.assignment||!allowedDestination(w,s.place,t)))return
-    const rotation=old.grade===s.grade&&old.place!==s.place&&!s.opening?.viaExchange&&rotationPlan(w,p,t)
+    const rotation=old.grade===s.grade&&!sameOffice(old,s)&&!s.opening?.viaExchange&&rotationPlan(w,p,t)
     if(old.grade===s.grade&&s.grade>0&&!allowTransfer&&!rotation)return
     if(nominationBlock(w,p,s,t))return
     const missing=rejection(w,id,s.id,start)
@@ -648,7 +654,7 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
       if(pick(w.seed,p.id,t,s.id+123,100)>=desire)return
     }
     const row=evaluate(w,p,s,t,focus)
-    if(rotation)row.reason='屆前考察列入異地交流，'+row.reason
+    if(rotation)row.reason=(old.place===s.place?'屆前考察列入跨機關交流，':'屆前考察列入異地交流，')+row.reason
     if(grant){
       row.exception=grant
       row.reason=grant.reason+'，'+row.reason
@@ -690,7 +696,7 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
   if(w.national&&w.renewals&&s.grade>=3&&s.opening&&!s.opening.viaExchange){
     for(const seat of rotations(w,s.grade,t,cache)){
       const old=w.seats[seat]
-      if(old.place===s.place||old.person===null||interested.some(c=>c.id===old.person))continue
+      if(sameOffice(old,s)||old.person===null||interested.some(c=>c.id===old.person))continue
       consider(old)
     }
   }
@@ -700,8 +706,7 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
       const old=w.seats[p.seat]
       const district=prefecture[old.place]===prefecture[s.place]&&!provincial(old.place)&&!provincial(s.place)
       const outreach=w.preference==='爭取黨務'&&s.party||w.preference==='爭取交流'&&old.place!==s.place
-      const request=requestedPlace(w)
-      const chance=aimed||request===s.place?100:request!==undefined?0:outreach?85:w.preference==='主動爭取'?50:p.grade>=2?0:district?40:p.field===s.field?20:5
+      const chance=aimed||request&&sameOffice(request,s)?100:request!==undefined?0:outreach?85:w.preference==='主動爭取'?50:p.grade>=2?0:district?40:p.field===s.field?20:5
       if(old.place!==s.place&&(aimed||cross||outreach||province[old.place]===province[s.place])&&
         pick(w.seed,p.id,t,190+s.id,100)<chance&&(s.grade===p.grade+1||s.grade===p.grade&&allowTransfer))consider(old)
     }

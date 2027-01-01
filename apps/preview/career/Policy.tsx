@@ -109,37 +109,82 @@ export function ProvinceBook({view,act,busy,close}:Pick<Play,'view'|'act'|'busy'
     </>}
   </div>
 }
+function CoordinationBook({view,act,busy,close}:Pick<Play,'view'|'act'|'busy'>&{close:()=>void}){
+  const c=view.coordination
+  const locked=busy||!!view.decision||!view.active||view.confined||view.ended
+  async function choose(key:string){
+    if(locked||!await act({type:'directive',key}))return
+    close()
+    window.scrollTo(0,0)
+  }
+  return <div className="st-province-book">
+    {c.role&&<h3>{c.role}</h3>}
+    {c.advice&&<p className="st-muted">{c.advice}</p>}
+    <Facts facts={c.brief}/>
+    {!!c.options.length&&<>
+      <h3>本期可辦事項</h3>
+      <p className="st-muted">{view.decision?'請先答覆「'+view.decision.title+'」。':
+        '尚餘 '+(3-view.visits)+' 個時段 · 精力 '+view.energy+' 點'}</p>
+      <Options items={c.options} busy={locked} choose={choose}/>
+    </>}
+    {!!c.history.length&&<>
+      <h3>協調與交接紀錄</h3>
+      <Facts facts={c.history}/>
+    </>}
+  </div>
+}
 export function Policy({view,act,busy}:Play){
   const linked=location.hash==='#career/desk/policy'
-  const [open,setOpen]=useState(linked)
-  const [provincial,show]=useState(false)
-  const a=view.policy
-  const p=view.province
+  const fromBrief=location.hash==='#career/desk/coordination'
+  const {policy:a,province:p,coordination:c}=view
+  const archive=!!(a.history.length||a.cases.length)
+  const hasFiles=!!(c.brief.length||c.options.length||c.history.length)
+  const coordinated=c.central||!!c.role||hasFiles
+  // 往來簿中的任期承諾指向原卷。調入中央後，仍應打開該提案的交接紀錄。
+  const [book,show]=useState<'policy'|'province'|'coordination'|undefined>(
+    linked&&(!c.central||archive)?'policy':fromBrief&&hasFiles?'coordination':undefined)
   const running=a.history.find(m=>m.current&&m.status!=='退回')
   const close=()=>{
-    setOpen(false)
-    if(linked)location.replace('#career/desk')
+    show(undefined)
+    if(linked||fromBrief)location.replace('#career/desk')
   }
   return <section className="st-policy">
-    <div className="st-between"><h2><Landmark/>任期目標</h2><button type="button" disabled={busy} className="st-policy-open"
-      onClick={()=>setOpen(true)}>{a.blocked?'查看卷宗':'擬定目標'}<ChevronRight/></button></div>
-    {running?<><p>{running.name} · {running.status}</p>
-      <div className="st-term-meter"><progress aria-label="任期目標進度" value={running.progress} max={100}/>{running.progress}%</div>
-      <small>{running.period}</small></>:<p className="st-muted">{a.role} · {a.blocked||a.advice}</p>}
+    {!c.central&&<>
+      <div className="st-between"><h2><Landmark/>任期目標</h2><button type="button" disabled={busy} className="st-policy-open"
+        onClick={()=>show('policy')}>{a.blocked?'查看卷宗':'擬定目標'}<ChevronRight/></button></div>
+      {running?<><p>{running.name} · {running.status}</p>
+        <div className="st-term-meter"><progress aria-label="任期目標進度" value={running.progress} max={100}/>{running.progress}%</div>
+        <small>{running.period}</small></>:<p className="st-muted">{a.role} · {a.blocked||a.advice}</p>}
+    </>}
+    {coordinated&&<div className={c.central?'st-coordination':'st-coordination st-local-coordination'}>
+      <div className="st-between">
+        <h2><Landmark/>{c.central?'部門協調':'政策協調'}</h2>
+        {hasFiles&&<button type="button" className="st-policy-open" aria-haspopup="dialog" disabled={busy}
+          onClick={()=>show('coordination')}>{c.options.length?'查看事項':'查閱紀錄'}<ChevronRight/></button>}
+      </div>
+      {c.central&&c.agency&&!c.role.startsWith(c.agency)&&<strong>{c.agency}</strong>}
+      {c.role&&<p>{c.role}</p>}
+      {c.advice&&<p className="st-muted">{c.advice}</p>}
+      {c.central&&archive&&<button type="button" className="st-text" disabled={busy}
+        onClick={()=>show('policy')}>查閱地方施政舊卷<ChevronRight/></button>}
+      {book==='coordination'&&<Modal title={c.central?(c.agency||'中央機關')+' · 部門協調':'政策協調'} close={close}>
+        <CoordinationBook view={view} act={act} busy={busy} close={close}/>
+      </Modal>}
+    </div>}
     {(p.role||!!p.history.length)&&<div className="st-province-entry">
-      <button type="button" className="st-policy-open" aria-haspopup="dialog" disabled={busy} onClick={()=>show(true)}>
+      <button type="button" className="st-policy-open" aria-haspopup="dialog" disabled={busy} onClick={()=>show('province')}>
         {p.role?'省級施政':'省級專案紀錄'}<ChevronRight/>
       </button>
       {p.role&&<>
         <strong>{p.role}</strong>
         <p className="st-muted">{p.advice}</p>
       </>}
-      {provincial&&<Modal title={p.role?'省級施政':'省級專案紀錄'} close={()=>show(false)}>
-        <ProvinceBook view={view} act={act} busy={busy} close={()=>show(false)}/>
+      {book==='province'&&<Modal title={p.role?'省級施政':'省級專案紀錄'} close={close}>
+        <ProvinceBook view={view} act={act} busy={busy} close={close}/>
       </Modal>}
     </div>}
-    {open&&<Modal title={'施政簿 · '+a.role} close={close}>
-      <div className="st-policy-desk">
+    {book==='policy'&&<Modal title={c.central?'地方施政舊卷':'施政簿 · '+a.role} close={close}>
+      {c.central?<Archive policy={a}/>:<div className="st-policy-desk">
         {linked&&<Archive policy={a}/>}
         <p>{a.advice}</p>
         {a.members.length>0&&<details className="st-term-file">
@@ -148,7 +193,7 @@ export function Policy({view,act,busy}:Play){
         </details>}
         {a.blocked?<p className="st-muted">{a.blocked}</p>:<Proposal policy={a} act={act} busy={busy} close={close}/>}
         {!linked&&<Archive policy={a}/>}
-      </div>
+      </div>}
     </Modal>}
   </section>
 }

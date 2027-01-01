@@ -12,7 +12,7 @@ import {sanctionTick} from './sanctions.ts'
 import {newCases,casesTick,type CaseWorld} from './cases.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
-  createOffices,staffStep,index,baseRegions,parentOf,dutySeat,boss,regions,placeName,title,
+  createOffices,staffStep,index,baseRegions,parentOf,isCentral,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
 } from './officials.ts'
 import {household,settle,pressure,type Household} from './family.ts'
@@ -102,7 +102,8 @@ export function updateCircle(s:Society){
       .filter(id=>w.people[id].seat!==null).slice(0,90)
     return
   }
-  const here=index(w).byPlace[place].flatMap(x=>x.person!==null&&x.person!==player.id?[w.people[x.person]]:[])
+  const agency=dutySeat(w,player)?.agency
+  const here=index(w).byPlace[place].flatMap(x=>(!isCentral(place)||x.agency===agency)&&x.person!==null&&x.person!==player.id?[w.people[x.person]]:[])
   const order=(p:Person)=>(p.field===player.field?15:0)+p.grade
   here.sort((a,b)=>order(b)-order(a)||a.id-b.id)
   const recent=s.circle.filter(c=>c.times>0&&w.people[c.id].seat!==null).sort((a,b)=>b.last-a.last||b.times-a.times)
@@ -112,7 +113,7 @@ export function updateCircle(s:Society){
   const extended=nearby.flatMap(id=>w.people[id].links.slice(-3).map(l=>l[2]))
   // 優先保留同事、實際有往來的人和上級機關，不把無關的遠方官員當成熟人。
   const level=parentOf(place)
-  const regional=index(w).byPlace.flatMap((seats,i)=>i===level||parentOf(i)===level?
+  const regional=isCentral(place)?[]:index(w).byPlace.flatMap((seats,i)=>i===level||parentOf(i)===level?
     seats.flatMap(x=>x.person===null?[]:[x.person]):[])
   s.detail=[...new Set([player.id,...s.contacts,...involved(s),...nearby,...recent.map(c=>c.id),...extended,...regional])]
     .filter(id=>w.people[id].seat!==null).slice(0,90)
@@ -150,7 +151,8 @@ function localWork(s:Society,t:number){
   const {w}=s
   for(const [i,seats] of index(w).byPlace.entries()){
     if(!seats.length)continue
-    if(t%12===0)localDelegation(s,i)
+    const central=isCentral(i)
+    if(!central&&t%12===0)localDelegation(s,i)
     const rng=(channel:number)=>roll(w.seed,i,t,channel,seats.length)
     const first=seats[rng(26)].person
     if(first===null||first===w.player)continue
@@ -159,8 +161,11 @@ function localWork(s:Society,t:number){
     const a=w.people[first],b=w.people[second]
     if(a.assignment||b.assignment)continue
     a.links.push([t,'共事',second]);b.links.push([t,'共事',first])
-    const q=s.locals[i], worked=a.skill+b.skill>105+roll(w.seed,i,t,22,42)
+    const worked=a.skill+b.skill>105+roll(w.seed,i,t,22,42)
     jointWork(s,a,b,worked)
+    // 中央仍會形成共事與讓功紀錄。具體地方成效由政策的承接地結算。
+    if(central)continue
+    const q=s.locals[i]
     const metric=(['work','service','safety','support'] as const)[rng(23)%4]
     q[metric]=limit(q[metric]+(worked?1:-1))
     q.budget=limit(q.budget+(q.work>60?1:q.work<40?-1:0))

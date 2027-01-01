@@ -69,6 +69,7 @@ const governorFrom=openings(nationalMap.leadershipFrom.governor)
 const central=regionId('central')
 export const isCentral=(place:number)=>place===central
 export const sameAgency=(a:Seat,b:Seat)=>a.agency===b.agency
+export const sameOffice=(a:Seat,b:Seat)=>a.place===b.place&&sameAgency(a,b)
 export const regionActive=(place:number,t:number)=>!!regions[place]&&t>=(available.get(province[place])??-Infinity)
 export const activeRegions=(w:Pick<OfficeWorld,'national'|'t'>)=>w.national?regions.filter(r=>regionActive(r.id,w.t)):baseRegions
 export const yearAt=(t:number)=>1979+Math.floor(t/24)
@@ -160,6 +161,13 @@ export function postFrom(s:Seat){
   if(!provincial(s.place)||s.grade<7)return area
   if(s.chief)return Math.max(area,(s.party?secretaryFrom:governorFrom).get(s.place)??-Infinity)
   return s.party&&s.field==='綜合'?Math.max(area,deputyFrom.get(s.place)??-Infinity):area
+}
+
+// 名冊通常只含已啟用席。查跨期意願、舊名冊或等待中的交接仍須核對編制與史料保留期。
+export function activePost(s:Seat,t:number){
+  if(s.closedAt!==undefined&&t>=s.closedAt)return false
+  if(s.agency)return isCentral(s.place)&&byAgency.has(s.agency)&&postFrom(s)<=t
+  return !isCentral(s.place)&&regionActive(s.place,t)&&(s.grade<7||postFrom(s)<=t)
 }
 
 // 同一業務線沿用席位鍵。查舊任期時仍依當年稱謂顯示，案件授權由紀檢制度另核。
@@ -377,7 +385,7 @@ export function dutySeat(w:OfficeWorld,p:Person){
   return p.assignment?w.seats[p.assignment.seat]:p.seat===null?undefined:w.seats[p.seat]
 }
 export function holder(w:OfficeWorld,s:Seat,allowActing=true){
-  if(s.closedAt!==undefined&&w.t>=s.closedAt)return undefined
+  if(isCentral(s.place)?!activePost(s,w.t):s.closedAt!==undefined&&w.t>=s.closedAt)return undefined
   const agent=s.opening?.agent
   const id=mandate(s.person,allowActing&&s.opening&&activeAt(w.t,s.opening.since,s.opening.expires)?agent??null:null)
   if(id==null)return undefined

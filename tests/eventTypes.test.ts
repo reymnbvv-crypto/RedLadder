@@ -36,6 +36,13 @@ const samples:[string,string,string,string?][]=[
   ['policy.receipt','施政復核','reviewed-work'],
   ['policy.recall','舊案','correct field file-receipt'],
   ['province.budget','省級財力會商','0-first 0-second 0-share 0-hold 0-handover','grant-'],
+  ['joint.study','部門調研','survey desk stop forward','joint-36-5-'],
+  ['joint.pilot','試點會商','pilot revise stop forward','joint-36-5-'],
+  ['joint.sign','部門會簽','sign amend object forward','joint-36-5-'],
+  ['joint.dispute','分歧上報','adjust report stop forward','joint-36-5-'],
+  ['joint.local','地方承接','active routine adapt fund delay suggest forward','joint-36-5-'],
+  ['joint.reply','請示核覆','approve condition deny forward','joint-36-5-'],
+  ['joint.result','成效回報','expand revise stop forward','joint-36-5-'],
   ['policy.proposal','任內分工','vote-0 share-0 return-0','mandate-'],
   ['policy.council','班子議事','vote-0 share-0 return-0 trim-0 chair-0 reserve-0','mandate-'],
   ['policy.review','任中評議','field-0 staff-0 hold-0 return-0','mandate-'],
@@ -103,10 +110,25 @@ test('全類別可見行動有且只有一個對應名稱，變更文案或順�
 })
 
 const reader={t:0,place:0,grade:1,office:['行政']}
+test('政策案號與版次須完整。移交沿原工作階段辨識，不能沿用正常辦理的問題或行動',()=>{
+  const stages=samples.filter(([type])=>type.startsWith('joint.'))
+  expect(stages).toHaveLength(7)
+  for(const [type,kind] of stages){
+    const d=letter(kind,['joint-72-10-forward'])
+    const {decision}=presentEvent(d,reader)
+    expect(decision.event).toMatchObject({type,variant:type+'.transfer',question:expect.stringContaining('交回')})
+    expect(decision.options).toEqual([{...d.options[0],action:'forward'}])
+    expect(eventType(letter(kind,['joint-72-forward']))).toBe('')
+    expect(eventType(letter(kind,['joint-72-10-forward-late']))).toBe('')
+  }
+  expect(eventType(letter('部門會簽',['joint-72-10-approve']))).toBe('')
+  expect(eventType(letter('請示核覆',['joint-72-10-fund']))).toBe('')
+})
 test('各類註冊樣本能套用正式底稿，原來文分段、行動編號與限制不變',()=>{
   for(const [type,kind,ids,prefix=''] of samples){
     const {role,stage}=eventTypes[type]
-    const d=letter(kind,ids.split(' ').map(id=>prefix+id))
+    // 分工變動時只有移交，不與辦理選項並列。
+    const d=letter(kind,ids.split(' ').filter(id=>!type.startsWith('joint.')||id!=='forward').map(id=>prefix+id))
     d.facts=(['basis','position','attachment','reason'] as const).map(section=>({section,label:section,value:'原資料'}))
     d.options=d.options.map(o=>({...o,cost:'原代價',confirm:'原確認 '+o.id}))
     const original=structuredClone(d)

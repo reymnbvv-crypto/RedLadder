@@ -1,0 +1,28 @@
+{
+  "notes":[
+    "本局的跨部門政策題材。機關沿革及可用工作崗沿用 national.json。會辦關係、回報期和財力點是遊戲設計，不是對實際政策、預算或各機關權限的歷史認定。",
+    "牽頭機關定調，會簽方可提出異議。地方可主動爭取，工作機構提交研究或監督建議，不代替黨政決策及司法辦案。紀檢監察受理與專案另按個案委派。"
+  ],
+  "annual":12,
+  "programs":[
+    {"agency":"organization","joint":"secretariat","field":"組織","metric":"service","topic":"縣級幹部輪訓","goal":"讓缺人的基層單位分批送訓，維持窗口服務","risk":"抽調太多骨幹會使一線工作停擺"},
+    {"agency":"publicity","joint":"education","field":"宣傳","metric":"support","topic":"基層政策宣講","goal":"讓鄉鎮幹部按當地情況向群眾解釋新措施","risk":"只看場次容易漏掉群眾疑問"},
+    {"agency":"secretariat","joint":"organization","field":"綜合","metric":"stability","topic":"基層來信分辦","goal":"把跨部門反映的辦理責任落到具體單位","risk":"急於銷號會讓爭議轉往其他地區"},
+    {"agency":"planning","joint":"finance","field":"綜合","metric":"economy","topic":"重點建設分期投產","goal":"按設備和原料到位情形調整開工次序","risk":"集中資源會擠壓其他地區的配套"},
+    {"agency":"finance","joint":"planning","field":"財政","metric":"service","topic":"縣級公共服務補助","goal":"優先補足偏遠地區的基本服務缺口","risk":"按人口平均核撥難以照顧分散聚落"},
+    {"agency":"agriculture","joint":"finance","field":"農業","metric":"economy","topic":"農產品產銷銜接","goal":"減少產地滯銷和運輸損耗","risk":"統一收購規格會增加小農負擔"},
+    {"agency":"water","joint":"agriculture","field":"水利","metric":"safety","topic":"跨地區灌溉調度","goal":"協調上下游用水並保留防汛餘裕","risk":"先供上游可能耽誤下游農時"},
+    {"agency":"transport","joint":"planning","field":"交通","metric":"work","topic":"縣際公路接續","goal":"讓偏遠鄉鎮能接上貨運線路","risk":"只顧幹線里程會留下支線斷點"},
+    {"agency":"education","joint":"finance","field":"文教","metric":"service","topic":"師資巡迴支援","goal":"把短缺學科的師資送到鄉村學校","risk":"調出學校也要安排代課人手"},
+    {"agency":"commerce","joint":"transport","field":"商業","metric":"economy","topic":"縣域商貿物流","goal":"協調倉儲與運力，降低偏遠地區流通成本","risk":"集中建倉可能擴大空置損失"},
+    {"agency":"industry","joint":"education","field":"工業","metric":"work","topic":"老廠技術改造與轉崗","goal":"讓技改投產和工人轉崗訓練同步","risk":"過快淘汰設備可能形成集中待業"}
+  ],
+  "consult":[
+    {"agency":"npc","host":"secretariat","subject":"彙整代表建議","role":"提交調研與監督意見"},
+    {"agency":"cppcc","host":"planning","subject":"專題協商紀要","role":"彙集界別意見並提出協商建議"},
+    {"agency":"court","host":"secretariat","subject":"基層糾紛調研","role":"提供審判工作調研，不干預個案裁判"},
+    {"agency":"procuratorate","host":"water","subject":"公共利益線索彙整","role":"提出監督建議，不替專案組取證"},
+    {"agency":"youth","host":"education","subject":"青年志願服務調研","role":"整合青年團體意見"},
+    {"agency":"statistics","host":"planning","subject":"地方報表核對","role":"核對統計口徑與資料缺口"}
+  ]
+}

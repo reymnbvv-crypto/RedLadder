@@ -6,9 +6,10 @@ import {mayJoin,mayServe,mayVote,detained,type Person} from './officials/model.t
 import {conflicts} from './officials/regions.ts'
 import {businessExcluded} from './interests.ts'
 import {inspectionPost} from './inspectionCareer.ts'
-import {boss,holder,placeName,recordResult,regionKey,title} from './officials.ts'
+import {boss,holder,isCentral,placeName,recordResult,regionKey,title} from './officials.ts'
 import {drawEvent,dueWork,inform,officer,openWindow,record,schedule,tenure,type Tenure,unit,unschedule} from './events.ts'
 import {delegated,officeAssistant} from './orders.ts'
+import {resolveDirective} from './directives.ts'
 import {resolveCrisis} from './crisis.ts'
 import {resolveAllocation} from './governance.ts'
 import {type Mandate,agendaField,policyStep,resolvePolicy} from './policy.ts'
@@ -33,6 +34,7 @@ export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefi
   orderId:number
   insight:number;exhaustion:number;health:number
   joined:number;agenda:(Decision & {file?:number;original?:Original;assigned?:Tenure;approval?:Tenure})[];projects:Project[];nextWork:number;visits:number[];promise:number;care:number
+  directives?:import('./directives.ts').Directive[]
   crises?:import('./crisis.ts').Crisis[]
   province?:import('./governance.ts').ProvinceFile
   mandates?:Mandate[];network?:Network;study?:number
@@ -387,7 +389,7 @@ export function scheduleEvents(g:Game){
   if(g.w.national&&!openWindow(g,'routine'))return
   policyStep(g)
   reviewProjects(g)
-  if(!p.supervision&&t>=g.nextWork)newProject(g,t)
+  if(!p.supervision&&!isCentral(town(g))&&t>=g.nextWork)newProject(g,t)
   if(!g.start.scenario&&!g.start.route&&!g.start.mirror&&t===g.joined+24){
     p.trust=limit(p.trust+3)
     note(g,'考核','入職滿年。'+(g.start.year===1979?'單位確認留用，轉入正式幹部名冊。':'見習鑑定完成，正式定職。'))
@@ -407,6 +409,7 @@ export function scheduleEvents(g:Game){
 }
 export function resolve(g:Game,id:string){
   const p=me(g),t=g.w.t
+  if(id.startsWith('joint-'))return resolveDirective(g,id)
   if(id.startsWith('crisis-'))return resolveCrisis(g,id)
   if(id.startsWith('grant-'))return resolveAllocation(g,id)
   if(id.startsWith('mandate-'))return resolvePolicy(g,id)

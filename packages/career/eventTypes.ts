@@ -60,6 +60,28 @@ const proposal={vote:/^mandate-vote-\d+$/,share:/^mandate-share-\d+$/,return:/^m
 register('province.budget','省級財力會商','分配人','審議',{
   first:/^grant-\d+-first$/,second:/^grant-\d+-second$/,share:/^grant-\d+-share$/,hold:/^grant-\d+-hold$/,handover:/^grant-\d+-handover$/
 })
+const joint=(mode:string)=>new RegExp('^joint-\\d+-\\d+-'+mode+'$')
+register('joint.study','部門調研','調研經手人','部門調研',{
+  survey:joint('survey'),desk:joint('desk'),stop:joint('stop'),forward:joint('forward')
+})
+register('joint.pilot','試點會商','會商收件人','試點會商',{
+  pilot:joint('pilot'),revise:joint('revise'),stop:joint('stop'),forward:joint('forward')
+})
+register('joint.sign','部門會簽','會簽收件人','部門會簽',{
+  sign:joint('sign'),amend:joint('amend'),object:joint('object'),forward:joint('forward')
+})
+register('joint.dispute','分歧上報','協調經手人','分歧上報',{
+  adjust:joint('adjust'),report:joint('report'),stop:joint('stop'),forward:joint('forward')
+})
+register('joint.local','地方承接','地方收件人','地方承接',{
+  active:joint('active'),routine:joint('routine'),adapt:joint('adapt'),fund:joint('fund'),delay:joint('delay'),suggest:joint('suggest'),forward:joint('forward')
+})
+register('joint.reply','請示核覆','核覆收件人','請示核覆',{
+  approve:joint('approve'),condition:joint('condition'),deny:joint('deny'),forward:joint('forward')
+})
+register('joint.result','成效回報','回報收件人','成效回報',{
+  expand:joint('expand'),revise:joint('revise'),stop:joint('stop'),forward:joint('forward')
+})
 register('policy.proposal','任內分工','提案人','送核',proposal)
 register('policy.council','班子議事','提案人','送議',{
   ...proposal,trim:/^mandate-trim-\d+$/,chair:/^mandate-chair-\d+$/,reserve:/^mandate-reserve-\d+$/

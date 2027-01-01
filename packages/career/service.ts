@@ -19,6 +19,7 @@ import type {Bundle} from '../runtime/world.ts'
 import {protection} from './history.ts'
 import policy from '../../data/scenarios/policy.json' with {type:'json'}
 import history from '../../data/scenarios/careerHistory.json' with {type:'json'}
+import directions from '../../data/scenarios/directions.json' with {type:'json'}
 import crises from '../../data/scenarios/crises.json' with {type:'json'}
 import national from '../../data/scenarios/national.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
@@ -33,7 +34,7 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,crises,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,crises,directions,costs,issues,policy,history,scenes,works,workRisk,market,regimes,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){
@@ -100,7 +101,7 @@ export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:
           case 'person':result.person=dossier(game.state,r.id);break
           case 'search':result.matches=findPeople(game.state,r.q);break
           case 'act':
-            await library.act(game,r.action,['spend','policy','province','works','finance','relative','business','asset','deal','bloc','case','right','oversight','patrol','inspectionCareer','exit','vitality','ventures','estate','legacy','after'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack')||
+            await library.act(game,r.action,['spend','policy','directive','province','works','finance','relative','business','asset','deal','bloc','case','right','oversight','patrol','inspectionCareer','exit','vitality','ventures','estate','legacy','after'].includes(r.action.type)||(r.action.type==='choose'&&r.action.id!=='ack')||
               (r.action.type==='visit'&&['承接要務','培養後進','邀請協辦','公開支持','推薦'].includes(r.action.intent)))
             if(r.action.type==='visit')result.person=dossier(game.state,r.action.id)
             break

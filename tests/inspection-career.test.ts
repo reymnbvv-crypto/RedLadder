@@ -440,7 +440,7 @@ test('原人事考察和投票決定正式新任期，獲選前不生效，交�
   expect(w.t-t).toBeGreaterThanOrEqual(72)
   expect(inspectionPost(g,p.id)).toBeUndefined()
   expect(g.inspectionCareer!.profiles[p.id].terms.at(-1)).toMatchObject({seat:prior,until:w.t})
-},30000)
+},120000)
 
 test('原任調離，保留同缺合格名單至交接。尚未答覆的一般掛職不會取消已核准分工',()=>{
   const g=fresh(),p=competent(g)

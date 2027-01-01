@@ -82,7 +82,7 @@
 .st-facts>div{display:grid;grid-template-columns:28% minmax(0,1fr);padding:8px 0;gap:10px;border-bottom:1px solid var(--rule)}
 .st-facts dt{color:var(--sub)}
 .st-facts dd{margin:0;text-align:right;color:var(--ink);font-weight:500}
-.st-area-record,.st-province-entry{border-top:1px dashed var(--guide);margin-top:10px;overflow-wrap:anywhere}
+.st-area-record,.st-province-entry,.st-local-coordination{border-top:1px dashed var(--guide);margin-top:10px;overflow-wrap:anywhere}
 .st-area-record+.st-area-record{margin-top:0}
 .st-area-record summary{padding:11px 0;min-height:44px;font-size:15px;color:var(--leaf)}
 .st-area-record .st-facts{margin-top:0}
@@ -94,6 +94,12 @@
 .st-province-entry>.st-muted{margin-top:4px}
 .st-province-book{font-size:15px;overflow-wrap:anywhere}
 .st-province-book .st-choices{margin-bottom:16px}
+.st-coordination{overflow-wrap:anywhere}
+.st-coordination>strong{display:block;color:var(--jade);margin-top:8px}
+.st-coordination>p{margin:5px 0 0}
+.st .st-coordination .st-policy-open,.st .st-coordination>.st-text{min-height:44px}
+.st-coordination .st-facts>div{grid-template-columns:minmax(0,1fr);gap:4px}
+.st-coordination .st-facts dd{text-align:left}
 .st-update{padding:12px 0;color:var(--rust);font-size:14px}
 .st-update button{flex-shrink:0}
 .st-dates .st-facts>div{grid-template-columns:max-content minmax(0,1fr)}

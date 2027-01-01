@@ -266,6 +266,153 @@
       "background": "支援以實際撥付為準。交接後由現任重新核對需求與餘額。"
     },
     {
+      "id": "joint.study",
+      "type": "joint.study",
+      "role": "調研經手人",
+      "stage": "部門調研",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "手上的材料夠用嗎？還有哪些地方要查？",
+      "background": "到現場訪查，可以聽聽承辦人遇過什麼困難。查閱原卷裡的歷次報表，則便於核對前後說法。"
+    },
+    {
+      "id": "joint.study.transfer",
+      "type": "joint.study",
+      "role": "調研經手人",
+      "stage": "部門調研",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "原提報紀錄留在卷內。分工變更後，不能再用原職名義送核。"
+    },
+    {
+      "id": "joint.pilot",
+      "type": "joint.pilot",
+      "role": "會商收件人",
+      "stage": "試點會商",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "這份方案適合先在地方試辦嗎？",
+      "background": "會商須考慮地方能否照辦。試辦範圍和後續推廣分開處理。"
+    },
+    {
+      "id": "joint.pilot.transfer",
+      "type": "joint.pilot",
+      "role": "會商收件人",
+      "stage": "試點會商",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "原提議和試點範圍留在卷內，待接手的人核對能否照原案辦理。"
+    },
+    {
+      "id": "joint.sign",
+      "type": "joint.sign",
+      "role": "會簽收件人",
+      "stage": "部門會簽",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "對送來的這一稿，有哪些意見要寫進會簽？",
+      "background": "協辦部門列明贊同、修訂或異議的理由，主辦部門才能逐項處理。"
+    },
+    {
+      "id": "joint.sign.transfer",
+      "type": "joint.sign",
+      "role": "會簽收件人",
+      "stage": "部門會簽",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "交回時保留這一稿與各部門已有的意見，原收件人不再代簽。"
+    },
+    {
+      "id": "joint.dispute",
+      "type": "joint.dispute",
+      "role": "協調經手人",
+      "stage": "分歧上報",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "分歧還能在部門間解開嗎？",
+      "background": "修改原稿要顧及先前的會簽意見。若把分歧呈報上級，能否續辦要看核覆結果。"
+    },
+    {
+      "id": "joint.dispute.transfer",
+      "type": "joint.dispute",
+      "role": "協調經手人",
+      "stage": "分歧上報",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "分歧和先前的協調意見隨案移交，接手的人要再核對應報請哪個單位處理。"
+    },
+    {
+      "id": "joint.local",
+      "type": "joint.local",
+      "role": "地方收件人",
+      "stage": "地方承接",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "依本地的條件，這份交辦該如何承接？",
+      "background": "先核對現有人手與經費。請款、延期或建議修改，須等上級核覆。核覆後，地方仍要選定實施方式。"
+    },
+    {
+      "id": "joint.local.transfer",
+      "type": "joint.local",
+      "role": "地方收件人",
+      "stage": "地方承接",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "原交辦與地方來函留在卷內，接手的人須核對現有財力和承接期限。"
+    },
+    {
+      "id": "joint.reply",
+      "type": "joint.reply",
+      "role": "核覆收件人",
+      "stage": "請示核覆",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "地方的請示能照准嗎？要附哪些條件？",
+      "background": "要分清地方請求的是經費、期限還是執行方式。核覆時應註明適用範圍。"
+    },
+    {
+      "id": "joint.reply.transfer",
+      "type": "joint.reply",
+      "role": "核覆收件人",
+      "stage": "請示核覆",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "地方請示隨卷移交。核覆前，請款、展期或修改辦法的要求仍然待定。"
+    },
+    {
+      "id": "joint.result",
+      "type": "joint.result",
+      "role": "回報收件人",
+      "stage": "成效回報",
+      "source": "本局虛構",
+      "summary": "{事由}",
+      "question": "哪些做法值得推廣，哪些地方還得再改？",
+      "background": "請對照原案、地方調整和實際成效。單一地區辦成的事，換個地方還得看當地條件。"
+    },
+    {
+      "id": "joint.result.transfer",
+      "type": "joint.result",
+      "role": "回報收件人",
+      "stage": "成效回報",
+      "source": "本局虛構",
+      "action": "forward",
+      "summary": "{事由}",
+      "question": "原分工已有變動，來文如何交回重核？",
+      "background": "原試點材料與各地回報一併轉交，由接手的人核對成效。"
+    },
+    {
       "id": "project.major",
       "type": "project.major",
       "role": "經手人",

@@ -4,9 +4,9 @@ import {appointmentBoard,meetingPlace} from './council.ts'
 import {supervisorLabel} from './inspectionCareer.ts'
 import type {Game} from './life.ts'
 import type {KnownNetwork,Network} from './network.ts'
-import {agencyName,activeRegions,isCentral,boss,committee,conflicts,dutySeat,gradeName,holder,index,local,parentOf,placeName,province,provincial,title,
+import {activePost,agencyName,activeRegions,isCentral,boss,committee,conflicts,dutySeat,gradeName,holder,index,local,parentOf,placeName,province,provincial,sameAgency,sameOffice,title,
   type OfficeWorld,type Person,type Seat} from './officials.ts'
-import {allowedDestination,fitsAim,postOpportunity,requestedPlace,sponsor} from './officials/appointments.ts'
+import {allowedDestination,fitsAim,postOpportunity,requestedOffice,sponsor} from './officials/appointments.ts'
 import {atWork,me,personPost,town} from './society.ts'
 import {date,ym} from './time.ts'
 
@@ -16,13 +16,22 @@ function agenda(g:Game){
   const {w}=g,p=me(g),t=w.t,items:{view:Item;aim:Intention}[]=[]
   if(!w.national||g.ended||!mayServe(p,t)||p.seat===null||p.handover!==undefined)return items
   const current=w.seats[p.seat],here=current.place
-  const known=new Map<number,string>([[here,'任職機關通報'],[parentOf(here),'直屬上級通報']])
+  const known=new Map<number,string>(),notices=new Map<string,string>()
+  if(current.agency){
+    if(holder(w,current,false)===p)notices.set(current.agency,'任職機關通報')
+  }else{
+    known.set(parentOf(here),'直屬上級通報')
+    known.set(here,'任職機關通報')
+  }
   for(const c of g.circle){
     const contact=w.people[c.id]
     if(!c.times||t-c.last>48||c.last>t||!contact||contact.seat===null||contact.assignment)continue
     const term=contact.terms.at(-1)!
-    const place=w.seats[contact.seat].place
-    if(term.from<=c.last&&!known.has(place))known.set(place,contact.name+' · '+ym(c.last)+' 往來')
+    if(term.from>c.last)continue
+    const {place,agency}=w.seats[contact.seat],source=contact.name+' · '+ym(c.last)+' 往來'
+    if(agency){
+      if(!notices.has(agency))notices.set(agency,source)
+    }else if(!known.has(place))known.set(place,source)
   }
   const add=(aim:Intention,text:string,source:string,detail:string,blocked?:string)=>{
     const limits=!allowedDestination(w,aim.place,t)?'受本地或省內方針限制':undefined
@@ -30,9 +39,8 @@ function agenda(g:Game){
   }
   // 實缺只在已知範圍揭示，未開缺的機關可表達方向，無從得知其內部名單。
   for(const id of w.pending){
-    const s=w.seats[id],o=s.opening,source=known.get(s.place)
-    if(!o||!source||o.contest||o.viaExchange||s.grade<p.grade||s.grade>p.grade+1||
-        isCentral(s.place)&&s.agency!==current.agency)continue
+    const s=w.seats[id],o=s.opening,source=s.agency?notices.get(s.agency):known.get(s.place)
+    if(!o||!source||!activePost(s,t)||o.contest||o.viaExchange||s.grade<p.grade||s.grade>p.grade+1)continue
     const until=t+12
     const {early,blocked}=postOpportunity(w,p,s,until)
     add({kind:'職位',key:'post/'+s.key+'/'+o.since,place:s.place,seat:s.id,since:o.since,from:t,until},
@@ -44,8 +52,8 @@ function agenda(g:Game){
     if(isCentral(place)){
       const agencies=new Set<string>()
       for(const s of index(w).byPlace[place]){
-        if(!s.agency||agencies.has(s.agency)||s.grade>p.grade+1||s.grade<p.grade||
-          s.field!==p.field&&s.agency!==current.agency&&p.grade<5)continue
+        if(!s.agency||agencies.has(s.agency)||s.grade>p.grade+1||s.grade<p.grade||!activePost(s,t)||
+          s.field!==p.field&&s.field!==current.field&&s.agency!==current.agency&&p.grade<5)continue
         const name=agencyName(s.agency,t)
         if(!name)continue
         agencies.add(s.agency)
@@ -90,7 +98,9 @@ export function registerAim(g:Game,key:string){
 
 export function access(g:Game,id:number){
   const p=g.w.people[id]
-  if(!p||p.seat===null||atWork(g.w,p)===town(g)||g.circle.some(c=>c.id===id))return ''
+  if(!p||p.seat===null||g.circle.some(c=>c.id===id))return ''
+  const here=town(g),current=dutySeat(g.w,me(g))
+  if(atWork(g.w,p)===here&&(!isCentral(here)||current&&sameAgency(current,dutySeat(g.w,p)!)))return ''
   const introduced=me(g).links.some(link=>link[2]===id)||g.contacts.some(i=>g.w.people[i].links.some(link=>link[2]===id))
   return introduced?'':'須先有工作交集或經人引薦'
 }
@@ -126,9 +136,23 @@ export type Directory={
 
 function forecast(g:Game){
   const w=g.w,p=me(g),s=dutySeat(w,p)
-  if(!s||p.grade>=(w.national?8:6))return
+  if(!s)return
+  const aim=w.national&&w.aim&&w.aim.from<=w.t&&w.t<w.aim.until?w.aim:undefined
+  if(aim?.seat!==undefined){
+    const post=w.seats[aim.seat]
+    if(post&&fitsAim(w,post,w.t))return post
+  }
+  const request=requestedOffice(w)
+  const area=aim?.kind==='部門'||aim?.kind==='地區'?aim.place:request?.place??s.place
+  if(isCentral(area)){
+    const agency=aim?.agency??request?.agency??s.agency
+    if(!agency)return
+    const options=index(w).byPlace[area].filter(v=>v.agency===agency&&activePost(v,w.t)&&(!v.party||p.party))
+    return options.find(v=>v.grade===p.grade+1)??options.find(v=>v.grade===p.grade&&v.id!==p.seat)
+  }
+  if(p.grade>=(w.national?8:6))return
   const party=w.preference==='爭取黨務'||s.party
-  for(let place=requestedPlace(w)??s.place;;place=parentOf(place)){
+  for(let place=area;;place=parentOf(place)){
     const seats=index(w).byPlaceGrade[place][p.grade+1]
     const same=seats.filter(v=>!!v.party===!!party)
     if(seats.length)return same.find(v=>v.field===s.field)??same[0]??seats[0]
@@ -136,6 +160,12 @@ function forecast(g:Game){
   }
 }
 const isLead=(s:Seat)=>s.chief||s.committee||s.grade>=(local(s.place)?3:5)
+function meetingVenue(w:OfficeWorld,goal:Seat){
+  const place=meetingPlace(goal)
+  if(!isCentral(place))return placeName(place,w.t)+(provincial(place)&&!w.national?'部務會商':'班子議事')
+  if(goal.grade>=7)return '中央組織會商'
+  return (goal.agency&&agencyName(goal.agency,w.t)||'本機關')+'人事會商'
+}
 const publicWork=(e:Encounter)=>!['消息','轉述','聯辦','共事','約定','請益','宴請','跟隨','競逐'].includes(e.kind)
 function impression(events:Encounter[],t:number){
   const last=withdrawal(events,t)??events.findLast(publicWork)
@@ -188,12 +218,14 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
   ])
   known.delete(p.id)
   const people=[...known].map(id=>w.people[id]).filter(Boolean)
-  const homeStaff=places[here].map(s=>holder(w,s,false)).filter((o):o is Person=>!!o&&o!==p)
+  const current=dutySeat(w,p)
+  const homeStaff=places[here].filter(s=>!isCentral(here)||current&&sameAgency(current,s))
+    .map(s=>holder(w,s,false)).filter((o):o is Person=>!!o&&o!==p)
   const leaders=homeStaff.filter(o=>isLead(w.seats[o.seat!]))
 
   const authorities=add('升遷關係人',goal?
     (review?'依本次職缺列出相關人員。':'依任職地、交流意願和下一級職務舉例，尚未徵詢。')+
-    placeName(meetingPlace(goal),t)+(provincial(meetingPlace(goal))?'部務會商':'班子議事')+'，人選及配偶須迴避。':
+    meetingVenue(w,goal)+'，人選及配偶須迴避。':
     '上級可就經手的工作提供指導。有具體職缺時再核對議事機關。','目前沒有對應的在任關係人。')
   const contacts=new Set<Person>()
   if(lead)contacts.add(lead)
@@ -201,14 +233,14 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
   for(const o of people)if(o.seat!==null&&o.grade>p.grade&&elder(g,o))contacts.add(o)
   for(const o of board)contacts.add(o)
   if(goal)for(const v of places[goal.place]){
-    if(v.grade<goal.grade||(!v.chief&&!v.committee&&v.field!==goal.field))continue
+    if(!sameAgency(v,goal)||v.grade<goal.grade||(!v.chief&&!v.committee&&v.field!==goal.field))continue
     const o=holder(w,v,false)
     if(o)contacts.add(o)
   }
   for(const o of contacts){
     if(o===p||o.seat===null)continue
     const roles:string[]=[]
-    const v=w.seats[o.seat],canSpeak=goal&&v.place===goal.place&&v.grade>=goal.grade&&(v.chief||v.committee||v.field===goal.field)
+    const v=w.seats[o.seat],canSpeak=goal&&sameOffice(v,goal)&&v.grade>=goal.grade&&(v.chief||v.committee||v.field===goal.field)
     if(o===lead)roles.push(supervisorLabel(g,p.id,o.id))
     if(o.id===sponsorId)roles.push('現任推薦人')
     if(board.includes(o))roles.push(v.field==='組織'?'組織線議事':'可參與議事')
@@ -226,14 +258,16 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
     authorities.push(card(o,roles.join(' · '),next,last?source(t,last):appointment,
       o.id===sponsorId?'已具名推薦':impression(evidence(o.id),t)))
   }
-  const bench=add('領導班子',placeName(here,t)+(provincial(here)?' · 部務會商，限省直權限。':' · 議事資格依本期在任職務認定。')+
+  const workplace=current?.agency?agencyName(current.agency,t)??'本機關':placeName(here,t)
+  const bench=add('領導班子',workplace+(provincial(here)&&!w.national?' · 部務會商，限省直權限。':' · 議事資格依本期在任職務認定。')+
     '借調、掛職和臨時代理均不授予表決權。','本地目前沒有其他在任班子成員。')
   for(const o of leaders.sort((a,b)=>b.grade-a.grade)){
     const s=w.seats[o.seat!],member=group.includes(o)
     const role=member?s.chief&&s.party?'主持議程':s.field==='組織'?'組織線 · 議事':'參與議事':'業務分管'
     bench.push(card(o,role,member?'可探詢工作與職缺消息。表決須逐案確認參與及迴避。':'可邀請合作，現職沒有班子表決權。'))
   }
-  const staff=add('下屬','直屬依現行彙報關係認定，另列同地後輩。委派人選須依個案分工、職權與迴避條件核對。','目前沒有直屬或可帶教的下級。同級間仍可合作、邀請協辦。')
+  const junior=isCentral(here)?'本機關後輩':'本地後輩'
+  const staff=add('下屬','直屬依現行彙報關係認定，另列'+junior+'。委派人選須依個案分工、職權與迴避條件核對。','目前沒有直屬或可帶教的下級。同級間仍可合作、邀請協辦。')
   // 直屬可能來自下轄地區，也可能是到本席掛職的幹部。
   const direct=new Set<Person>()
   if(p.seat!==null)for(const s of w.seats){
@@ -249,7 +283,7 @@ export function directory(g:Game,promises:KnownNetwork['promises'],actions:(g:Ga
     const next=choices.length?'可談'+choices.join('、')+'。'+(direct.has(o)?'委派請查卷宗。':''):
       (guide?.disabled??'目前不便帶教')+'。'
     const recent=evidence(o.id).findLast(publicWork)
-    staff.push(card(o,direct.has(o)?'直屬下屬':'本地後輩',next,recent?source(t,recent):appointment))
+    staff.push(card(o,direct.has(o)?'直屬下屬':junior,next,recent?source(t,recent):appointment))
   }
 
   const rivals=add('競爭者','先列本次徵詢的具名消息和過往實際交手，再列本地同級同線人員。可向當事人或議事成員探詢，名冊相近只供推測。','目前沒有已知競爭或同線人選。')

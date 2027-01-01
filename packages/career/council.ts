@@ -1,7 +1,7 @@
 import {balance} from './api.ts'
 import {mayVote} from './officials/model.ts'
 import type {Candidate,Contest,Hooks,OfficeWorld,Person,Seat} from './officials/model.ts'
-import {committee,isCentral,conflicts,holder,regionId,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
+import {committee,isCentral,sameAgency,conflicts,holder,regionId,index,local,parentOf,placeName,provincial,province,title,yearAt} from './officials/regions.ts'
 import {shortlist} from './officials/review.ts'
 import {clamp,eligibility,pick,sponsor} from './officials/appointments.ts'
 import {date,ym} from './time.ts'
@@ -98,7 +98,7 @@ function inclination(w:OfficeWorld,s:Seat,v:Person,row:Candidate,h:Hooks){
   const p=w.people[row.id],old=seatOf(w,p),role=seatOf(w,v)
   const same=old.field===s.field||p.field===s.field
   const fit=role.party?(v.goal==='培養後進'?p.grade<s.grade:old.party||p.party):same
-  const continuity=old.place===s.place&&(!role.party||v.goal==='安穩任滿')
+  const continuity=old.place===s.place&&sameAgency(old,s)&&(!role.party||v.goal==='安穩任滿')
   const mentoring=p.recommend?.by===v.id&&p.recommend.at>=w.t-48
   return (row.verified??row.score)+(fit?215:0)+(continuity?150:0)+(mentoring?390:0)+
     (h.speaker?.(v.id,p.id)??0)*145+pick(w.seed,v.id,s.opening!.since,p.id+s.id,301)

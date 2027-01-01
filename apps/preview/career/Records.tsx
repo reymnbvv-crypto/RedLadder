@@ -8,6 +8,7 @@ import {Later} from './Later.tsx'
 import {RelatedPromises} from './Commitments.tsx'
 import {RelatedDeals} from './DealLinks.tsx'
 import {Scores} from './Desk.tsx'
+import {LocalConditions} from './Regional.tsx'
 import {FinancePanel} from './Finance.tsx'
 import {HoldingsPanel} from './Holdings.tsx'
 import {KinPanel} from './Kin.tsx'
@@ -92,6 +93,7 @@ function Posting({view,act,busy}:Play){
 
 export function Team(props:Play){
   const {view,busy,run,inspect}=props
+  const {central,agency}=view.coordination
   const {directory,promises,perception}=view.relations
   const route=location.hash.split('/')[2]
   const [area,select]=useState<Group|'名冊'|'關係圖與消息'>(route==='network'?'關係圖與消息':route==='contacts'?'名冊':'升遷關係人')
@@ -100,7 +102,7 @@ export function Team(props:Play){
   const [scope,filter]=useState('全部')
   // 委派直接用交接簿當期的人選，避免另推資格或把舊案錯當現職權。
   const projects=new Map<number,string[]>()
-  if(area==='下屬')for(const item of view.region.cards){
+  if(area==='下屬'&&!central)for(const item of view.region.cards){
     const assign=item.commands.find(c=>c.mode==='assign')
     if(!assign)continue
     for(const o of item.people){
@@ -120,7 +122,9 @@ export function Team(props:Play){
     set('');put(undefined);find('');more(24)
   }
   return <>
-    <div className="st-heading"><h1>人事名冊</h1><p>按當前職權與已知往來查人。點選姓名可看履歷、核對紀錄或安排接洽。</p></div>
+    <div className="st-heading"><h1>人事名冊</h1><p>{central?
+      (agency||'中央機關')+' · 班子與分工按機關查閱，往來紀錄包含曾接洽的其他單位。':
+      '按當前職權與已知往來查人。點選姓名可看履歷、核對紀錄或安排接洽。'}</p></div>
     <div className="st-filters st-people-tabs" role="group" aria-label="人事分類">
       {tabs.map(item=><button key={item} type="button" aria-label={item} aria-pressed={item===area}
         onClick={()=>change(item)}>{item}{item==='人情與承諾'&&!!promises.length&&<b>{promises.length}</b>}</button>)}
@@ -146,7 +150,7 @@ export function Team(props:Play){
           {(area==='升遷關係人'||area==='競爭者')&&<strong className="st-role-target">{directory.target}</strong>}
           <p className="st-muted">{group.hint}</p>
           {area==='升遷關係人'&&showIntent(view)&&<Posting {...props}/>}
-          {area==='下屬'&&<div className="st-filters">{['全部','直屬下屬','委派人選'].map(key=>
+          {area==='下屬'&&<div className="st-filters">{(central?['全部','直屬下屬']:['全部','直屬下屬','委派人選']).map(key=>
             <button key={key} type="button" aria-pressed={scope===key} onClick={()=>{filter(key);more(24)}}>{key}</button>)}</div>}
           <div className="st-roll">
             {rows.slice(0,count).map((r,i)=><button type="button" key={r.id+'-'+i} className="st-role-card"
@@ -162,7 +166,7 @@ export function Team(props:Play){
           {!rows.length&&<p className="st-note">{scope==='委派人選'?'當前沒有可供委派的專案人選。':scope==='直屬下屬'?'目前沒有直屬下屬。':group.empty}</p>}
         </div>:<>
         <div className="st-between">
-          <h2><Users/>{results?'搜尋結果':'班子與往來'}<small>{list.length} 人</small></h2>
+          <h2><Users/>{results?'搜尋結果':central?'機關同僚與往來':'班子與往來'}<small>{list.length} 人</small></h2>
           {results&&<button className="st-text" onClick={()=>change(area)}>回到{area}</button>}
         </div>
         {results&&<p className="st-muted">符合「{query}」的名冊{list.length?'共 '+list.length+' 人。':'暫無人選。'}</p>}
@@ -310,7 +314,7 @@ export function Family(props:Play){
   </>
 }
 export function Life(play:Play){
-  const {view}=play
+  const {view}=play,c=view.coordination
   const {me,start}=view
   const takeover=!!(start.scenario||start.route||start.mirror)
   return <>
@@ -329,10 +333,20 @@ export function Life(play:Play){
         <p className="st-muted">{takeover?'接任於 '+view.bio.find(b=>b.label==='接任日期')?.value:'起點 '+start.year+' 年'}　·　世界種子 {start.seed}</p>
       </section>
       <div className="st-sheet st-summary">
-        <section>
+        {c.central?<section className="st-coordination">
+          <h2><Landmark/>機關概況</h2>
+          {c.agency&&!c.role.startsWith(c.agency)&&<strong>{c.agency}</strong>}
+          {c.role&&<p>{c.role}</p>}
+          <Facts facts={c.brief}/>
+          {view.active&&!!(c.options.length||c.history.length||c.brief.length)&&
+            <a className="st-text" href="#career/desk/coordination">查看部門協調</a>}
+        </section>:<section>
           <h2><Landmark/>地方概況</h2><Facts facts={view.governance}/>
           <p className="st-muted">地方經費與個人財產分開計算。</p>
-        </section>
+          <LocalConditions view={view}/>
+          {view.active&&!!(c.options.length||c.history.length||c.brief.length)&&
+            <a className="st-text" href="#career/desk/coordination">查看政策協調</a>}
+        </section>}
         <section><h2><Users/>人事概況</h2><Facts facts={view.stats}/></section>
       </div>
     </div>
