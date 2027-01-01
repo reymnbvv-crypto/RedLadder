@@ -4,15 +4,15 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-**1D 六輪設計、八批開發與交付方式已議定。** 依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1D 正式開發計畫與六輪原文](DECISIONS.md#1d-正式開發計畫)、[文件索引](docs/README.md)和[事件規範](docs/specs/README.md)。以使用者最新決定校正設計，以[執行進度](PROGRESS.md#1d-執行進度)定位下一項工作。舊提案、交付及抽樣結果保留作背景。
+**1D 八批開發及集中交付已完成。** 依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1D 正式開發計畫與六輪原文](DECISIONS.md#1d-正式開發計畫)、[文件索引](docs/README.md)和[事件規範](docs/specs/README.md)。以使用者最新決定校正設計，以[執行進度](PROGRESS.md#1d-執行進度)定位下一項工作。舊提案、交付及抽樣結果保留作背景。
 
 ## 1D 持續模式接手
 
-**目前按[版本凍結與結案條件](DECISIONS.md#1d-版本凍結與結案條件)收尾。** 這項決定優先於下列一般接手步驟。只接續現有驗收與發布，不新增功能、樣本、審查或調校。恢復時先查 [1D 執行進度](PROGRESS.md#1d-執行進度)和對應提交的 Actions，確認已發布的版本，避免重複部署。
+**1D.8 已按[版本凍結與結案條件](DECISIONS.md#1d-版本凍結與結案條件)結案。** [1D 執行進度](PROGRESS.md#1d-執行進度)及[線上版本](#可以恢復的狀態)已記錄實際交付結果。下列凍結前流程只供查閱，不重啟模擬、審查、調校或部署。
 
 - [正式長局已完成 30／30 局](docs/validation/CAREER_1D_SAMPLES.md)，1979、1991 各 15 局。已停止所有模擬。取消舊版配對，不要求年代、難度及玩法完整交叉。完整餘生、自治世界、重刑、效能等專項只記已取得的結果，未完成個案不計入。
 - 凍結功能及數值，只處理阻斷正常遊玩的重大錯誤。沿用已通過的 1,249 項 Vitest 和 96 項 Playwright，文件變更不重跑本機完整測試。正常生涯的死刑判決與執行未證實，連同其他非阻斷事項移至[後續修正版](PROGRESS.md#1d-後續修正版待辦)。
-- 以必要回歸、推送 `main`、Actions 驗證、一次 Pages 集中部署及線上核對為交付順序。時間不足時依此順序優先收尾，未完的非阻斷項目據實記錄。發布後補齊提交、連結及核對結果。
+- 八批均已推送至 `main` 並通過 Actions。只在 1D.8 集中部署一次。收尾提交僅更新 `PROGRESS.md` 和 `HANDOFF.md`，不更動線上版本。
 
 ### 凍結前的分批流程
 
@@ -41,7 +41,8 @@
 
 ## 可以恢復的狀態
 
-- 本次全國篇採生涯 1D.8。[基層報到與試玩](README.md#全國篇試玩) · [分批驗收及六輪對照](docs/validation/CAREER_1D_VALIDATION.md#六輪核對表) · [長局](docs/validation/CAREER_1D_SAMPLES.md) · [效能](docs/validation/CAREER_1D_PERFORMANCE.md)。先以 [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions) 核對實際發布。確認公開站回報相同提交後，再更新交付紀錄。
+- 全國篇生涯 1D.8 已上線。[1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [基層報到與試玩](README.md#全國篇試玩) · [分批驗收及六輪對照](docs/validation/CAREER_1D_VALIDATION.md#六輪核對表) · [長局](docs/validation/CAREER_1D_SAMPLES.md) · [效能](docs/validation/CAREER_1D_PERFORMANCE.md)。
+- GitHub Pages 發布提交 [50ca765](https://github.com/reymnbvv-crypto/RedLadder/commit/50ca765323383be8c6c18f9c9156df2de2009459)（`50ca765323383be8c6c18f9c9156df2de2009459`）的[驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164481163763)、[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164485438958)、[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271273/job/164485520041)及[資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53116271278)均通過。Actions 已比對公開[版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json)、首頁與離線快取的提交，核對生涯程式、史料分包與校驗值，並用 Chromium 在公開站驗證兩年代報到、手動存讀及離線試玩。
 - 前版 1C.8.6 對應 [83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642)。後續修正版面測試的 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 通過 845 項 Vitest 和 79 項 Playwright，未再部署。文件更新不變更線上版本。
 - Git 保存原始碼、已核事實與修改前後、公開候選、批次順序、來源定位、查核結果和設計決策。新環境用 `npm run data` 重建工作庫。
 - 1A、1B 皖閩篇的獨立情境保留在[試玩入口](https://reymnbvv-crypto.github.io/RedLadder/#career/samples)。先看[修正版實測與限制](docs/reviews/REVIEW_1AB_4.md#五修正版驗證)和[試玩步驟](README.md#既有任免與家庭情境)。執行 `npm run career:verify -- 1` 驗證兩起點的正常與停招壓力長局。動過人事生成或任免條件時可用 `npm run career:verify -- 100 --detail` 重測。效能用 `npm run career:bench -- --full`。生涯存檔在瀏覽器獨立的 `shitu-career`，不從 Git 還原。
