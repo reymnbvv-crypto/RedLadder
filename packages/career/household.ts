@@ -1,5 +1,5 @@
 import {detained,mayServe} from './officials/model.ts'
-import type {Decision,Fact,Option} from './api.ts'
+import {assisted,type Decision,type Fact,type Option} from './api.ts'
 import {
   affordable,carePolicy,credit,estimate,expenseText,familyActions,introduction,maintenance,marriageAge,marriageType,
   marry,money,moneyFlow,jointCharge,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,settleFormer,willing,
@@ -23,8 +23,8 @@ const accompaniment=new Set(['house-repair','school-care','course-care','distanc
 const hasSchedule=(g:Game)=>me(g).seat!==null&&mayServe(me(g),g.w.t)
 function careAdvice(g:Game,elder:boolean){
   if(!hasSchedule(g))return '沒有在職日程時，每月底為每份約定各留一個空閒時段，履約後停止。'+
-    (elder&&g.w.difficulty==='寬鬆'?'上半月若有空閒，也會安排長輩照護。':'')
-  if(elder&&g.w.difficulty==='寬鬆')return '會優先安排空閒時段。'
+    (elder&&assisted(g.w.difficulty)?'上半月若有空閒，也會安排長輩照護。':'')
+  if(elder&&assisted(g.w.difficulty))return '會優先安排空閒時段。'
   if(!elder&&g.w.difficulty!=='寫實')return '每月底預留一個空閒時段，已履約則停止。'
   return '可採照顧家庭方針或自己排入日程。'
 }
@@ -344,7 +344,7 @@ export function careSlots(g:Game,t:number,elderDone=g.care,companyDone=plan(g).c
   const company=a.repair>=t&&companyDone<carePolicy.companionship
   const visit=a.visits&&t%6===5&&home(g).home!==town(g)
   if(t%2===1&&(elder||company)&&!hasSchedule(g))return Number(elder)+Number(company)
-  return Number(visit||g.w.difficulty!=='寫實'&&t%2===1&&company||g.w.difficulty==='寬鬆'&&elder)
+  return Number(visit||g.w.difficulty!=='寫實'&&t%2===1&&company||assisted(g.w.difficulty)&&elder)
 }
 export const reservedCare=(g:Game,t:number)=>careSlots(g,t)>0
 // 交卷試算與實際照護共用同一分法。陪伴與長輩照護同時有效時，一格只認列一份。
@@ -370,7 +370,7 @@ export function homePromises(g:Game){
   const rows:{key:string;title:string;due:number;need:number;done:number;advice:string;automatic:boolean}[]=[]
   if(g.ended)return rows
   function add(key:string,title:string,due:number,need:number,done:number,elder:boolean){
-    const automatic=!hasSchedule(g)||g.w.difficulty==='寬鬆'||!elder&&g.w.difficulty!=='寫實'
+    const automatic=!hasSchedule(g)||assisted(g.w.difficulty)||!elder&&g.w.difficulty!=='寫實'
     const advice=held?'人身受限，暫時不能親自照護。':done>=need?'時段已足，屆時由家人確認。':
       careAdvice(g,elder)+(automatic?'其他接洽會占用空閒時段。':'每排一次「照顧家庭」計一個時段。')
     rows.push({key,title,due:due-1,need,done:Math.min(need,done),advice,automatic})

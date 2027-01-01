@@ -1,3 +1,4 @@
+import {assisted} from '../api.ts'
 import {ym} from '../time.ts'
 import {centralOffice} from './congress.ts'
 import {businessExcluded,inLawConflict} from '../interests.ts'
@@ -28,6 +29,12 @@ export function retireTick(birth:number,sex:Person['sex'],grade:number,national=
   const original=birth+24*(sex==='男'?60:55)
   const elapsed=original-24*(2025-1979)
   return original+(elapsed<0?0:2*Math.min(36,1+Math.floor(elapsed/8)))
+}
+// 原職須維持到交接日。升任後的到齡日依新職務核算，留任批件則只跟原職。
+export function roomToServe(w:OfficeWorld,p:Person,grade:number,start:number){
+  if(p.retire<=start)return false
+  const recalculate=w.national&&(grade>=7&&grade>p.grade||p.sex==='女'&&p.grade<3&&grade>=3||!!p.terms.at(-1)?.extension)
+  return (recalculate?retireTick(p.birth,p.sex,grade,true):p.retire)>start+24
 }
 const currentRules=(t:number)=>{
   const y=yearAt(t)
@@ -126,7 +133,10 @@ export function eligibility(w:OfficeWorld,id:number,seat:number,t:number,h?:Hook
   const c=w.national?s?.opening?.contest:undefined
   const grant=c?.candidates.find(r=>r.id===id)?.exception
   if(!grant||!c)return rejection(w,id,seat,t,true)
-  const blocked=rejection(w,id,seat,t,true,true)
+  const leap=grant.leap
+  if(leap&&(leap.from!==p.seat||leap.to!==seat||leap.since!==s.opening?.since||s.grade!==p.grade+2))
+    return '越級批件與原職或出缺紀錄不符'
+  const blocked=rejection(w,id,seat,t,true,leap?'leap':'early')
   if(blocked)return blocked
   // 只複核原件，不能在表決或交接時改找另一人補簽。
   if(c.start!==t||c.since!==grant.at||grant.at>w.t||c.recusals?.includes(grant.by)||
@@ -134,22 +144,23 @@ export function eligibility(w:OfficeWorld,id:number,seat:number,t:number,h?:Hook
   const checked=earlyApproval(w,w.people[id],s,grant.at,t,grant.by)
   return checked&&checked.reason===grant.reason?'':'破格事由或審批人資格已失效'
 }
-function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false,early=false):string{
+function rejection(w:OfficeWorld,id:number,seat:number,t:number,explain=false,approval?:'early'|'leap'):string{
   const p=w.people[id],s=w.seats[seat]
   if(!p||!s||p.seat===null||p.seat===seat||p.entered>t||p.retire<=t)return '不在職或已到齡'
   if(w.national&&(w.seats[p.seat]?.person!==id||p.terms.at(-1)?.seat!==p.seat||p.terms.at(-1)?.to!==undefined))
     return '現職已交接，須重查任用資格'
+  if(p.terms.at(-1)?.extension&&!roomToServe(w,p,s.grade,t))return '原職留任批件不適用新職'
   if(w.resignation?.person===id||p.handover!==undefined)return '離職交接中'
   if(s.closedAt!==undefined&&t>=s.closedAt)return '原席已撤銷'
   if(w.national&&isCentral(s.place)&&!activePost(s,t))return '當期尚無此機關編制'
   if(!mayHold(p,t,s.grade)||s.grade>0&&!mayLead(p,t))return '考察暫停'
   if(p.assignment&&p.assignment.until>t)return '交流至 '+ym(p.assignment.until)+'，回任後再審'
   if(p.holdUntil>t)return !explain?'留任':'現職留任至 '+ym(p.holdUntil)+' 方可調整'
-  if(s.grade<p.grade||s.grade>p.grade+1)return '職務層次不符'
+  if(s.grade<p.grade||s.grade>p.grade+(approval==='leap'?2:1))return '職務層次不符'
   const rule=currentRules(t)
   if(s.chief&&rule.rotation&&local(s.place)&&p.home===s.place)return '成長地迴避'
   if(familyConflict(w,id,s,t))return '與配偶職務衝突，須另案迴避'
-  return qualifications(w,p,t,s.grade,!!s.party,explain,undefined,early)
+  return qualifications(w,p,t,s.grade,!!s.party,explain,undefined,!!approval)
 }
 // 只查提拔時的輪崗經歷。履歷、名冊與抽樣共用，不以畫面提示判斷是否還要交流。
 export function needsRotation(w:OfficeWorld,p:Person,t:number,grade=p.grade+1):boolean{
@@ -299,19 +310,16 @@ function reservedForDevelopment(w:OfficeWorld,p:Person,t:number){
   return r&&r.at<=t&&t-r.at<24&&r.grade===p.grade&&p.seat!==null&&r.place===w.seats[p.seat].place
 }
 
-// 開局前史未設定難度，沿用既有名冊生成口徑。三檔正式生涯及無玩家推演
+// 開局前史未設定難度，沿用既有名冊生成口徑。四檔正式生涯及無玩家推演
 // 都按同一套職缺比較本級工作，不因是否有玩家而改變競爭規則。
 const assessedPost=(w:OfficeWorld,grade:number)=>w.national&&w.difficulty!==undefined&&grade>=3
 
-// 破格只放寬這一次職缺的現級年資。先核在任實績，再向上級組織部門報批。
-// 批准人必須是有權簽核的實任幹部，推薦、代理和本人的表態均不能代替審批。
-export function mayReportEarly(w:OfficeWorld,p:Person,grade:number,at:number){
+// 一次只可用一種例外。用本級起任日查上次提拔，不拿中途平調洗掉批件。
+function exceptionalRecord(p:Person,at:number,leap:boolean){
   const rule=config.national.exception
-  if(!w.national||grade<rule.first||grade>rule.last||grade!==p.grade+1||yearAt(at)<rule.from||
-    p.merit<rule.merit||p.integrity<rule.integrity||p.trust<rule.trust||
+  const required=leap?rule.leap:rule
+  if(p.merit<required.merit||p.integrity<required.integrity||p.trust<required.trust||
     p.inGrade>at-24||at-p.terms.at(-1)!.from<24||p.terms.some(term=>term.from===p.inGrade&&term.exception))return false
-  const due=p.inGrade+yearsNeeded(w,grade,at+2)*24
-  if(at+2<due-rule.earlyMonths*2||at+2>=due)return false
   let first:number|undefined,distinct=false
   for(const [date,,success,lead,,handledAt=date] of p.results??[]){
     if(date<=at-72||handledAt<p.inGrade||date>at)continue
@@ -322,16 +330,39 @@ export function mayReportEarly(w:OfficeWorld,p:Person,grade:number,at:number){
   }
   return distinct
 }
+export function mayReportEarly(w:OfficeWorld,p:Person,grade:number,at:number){
+  const rule=config.national.exception
+  if(!w.national||grade<rule.first||grade>rule.last||grade!==p.grade+1||yearAt(at)<rule.from)return false
+  const due=p.inGrade+yearsNeeded(w,grade,at+2)*24
+  return at+2>=due-rule.earlyMonths*2&&at+2<due&&exceptionalRecord(p,at,false)
+}
+function leapRange(w:OfficeWorld,grade:number,at:number){
+  const rule=config.national.exception
+  return assessedPost(w,grade)&&grade>=rule.first&&grade<=rule.leap.last&&yearAt(at)>=rule.leap.from
+}
+function sustainedVacancy(w:OfficeWorld,s:Seat,at:number){
+  return leapRange(w,s.grade,at)&&s.opening!==undefined&&s.opening.since+config.national.exception.leap.vacantMonths*2<=at
+}
+function leapRecord(w:OfficeWorld,p:Person,at:number){
+  return p.seat!==null&&at+2>=p.inGrade+yearsNeeded(w,p.grade+1,at+2)*24&&exceptionalRecord(p,at,true)
+}
+function exceptionRoute(w:OfficeWorld,p:Person,s:Seat,at:number){
+  if(p.grade+2===s.grade&&sustainedVacancy(w,s,at)&&leapRecord(w,p,at))return 'leap'
+  if(mayReportEarly(w,p,s.grade,at))return 'early'
+}
 // 查閱已知職缺時，只能知道是否有條件報請審批，不能預先取得批件或看到內部人選。
 export function mayRequestEarly(w:OfficeWorld,p:Person,s:Seat,at:number){
+  const route=exceptionRoute(w,p,s,at)
   return !!s.opening&&!s.opening.contest&&s.opening.since<=at&&s.person===null&&
-    p.retire>at+26&&mayReportEarly(w,p,s.grade,at)&&!rejection(w,p.id,s.id,at+2,false,true)&&!transferBlock(w,p,s,at+2)
+    roomToServe(w,p,s.grade,at+2)&&!!route&&!rejection(w,p.id,s.id,at+2,false,route)&&!transferBlock(w,p,s,at+2)
 }
+// 批准人必須是有權簽核的實任幹部，推薦、代理和本人的表態均不能代替審批。
 function earlyApproval(w:OfficeWorld,p:Person,s:Seat,at:number,start:number,by?:number):Candidate['exception']{
-  if(!s.opening||s.opening.since>at||s.person!==null||!mayReportEarly(w,p,s.grade,at)||
-    rejection(w,p.id,s.id,start,false,true))return
+  const route=exceptionRoute(w,p,s,at)
+  if(!route||!s.opening||s.opening.since>at||s.person!==null||p.seat===null||
+    rejection(w,p.id,s.id,start,false,route))return
   const place=s.grade>=5||provincial(s.place)?regionId('central'):province[s.place]
-  for(const post of index(w).byPlaceGrade[place][7]){
+  for(const post of index(w).byPlaceGrade[place][s.grade===7?8:7]){
     if(!post.party||post.field!=='組織'||by!==undefined&&post.person!==by)continue
     const approver=holder(w,post,false)
     // 原核准、當期複核和預定交接分開查。到任前復權不能補正先前的無權簽署。
@@ -339,9 +370,11 @@ function earlyApproval(w:OfficeWorld,p:Person,s:Seat,at:number,start:number,by?:
       approver.terms.at(-1)!.from>at||[at,w.t,start].some(day=>!authorizedSigner(w,approver,day)||!mayLead(approver,day))||
       conflicts(w,approver.id,p.id)||inLawConflict(w,approver.id,p.id)||
       businessExcluded({w},approver.id,s.place,s.field))continue
+    const leap=route==='leap'?{from:p.seat,to:s.id,since:s.opening.since}:undefined
     const reason=(yearAt(at)>=config.national.exception.tighten?'跨年度主持要務達標':'兩度主持要務達標')+
-      '，經'+(isCentral(place)?'中央組織部':'省級組織部門')+'核准破格考察一級'
-    return {at,by:approver.id,reason}
+      (leap?'，本職久缺':'')+'，經'+(isCentral(place)?'中央組織部':'省級組織部門')+
+      (leap?'核准越級考察，越過'+gradeName(p.grade+1,at):'核准破格考察一級')
+    return {at,by:approver.id,reason,...leap&&{leap}}
   }
 }
 function improvement(w:OfficeWorld,p:Person,t:number){
@@ -374,6 +407,7 @@ function hasGradeResult(p:Person,t:number){
 }
 export function careerGuidance(w:OfficeWorld,p:Person,t:number){
   const grade=p.grade+1,hints:{label:string;value:string}[]=[]
+  if(p.seat===null&&p.awaitingPost?.secondLine&&p.retire>t)return {goal:'退居二線，按期辦理退休',need:0,hints}
   if(p.seat===null&&p.awaitingPost&&p.retire>t)return {goal:'已卸任，另查同級實缺及到齡日',need:0,hints}
   if(p.seat===null||p.retire<=t)return {goal:'已到齡交接',need:0,hints}
   if(!index(w).byGrade[grade]?.length)return {goal:w.national?'已達正省部級，仍可參與同級交流。':'已達地方試點開放的最高層級。',need:0,hints}
@@ -389,10 +423,18 @@ export function careerGuidance(w:OfficeWorld,p:Person,t:number){
   if(w.spouse!==undefined)limits.push('與配偶職務衝突的席位須迴避')
   if(limits.length)hints.push({label:'個別職缺',value:limits.join('，')+'。另查各席位條件。'})
   const early=config.national.exception
-  if(w.national&&grade>=early.first&&grade<=early.last&&yearAt(t)>=early.from&&
+  const lastException=w.national&&p.terms.find(term=>term.from===p.inGrade&&term.exception)?.exception
+  if(lastException)hints.push({label:'上次破格',value:'平調仍保留上次批件。這次須正常提拔，按本級實任年資審查。'+(lastException.leap?'無須追補被越過的職級。':'')})
+  if(!lastException&&w.national&&grade>=early.first&&grade<=early.last&&yearAt(t)>=early.from&&
     missing.some(item=>item.includes('現級年資'))){
     const reason=yearAt(t)>=early.tighten?'本級近三年內跨年度主持要務達標':'本級近三年內兩度主持要務達標'
     hints.push({label:'破格考察',value:reason+'，且本級表現突出、操守良好，可由上級組織部門審批，最多提前一年提拔一級。其餘資格照查，不能連續破格。'})
+  }
+  if(!lastException&&leapRange(w,grade+1,t)&&leapRecord(w,p,t)){
+    const target=grade+1,requirements:string[]=[]
+    qualifications(w,p,t,target,party,true,requirements,true)
+    hints.push({label:'越級考察',value:gradeName(target,t)+'久缺時，組織可按本級主持實績報請越級考察。'+
+      (requirements.length?'尚須補足條件，'+requirements.join('，')+'。':'須逐缺複核、上級核准並通過任用程序。')})
   }
   const recent=p.results?.some(([at,,ok,lead])=>ok&&lead&&at>t-72&&at<=t)
   const signal=reservedForDevelopment(w,p,t)?'年度比較中表現受到肯定，後續仍按具體缺額考察。':
@@ -422,7 +464,7 @@ export function develop(w:OfficeWorld,t:number,h:Hooks){
     const last=p.results?.at(-1)
     if(p.id!==w.player){
       const drive=p.ambition+(p.goal==='專業深耕'||p.goal==='爭取主政'?16:0)
-        -(p.goal==='安穩任滿'?25:0)-h.family(p.id)/2+(w.difficulty==='寫實'?18:w.difficulty==='寬鬆'?-20:0)
+        -(p.goal==='安穩任滿'?25:0)-h.family(p.id)/2+(w.difficulty==='寫實'?18:assisted(w.difficulty)?-20:0)
       if(pick(w.seed,p.id,t,513,100)<drive){
         if(p.training<trainingNeed(p,t,s.grade+1)||p.training<12)p.training+=1
         if(last?.[0]===t&&last[2]){
@@ -499,8 +541,10 @@ export function dossier(w:OfficeWorld,p:Person,s:Seat,t:number,focus:string){
   let continuity=0
   if(assessedPost(w,s.grade)&&p.grade<s.grade){
     let prior=0
+    // 越級後仍比較前一個實任職級，不把越過的一級記成零年經歷。
+    const previous=p.grade-(p.terms.some(term=>term.from===p.inGrade&&term.exception?.leap)?2:1)
     for(const term of p.terms){
-      if(w.seats[term.seat].grade===p.grade-1)prior+=Math.max(0,(term.to??t)-term.from)
+      if(w.seats[term.seat].grade===previous)prior+=Math.max(0,(term.to??t)-term.from)
     }
     const scope=s.grade>=7?6:s.grade>=5?5:4
     const span=scope*24
@@ -596,7 +640,7 @@ function nominationBlock(w:OfficeWorld,p:Person,s:Seat,t:number,explain=false){
   const old=w.seats[p.seat!]
   if(old.grade===s.grade&&old.place===s.place&&sameAgency(old,s)&&old.field===s.field&&!!old.party===!!s.party)
     return '同一機關、同一分工的同級職缺不辦平調'
-  if(p.retire<=t+26)return '交接後距退休不足一年'
+  if(!roomToServe(w,p,s.grade,t+2))return '交接後距退休不足一年'
   const due=tenureDue(p,s.grade)
   if(due>t)return explain?'現職任期須至 '+ym(due)+' 方可提名':'任期'
   return ''
@@ -639,7 +683,7 @@ function screened(w:OfficeWorld,pool:Seat[],grade:number,t:number,cache:Map<numb
     const id=pool[i].person
     if(id===null)continue
     const p=w.people[id]
-    if(p.retire<=start+24||p.holdUntil>start||tenureDue(p,grade)>t)continue
+    if(!roomToServe(w,p,grade,start)||p.holdUntil>start||tenureDue(p,grade)>t)continue
     const missing=qualifications(w,p,start,grade,false,false)
     if(!missing||missing==='年資'&&mayReportEarly(w,p,grade,t))rows.push(i)
   }
@@ -657,6 +701,19 @@ function rotations(w:OfficeWorld,grade:number,t:number,cache?:Map<number,number[
   }
   cache?.set(-grade,posts)
   return posts
+}
+// 僅久缺擴查時查兩級以下的實任者。當期共用主持紀錄初篩，逐缺再查其餘資格與批准人。
+function leapPool(w:OfficeWorld,grade:number,t:number,cache?:Map<number,number[]>){
+  const key=32+grade,prior=cache?.get(key)
+  if(prior)return prior
+  const seats:number[]=[]
+  for(const old of index(w).byGrade[grade-2]){
+    if(old.person===null)continue
+    const p=w.people[old.person]
+    if(p.holdUntil<=t+2&&roomToServe(w,p,grade,t+2)&&leapRecord(w,p,t))seats.push(old.id)
+  }
+  cache?.set(key,seats)
+  return seats
 }
 // 只問足以改變第三名歸屬的相近人選。入圍時的意見不寫回初評分，議決日核實當期支持一次。
 function compareNominees(w:OfficeWorld,s:Seat,rows:Candidate[],h:Hooks){
@@ -769,14 +826,14 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
     if(old.grade===s.grade&&s.grade>0&&!allowTransfer&&!rotation)return
     if(nominationBlock(w,p,s,t))return
     const missing=rejection(w,id,s.id,start)
-    const grant=w.national&&missing==='年資'?earlyApproval(w,p,s,t,start):undefined
+    const grant=w.national&&(missing==='年資'||s.grade===p.grade+2)?earlyApproval(w,p,s,t,start):undefined
     if(missing&&!grant||transferBlock(w,p,s,start,h))return
     if(p.id!==w.player){
       if(!reaches(exchangeScope(p,t,h.family(p.id),senior),old.place,p.home,s.place))return
       if(p.grade===s.grade&&p.goal==='安穩任滿')return
       if(p.grade===s.grade&&old.place!==s.place&&p.goal!=='跨省歷練'&&p.goal!=='返鄉安家'&&p.ambition<55)return
       const stance=old.grade===s.grade?28:65
-      const effort=(w.difficulty==='寫實'?12:w.difficulty==='寬鬆'?-10:0)+(reservedForDevelopment(w,p,t)?12:0)
+      const effort=(w.difficulty==='寫實'?12:w.difficulty==='暢玩'?-18:assisted(w.difficulty)?-10:0)+(reservedForDevelopment(w,p,t)?12:0)
       const desire=stance+p.ambition/4+effort+
         (p.goal==='專業深耕'?(s.field===p.field?16:-20):p.goal==='爭取主政'&&s.chief?22:
           p.goal==='進入省直'&&provincial(s.place)?20:p.goal==='安穩任滿'?-25:0)
@@ -812,12 +869,15 @@ export function nominees(w:OfficeWorld,s:Seat,t:number,h:Hooks,reserved:Set<numb
       consider(old)
     }
   }
-  const scope=w.difficulty==='寫實'?2:w.difficulty==='寬鬆'?0:1
+  const scope=w.difficulty==='寫實'?2:assisted(w.difficulty)?0:1
   const broad=s.opening&&t-s.opening.since>=4
   // 高階職缺另查同省後備名冊。每人只詢問一次，統一檢查外調意願與職務迴避。
   const breadth=s.grade>=5?[32,64,128][scope]:s.grade>=3?[14,24,40][scope]:16
   // 省部級首輪即比較各省。其他缺額進入擴查時，先與能接班的同級熟手一同考察。
   reach(s.grade-1,broad||assessed&&s.grade>=7?ix.byGrade[s.grade-1].length:breadth)
+  if(sustainedVacancy(w,s,t)){
+    for(const id of leapPool(w,s.grade,t,cache))consider(w.seats[id])
+  }
   if(s.grade>=3&&!broad){
     const applied=new Set(interested.map(c=>c.id))
     for(const old of ix.byGrade[s.grade-1]){

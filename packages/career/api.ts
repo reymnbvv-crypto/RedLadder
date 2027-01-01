@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1D.8'
+export const edition='1E.1'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -29,8 +29,14 @@ export const backgrounds=['工農家庭','知識分子','基層幹部','高幹�
 export const schools=['中專','大專','大學','研究生'] as const
 export const majors=['農業','工業','財經','中文','法律'] as const
 export const focuses=['實地調研','主持工作','進修培訓','經營人脈','照顧家庭','休養調整'] as const
-export const difficulties=['寬鬆','標準','寫實'] as const
-export const reviewCost=(d:typeof difficulties[number]='標準')=>({寬鬆:1,標準:2,寫實:3})[d]
+export function plannedSlots(focus:View['focus'],schedule:View['schedule'],used:number){
+  return (schedule.length?schedule:[focus,focus,focus]).map((task,i)=>i<used?'已占用':task).join(' ／ ')
+}
+export const originalDifficulties=['寬鬆','標準','寫實'] as const
+export const difficulties=['暢玩',...originalDifficulties] as const
+export type Difficulty=typeof difficulties[number]
+export const assisted=(d?:Difficulty)=>d==='暢玩'||d==='寬鬆'
+export const reviewCost=(d:typeof difficulties[number]='標準')=>({暢玩:1,寬鬆:1,標準:2,寫實:3})[d]
 export const preferences=['服從安排','留在本地','爭取交流','爭取黨務','主動爭取'] as const
 export const spouseTypes=['一般','幹部','隨機'] as const
 export const intents=['請益','合作','推薦','探詢消息','爭取推薦','公開支持','承接要務','邀請協辦','跟隨調任','培養後進'] as const
@@ -124,7 +130,7 @@ export type View={
   merit:number;skill:number;trust:number;energy:number;goal:string
   focus:typeof focuses[number];schedule:typeof focuses[number][];visits:number
   decision:Decision|null;family:FamilyView;log:RecordLine[];news:RecordLine[]
-  briefing:string;objective:string;preference:typeof preferences[number]
+  briefing:string;lastSchedule?:string;objective:string;preference:typeof preferences[number]
   careWarning:string
   commitments:import('./commitments.ts').Commitment[]
   deadlines:import('./commitmentTime.ts').Deadline[]

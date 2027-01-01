@@ -12,11 +12,11 @@ test('窄螢幕核對難度說明、分別改七項委託，離線重讀仍保�
   }
   await p.goto('./#career/new/1979')
   const note=p.locator('.st-difficulty').filter({has:p.getByRole('heading',{name:'生涯難度',exact:true})})
-  for(const [name,text] of [['寬鬆','較少因例行監督'],['寫實','追查機會較高'],['標準','視年代、職務及暴露程度']]){
+  for(const [name,text] of [['暢玩','組織優先培養'],['寬鬆','較少因例行監督'],['寫實','追查機會較高'],['標準','視年代、職務及暴露程度']]){
     await button(name).click()
     await expect(note).toContainText(text)
     await expect(note).toContainText('量刑不因難度改變')
-    await expect(note).toContainText('每次耗 '+(name==='寬鬆'?1:name==='寫實'?3:2)+' 點精力')
+    await expect(note).toContainText('每次耗 '+(name==='寬鬆'||name==='暢玩'?1:name==='寫實'?3:2)+' 點精力')
   }
   await button('確認報到').click()
   await button('日常委託').click()

@@ -1,3 +1,4 @@
+import {assisted} from '../../../packages/career/api.ts'
 import {useLayoutEffect,useState} from 'react'
 import {Archive,BookOpenCheck,FileCheck2,Files,Landmark,MailOpen,Scale} from 'lucide-react'
 import {ownPending,pendingReply,useDisplay} from './Worklist.tsx'
@@ -131,7 +132,7 @@ function Personal(play:Play){
     <section className="st-sheet">
       <h2><Files/>准予查閱</h2>
       <p className="st-muted">{help} 閱卷及行使申辯權利不占主動時段。</p>
-      {view.start.difficulty==='寬鬆'&&!!f.documents.length&&<div className="st-note">
+      {assisted(view.start.difficulty)&&!!f.documents.length&&<div className="st-note">
         <b>按收件日整理</b>
         {[...new Set(f.documents.map(d=>d.date))].map(date=>{
           const documents=f.documents.filter(d=>d.date===date)

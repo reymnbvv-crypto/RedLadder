@@ -7,7 +7,8 @@
 | 要做的事 | 先讀 | 需要時再查 |
 | --- | --- | --- |
 | 接手開發 | [協作規則](../AGENTS.md) → [進度與待辦](../PROGRESS.md) → [交接](../HANDOFF.md) | [決策原文](../DECISIONS.md) |
-| 規劃 1E 完整仕途 | [三組共識與完成標準](../DECISIONS.md#1e-完整仕途與接班) · [外審後決定](../DECISIONS.md#1e-外審後決定) · [開工前交接](../HANDOFF.md#1e-開工前交接) | [一般模式兩段六批](plans/PLAN_1E.md#一般模式分兩段) · [普通生涯驗收](plans/PLAN_1E.md#完整仕途驗收) |
+| 開發 1E 完整仕途 | [三組共識與完成標準](../DECISIONS.md#1e-完整仕途與接班) · [外審後決定](../DECISIONS.md#1e-外審後決定) · [第一段交接](../HANDOFF.md#1e-第一段交接) | [一般模式兩段六批](plans/PLAN_1E.md#一般模式分兩段) · [普通生涯驗收](plans/PLAN_1E.md#完整仕途驗收) |
+| 核對 1E | [分批驗收](validation/CAREER_1E_VALIDATION.md) · [獨立審查](reviews/REVIEW_1E.md) | [退離依據與試算](sources/LIFE_SOURCES.md) |
 | 設計事件 | [正式規範與適用範圍](specs/README.md) · [觸發、頻率與排程](specs/EVENT_TRIGGERS.md) | [延遲影響](specs/README.md#延遲影響與跨任期回查) · [人物與自治](specs/README.md#人物性格與自治官員) |
 | 批量編稿與審核 | [敘事、數值及工作單](specs/EVENT_AUTHORING.md) · [文稿資料庫規格 v1](specs/EVENT_DATABASE_SPEC.md) | [註冊行動](../packages/career/eventTypes.ts) · [正式文稿](../data/scenarios/eventBook.json) |
 | 試玩 1D 全國篇 | [報到、同案與高層推演](../README.md#全國篇試玩) · [版本與存讀](../HANDOFF.md#可以恢復的狀態) | [六輪核對](validation/CAREER_1D_VALIDATION.md#六輪核對表) · [平衡](validation/CAREER_1D_SAMPLES.md) · [等待時間](validation/CAREER_1D_PERFORMANCE.md) |

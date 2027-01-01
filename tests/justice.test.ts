@@ -365,7 +365,7 @@ test('判決送達後存讀，選擇同樣的上訴或服判，比對追繳、�
   expect(hearing(g).rows[0].liability).toBe('利益交換')
 },20000)
 
-test('固定同一卷證、職權與選擇，更換三檔難度不影響處分、上訴、覆核與死亡日期',()=>{
+test('固定同一卷證、職權與選擇，更換四檔難度不影響處分、上訴、覆核與死亡日期',()=>{
   const results=difficulties.map(difficulty=>{
     const g=fresh()
     g.w.difficulty=g.start.difficulty=difficulty

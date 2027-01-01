@@ -1,3 +1,4 @@
+import {assisted} from './api.ts'
 import {z} from 'zod'
 import {type Actor,type Exhibit,disclose,duty,inform,known,knownOriginal,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
 import {type WatchWorld,newWatch,discover,follow} from './detection.ts'
@@ -798,7 +799,7 @@ export function casesView(g:Game){
   const route=firstAndLast?undefined:jurisdiction(g,subject)
   const received=g.cases.notified[subject]??[]
   const files=received.toReversed().map(id=>personalFile(g,g.cases.files[id],subject))
-  const routine=g.start.difficulty==='寬鬆',detailed=g.start.difficulty!=='寫實'
+  const routine=assisted(g.start.difficulty),detailed=g.start.difficulty!=='寫實'
   const warnings=g.deals.rows.flatMap(d=>{
     if(!detailed||d.actor!==subject||d.recused||d.finished!==undefined||!d.proposed||
       !knownOriginal(g,who,d.proposed))return []

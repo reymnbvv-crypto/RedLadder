@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {parseArgs} from 'node:util'
-import {defaults,difficulties,edition} from '../../packages/career/api.ts'
+import {defaults,originalDifficulties,edition} from '../../packages/career/api.ts'
 import {casesTick,lodge,newCases,terminal,type FileCase} from '../../packages/career/cases.ts'
 import {newDeals,propose} from '../../packages/career/deals.ts'
 import {discover,discoveryRates,follow,inspectOrigins} from '../../packages/career/detection.ts'
@@ -22,7 +22,8 @@ const samples=Number(args.values.samples),firstSeed=Number(args.values['first-se
 assert(Number.isSafeInteger(samples)&&samples>=64&&samples<=8192,'每組種子數須為 64 到 8192 的整數')
 assert(Number.isSafeInteger(firstSeed)&&firstSeed>0&&lastSeed<=2147483647,'種子範圍無效')
 const historySeed=383
-const levels=difficulties
+// 暢玩與寬鬆使用相同監督率，保留三種不同機率的原始對照。
+const levels=originalDifficulties
 type Level=typeof levels[number]
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
 

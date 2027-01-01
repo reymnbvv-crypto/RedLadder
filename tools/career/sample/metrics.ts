@@ -378,8 +378,10 @@ function opportunities(trail:Move[],p:Person,s:Society,from:number){
       merged.minimum=Math.min(merged.minimum,a.minimum)
       for(const [k,n] of Object.entries(a.blocks))merged.blocks[k]=(merged.blocks[k]??0)+n
     }
-    const started=p.terms.filter(q=>q.from>from&&promotedTerm(q)&&s.w.seats[q.seat].grade===grade+1)
-    const rounds=offers.filter(e=>e.grade===grade+1).map(e=>round(s,p,e,reviews,started))
+    // 越級按批件原職與徵詢當時的實級歸檔，不能把被越過的一級算作曾任。
+    const started=p.terms.filter(q=>q.from>from&&promotedTerm(q)&&
+      (q.exception?.leap?s.w.seats[q.exception.leap.from].grade:s.w.seats[q.seat].grade-1)===grade)
+    const rounds=offers.filter(e=>(e.sourceGrade??e.grade-1)===grade).map(e=>round(s,p,e,reviews,started))
     // 只在同一局內依席位和出缺期併案，不同種子可能恰巧在同日有同一席空缺。
     const openings=new Set(rounds.map(r=>r.seat+'/'+r.opened)).size
     return {...merged,...contestCounts(rounds),openings,rounds,promoted:started.length,

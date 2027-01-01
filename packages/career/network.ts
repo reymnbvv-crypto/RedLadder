@@ -1,4 +1,4 @@
-import {intents,type Intent,type Option,type Fact} from './api.ts'
+import {assisted,intents,type Intent,type Option,type Fact} from './api.ts'
 import {agencyName,canRecommend,conflicts,holder,index,isCentral,placeName,provincial,recommendReason,recordResult,sameAgency,sameOffice,title,type Hooks,type OfficeWorld,type Person,type Seat} from './officials.ts'
 import {authorizedSigner,recommendation,sponsor} from './officials/appointments.ts'
 import {businessExcluded,inLawConflict} from './interests.ts'
@@ -515,7 +515,7 @@ function inquiry(g:Game,o:Person):{text:string;other?:number;vacancy?:number}{
   const w=g.w,place=atWork(w,o),a=g.network?.ties[o.id]
   if(w.national&&!current(w,o))return {text:'對方暫無可核對的人事消息。'}
   const desk=w.seats[o.seat]
-  const willing=w.difficulty==='寬鬆'||(a?.private??0)+(a?.work??0)>=(w.difficulty==='寫實'?2:1)||o.goal==='培養後進'
+  const willing=assisted(w.difficulty)||(a?.private??0)+(a?.work??0)>=(w.difficulty==='寫實'?2:1)||o.goal==='培養後進'
   if(!willing)return {text:'對方只談公開業務，未透露人事消息。'}
   const review=underReview(w)
   if(review){

@@ -17,7 +17,7 @@ const help=`用法  node tools/career/sample.ts <plan|run|merge|verify|archive|r
   replay  依封存檔逐筆執行，核對每筆日期及整局狀態。需指定 --id
   --suite baseline（五路線比較）|career（十路線 46 年）
   --year 1979|1991|both   --count 100 或 --seed 2   --shard 1/20
-  --route 清廉|涉險|長期謀利|紀檢|退休|無玩家|固定首項 或完整生涯路線名   --difficulty 寬鬆|標準|寫實
+  --route 清廉|涉險|長期謀利|紀檢|退休|無玩家|固定首項 或完整生涯路線名   --difficulty 暢玩|寬鬆|標準|寫實
   --years auto|15|50|80|life   --orders mixed|重點親議|逐案親議|委託日常|paired
   --trail 保留每步輸入   --out 路徑   --report 路徑
 預設每起點 100 種子，混排五路線三檔難度。auto 退休路線 32 年，其餘 15 年。

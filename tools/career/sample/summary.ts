@@ -251,13 +251,13 @@ export function report(s:Summary){
       paired.years?'配對 '+paired.pairs.length+' 組、共同完整年 '+paired.years+' 年。委託日常減逐案親議，年均選擇差 '+n(paired.choiceDelta)+
         '，必停差 '+n(paired.stopDelta)+'，涉案必停差 '+n(paired.caseStopDelta)+'。':'尚無逐案親議與委託日常的同條件完整年配對，不能據分組平均判定委託效果。',
       '## 在職與晉升',
-      table('現級 | 在職人數 | 在職半月 | 無下一級實缺（半月） | 基本資格未齊（半月） | 至少一缺符合基本資格（半月） | 曾入圍人數 | 入圍原缺數 | 入圍輪數 | 願參評輪數 | 實際升一級 | 其中破格 | 報到至下一級平均年數 | 最高級別人數 | 退休人數',
+      table('現級 | 在職人數 | 在職半月 | 無下一級實缺（半月） | 基本資格未齊（半月） | 至少一缺符合基本資格（半月） | 曾入圍人數 | 入圍原缺數 | 入圍輪數 | 願參評輪數 | 實際提拔 | 其中破格 | 報到至從本級首次提拔平均年數 | 最高級別人數 | 退休人數',
         p.careers.grade.map(g=>[g.grade,g.exposed,g.periods,g.noVacancy,g.unready,g.available,g.invited,g.openings,g.offers,g.accepted,g.promotions,g.early,n(g.firstYears),g.top,g.retired].join(' | '))),
       '從報到到各級首次到任按實際半月折年。全國下一級待補中至少一席符合基本資格即列入，可能已有他人入圍、本人未獲徵詢或尚未開放報名。尚未計意願、職務迴避複核及抽查範圍。已定人選者不計待補。資格分因只列當期第一份在案缺額的首項未滿條件。',
       table('現級 | 提拔徵詢 | 未參評 | 願參評 | 複核未過 | 暫未表決 | 未形成決定 | 比較落選 | 交接未成 | 待議決 | 待交接 | 結果待核 | 本輪到任',
         p.careers.grade.filter(g=>g.offers).map(g=>[g.grade,g.offers,g.declined,g.accepted,g.qualification,g.noVote,g.noDecision,
           g.competition,g.handover,g.pendingVote,g.pendingStart,g.unresolved,g.appointed].join(' | '))),
-      '入圍以本人收到提拔徵詢並完成答覆為準。每局同一席、同一出缺期算一個原缺，退回再提另計一輪。願參評各輪按決定日、來文和交接登記分列互斥結果。期末仍在辦者分列待議決與待交接，缺少結論及在辦原件時列結果待核。實際升一級按全期任職紀錄核算，另查本輪到任能否逐筆對應。',
+      '入圍以本人收到提拔徵詢並完成答覆為準。每局同一席、同一出缺期算一個原缺，退回再提另計一輪。願參評各輪按決定日、來文和交接登記分列互斥結果。期末仍在辦者分列待議決與待交接，缺少結論及在辦原件時列結果待核。實際提拔按全期任職紀錄核算，另查本輪到任能否逐筆對應。越級入圍與提拔均記在原任級，半月實缺只查下一級。',
       table('現級 | 提名時點 | 徵詢輪數 | 初選人次 | 初選僅本人 | 本人通過複核輪數 | 同輪合格對手人次 | 每輪平均對手 | 複核後僅本人 | 本輪到任',
         p.careers.grade.flatMap(g=>([g.initial,g.expanded]).flatMap((r,i)=>r.offers?
           [[g.grade,i?'擴查期':'擴查前',r.offers,r.shortlisted,r.single,r.reviewed,r.rivals,n(ratio(r.rivals,r.reviewed)),r.alone,r.appointed].join(' | ')]:[]))),

@@ -40,7 +40,7 @@ function tick(g:Game,n=1){
     casesTick(g)
   }
 }
-test('同一主動舉報不重複收件，三檔和身分互換同程序。送達前畫面及直接送件均不得知案情',()=>{
+test('同一主動舉報不重複收件，四檔和身分互換同程序。送達前畫面及直接送件均不得知案情',()=>{
   const a=fresh(),d=deal(a),o=report(a,d)
   const snapshot=JSON.stringify(a)
   const trials:string[]=[]

@@ -1,10 +1,12 @@
+import {businessExcluded,inLawConflict} from './interests.ts'
+import {ym} from './time.ts'
 import {congressStep} from './officials/congress.ts'
 import {ballot,councilStep,openMeeting} from './council.ts'
 import {canTransfer} from '../domain/authority.ts'
 import {adjudicate,recordResult,shortlist} from './officials/review.ts'
 import {mayJoin,mayHold,mayServe,mayVote,paySeniority} from './officials/model.ts'
 import type {Answer,Candidate,Contest,Hooks,OfficeWorld,Person,Seat,Term} from './officials/model.ts'
-import {boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,newRegionalPosts,isCentral,local,provincial,sameAgency,sameOffice,title,yearAt} from './officials/regions.ts'
+import {regionId,boss,conflicts,dutySeat,familyConflict,gradeName,holder,index,placeName,province,regionalReforms,newRegionalPosts,isCentral,local,provincial,sameAgency,sameOffice,title,yearAt} from './officials/regions.ts'
 import {authorizedSigner,develop,fitsAim,recordSetback,requestedPlace,requestedOffice,allowedDestination,clamp,eligibility,gradeForecast,link,mentor,nominees,pick,retireTick,trainingNeed} from './officials/appointments.ts'
 import {enroll,initialize,scheduleRetirement} from './officials/generation.ts'
 
@@ -39,6 +41,8 @@ export function leave(w:OfficeWorld,p:Person,reason?:'死亡'|'調任'){
   term.to=reason==='死亡'&&p.assignment?.from===w.t?w.t+1:Math.max(w.t,term.from+1)
   // 跟隨意願僅及當次任職。離任或改任後，即使回到原席仍須另行接洽。
   if(w.follow?.id===p.id)delete w.follow
+  if(term.extension&&reason===undefined&&p.retire===term.extension.until&&p.retire>w.t)
+    updateRetirement(w,p,Math.max(w.t+1,term.extension.from))
   s.person=p.seat=null
   // 任期已截止。跨職授權及津貼的歷史仍留在原專業分工與家計帳。
   if(w.national){delete p.supervision;delete p.inspectionPay}
@@ -84,10 +88,17 @@ function takeOffice(w:OfficeWorld,s:Seat,p:Person,c:Contest,h:Hooks){
   p.grade=s.grade
   p.setbacks=0
   const due=retireTick(p.birth,p.sex,s.grade,w.national)
-  if(due!==p.retire){p.retire=due;scheduleRetirement(w,p)}
+  updateRetirement(w,p,due)
   const manager=boss(w,p.id)
   if(manager)link(w,p.id,manager.id,'共事')
   h.event({kind:'任免',seat:s.id,people:[p.id],text:p.name+'經'+c.procedure+'，由'+label(old,t)+reason+'為'+label(s,t)+'，即日交接。'})
+}
+function updateRetirement(w:OfficeWorld,p:Person,due:number){
+  if(due===p.retire)return
+  const old=w.departures[p.retire]
+  if(old)w.departures[p.retire]=old.filter(id=>id!==p.id)
+  p.retire=due
+  scheduleRetirement(w,p)
 }
 function retire(w:OfficeWorld,t:number,h:Hooks){
   for(const id of w.departures[t]??[]){
@@ -405,6 +416,29 @@ function reviewPay(w:OfficeWorld,s:Seat,p:Person,h:Hooks){
   p.payStep={grade:p.grade+1,name,from:t}
   h.event({kind:'待遇',seat:s.id,people:[p.id],text:'年度考核通過'+name+'，按'+gradeName(p.grade+1,t)+'標準試算薪俸。原職、任期和簽批權不變。'})
 }
+// 1982 年決定區分退居二線與核准晚退。具體適用職務、年限及考察門檻為劇本估算。
+// 只核准當前一任，不能憑同級平調再次延後。履職受限、待交接者均不受理。
+export function reviewContinuation(w:OfficeWorld,s:Seat,p:Person,h:Hooks){
+  const t=w.t,modern=yearAt(t)>=2006
+  if(!w.national||t<75||t%12||s.person!==p.id||p.seat!==s.id||p.retire<=t||p.retire>t+24||
+    !(s.grade>=7||!modern&&s.grade===6&&s.chief&&s.party))return
+  const term=p.terms.at(-1)!
+  if(t-term.from<24||p.retire!==retireTick(p.birth,p.sex,p.grade,true)||p.assignment||p.handover!==undefined||
+    p.retirementHeld!==undefined||w.resignation?.person===p.id||p.pendingRelease||p.vital?.disability||
+    p.merit<70||p.integrity<60||p.trust<60||!authorizedSigner(w,p,t)||!mayHold(p,t)||h.underInquiry?.(p.id)||
+    p.terms.some(a=>a.extension&&w.seats[a.seat].grade===p.grade)||
+    !p.results?.some(([at,,success,lead,,handled=at])=>success&&lead&&handled>=term.from&&at>=t-72&&at<=t))return
+  const org=index(w).byPlaceGrade[regionId('central')][8].find(a=>a.party&&a.field==='組織')
+  const by=org&&holder(w,org,false)
+  if(!by||by===p||!authorizedSigner(w,by,t)||h.underInquiry?.(by.id)||by.handover!==undefined||
+    conflicts(w,by.id,p.id)||inLawConflict(w,by.id,p.id)||businessExcluded({w},by.id,s.place,s.field))return
+  const from=p.retire,until=from+(!modern&&s.grade>=7?48:24)
+  term.extension={at:t,by:by.id,from,until}
+  const basis='近期主持工作有成，經'+by.name+'核准本職由 '+ym(from)+' 延至 '+ym(until)+' 到齡'
+  ;(term.reviews??=[]).push({at:t,result:'限期留任',basis})
+  updateRetirement(w,p,until)
+  h.event({kind:'換屆',seat:s.id,people:[p.id,by.id],text:label(s,t)+' '+p.name+'，'+basis+'。調任另核。'})
+}
 // 屆前留下研判。屆中出缺由正常補缺程序處理。已完成交接者不再按舊職議決。
 function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
   const t=w.t
@@ -414,6 +448,7 @@ function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
     if(s.person===null)continue
     const p=w.people[s.person]
     if(t%24===0&&t>0)reviewPay(w,s,p,h)
+    if(s.grade>=6&&t%12===0&&p.retire<=t+24&&!reserved.has(p.id))reviewContinuation(w,s,p,h)
     const cycle=termCalendar(s,t)
     if(!cycle||cycle.next!==t&&cycle.next!==t+12)continue
     const term=p.terms.at(-1)!
@@ -438,7 +473,8 @@ function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
       !eligibility(w,p.id,x.id,t+1,h))
     const frozen=reserved.has(p.id)||!!p.assignment||!!h.underInquiry?.(p.id)
     const outgoing=!frozen&&t-term.from>=24&&(retiring||current&&!!alternative)
-    const result=outgoing?'卸任':!current?'暫停履職，待複核':reviewMove?'暫續任，候調':prepared?'留任':'屆中到任，續任'
+    const secondLine=outgoing&&retiring&&current&&t>=75&&s.grade>=5
+    const result=secondLine?'卸任，退居二線':outgoing?'卸任':!current?'暫停履職，待複核':reviewMove?'暫續任，候調':prepared?'留任':'屆中到任，續任'
     const basis=!current?'履職資格複核受限':retiring?'半年內到齡':reorganize?'連任及交流審議':
       confidence<142?'任內考察與班子評議未獲支持':'本屆考察與班子評議'
     ;(term.reviews??=[]).push({at:t,result,basis})
@@ -449,7 +485,7 @@ function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
       if(alternative)alternative.opening!.placement={person:p.id,until:t+1}
       leave(w,p)
       p.departure={at:t,reason:'卸任'}
-      p.awaitingPost={source:'term-'+p.id+'-'+t,from:t,former:s.id,grade:p.grade,restored:false,rotation:true}
+      p.awaitingPost={source:'term-'+p.id+'-'+t,from:t,former:s.id,grade:p.grade,restored:false,rotation:true,...secondLine&&{secondLine}}
       const pending=w.reassignments??=[]
       if(!pending.includes(p.id))pending.push(p.id)
       if(p.id===w.player){delete w.aim;delete w.pendingTour}

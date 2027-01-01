@@ -398,7 +398,7 @@ function eligible(s:Society,p:Person,seat:Seat,q:Placement){
 // 原席已補、正在考察或已撤銷，均不撤換現任或取消考察。改由原地區同等空缺承接。
 export function resumeOffice(s:Society,person:number,seat?:number){
   const w=s.w,p=w.people[person],q=p?.awaitingPost,t=w.t
-  if(!q||p.seat!==null||p.retire<=t||p.resigned!==undefined||p.death||!mayServe(p,t)||!mayRecruit(p,t))return false
+  if(!q||q.secondLine||p.seat!==null||p.retire<=t||p.resigned!==undefined||p.death||!mayServe(p,t)||!mayRecruit(p,t))return false
   const old=w.seats[q.former]
   const seats=index(w),local=seats.byPlaceGrade[old.place][q.grade]
   let openings=[old,...local]

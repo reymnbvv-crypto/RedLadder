@@ -2,7 +2,7 @@ import {DecisionSheet} from './Decision.tsx'
 import {useState} from 'react'
 import {BadgeCheck,BookMarked,BriefcaseBusiness,Files,FileSearch,Landmark,MapPinned,Network,NotebookPen,Users} from 'lucide-react'
 import {date} from '../../../packages/career/time.ts'
-import {balance,type Action} from '../../../packages/career/api.ts'
+import {assisted,balance,type Action} from '../../../packages/career/api.ts'
 import {Facts,Modal,Receipt,Select,Timeline,type Play} from './ui.tsx'
 import {rankedDuties,rankedVisits} from './Worklist.tsx'
 import './supervision.css'
@@ -217,7 +217,7 @@ export function Assignments(play:Play){
           format={id=>{const f=files.find(r=>r.id===id)!;return f.title+' · '+f.stage}} onChange={choose}/>
         <Facts facts={[{label:'承辦機關',value:file.agency},{label:'本案分工',value:file.role===file.stage?file.role:file.role+' · '+file.stage+'階段'},
           {label:'交回期限',value:file.until},{label:'同組',value:file.members.join('、')}]}/>
-        {view.start.difficulty==='寬鬆'&&<div className="st-note">
+        {assisted(view.start.difficulty)&&<div className="st-note">
           <b>本期辦案整理</b>
           <p>手上共 {files.length} 件，{files.filter(f=>f.mandatory).length} 件待本人答覆。{file.mandatory?'請先處理本案待辦。':''}</p>
           <p>本案現可閱 {file.materials.length} 份，可見 {file.replies.length} 項答覆。本期尚有 {3-view.visits} 個時段。</p>

@@ -20,7 +20,7 @@ type Project={
   id:number;from:number;due:number;seat:number;place:number;owner:number;supervisor:number|null;method:number
   capacity:number;host?:number;result?:string;serial:number;lead:boolean;followed?:number;lastWork?:number;amendment?:{at:number;action:string}
 }
-export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'log'|'ended'> & {
+export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'lastSchedule'|'log'|'ended'> & {
   wording?:{until?:Record<string,number>;receipts?:Record<number,string>}
   vitality:import('./vitality.ts').Vitality
   ventures:import('./ventures.ts').Ventures

@@ -1,3 +1,4 @@
+import {assisted} from '../../../packages/career/api.ts'
 import {DecisionSheet} from './Decision.tsx'
 import {useState} from 'react'
 import {BookMarked,Gavel,Landmark,MessageSquareText,Signature} from 'lucide-react'
@@ -32,7 +33,7 @@ function Answer({row,view,busy,act}:{row:Entry}&Pick<Play,'view'|'busy'|'act'>){
       <p className="st-muted">可分次送出，已交意見逐筆保留。送交審理前請核對答覆。</p>
       {items.length>1&&view.start.difficulty!=='寫實'&&<div className="st-note">
         <b>已送達 {items.length-1} 項爭點</b>　共 {items.reduce((n,d)=>n+d.detail.length,0)} 件可供核對。
-        {view.start.difficulty==='寬鬆'&&<>
+        {assisted(view.start.difficulty)&&<>
           <p>先核對承辦分工，再按爭點逐件檢查。收件日和當時的任職日期可能不同。</p>
           <ol>{items.slice(1).map((d,i)=><li key={i}>
             <button className="st-text" type="button" aria-pressed={d===subject}

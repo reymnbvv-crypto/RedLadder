@@ -250,6 +250,23 @@ test('破格依交接登記計一次提拔，同級調動不計，個人與全�
   expect(rows[1]).toMatchObject({promoted:1,early:0,first:336})
   expect(rows[2]).toMatchObject({promoted:1,early:1,first:395})
   expect(rows[3]).toMatchObject({promoted:0,early:0})
+
+  add(4,0,472,'提拔')
+  const from=p.seat!
+  add(6,0,562,'破格提拔')
+  const seat=p.seat!,term=p.terms.at(-1)!
+  term.assessed=560
+  term.decided=561
+  term.exception={by:7,at:560,reason:'核准越級考察',leap:{from,to:seat,since:552}}
+  const trail:Move[]=[{at:560,action:{type:'choose',id:'accept'},
+    election:{seat,grade:6,sourceGrade:4,kind:'提拔',key:seat+'-561',accepted:true,decision:561,start:562,
+      nomination:{opened:552,since:560,shortlist:[p.id]}}}]
+  w.t++
+  const after=measure(plan,g,0,prior,trail)
+  expect(after.allPromotions).toBe(5)
+  const chances=after.player!.journey.chances
+  expect(chances[4]).toMatchObject({offers:1,appointed:1,promoted:1,early:1,first:562})
+  expect(chances[5]).toMatchObject({offers:0,appointed:0,promoted:0,early:0})
 })
 
 

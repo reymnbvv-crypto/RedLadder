@@ -6,9 +6,9 @@
 
 依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 開發計畫](docs/plans/PLAN_1E.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
 
-## 1E 開工前交接
+## 1E 第一段交接
 
-**1E 採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)，尚未啟動。** 待使用者啟動後，第一段依序完成 1E.1～1E.3，交接中央名冊、兼任與存檔規則後停在 1E.3。第二段啟動後接續 1E.4～1E.6，驗收通過後集中部署一次。每段內逐批推送及核對 Actions，無須逐批請示。
+**1E 採[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)，第一段已啟動。** 依[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)及[獨立審查](docs/reviews/REVIEW_1E.md)接續進度，交接中央名冊、兼任與存檔規則後停在 1E.3。第二段啟動後接續 1E.4～1E.6，驗收通過後集中部署一次。每段內逐批推送及核對 Actions，無須逐批請示。
 
 [外部試玩核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)已核對受審版本、程式與既有資料，未重現局內結果。[兩項玩法已定案](DECISIONS.md#1e-外審後決定)，1E.2 只暫緩平調仍可獲提拔徵詢，1E.5 可自動查閱高層純通知。其餘按[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)辦理。標準難度腳本反覆暫緩平調，與使用者寬鬆局實際平調後停滯須分案查核。
 

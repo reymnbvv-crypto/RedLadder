@@ -35,6 +35,8 @@ const yearOfService=(g:Game)=>Math.max(0,Math.floor((g.exit.service??g.w.t-me(g)
 const contribution=(g:Game)=>g.exit.contribution??Math.max(0,Math.floor(((me(g).departure?.at??g.w.t)-me(g).entered)/2))
 export const minimumMonths=(y:number)=>180+Math.max(0,Math.min(10,y-2029))*6
 export function retirementForecast(p:Person,t:number){
+  const grant=p.terms.at(-1)?.extension
+  if(grant&&p.seat!==null&&grant.at<=t&&grant.until===(p.retirementHeld??p.retire))return grant.until
   if(p.grade>=7)return retireTick(p.birth,p.sex,p.grade,true)
   const y=p.sex==='女'&&!(p.grade>=3&&effective(t)>='2015-03-01')?55:60
   const original=p.birth+24*y
@@ -351,6 +353,8 @@ export function exitView(g:Game){
     if(rule.iso<'1993-10-01'||!rule.modern&&rule.seat.party)detail.push('此時期一般辭公職的程序待核，依呈請與批示推演。')
     const handover=!q&&block(g,'卸任')
     if(handover)detail.push('卸任 · '+handover)
+    const grant=p.terms.at(-1)?.extension
+    if(grant)detail.push('限期留任 · 原定 '+ym(grant.from)+' 到齡，由'+g.w.people[grant.by].name+'核准本職延至 '+ym(grant.until)+'。改任另核。')
     if(p.grade>=7)detail.push('省部級到齡按劇本職務試算，換屆卸任與退休分別辦理。')
     if(p.sex==='女'&&p.grade>=3&&p.grade<7&&rule.iso>='2015-03-01')detail.push('特殊女幹部暫按 60 歲估算，地方適用及後續調整待核。')
     if(block(g,'辭去公職'))detail.push('辭去公職 · '+block(g,'辭去公職'))
@@ -360,7 +364,7 @@ export function exitView(g:Game){
   }else if(p.death)detail.push('本人於 '+date(p.death.at)+' 因'+p.death.cause+'去世。名下財物及家庭後續另有清冊。')
   else{
     if(waiting(p)){
-      detail.push('已交回現職，仍有人事關係。待具備資格和合適空缺才安排再任。')
+      detail.push(p.awaitingPost?.secondLine?'退居二線，已交回職權，預定 '+ym(p.retire)+' 正式退休。':'已交回現職，仍有人事關係。待具備資格和合適空缺才安排再任。')
       const q=p.awaitingPost!
       if(g.w.national&&!q.rotation&&!q.restored&&q.grade<g.w.seats[q.former].grade)
         detail.push('降職後先在原地等缺。原地未設現職級時，改查同省普通工作崗。全省都未設這類崗位，才查原籍省。')

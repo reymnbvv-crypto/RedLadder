@@ -201,7 +201,7 @@ function register(s:Society,f:Fact,{item,rank,linked}:Source){
 
 // 1C.4 試算值，單位為百分點。三檔共用每次機會的抽樣值，角色、人際委託與畫面都不進入抽樣。
 export const discoveryRates={
-  寬鬆:{find:12,follow:35},標準:{find:24,follow:56},寫實:{find:36,follow:78}
+  暢玩:{find:12,follow:35},寬鬆:{find:12,follow:35},標準:{find:24,follow:56},寫實:{find:36,follow:78}
 } as const
 const ratesFor=(s:Society)=>discoveryRates[s.w.difficulty??'標準']
 function exposure(s:Society,o:Origin){

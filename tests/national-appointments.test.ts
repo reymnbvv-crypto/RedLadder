@@ -275,7 +275,7 @@ test.each([true,false])('破格案從徵詢到正式交接，審批人繼續履�
   }
 })
 
-test('破格按年代和任內原卷審查，不能取代其他資格、連續破格或越級',()=>{
+test('提前提拔按年代和任內原卷審查，不能取代其他資格、連續破格或兼辦越級',()=>{
   expect(early(1994).report()).toEqual([])
   const {w,p,s,t,report,current}=early()
   const prior=p.results!
@@ -298,6 +298,106 @@ test('破格按年代和任內原卷審查，不能取代其他資格、連續�
   expect(p.grade).toBe(current.grade)
   expect(report()[0].exception).toBeDefined()
   expect(early(2021).report()).toEqual([])
+})
+
+function leap(year=2016){
+  const {w,p,t,current,approver}=early(year)
+  p.inGrade=p.terms.at(-1)!.from=t-84
+  w.difficulty='標準'
+  p.goal='爭取主政'
+  const s=index(w).byPlace[0].find(a=>a.grade===4&&!a.party&&a.chief)!
+  open(w,s)
+  s.opening!.since=t-8
+  const reserved=new Set(w.people.filter(x=>x!==p).map(x=>x.id))
+  const report=()=>nominees(w,s,t,hooks,reserved,[],new Map())
+  return {w,p,t,s,current,approver,report}
+}
+
+test('正式局久缺可在任內主持實績及其他資格齊備後申報越級，不能同時提前',()=>{
+  expect(leap(1981).report()).toEqual([])
+  const {w,p,t,s,report,approver}=leap()
+  expect(careerGuidance(w,p,t).hints.some(item=>item.label==='越級考察')).toBe(true)
+  expect(eligibility(w,p.id,s.id,t+2)).toContain('職務層次')
+  expect(mayRequestEarly(w,p,s,t)).toBe(true)
+  expect(knownVacancies(w).option(s).detail).toContain('申報越級')
+  s.opening!.since=t-3
+  expect(report()).toEqual([])
+  s.opening!.since=t-8
+  p.inGrade=t-52
+  expect(report()).toEqual([])
+  p.inGrade=t-84
+  p.education='中專'
+  p.training=0
+  expect(report()).toEqual([])
+  p.training=12
+  expect(report()[0].exception?.reason).toContain('核准越級')
+  w.people[approver.person!].restrictions=[{scope:'履職',from:t,source:'測試停職'}]
+  expect(report()).toEqual([])
+})
+
+test.each([true,false])('越級依原職與出缺日限本案核准，複核後實際交接，玩家=%s',player=>{
+  const {w,p,t,s,report,current,approver}=leap()
+  if(!player)w.player=null
+  const c=s.opening!.contest=shortlist(w,s,report(),hooks)
+  const grant=c.candidates[0].exception!
+  expect(grant).toMatchObject({by:approver.person,at:t,leap:{from:current.id,to:s.id,since:t-8}})
+  if(player){
+    w.offer={seat:s.id,kind:'提拔',reason:c.candidates[0].reason,decision:c.decision,start:c.start,candidates:[p.id]}
+    answerOffer(w,t,'accept',hooks)
+  }
+  s.opening!.since++
+  expect(eligibility(w,p.id,s.id,c.start)).toContain('越級批件')
+  s.opening!.since--
+  staffStep(w,c.decision,hooks)
+  expect(c.winner).toBe(p.id)
+  expect(c.candidates[0].proof).toContain('越級審批已複核')
+  expect(p.seat).toBe(current.id)
+  if(!player)w.people[approver.person!].restrictions=[{scope:'履職',from:c.start,source:'測試停職'}]
+  staffStep(w,c.start,hooks)
+  if(!player){
+    expect(p.seat).toBe(current.id)
+    expect(s.person).toBeNull()
+    return
+  }
+  expect(p.terms.at(-1)).toMatchObject({seat:s.id,from:c.start,reason:'破格提拔',exception:grant})
+  expect(p.grade).toBe(4)
+  expect(p.inGrade).toBe(c.start)
+  const lateral=index(w).byGrade[4].find(a=>a.person!==null&&a.id!==s.id)!
+  w.t=c.start+24
+  leave(w,p,'調任')
+  leave(w,w.people[lateral.person!])
+  delete lateral.opening
+  w.pending=w.pending.filter(id=>id!==lateral.id)
+  lateral.person=p.id
+  p.seat=lateral.id
+  p.terms.push({seat:lateral.id,from:c.start+24,reason:'平調'})
+  recordResult(p,c.start+28,p.field,true,true)
+  recordResult(p,c.start+50,p.field,true,true)
+  expect(mayReportEarly(w,p,5,c.start+52)).toBe(false)
+  expect(careerGuidance(w,p,c.start+52).hints.some(h=>h.label==='上次破格')).toBe(true)
+  const next=index(w).byGrade[5].find(a=>!a.party&&!a.chief)!
+  expect(eligibility(w,p.id,next.id,c.start+72)).toBe('')
+  delete p.terms.at(-2)!.exception
+  expect(mayReportEarly(w,p,5,c.start+52)).toBe(true)
+})
+
+test('中央副部長久缺越級須由中央組織部正職核准，副職不能代簽',()=>{
+  const t=period(2008),w=initialize(191,t,undefined,true)
+  const central=index(w).byPlace[regionId('central')]
+  const current=central.find(s=>s.agency==='finance'&&s.grade===5)!
+  const target=central.find(s=>s.agency==='finance'&&s.grade===7)!
+  const director=central.find(s=>s.agency==='organization'&&s.grade===8)!
+  const p=w.people[current.person!]
+  w.player=p.id
+  w.difficulty='寬鬆'
+  prepare(w,p,60)
+  open(w,target)
+  target.opening!.since=t-8
+  const reserved=new Set(w.people.filter(x=>x!==p).map(x=>x.id))
+  const report=()=>nominees(w,target,t,hooks,reserved,[],new Map())
+  expect(report()[0].exception).toMatchObject({by:director.person,leap:{from:current.id,to:target.id}})
+  w.people[director.person!].discipline=t+12
+  expect(report()).toEqual([])
 })
 
 test('跨省指定實缺讓合資格者參評，強勁競爭者、本人暫緩和缺額轉手仍可阻止入圍',()=>{

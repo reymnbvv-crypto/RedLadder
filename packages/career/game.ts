@@ -18,7 +18,7 @@ import {newEstate,estateSchema,estateAction,estateTick,settleEstate,estateAfter}
 import {newVentures,venturesSchema,venturesTick,venturesAction,ventureDecision,answerVenture} from './ventures.ts'
 import {newExit,exitSchema,exitDecision,exitAction,answerExit,exitTick,checkRetirements} from './separation.ts'
 import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,rememberDeparture,legacyTick} from './legacy.ts'
-import {balance,lifeRoutes,mortalities,mirrors,trials,domains,type Domain,type Orders} from './api.ts'
+import {balance,lifeRoutes,mortalities,mirrors,trials,domains,plannedSlots,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,checkAsset,assetResolve,assetReply} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessOffer,businessAnswer,businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
@@ -467,10 +467,14 @@ function routine(g:Game,t:number){
   // 部委日程照計精力、能力與考績。地方指標只由實際任職地或有承接地的政策變動。
   const q=isCentral(place)?undefined:g.locals[place]
   let research=0
-  const oldEnergy=g.energy
+  const oldEnergy=g.energy,used=g.visits.length,notes=g.log.length
   supervise(g,t)
   const {slots,rest,care}=timetable(g,t,g.visits.length,g.energy)
+  // 只留最近一次結算，以免同一期其他來文蓋過時段安排，或改排下期時回寫上期結果。
+  const done:string[]=g.visits.map((id,i)=>i>=used?'親自督辦':id>=0?'人際接洽':id===-2?'會前查核':'已占用')
   for(const {i,task,energy} of slots){
+    const changed=task!==(g.schedule[i]??g.focus)
+    done.push(changed&&task==='照顧家庭'?'家庭照護（預留）':changed&&task==='進修培訓'?'進修培訓（選派）':task)
     const lucky=(c:number,n:number)=>roll(g.w.seed,p.id,t,80+i*10+c,n)===0
     g.energy=energy
     if(task==='休養調整')continue
@@ -505,6 +509,10 @@ function routine(g:Game,t:number){
       if(lucky(2,p.skill<80?46:620))p.skill=limit(p.skill+1)
     }
   }
+  const study=slots.some(s=>s.task==='進修培訓')?'培訓累計 '+p.training+' 個月'+
+    (p.training>=36?'，已達認列上限':'，另 '+(g.study??0)+'／6 時段')+'。':''
+  g.lastSchedule='本期實辦　'+(done.every(v=>v===done[0])?done[0]+' × 3':done.join(' ／ '))+'。'+study
+  if(g.log.length===notes)g.briefing=g.lastSchedule
   if(slots.some(s=>s.task==='主持工作'))followProject(g)
   // 疲憊時會自然放慢節奏。連續硬撐才累積長期負擔，一次休息無法消掉舊疾。
   const next=recover(g,t,g.energy,g.lastRecovery??Math.max(85,oldEnergy),g.load??0,rest,care,g.visits.length)
@@ -533,10 +541,10 @@ function tick(g:Game){
   if(g.start.audition&&!fixed&&!g.inspectionCareer)initInspectionCareer(g)
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
   const prior=inspectionPost(g,p.id),tour=p.assignment
-  g.briefing='本期依「'+g.focus+'」辦理，沒有需要立即答覆的來文。'
   const personal=p.seat===null||!mayServe(p,w.t)
   const rested=!personal&&routine(g,t)
   if(personal){
+    delete g.lastSchedule
     g.care+=Math.min(Math.max(0,3-g.visits.length),careSlots(g,t))
     g.visits=[]
     g.exhaustion=Math.max(0,g.exhaustion-1)
@@ -601,7 +609,7 @@ function tick(g:Game){
     const verified=g.works.findLast(v=>v.player&&v.done!==undefined&&v.done>t-24)
     const lead=current?.name??'組織'
     const reason=p.merit>=75?'完成重點任務，可承擔更多分工':p.skill>=68?'業務紮實，仍需獨當一面的成果':'需累積現場經驗與跨部門合作'
-    g.appraisal=lead+'評語 · '+(lastFile?appraisalCase(lastFile):'報到後安排'+g.focus+'。')+reason+'。'
+    g.appraisal=lead+'評語 · '+(lastFile?appraisalCase(lastFile):g.lastSchedule??'')+reason+'。'
     if(verified)g.appraisal+='「'+story(verified).name+'」'+responsibility(verified)+'。'
     if(current&&current.goal==='培養後進')g.appraisal+='可多向我請益，爭取下一輪後備培訓。'
     p.trust=limit(p.trust*.85+(p.merit>=75?11:9)+(current&&g.circle.some(c=>c.id===current.id&&c.respect>=62)?2:0))
@@ -613,7 +621,7 @@ function tick(g:Game){
   }
   if(t%6===5&&t%24!==23){
     const m=estimate(p,f,t,town(g))
-    note(g,'季報',g.focus+'，本季末實績 '+p.merit+'、組織評價 '+p.trust+'。家庭每月預估'+(m.delta>=0?'結餘 ':'短缺 ')+money(Math.abs(m.delta))+'。')
+    note(g,'季報',(g.lastSchedule??'')+'本季末實績 '+p.merit+'、組織評價 '+p.trust+'。家庭每月預估'+(m.delta>=0?'結餘 ':'短缺 ')+money(Math.abs(m.delta))+'。')
   }
   scheduleEvents(g)
   workStep(g,last)
@@ -918,7 +926,9 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
     }
     case 'priority':prioritize(g,a.key);return
     case 'plan':
-      g.focus=a.focus;g.schedule=a.schedule.slice();g.briefing='工作採「'+g.focus+'」方針。';return
+      g.focus=a.focus;g.schedule=a.schedule.slice()
+      g.briefing=(g.schedule.length?'自訂日程':'沿用「'+g.focus+'」方針')+'，本期預定　'+plannedSlots(g.focus,g.schedule,g.visits.length)+'。'
+      return
   }
 }
 export const summary=(g:Game)=>({name:g.start.name,date:date(g.w.t),year:year(g.w.t),post:personPost(g.w,me(g))})

@@ -10,8 +10,9 @@ export interface Term {
   assessed?:number
   decided?:number
   procedure?:string
+  extension?:{at:number;by:number;from:number;until:number}
   reviews?:{at:number;result:string;basis:string}[]
-  exception?:{by:number;reason:string;at:number}
+  exception?:Candidate['exception']
 }
 export interface Tour {
   place:number
@@ -38,7 +39,7 @@ export type SanctionEffect={
   source:string;from:number;corrected?:number
   removal:boolean;dismissal:boolean;expelled:boolean;gradeLoss:number;adjustPension?:boolean
 }
-export type Placement={rotation?:boolean;source:string;from:number;former:number;grade:number;restored:boolean}
+export type Placement={secondLine?:boolean;rotation?:boolean;source:string;from:number;former:number;grade:number;restored:boolean}
 export type Departure={at:number;reason:'卸任'|'辭職'|'免職'|'撤職'|'開除'|'提前退休'|'退休'|'病退'|'退職'|'死亡'}
 export type Custody={from:number;until?:number;kind:'在押'|'服刑'|'死緩';source:string}
 export type Probation={source:string;from:number;until:number;months:number}
@@ -138,7 +139,8 @@ type Earner=Pick<Person,'grade'|'restrictions'|'payStep'>
 export const payGrade=(p:Earner,t:number)=>Math.max(0,Math.max(p.grade,p.payStep&&p.payStep.from<=t?p.payStep.grade:0)-(p.restrictions?.filter(r=>r.scope==='降低薪級'&&applies(r,t)).length??0))
 export const paySeniority=(p:Earner,t:number)=>p.restrictions?.reduce((cut,r)=>r.scope==='晉薪'&&applies(r,t)?Math.min(cut,r.from):cut,t)??t
 export interface Candidate {
-  exception?:{by:number;reason:string;at:number}
+  /** 越級批件只及本人本職與這一筆出缺。提早一級的批件不能轉用。 */
+  exception?:{by:number;reason:string;at:number;leap?:{from:number;to:number;since:number}}
   id:number
   score:number
   reason:string
@@ -249,7 +251,7 @@ export interface OfficeWorld {
   pendingTour?:Offer
   preference?:Preference
   follow?:{id:number;seat:number;until:number}
-  difficulty?:'寬鬆'|'標準'|'寫實'
+  difficulty?:import('../api.ts').Difficulty
   spouse?:number
   /** 只記夫婦同意的平調目的地，實際提名、迴避與交接仍走任免程序。 */
   reunion?:{who:'本人'|'配偶'|'雙方';place:number;until:number}

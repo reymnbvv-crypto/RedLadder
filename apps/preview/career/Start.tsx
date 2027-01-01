@@ -207,6 +207,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
     ({province,counties:data.places.filter(p=>p.province===province)}))
   const locationName=(p:Place)=>[p.province,form.year===1991?p.city1991??p.city:p.city,p.county].join(' · ')
   const difficulty=form.difficulty??'標準'
+  const oversight=difficulty==='暢玩'?'寬鬆':difficulty
   const birth=form.year-form.age-(form.month>(index?7:1)?1:0)
   function randomize(){
     const education=pick(educationOptions)
@@ -282,11 +283,12 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <h3>生涯難度</h3>
           <div className="st-filters">{difficulties.map(d=><button key={d} type="button" aria-pressed={d===difficulty}
             onClick={()=>edit({difficulty:d})}>{d}</button>)}</div>
-          <p aria-live="polite" className="st-muted">{{寬鬆:'對手培養與跨區競逐較少。原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
+          <p aria-live="polite" className="st-muted">{{暢玩:'組織優先培養表現優良的幹部，升遷機會最多。仍要具備資格、通過考察並完成交接。',
+            寬鬆:'對手培養與跨區競逐較少。原卷自動隨附考察，熟人較願意分享消息，協助排入家庭承諾。',
             標準:'同省與外地後備幹部也會爭取職缺。主動核實消息，考察補件會用去一個工作時段，家庭安排由雙方協商。',
             寫實:'對手更積極培訓及準備材料，跨區競爭範圍更大。打聽消息需要交情，跨單位核實更看重既有歷練。'}[difficulty]}</p>
-          <p className="st-muted">{{寬鬆:'較少因例行監督或主動核查而被發現和追查。',標準:'例行發現和跟進視年代、職務及暴露程度而定。',寫實:'例行發現與追查機會較高，請自行核對已知材料。'}[difficulty]}本人和其他幹部適用相同規則。必辦線索、證據要求、救濟與量刑不因難度改變。</p>
-          <p className="st-muted">{{寬鬆:'按收件日及爭點整理可見材料。承辦有辦案摘要，',標準:'提示爭點及材料總數，',寫實:'自行比對在卷材料，'}[difficulty]}主動調閱或提請監督每次耗 {reviewCost(difficulty)} 點精力。</p>
+          <p className="st-muted">{{寬鬆:'較少因例行監督或主動核查而被發現和追查。',標準:'例行發現和跟進視年代、職務及暴露程度而定。',寫實:'例行發現與追查機會較高，請自行核對已知材料。'}[oversight]}本人和其他幹部適用相同規則。必辦線索、證據要求、救濟與量刑不因難度改變。</p>
+          <p className="st-muted">{{寬鬆:'按收件日及爭點整理可見材料。承辦有辦案摘要，',標準:'提示爭點及材料總數，',寫實:'自行比對在卷材料，'}[oversight]}主動調閱或提請監督每次耗 {reviewCost(difficulty)} 點精力。</p>
         </div>
         <div className="st-difficulty">
           <Select label="非司法早逝風險" value={form.mortality??'標準'} options={mortalities} onChange={mortality=>edit({mortality})}/>

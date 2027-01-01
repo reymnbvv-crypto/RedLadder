@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight} from 'lucide-react'
-import {focuses,preferences,type View} from '../../../packages/career/api.ts'
+import {focuses,plannedSlots,preferences,type View} from '../../../packages/career/api.ts'
 import {date} from '../../../packages/career/time.ts'
 import {Facts,Modal,Select,showIntent,type Play} from './ui.tsx'
 
@@ -50,7 +50,7 @@ export function Plan({view,act,busy,close,suggest}:{suggest?:'主持工作'|'照
       <button aria-pressed={!!schedule.length} onClick={()=>edit(schedule.length?schedule:[focus,focus,focus])}>自行分配</button></div>
     <div className="st-jump">{schedule.map((value,i)=><Select key={i} label={'時段'+('一二三'[i])}
       value={value} options={focuses} onChange={v=>edit(schedule.map((f,k)=>k===i?v:f))}/>)}</div>
-    <p className="st-note">本期日程　{draft.map((v,i)=>i<view.visits?'已占用':v).join(' ／ ')}{schedule.length?'。自訂日程優先於方針。':''}</p>
+    <p className="st-note">本期預定　{plannedSlots(focus,schedule,view.visits)}{schedule.length?'。自訂日程優先於方針。':''}</p>
     <p className="st-muted">每次接洽會從第一個時段起依序占用時段。本半月已用 {view.visits} 個時段。每 6 個培訓時段累計一個月，上限 36 個月。</p>
     <div className="st-plan-submit"><button className="st-primary" type="button" disabled={busy} onClick={async()=>{
       if(priority!==(view.relations.orders.find(o=>o.priority)?.key??'')&&!await act({type:'priority',key:priority}))return

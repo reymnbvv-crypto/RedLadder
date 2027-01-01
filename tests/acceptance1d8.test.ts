@@ -1,7 +1,7 @@
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {afterAll,expect,test} from 'vitest'
-import {difficulties,domains,edition,origins} from '../packages/career/api.ts'
+import {originalDifficulties,domains,edition,origins} from '../packages/career/api.ts'
 import {acceptance,acceptancePlans,checkAcceptance} from '../tools/career/acceptance1d8.ts'
 import {plans} from '../tools/career/sample/plan.ts'
 import {careers,hash,key,routes,type Move,type Plan} from '../tools/career/sample/policy.ts'
@@ -47,7 +47,7 @@ test('兩個起點分別完整覆蓋三檔難度與十路線，通用主樣本�
   for(const year of origins){
     const part=queue.filter(p=>p.year===year)
     expect(part.map(p=>p.seed)).toEqual(Array.from({length:30},(_,i)=>i+1))
-    for(const difficulty of difficulties)for(const route of careers)
+    for(const difficulty of originalDifficulties)for(const route of careers)
       expect(part.filter(p=>p.difficulty===difficulty&&p.route===route)).toHaveLength(1)
   }
   const rows=queue.map(q=>fixture(q))

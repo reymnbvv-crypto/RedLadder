@@ -8,7 +8,7 @@
 
 ## 開工前
 
-**外部報告已收，1E 尚未啟動。** 已就 [1D.8 外部試玩報告](../reviews/REVIEW_1D_8_PLAYTEST.md)完成版本、資料與程式核對，未重跑試玩。對照[分批審查](../reviews/REVIEW_1D.md)及[凍結時驗收](../validation/CAREER_1D_VALIDATION.md)，未見須重開 1D 的阻斷證據。維持 1D.8 線上版，待使用者明確啟動 1E 再進行程式修改、重現與測試。
+**外部報告已收，第一段已啟動。** 已就 [1D.8 外部試玩報告](../reviews/REVIEW_1D_8_PLAYTEST.md)完成版本、資料與程式核對，未重跑試玩。對照[分批審查](../reviews/REVIEW_1D.md)及[凍結時驗收](../validation/CAREER_1D_VALIDATION.md)，未見須重開 1D 的阻斷證據。維持 1D.8 線上版，開發進度及實測另見[分批驗收](../validation/CAREER_1E_VALIDATION.md)。
 
 ### 一般模式分兩段
 

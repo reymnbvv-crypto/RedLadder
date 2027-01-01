@@ -1,3 +1,4 @@
+import {assisted} from '../api.ts'
 import {assessmentDimensions,assessmentOf,type AssessmentDimension,type Candidate,type Contest,type Hooks,type OfficeWorld,type Person,type Review,type Seat} from './model.ts'
 import {ym} from '../time.ts'
 import {dossier,eligibility,pick,priority,sponsor} from './appointments.ts'
@@ -100,12 +101,12 @@ export function reviewOptions(w:OfficeWorld):{id:Review;title:string;detail:stri
   // 強弱懸殊或沒有可核的新資料時不打斷快轉。
   if(!facts.file&&!facts.cross||Math.abs(mine.score-c.candidates.find(row=>row.id!==w.player)!.score)>1100)return []
   const options:{id:Review;title:string;detail:string;cost?:string;disabled?:string}[]=[]
-  if(facts.file&&w.difficulty!=='寬鬆')options.push({id:'review-file',title:'調回原卷，核對本人分工',
+  if(facts.file&&!assisted(w.difficulty))options.push({id:'review-file',title:'調回原卷，核對本人分工',
     cost:'1 個時段',detail:'用最近三年已核實的工作，說明你在「'+c.priority+'」上的成果與責任。'})
   if(facts.cross)options.push({id:'review-cross',title:'請相關單位核對任職經歷',
     cost:'1 個時段',detail:'查核與「'+c.priority+'」有關的歷練、主持與跨區交接。'+(w.difficulty==='寫實'?'時間緊迫，未有跨地或主持紀錄時難以查實。':'')})
   if(!options.length)return []
-  options.push({id:'review-pass',title:'按已有材料參評',detail:w.difficulty==='寬鬆'?'已自動附本人可查的原卷，保留時段。':'交由組織例行核實，保留時段辦理本職工作。'})
+  options.push({id:'review-pass',title:'按已有材料參評',detail:assisted(w.difficulty)?'已自動附本人可查的原卷，保留時段。':'交由組織例行核實，保留時段辦理本職工作。'})
   return options
 }
 export function submitReview(w:OfficeWorld,id:string){
@@ -119,9 +120,9 @@ function verify(w:OfficeWorld,s:Seat,c:Contest,row:Candidate,h:Hooks){
   let method:Review='review-pass'
   if(p.id===w.player){
     method=c.review??method
-    if(w.difficulty==='寬鬆'&&method==='review-pass')method='review-file'
+    if(assisted(w.difficulty)&&method==='review-pass')method='review-file'
   }else{
-    const willingness=(w.difficulty==='寬鬆'?-40:w.difficulty==='寫實'?22:0)+p.ambition-h.family(row.id)/2
+    const willingness=(assisted(w.difficulty)?-40:w.difficulty==='寫實'?22:0)+p.ambition-h.family(row.id)/2
     if(pick(w.seed,p.id,c.since,s.id+409,100)<willingness){
       method=facts.file>=facts.cross?'review-file':'review-cross'
     }
@@ -153,7 +154,7 @@ function verify(w:OfficeWorld,s:Seat,c:Contest,row:Candidate,h:Hooks){
   if(!referred&&row.sponsor!==null){row.sponsor=null;row.reason='原推薦已失效，改按本人履歷比較'}
   row.proof=proof>passed&&method==='review-cross'?'相關單位核實對口歷練':proof>passed?'原卷確認工作分工':
     passed?'例行核實近期工作':'以已有任職經歷參評'
-  if(row.exception)row.proof+='，上級破格審批已複核'
+  if(row.exception)row.proof+=row.exception.leap?'，上級越級審批已複核':'，上級破格審批已複核'
   if(opinion&&p.id===w.player)row.proof+=opinion>0?'，現任主管支持調任':'，現任主管有保留'
 }
 export function adjudicate(w:OfficeWorld,s:Seat,c:Contest,h:Hooks){

@@ -61,7 +61,7 @@ export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
   if(p.seat===null&&p.departure?.reason==='退職')return '因病退職'
   if(p.seat===null&&p.departure?.reason==='病退')return '因病退休'
   if(p.seat===null&&p.departure?.reason==='提前退休')return '提前退休'
-  if(p.seat===null&&p.awaitingPost)return '卸任待職'
+  if(p.seat===null&&p.awaitingPost)return p.awaitingPost.secondLine?'退居二線':'卸任待職'
   if(p.seat===null&&p.departure?.reason==='開除')return '已開除公職'
   if(p.seat===null)return p.resigned!==undefined?'已辭職':p.departure?.reason==='退休'?'已退休':'已離任'
   if(p.supervision?.at===t)return p.supervision.title

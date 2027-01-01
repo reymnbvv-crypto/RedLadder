@@ -49,7 +49,7 @@ export function world(p:Plan){
 }
 
 type Comparison={id:number;grade:number;source:'提拔'|'同級';gap:number}
-type Election={grade:number;kind:string;seat:number;key:string;decision:number;accepted:boolean;start:number
+type Election={grade:number;sourceGrade?:number;kind:string;seat:number;key:string;decision:number;accepted:boolean;start:number
   nomination?:{opened:number;since:number;shortlist:number[];opponents?:Comparison[]}}
 type Assessment={seat:number;since:number;decision:number;verified:number[];winner?:number;procedure?:string}
 type Intake={local:number;assist:number;ready:boolean}
@@ -351,7 +351,7 @@ function initialOpponents(g:Game,offer:Offer,contest:Contest){
   for(const id of offer.candidates){
     if(id===mine.id)continue
     const row=contest.candidates.find(c=>c.id===id),grade=g.w.people[id]?.grade
-    if(!row||!Number.isFinite(row.score)||grade!==target&&grade!==target-1)continue
+    if(!row||!Number.isFinite(row.score)||grade!==target&&grade!==target-1&&!(grade===target-2&&row.exception?.leap))continue
     opponents.push({id,grade,source:grade===target?'同級':'提拔',gap:(mine.score-row.score)/100})
   }
   return opponents
@@ -373,6 +373,7 @@ export function play(s:Society,plan:Plan,trail:Move[]){
       {energy:g.energy,insight:g.insight,health:g.health,detail:g.detail.length,contacts:g.contacts.length}:undefined
     const o=g.w.offer
     const offer=o&&prompt&&a.type==='choose'&&eventType(prompt)==='career.offer'?o:undefined
+    const sourceGrade=offer?.kind==='提拔'?me(g).grade:undefined
     const opening=offer&&g.w.seats[offer.seat].opening,contest=opening?.contest
     const nomination=offer?.kind==='提拔'&&opening&&contest?{
       opened:opening.since,since:contest.since,shortlist:[...offer.candidates],opponents:initialOpponents(g,offer,contest)
@@ -413,7 +414,7 @@ export function play(s:Society,plan:Plan,trail:Move[]){
     // 申報利益後可能同案再答一次。只按徵詢正式結束時寫入的決定計算本人取捨。
     const election=offer&&!g.w.offer?{grade:g.w.seats[offer.seat].grade,kind:offer.kind,seat:offer.seat,key:offer.seat+'-'+offer.decision,
       decision:offer.decision,start:contest?.requestedStart??offer.start,accepted:contest?.answer==='accept'||g.w.pendingTour?.seat===offer.seat,
-      ...(nomination&&{nomination})}:undefined
+      ...(nomination&&{nomination,sourceGrade})}:undefined
     if(a.type==='advance'&&at>=g.w.t)throw Error('推進未改變日期')
     trail.push({at,action:a,...(intake?{intake}:{}),...(claim?{commission:commission(g,claim)}:{}),...(election?{election}:{}),...(assessment?{assessment}:{}),...(periods.length?{periods:periods.filter(Boolean)}:{}),
       ...(decision?{decision}:{}),...(major?{major}:{}),...(matter?{matter}:{}),...(manualReceipt?{manualReceipt}:{}),...(office?{office}:{}),...(prompt?{prompt:prompt.kind}:{}),...(file?{file}:{})})

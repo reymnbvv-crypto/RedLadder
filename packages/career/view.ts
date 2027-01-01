@@ -88,7 +88,7 @@ export function dossier(g:Game,id:number):Dossier{
     {label:'入職時間',value:ym(p.entered)},{label:'政治面貌',value:p.party?'中共黨員':'群眾'}
   ]
   const goal=self?p.goal:shared?.goal
-  if(self?p.seat!==null&&mayServe(p,t):goal||lead===p.id)bio.push({label:'目前意向',value:self?g.focus:p.seat===null?personPost(w,p):
+  if(self?p.seat!==null&&mayServe(p,t):goal||lead===p.id)bio.push({label:'目前意向',value:self?(g.schedule.length?'自訂日程 · '+g.schedule.join('／'):g.focus):p.seat===null?personPost(w,p):
     !goal?supervisorLabel(g,me(g).id,p.id)+' · 尚待本人說明':(shared?ym(shared.at)+' 往來所知 · ':'')+goal+' · '+(inclinations[goal]??'共事觀察')})
   if(household&&f){
     const status=self?f.spouse?'配偶從事'+f.spouse.job+'工作':'未婚':'本人配偶'
@@ -177,7 +177,7 @@ export function display(g:Game,b:Bundle):View{
     merit:p.merit,skill:p.skill,trust:p.trust,energy:g.energy,goal,
     deadlines:atRisk(g),exchanges:exchangesView(g),homePromises:homePromises(g),careWarning:g.ended?'':careWarning(g),council:councilView(w),
     relations,preference:w.preference??'服從安排',policy:policyView(g,!!decision),province:governanceView(g,!!decision),coordination:coordination(g,!!decision),disputes:disputesView(g,!!decision),
-    focus:g.focus,schedule:g.schedule,visits:g.visits.length,decision,
+    focus:g.focus,schedule:g.schedule,lastSchedule:g.lastSchedule,visits:g.visits.length,decision,
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
