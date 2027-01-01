@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {matches} from '../shared.tsx'
 import {ArrowRight,BookOpenCheck,CalendarDays,ChevronDown,CircleHelp,Dices,FolderOpen,Forward,MapPinned,Play,RefreshCw,ScrollText,Shuffle} from 'lucide-react'
-import {lifeRoutes,mortalities,mirrors,trials,backgrounds,defaults,difficulties,reviewCost,spouseTypes,entryAge,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
+import {lifeRoutes,mortalities,mirrors,trials,backgrounds,defaults,difficulties,reviewCost,spouseTypes,entryAge,entryTracks,requiredSchool,majors,origins,schools,type Setup} from '../../../packages/career/api.ts'
 import scenes from '../../../data/scenarios/careerScenes.json'
 import type {Place,Scenario} from '../../../packages/career/api.ts'
 import {Print} from './Print.tsx'
@@ -194,11 +194,26 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
   const [seed,text]=useState(String(form.seed))
   const edit=(fields:Partial<Setup>)=>set(s=>{
     const n={...s,...fields}
+    if(n.entry){
+      delete n.inspection
+      const minimum=requiredSchool(n.entry)
+      if(schools.indexOf(n.education)<schools.indexOf(minimum))n.education=minimum
+      n.age=Math.max(n.age,entryAge(n.education))
+      if(n.entry==='領導秘書')n.party=true
+    }
     if(n.inspection==='紀檢'&&!n.party||n.inspection==='監察'&&n.year===1979)delete n.inspection
     return n
   })
   const index=origins.indexOf(form.year)
-  const educationOptions=form.year===1979?schools.slice(0,3):schools
+  const entry=form.entry
+  const educationOptions=schools.filter(s=>(form.year===1991||s!=='研究生')&&(!entry||schools.indexOf(s)>=schools.indexOf(requiredSchool(entry))))
+  const originLabel=entry?'原籍省份':'報到省份'
+  const entryPlace=entry?'原籍地點':'報到地點'
+  const bureau=form.major==='中文'?(form.year===1979?'教育部':'國家教育委員會'):
+    form.major==='農業'?'農業部':form.major==='財經'?'財政部':'國家計劃委員會'
+  const description=entry==='中央機關'?bureau+'辦事員，依所學分配到司局，承辦調研，報主管核定。':
+    entry==='省直機關'?'原籍所在省的省直業務科辦事員，依本省現有業務線分配，整理地市材料。':
+    entry==='領導秘書'?'省委辦公廳領導秘書，隨實任領導整理材料、請益。不能代行簽批、表決或任免，原任調走時仍留原單位。':''
   const min=entryAge(form.education)
   const canMarry=form.age>=(form.year===1979?20:22)-(form.sex==='女'?2:0)
   const blocked=busy||!form.name.trim()||!data.places.length
@@ -232,7 +247,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
         <div className={'st-crop st-crop-'+form.year}><span>入仕劇本</span><b>{form.year}</b> 年{seasons[index]}</div>
         <div>
           <h2>{titles[index]}</h2>
-          <p>{letters[index]}</p>
+          <p>{entry?'介紹信送達，請帶著履歷到新單位報到。':letters[index]}</p>
           <button className="st-text" type="button" onClick={()=>edit({year:origins[index?0:1],education:index&&form.education==='研究生'?'大學':form.education})}><RefreshCw/>改從 {origins[index?0:1]} 年開始</button>
         </div>
         <div className="st-fine"><MapPinned/>地名按年代推定。人物和任免均為劇本模擬，史料待核的席位不作空缺。</div>
@@ -248,24 +263,32 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <Select label="學歷" value={form.education} options={educationOptions} onChange={chooseEducation}/>
           <Select label="所學專業" value={form.major} options={majors} onChange={major=>edit({major})}/>
           <Select label="家庭出身" value={form.background} options={backgrounds} onChange={background=>edit({background})}/>
-          <Select label="政治面貌" value={+form.party} options={[0,1]} format={v=>v?'中共黨員':'非黨員'} onChange={v=>edit({party:!!v})}/>
-          <Select label="報到分工" value={form.inspection??'一般'}
+          <Select label="入仕起點" options={['基層',...entryTracks] as const} value={entry??'基層'}
+            onChange={v=>edit({entry:v==='基層'?undefined:v})}/>
+          <Select label="政治面貌" disabled={entry==='領導秘書'} value={+form.party} options={[0,1]} format={v=>v?'中共黨員':'非黨員'} onChange={v=>edit({party:!!v})}/>
+          {!entry&&<Select label="報到分工" value={form.inspection??'一般'}
             options={(form.year===1991?['一般','紀檢','監察']:['一般','紀檢']) as ('一般'|'紀檢'|'監察')[]}
             format={role=>role==='紀檢'?'紀檢線（黨員）':role==='監察'?'行政監察線':'一般地方幹部'}
-            onChange={role=>edit({inspection:role==='一般'?undefined:role,...(role==='紀檢'?{party:true}:{})})}/>
+            onChange={role=>edit({inspection:role==='一般'?undefined:role,...(role==='紀檢'?{party:true}:{})})}/>}
           <Select label="婚姻狀況" value={+(canMarry&&form.married)} disabled={!canMarry} options={[0,1]} format={v=>v?'已婚':'未婚'} onChange={v=>edit({married:!!v})}/>
           {canMarry&&form.married&&<Select label="配偶職業" value={form.spouseType??'一般'} options={spouseTypes}
             format={v=>v==='一般'?'一般職業':v==='幹部'?'在職幹部':v} onChange={spouseType=>edit({spouseType})}/>}
-          <div className="st-entry-sites" role="group" aria-label="報到省份">
-            <div className="st-between"><small>報到省份</small><small>{data.places.length?
+          {entry&&<div className="st-entry-sites" aria-live="polite">
+            <b>{form.year} 年 · {entry}</b>
+            <p>{description}</p>
+            <small>須{requiredSchool(entry)}以上學歷{entry==='領導秘書'?'及黨員身分':''}。一般幹部起步，無公職前史。任滿可爭取地方副科實缺，下基層累積經驗。</small>
+          </div>}
+          <div className="st-entry-sites" role="group" aria-label={originLabel}>
+            <div className="st-between"><small>{originLabel}</small><small>{data.places.length?
               '可選 '+provinces.length+' 省 '+data.places.length+' 縣':'正在核對報到名冊…'}</small></div>
             <div className="st-filters">{provinces.map(({province,counties})=>
               <button type="button" key={province} disabled={busy} aria-pressed={selectedPlace?.province===province}
                 onClick={()=>{if(selectedPlace?.province!==province)edit({place:counties[0].id})}}>{province}</button>
             )}</div>
-            <small id="entry-area">安徽、福建可另選縣。報到後還可按職缺與資格平調到其他省份。</small>
+            <small id="entry-area">{entry==='中央機關'?'原籍供履歷與迴避核對。到中央報到，家計按任職地試算。':
+              entry?'依縣籍在該省機關報到，仍保留原籍供迴避查核。':'安徽、福建可另選縣。報到後還可按職缺與資格平調到其他省份。'}</small>
           </div>
-          <div className="st-input st-wide"><span><label htmlFor="entry-place">報到地點</label></span><span>
+          <div className="st-input st-wide"><span><label htmlFor="entry-place">{entryPlace}</label></span><span>
             <select id="entry-place" name="place" aria-describedby="entry-area" value={form.place} onChange={e=>edit({place:Number(e.target.value)})}>
               <option value="-1">隨機分配</option>
               {provinces.map(({province,counties})=><optgroup key={province} label={province}>
@@ -295,6 +318,7 @@ export function Register({year,data,busy,run}:Session & {year:Setup['year']}){
           <p className="st-muted">影響本人因病或意外早逝的機會，與生涯難度分開。刑事裁判、死刑覆核及執行依案情處理。</p>
         </div>
         <p className="st-muted"><CalendarDays/>{birth} 年 {form.month} 月生。{form.education}起始年齡至少 {min} 歲。{!canMarry&&'未達本劇本結婚年齡。' }相同種子可重現初始官場。</p>
+        {form.year===1991&&<p role="status" className="st-muted">{busy?'正在準備 1991 年名冊，包含 300 個半月的前史、家庭與本機存檔。請保持頁面開啟。':'首次建局須先推演 300 個半月的官場前史，再建立家庭及寫入本機存檔。'}</p>}
         <button type="submit" className="st-primary" disabled={blocked}>
           {busy?'正在核對名冊…':'確認報到'}<ArrowRight/>
         </button>

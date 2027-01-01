@@ -1,6 +1,7 @@
 import data from '../../data/scenarios/regimes.json' with {type:'json'}
 import {districtName,local,parentOf,placeName,province,provincial,regionId,regionKey,regions,regionActive,isCentral} from './officials/regions.ts'
 import {mayServe,type Person,type Seat} from './officials/model.ts'
+import {centralTermsAt,substantive} from './officials/centralService.ts'
 import type {Society} from './society.ts'
 import {civilDay,dayLabel,firstDay,periodOf} from './time.ts'
 
@@ -232,19 +233,21 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   if(!last)throw Error('原任職務待核，暫存來件。')
   const end=Math.min(last.to??Infinity,p.retire,p.resigned??Infinity,p.death?.at??Infinity,
     p.departure&&p.departure.at>last.from?p.departure.at:Infinity)
-  const conductAt=ctx.conductAt??(ctx.conductDay===undefined?Math.min(at,end-1):periodOf(ctx.conductDay))
+  const high=!!s.w.leadership&&centralTermsAt(s.w,p.id,dayLabel(day)).some(q=>substantive(q.office))
+  const conductAt=ctx.conductAt??(ctx.conductDay===undefined?(high?at:Math.min(at,end-1)):periodOf(ctx.conductDay))
   const conductDay=ctx.conductDay??firstDay(conductAt)
   verify(conductAt,conductDay)
   if(conductDay>day)throw Error('行為日不得晚於本次處理日。')
   const conduct=served(p,conductAt),former=conduct??previous(p,conductAt)
   if(!former)throw Error('行為時職務待核，暫存來件。')
   const current=served(p,at),seat=s.w.seats[(current??last).seat],prior=s.w.seats[former.seat]
-  const status=employment(p,at,former.seat)
-  const active=!!current,party=p.party&&(p.partyFrom??-Infinity)<=conductAt
-  const place=seat.place,origin=inspectionArea(ctx.origin??prior.place)
+  const thenHigh=!!s.w.leadership&&centralTermsAt(s.w,p.id,dayLabel(conductDay)).some(q=>substantive(q.office))
+  const status=high&&!current?(!mayServe(p,at)?'暫停履職':thenHigh?'在職':'調任'):employment(p,at,former.seat)
+  const active=!!current||high,party=p.party&&(p.partyFrom??-Infinity)<=conductAt
+  const place=high&&!current?inspectionArea(central):seat.place,origin=inspectionArea(ctx.origin??(thenHigh&&!conduct?central:prior.place))
   const national=s.w.national===true
   const servingCentral=national?p.central?.findLast(q=>q.fromDay<=day&&day<(q.toDay??Infinity)):undefined
-  const centralPost=(a:Seat)=>national&&(!!servingCentral||isCentral(a.place)||provincial(a.place)&&a.grade>=7)
+  const centralPost=(a:Seat)=>national&&(high||!!servingCentral||isCentral(a.place)||provincial(a.place)&&a.grade>=7)
   const managed=ctx.management===undefined?(centralPost(seat)?inspectionArea(central):managedAt(seat)):inspectionArea(ctx.management)
   const area=ctx.department===undefined?managed:inspectionArea(ctx.department)
   for(const id of [place,origin,managed,area])if(!regions[id])throw Error('管轄地區資料未載入。')
@@ -252,7 +255,7 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   const handover=state.state==='已核設立'&&state.handoverDay!==undefined?state.handoverDay<=day:undefined
   const early=pilotArea(area)&&since(raw.iso,'pilot16')&&!since(raw.iso,'pilot17')
   const r=raw.transition==='交接待核'||early?period(at,day,handover,early):raw,iso=r.iso
-  const member=ctx.committee??inferMember(seat)
+  const member=ctx.committee??(high&&!current?'一般':inferMember(seat))
   const standing=member==='黨委常委',commission=member==='紀委常委'||member==='紀委委員'
   const over=ctx.dispute?common(origin,area):higher(area)
   const cross=province[origin]!==province[area]
@@ -260,7 +263,7 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   const superior=labelOf(over,at)
   const waiting=r.transition==='交接待核'
   const retired=status==='退休',dead=status==='死亡',departed=dead||status==='離職'
-  const nexus=!!conduct||retired&&!!ctx.afterServiceLink
+  const nexus=!!conduct||thenHigh||retired&&!!ctx.afterServiceLink
   const selected=(...keys:Source[])=>keys.filter(k=>r.sources.includes(k))
   const partyLaw=selected('p77','p82','p87','p92','p97','p02','p07','p12','p17','p22','review87','review91',
     'party94','party17','party19','party21','super16')
@@ -301,7 +304,7 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
   if(ctx.dispute)notes.push('管轄有爭議，報請共同上級確定或指定。')
   if(ctx.major)notes.push('重大複雜案可請示上級提辦，未有決定前維持原管轄。')
   if(waiting)notes.push('全國試點已推開，須核對當地機關接手日及個案交接。')
-  if(!conduct)notes.push('行為日查無在任席位，須查明與原職務的關聯。')
+  if(!conduct&&!thenHigh)notes.push('行為日查無在任席位，須查明與原職務的關聯。')
 
   let discipline:Authority|undefined,administrative:Authority|undefined,manager:Authority|undefined
   if(party){
@@ -343,7 +346,7 @@ export function jurisdiction(s:Society,subjectId:number,at=s.w.t,day=firstDay(at
     discipline=add('黨紀',location,dead&&!since(iso,'rule03')?'受理轉送':'調查',partyLaw,orders)
   }
 
-  const appointed=ctx.adminAppointed??(!prior.party&&!prior.title.includes('事業單位'))
+  const appointed=ctx.adminAppointed??((!!conduct||!thenHigh)&&!prior.party&&!prior.title.includes('事業單位'))
   if(r.administration==='監察委員會'){
     const orders=['按實際管理權限報批。涉及其他無隸屬關係機關管理的人員，另請有權機關立案。']
     if(ctx.department!==undefined)orders.push('駐主管部門的有權機構管轄，地方受理後通報並協商。')

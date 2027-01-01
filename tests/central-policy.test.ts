@@ -88,6 +88,20 @@ test('正常 1979 鳳陽從基層提報，留所在單位與上級意見，存�
   expect(file(g).evidence.length).toBeGreaterThan(2)
 },90000)
 
+test('中央紀檢監察編制未核定分工先查訓練，交接為中央專職不取得原職施政權',()=>{
+  const g=controlled()
+  occupant(g,staff(g,'discipline',4))
+  expect(policyView(g)).toMatchObject({inspection:true,role:'紀檢監察分工待核',topics:[]})
+  expect(policyView(g).advice).toContain('專業訓練及分工資格')
+  expect(coordination(g).options).toEqual([])
+  // 換到原部委正職核對專職交接後的讀取權限，未模擬選舉。
+  const p=occupant(g,staff(g,'planning'))
+  leave(g.w,p)
+  g.w.leadership={terms:[{person:p.id,office:'國務院總理',seat:0,year:2019,from:'2019-01-01',procedure:'任命',renewed:false}]}
+  expect(policyView(g)).toMatchObject({inspection:false,role:'國務院總理',topics:[]})
+  expect(policyView(g).blocked).toContain('中央專職')
+})
+
 test('依年代與機關區分，地方試點不授予中央原行政職權，研究意見不代簽',()=>{
   const g=controlled('court')
   const v=coordination(g)

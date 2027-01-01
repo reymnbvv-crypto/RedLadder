@@ -20,7 +20,7 @@ import {enterpriseValue,enterpriseView} from './enterprise.ts'
 import {appraisalCase,followingProject,type Game} from './life.ts'
 import {atWork,town,home,me,postHistory,personPost} from './society.ts'
 import {agencyName,boss,canRecommend,dutySeat,isCentral,gradeName,officeStats,placeName,regions,termCalendar,title,type Person} from './officials.ts'
-import {age,date,span,year,ym} from './time.ts'
+import {age,date,span,year,ym,isoEnd} from './time.ts'
 import {historyFacts,pressAt} from './history.ts'
 import {visibleNetwork,contactActions} from './network.ts'
 import {disputesView} from './disputes.ts'
@@ -30,7 +30,8 @@ import {policyView} from './policy.ts'
 import {livingParent,careWarning,homePromises} from './household.ts'
 import {atRisk} from './commitmentTime.ts'
 import {councilView,exchangesView} from './council.ts'
-import {centralTitle} from './officials/congress.ts'
+import {centralDuties,centralRoles,hasCentralPost,servingOffice} from './officials/centralService.ts'
+import {publicRoster,centralTitle} from './officials/congress.ts'
 import {intentView} from './directory.ts'
 import {offerTerms,careerGuidance,requestedOffice,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
@@ -47,12 +48,12 @@ function card(g:Game,p:Person,lead?:number):Officer{
   const w=g.w,t=w.t,c=g.circle.find(a=>a.id===p.id)
   const here=atWork(w,p)
   const last=p.terms.at(-1)
-  const place=p.seat===null&&last?w.seats[last.seat].place:here
-  const relation=p.id===w.player?'本人':p.id===w.spouse?'配偶':p.seat===null?'已卸任':lead===p.id?supervisorLabel(g,me(g).id,p.id):c?.times?
+  const place=p.seat===null&&!hasCentralPost(w,p)&&last?w.seats[last.seat].place:here
+  const relation=p.id===w.player?'本人':p.id===w.spouse?'配偶':p.seat===null&&!hasCentralPost(w,p)?'已卸任':lead===p.id?supervisorLabel(g,me(g).id,p.id):c?.times?
     (c.respect>=67?'互相信任':c.respect<40?'意見分歧':'曾經往來'):c?.reason==='直屬上司'?'前上司':
     c?.reason??(me(g).seat===null||here!==town(g)?'未曾接洽':!isCentral(here)?'同地任職':
       dutySeat(w,p)?.agency===dutySeat(w,me(g))?.agency?'同機關任職':'其他機關')
-  const title=centralTitle(p,t)
+  const title=[centralTitle(p,t),...centralRoles(w,p,t).filter(r=>p.seat!==null||!centralDuties(w,p).includes(r.office)).map(r=>r.office)].filter(Boolean).join(' · ')
   return {id:p.id,name:p.name,age:age(p.birth,t),place:placeName(place,t),post:personPost(w,p)+(title?' · '+title:''),
     grade:gradeName(p.grade,t),relation}
 }
@@ -64,7 +65,7 @@ export function findPeople(g:Game,text:string){
   const names=regions.map(({id})=>normalize(placeName(id,t)))
   for(const p of w.people){
     const key=normalize(p.name+' '+personPost(w,p)+' '+gradeName(p.grade,t)+' '+centralTitle(p,t))
-    const place=p.seat===null?w.seats[p.terms.at(-1)?.seat??-1]?.place??p.home:atWork(w,p)
+    const place=p.seat===null&&!hasCentralPost(w,p)?w.seats[p.terms.at(-1)?.seat??-1]?.place??p.home:atWork(w,p)
     if(key.includes(q)||names[place].includes(q))result.push(card(g,p,lead))
   }
   return result.sort((a,b)=>Number(b.name===text)-Number(a.name===text)||Number(a.post==='已退休')-Number(b.post==='已退休'))
@@ -138,7 +139,10 @@ export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
   const last=g.log.at(-1)
   const briefing=last?.text===g.briefing?g.wording?.receipts?.[g.log.length-1]??g.briefing:g.briefing
-  const local=dossier(g,p.id),active=p.seat!==null&&mayServe(p,t),difficulty=w.difficulty??'標準'
+  const local=dossier(g,p.id),active=servingOffice(w,p),centralOnly=p.seat===null&&hasCentralPost(w,p)
+  const roster=publicRoster(w)
+  const member=(id:number)=>({id,name:w.people[id].name})
+  const difficulty=w.difficulty??'標準'
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
   const letter=voiced(pending(g),t,regions[town(g)].key)
@@ -147,7 +151,7 @@ export function display(g:Game,b:Bundle):View{
   const moving=decision&&family.options.find(o=>o.id==='retire-home')
   if(moving)moving.disabled??='請先答覆辦公桌上的決定。'
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
-  const goal=p.seat===null?exit.detail[0]??exit.summary:guidance.goal
+  const goal=centralOnly?(active?'現任'+centralDuties(w,p)+'，已交回原職權。':'中央職務暫停履職。'):p.seat===null?exit.detail[0]??exit.summary:guidance.goal
   const outstanding=g.projects.filter(v=>!v.result).sort((a,b)=>a.due-b.due),tracked=followingProject(g)
   const relations=visibleNetwork(g),target=requestedOffice(w)
   const request=target?.agency?agencyName(target.agency,t):target?placeName(target.place,t):undefined
@@ -170,20 +174,27 @@ export function display(g:Game,b:Bundle):View{
   ]:[]
   const region=regionView(g,!!decision)
   const result:View={intent:intentView(g),commitments:[],start:g.start,t,year:year(t),date:date(t),elapsed:span(t-g.joined),me:local,retire:exit.summary,ended:g.ended,
-    active,confined:detained(p,t),stopForNotice:stopForNotice(g),
+    active,...centralOnly&&{centralOnly},
+    ...roster&&{committee:{term:roster.term,at:roster.day??date(roster.at),full:roster.full,alternate:roster.alternate,
+      vacancies:roster.vacancies,principals:roster.principals.map(member),reserves:roster.reserves.map(member)}},
+    confined:detained(p,t),stopForNotice:stopForNotice(g),
     exit,vitality:vitalityView(g),legacy:legacySummary(g),estate:estateView(g),ventures:venturesView(g),after:(estateTime(g)-t)/24,
     team:g.contacts.map(id=>card(g,w.people[id],head?.id)),boss:head?card(g,head,head.id):undefined,
     stats:[...officeStats(w,t),...(regions[town(g)].province==='福建省'?historyFacts(b,t):[])],bio:[
-      active?{label:'難度與去向',value:difficulty+' · '+w.preference}:{label:'難度',value:difficulty},
+      ...(g.start.entry?[{label:'入仕經歷',value:placeName(p.home,g.joined)+'籍，'+g.start.entry+'報到，無公職前史。'+
+        (active&&current?.secretary?'只按本人分工整理調研材料，領導的簽批、任免及表決權不隨行。':'')}]:[]),
+      active&&!centralOnly?{label:'難度與去向',value:difficulty+' · '+w.preference}:{label:'難度',value:difficulty},
       ...(active&&request!==undefined&&w.follow?[{label:'跟隨意願',value:request+' · '+w.people[w.follow.id].name+'任內，至 '+ym(w.follow.until)}]:[]),
       ...(active?offerTerms(w):[]),{label:'出生年月',value:ym(p.birth)+' · '+p.sex},{label:'政治面貌',value:p.party?'中共黨員':'群眾'},...(g.start.scenario||g.start.route||g.start.mirror?
         [{label:'接任日期',value:date(g.joined)},{label:'入仕時間',value:ym(p.entered)+' · 從業 '+span(t-p.entered)},{label:'學歷與業務',value:p.education+' · '+p.field+'（原專業未載）'}]:
         [{label:'家庭出身',value:g.start.background},{label:'學歷專業',value:g.start.education+' · '+g.start.major}]),
-      {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:inspectionPost(g,p.id)?.title??(p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':p.seat===null?'已交接':w.seats[p.seat].field)},
+      {label:'身分',value:p.seat===null?personPost(w,p):!g.start.scenario&&!g.start.route&&!g.start.mirror&&t-g.joined<24?'見習中':'正式幹部'},{label:'分工',value:inspectionPost(g,p.id)?.title??(p.assignment?w.seats[p.assignment.seat].field+' · 交流協辦':centralOnly?centralDuties(w,p):p.seat===null?'已交接':w.seats[p.seat].field)},
       ...profile,
       {label:'現級年資',value:span(t-p.inGrade)},{label:'培訓累計',value:p.training+' 個月'+(p.training<36?'，另 '+(g.study??0)+'／6 時段':'，已達認列上限')},
       {label:'進修安排',value:course||((need>p.training?'下一級還需 '+(need-p.training)+' 個月。':'')+'六個未占用的培訓時段折算一個月，累計至 36 個月。')},
-      ...(active?hints:[]),
+      ...(active&&!centralOnly?hints:[]),
+      ...(w.leadership?.terms??[]).filter(a=>a.person===p.id&&a.office!=='公職'&&a.office!=='中央委員'&&a.from<=isoEnd(t))
+        .map(a=>({label:a.office,value:a.procedure+' · '+a.from+(a.to&&a.to<=isoEnd(t)?' 至 '+a.to:centralRoles(w,p,t).includes(a)?' 起，現任':' 起，已交接')})),
       ...(w.national&&(p.grade>=6||p.central?.length)?
         [{label:'中央身分',value:centralTitle(p,t,true)||'本屆無委員身分。任職與黨代表大會選舉分開。'},
           ...(p.central??[]).map(q=>({label:'第'+q.term+'屆 · '+q.route+q.role,

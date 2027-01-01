@@ -8,7 +8,9 @@
 
 ## 開工前
 
-**外部報告已收，第一段已啟動。** 已就 [1D.8 外部試玩報告](../reviews/REVIEW_1D_8_PLAYTEST.md)完成版本、資料與程式核對，未重跑試玩。對照[分批審查](../reviews/REVIEW_1D.md)及[凍結時驗收](../validation/CAREER_1D_VALIDATION.md)，未見須重開 1D 的阻斷證據。維持 1D.8 線上版，開發進度及實測另見[分批驗收](../validation/CAREER_1E_VALIDATION.md)。
+已就 [1D.8 外部試玩報告](../reviews/REVIEW_1D_8_PLAYTEST.md)完成版本、資料與程式核對，未重跑試玩。對照[分批審查](../reviews/REVIEW_1D.md)及[凍結時驗收](../validation/CAREER_1D_VALIDATION.md)，未見須重開 1D 的阻斷證據。
+
+**第一段已實作至 1E.3。** 見[分批驗收](../validation/CAREER_1E_VALIDATION.md)、[獨立審查](../reviews/REVIEW_1E.md)及[交接與 Actions](../../HANDOFF.md#1e-第一段交接)。維持 1D.8 線上版。第二段從 1E.4 接手有效中央委員名冊與逐職任期，普通生涯完整登頂證據仍待驗收。
 
 ### 一般模式分兩段
 
@@ -21,7 +23,7 @@
 
 ### 外審與各批的對應
 
-以下工作已納入原六批。[處理表](../reviews/REVIEW_1D_8_PLAYTEST.md#三項優先處理建議)及[其他觀察](../reviews/REVIEW_1D_8_PLAYTEST.md#其他觀察與範圍)保留依據，正式開發後再補實測。不得為此新增正式長局，1D 的開工指令與已結案樣本均止於 1D。
+以下工作已納入原六批。[處理表](../reviews/REVIEW_1D_8_PLAYTEST.md#三項優先處理建議)及[其他觀察](../reviews/REVIEW_1D_8_PLAYTEST.md#其他觀察與範圍)保留依據，按批寫入實測。不得為此新增正式長局，1D 的開工指令與已結案樣本均止於 1D。
 
 | 批次 | 對應工作 |
 | --- | --- |

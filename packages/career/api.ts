@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1E.2'
+export const edition='1E.3'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -42,7 +42,11 @@ export const spouseTypes=['一般','幹部','隨機'] as const
 export const intents=['請益','合作','推薦','探詢消息','爭取推薦','公開支持','承接要務','邀請協辦','跟隨調任','培養後進'] as const
 export type Intent=typeof intents[number]
 export const budgets=['節儉','適中','寬裕','優渥','奢華'] as const
+export const entryTracks=['省直機關','中央機關','領導秘書'] as const
+export type EntryTrack=typeof entryTracks[number]
+export const requiredSchool=(entry:EntryTrack)=>entry==='中央機關'?'大學':'大專'
 export type Setup={
+  entry?:EntryTrack
   audition?:'雙職家庭'
   trial?:Trial
   mirror?:Mirror
@@ -121,6 +125,8 @@ export type View={
   estate:ReturnType<typeof import('./estate.ts').estateView>
   legacy:ReturnType<typeof import('./legacy.ts').legacySummary>
   exit:ReturnType<typeof import('./separation.ts').exitView>
+  committee?:{term:number;at:string;full:number;alternate:number;vacancies:number;principals:{id:number;name:string}[];reserves:{id:number;name:string}[]}
+  centralOnly?:boolean
   active:boolean;confined:boolean;stopForNotice:boolean;after:number
   duty:ReturnType<typeof import('./oversight.ts').deskView>
   justice:ReturnType<typeof import('./justice.ts').justiceView>

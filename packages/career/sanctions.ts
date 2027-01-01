@@ -1,4 +1,5 @@
 import {membershipExit} from './officials/congress.ts'
+import {centralRoles,centralTermsAt,closeCentralRoles,hasCentralPost,partyRole,substantive} from './officials/centralService.ts'
 import {eventDay,type Finding} from './evidence.ts'
 import {leave,retireTick,withdrawActing} from './officials.ts'
 import {scheduleRetirement} from './officials/generation.ts'
@@ -99,9 +100,10 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
     q.review&&(q.review.decision.person!==person||q.review.corrected!==undefined))throw invalid()
   const current=regime(at,day),iso=dayLabel(law),before=q.review?.before??snapshot(p)
   const living=!p.death||p.death.at>at
-  const retired=p.retire<=at||!!before.departure&&['提前退休','退休','病退'].includes(before.departure.reason)
+  const roles=centralRoles(s.w,p,at,dayLabel(day)),high=roles.some(a=>substantive(a.office))
+  const retired=!high&&(p.retire<=at||!!before.departure&&['提前退休','退休','病退'].includes(before.departure.reason))
   const departed=(p.resigned??Infinity)<=at||!!before.departure&&['開除','辭職'].includes(before.departure.reason)
-  const active=living&&!retired&&!departed&&(before.seat!==null||!!before.awaitingPost)
+  const active=living&&!retired&&!departed&&(high||before.seat!==null||!!before.awaitingPost)
   const issuer=q.issuer??(current.administration==='監察委員會'?'國家監察':current.administration==='行政監察'?'行政監察':'主管')
   if(issuer==='國家監察'&&current.administration!=='監察委員會'||
     issuer==='行政監察'&&current.administration!=='行政監察')throw invalid()
@@ -138,7 +140,8 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
     const seat=original&&s.w.seats[original.seat]
     const affiliated=before.party&&(before.partyFrom??-Infinity)<=r.conductAt
     const publicRole=seat&&!seat.party&&!seat.title.includes('事業單位')
-    const hasAdministration=publicRole||event>='2018-03-20'&&(!!seat||retired&&event>='2020-07-01')
+    const thenHigh=centralTermsAt(s.w,p.id,event).some(a=>substantive(a.office))
+    const hasAdministration=publicRole||event>='2018-03-20'&&(!!seat||thenHigh||retired&&event>='2020-07-01')
     let a=0,b=0
     if(affiliated&&channel('黨紀')){
       const old=partyLevel(r,event,q),now=partyLevel(r,iso,q)
@@ -172,7 +175,8 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
   if(proven.some(r=>mitigate(r,q)))reasons.push('已核實主動交代、協助核查或退還情形，分項考慮減輕。')
   if(result.refer)reasons.push('有具體犯罪嫌疑，移請有權機關核對罪名、證據與追訴期限。')
   const post=before.seat===null?undefined:s.w.seats[before.seat]
-  const leadership=!!post&&post.grade>0
+  const leadership=high||!!post&&post.grade>0
+  const partyPost=post?.party||roles.some(a=>partyRole(a.office))
   if(issuer==='行政監察'&&admin===6&&current.iso<'1997-05-09'){
     result.issuer='主管'
     basis.push('行政監察條例第 24 條。開除交有權任免機關另行決定。')
@@ -191,7 +195,7 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
     reasons.push('當事人已死亡，另留黨紀書面結論，身後處理依當時規定核定。')
     party=0
   }
-  const substitute=party===3&&!post?.party
+  const substitute=party===3&&!partyPost
   if(substitute)reasons.push('未任黨內職務，改給嚴重警告。黨外職務另提建議，須由有權機關決定。')
   result.party=partyNames[substitute?2:party]
   result.administration=adminNames[admin]
@@ -203,7 +207,7 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
     result.organization='免職'
     basis.push('組織處理規定試行第 8～11 條。與其他處分並存時，任用影響期取長。')
   }
-  result.removal=active&&(result.organization!=='無'||admin>=5||party>=3&&!!post?.party)
+  result.removal=active&&(result.organization!=='無'||admin>=5||party>=3&&partyPost)
   // 刑事裁判本身不推定在職處分。只有已交付執行或進入有效緩刑期，才交還不能繼續擔任的實職。
   if(active&&imprisonment(q)&&!result.removal&&(
     [p.custody,...(p.additionalCustody??[])].some(v=>v&&v.kind!=='在押'&&v.from<=at&&at<(v.until??Infinity))||
@@ -214,7 +218,7 @@ export function sanctions(s:Society,person:number,rows:Finding[],source:string,q
     basis.push('劇本的履職與交接安排，當年撤免及待遇依據待核。')
   }
   result.gradeLoss=admin===5?Math.min(1,before.grade):0
-  if(result.removal&&post?.chief&&!post.party)basis.push('選任、人大任命或有專屬程序的職務，須先由有權機關完成罷免或免撤。')
+  if(result.removal&&(high||post?.chief&&!post.party))basis.push('選任、人大任命或有專屬程序的職務，須先由有權機關完成罷免或免撤。')
   effects(result,party,partyLaw,admin,adminLaw,administrativeRanks,before.grade,serious)
   result.remedies=rights(day,served,{organization:result.organization!=='無',party:!!party&&living,
     administration:!!admin||result.benefits!=='無',issuer:result.issuer,special:specific},basis)
@@ -291,7 +295,14 @@ function retirementAfterGrade(s:Society,p:Person,from:number,to:number){
   if(!p.sanctionEffects?.some(e=>e.dismissal&&e.corrected===undefined))restoreSchedule(s,p)
 }
 function vacate(s:Society,p:Person,set:SanctionSet,state:SanctionState){
-  const {w}=s,t=w.t,former=p.seat??p.awaitingPost?.former
+  const {w}=s,t=w.t,former=p.seat??p.awaitingPost?.former??p.centralService?.former
+  const partyRemoval=['撤銷黨內職務','留黨察看','開除黨籍'].some(q=>set.party.startsWith(q))
+  const scope=set.dismissal||set.handover||set.organization!=='無'||partyRemoval&&set.administration==='撤職'?
+    'all':set.administration==='撤職'?'state':'party'
+  closeCentralRoles(w,p,set.day,set.source,scope)
+  // 單獨撤銷黨職不代替行政職務的法定免撤。另有中央實職時也不重排地方新職。
+  if(scope==='party'&&p.seat!==null&&!w.seats[p.seat].party)return
+  if(p.seat===null&&hasCentralPost(w,p,t))return
   if(former===undefined)return
   if(p.seat!==null){
     if(p.terms.at(-1)!.from===t){
@@ -311,6 +322,12 @@ function vacate(s:Society,p:Person,set:SanctionSet,state:SanctionState){
     delete w.pendingTour
   }
   if(w.resignation?.person===p.id)delete w.resignation
+  if(hasCentralPost(w,p,t)){
+    p.centralService={from:t,former}
+    delete p.awaitingPost
+    return
+  }
+  delete p.centralService
   p.departure={at:t,reason:set.handover?'卸任':set.dismissal?'開除':set.administration==='撤職'?'撤職':'免職'}
   if(set.dismissal){
     w.departures[p.retire]=(w.departures[p.retire]??[]).filter(id=>id!==p.id)
@@ -359,6 +376,7 @@ function apply(s:Society,p:Person,set:SanctionSet,prior?:SanctionEffect,priorRem
   if(set.expelled){
     p.party=false
     membershipExit(p,t,set.day)
+    closeCentralRoles(s.w,p,set.day,set.source,'party')
     state.changes.push('已開除黨籍，原入黨日期留存供舊案核對。')
   }
   if(withheldPay){

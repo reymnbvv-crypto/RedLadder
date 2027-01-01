@@ -69,11 +69,12 @@
 
 ### 1E 升遷與接班
 
-**1E 第一段開發中。** [1D.8 仍為線上版](#1d-執行進度)。[外審後決定](DECISIONS.md#1e-外審後決定)已納入 1E.2 只暫緩平調及 1E.5 高層自動查閱。其餘[試玩核對結果](docs/reviews/REVIEW_1D_8_PLAYTEST.md)依[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)處理。
+**1E 第一段已實作至 1E.3。** [1D.8 仍為線上版](#1d-執行進度)。[外審後決定](DECISIONS.md#1e-外審後決定)的只暫緩平調已實作，高層自動查閱留待 1E.5。其餘[試玩核對結果](docs/reviews/REVIEW_1D_8_PLAYTEST.md)依[各批工作表](docs/plans/PLAN_1E.md#外審與各批的對應)處理。
 
 **[一般模式分兩段](docs/plans/PLAN_1E.md#一般模式分兩段)**　每段三批，逐批驗證、推送 `main` 並核對 Actions。
 
-- 第一段 1E.1（`a452f75`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53157997793)）已完成四檔難度、到齡與任期、越級複核、日程實辦。見[驗收](docs/validation/CAREER_1E_VALIDATION.md)及[分批審查](docs/reviews/REVIEW_1E.md)。1E.2 已完成主動培養、有限協調、平調與回執，補驗玩家專案原卷與自治記功。接續 1E.3 入仕與中央選任。完成後交接，維持現行 Pages。
+- 1E.1（`a452f75`，[Actions 通過](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53157997793)）完成四檔難度、到齡與任期、越級複核、日程實辦。1E.2（`9952903`，[Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53160141338)）完成主動培養、有限協調、平調與原卷回執。
+- 1E.3 新增省直、中央與領導秘書起點，核對當屆選任、兼任與交職。詳見[分批驗收](docs/validation/CAREER_1E_VALIDATION.md)與[獨立審查](docs/reviews/REVIEW_1E.md)。[中央實職](packages/career/officials/centralService.ts)按已決任期辦理，普通生涯的高層選舉仍待第二段。
 - 第二段待接續。1E.4 普通生涯登頂 → 1E.5 執政與交班 → 1E.6 完整生涯驗收、集中部署及線上核對。
 
 #### 升遷與培養

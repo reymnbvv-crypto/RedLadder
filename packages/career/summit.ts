@@ -1,3 +1,4 @@
+import {exclusive} from './officials/centralService.ts'
 import data from '../../data/scenarios/summit.json' with {type:'json'}
 import {roll} from './time.ts'
 import {policyComplete,policyStep,policyView,recordPolicyBackground,type SummitPolicy} from './summitPolicy.ts'
@@ -179,7 +180,6 @@ function capacity(s:Summit,office:Election){
   return office==='中央委員'?data.sample.committee:office==='政治局委員'?c.bureau:office==='政治局常委'?c.standing:1
 }
 // 本局的正副主席與總理互不兼任。前職到新職生效才交出，不預先騰缺或代下一次選任。
-const exclusive=(office:SummitOffice)=>office==='國家主席'||office==='國家副主席'||office==='國務院總理'
 function transfer(s:Summit,person:number,office:Election){
   if(!exclusive(office))return
   for(const r of s.terms){

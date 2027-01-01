@@ -1,3 +1,4 @@
+import {centralDuties,hasCentralPost} from './officials/centralService.ts'
 import {centralPeers} from './officials/congress.ts'
 import {civicLabels} from './api.ts'
 import {advanceWorks,type Work} from './works.ts'
@@ -13,7 +14,7 @@ import {sanctionTick} from './sanctions.ts'
 import {newCases,casesTick,type CaseWorld} from './cases.ts'
 import {backing,partners,jointWork,speaker,political,localDelegation,expireHelp,type Network} from './network.ts'
 import {
-  createOffices,staffStep,index,baseRegions,parentOf,isCentral,dutySeat,boss,regions,placeName,title,
+  createOffices,staffStep,index,regionId,baseRegions,parentOf,isCentral,dutySeat,boss,regions,placeName,title,
   type OfficeWorld,type Hooks,type Person
 } from './officials.ts'
 import {authorizedSigner} from './officials/appointments.ts'
@@ -36,13 +37,13 @@ export type Society={
   w:OfficeWorld;families:Household[];locals:Civic[];works:Work[];circle:Contact[]
   detail:number[];contacts:number[];network?:Network
 }
-export const atWork=(w:OfficeWorld,p:Person)=>dutySeat(w,p)?.place??p.home
+export const atWork=(w:OfficeWorld,p:Person)=>dutySeat(w,p)?.place??(hasCentralPost(w,p)?regionId('central'):p.home)
 export const me=(s:Society)=>s.w.people[s.w.player!]
 // 交職只結束任期，並不等於搬回原籍。短期待崗、離任先留原地，退休後另依本人搬遷紀錄。
 // 此處是本人所在地，實際職務與授權仍由 dutySeat、holder 等查實任。
 export function town(s:Society){
   const w=s.w,p=me(s)
-  if(p.seat!==null)return atWork(w,p)
+  if(p.seat!==null||hasCentralPost(w,p))return atWork(w,p)
   if(p.pension){
     const moved=s.families[p.id]?.arrangement?.retiredHome
     if(moved?.from===p.pension.from)return moved.place
@@ -58,6 +59,7 @@ export const personPost=(w:OfficeWorld,p:Person,t=w.t)=>{
     const held=[p.custody,...(p.additionalCustody??[])].find(c=>c&&c.from<=t&&t<(c.until??Infinity))
     if(held)return held.kind
   }
+  if(p.seat===null&&hasCentralPost(w,p,t))return centralDuties(w,p,t)
   if(p.seat===null&&p.departure?.reason==='退職')return '因病退職'
   if(p.seat===null&&p.departure?.reason==='病退')return '因病退休'
   if(p.seat===null&&p.departure?.reason==='提前退休')return '提前退休'

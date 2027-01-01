@@ -314,6 +314,20 @@ export function Family(props:Play){
     </>}
   </>
 }
+function Committee({view,inspect,busy}:Play){
+  const c=view.committee
+  if(!c)return null
+  return <details className="st-committee">
+    <summary>第{c.term}屆中央委員會名冊</summary>
+    <p className="st-muted">{c.at} 選出 · 本局模擬名額。當選委員可與公職並存，專職調任以交接日為準。</p>
+    <p>正式委員 {c.principals.length}／{c.full} 人　待遞補 {c.vacancies} 席</p>
+    <div className="st-filters">{c.principals.map(person=>
+      <button type="button" key={person.id} disabled={busy} onClick={()=>inspect(person.id)}>{person.name}{person.id===view.me.id?'（本人）':''}</button>)}</div>
+    <p>候補委員 {c.reserves.length}／{c.alternate} 人 · 依原順位排列</p>
+    <div className="st-filters">{c.reserves.map(person=>
+      <button type="button" key={person.id} disabled={busy} onClick={()=>inspect(person.id)}>{person.name}{person.id===view.me.id?'（本人）':''}</button>)}</div>
+  </details>
+}
 export function Life(play:Play){
   const {view}=play,c=view.coordination
   const {me,start}=view
@@ -329,6 +343,7 @@ export function Life(play:Play){
         <Scores view={view}/>
         <p className="st-note">{view.goal}</p>
         <Facts facts={view.bio}/>
+        <Committee {...play}/>
         {view.reviewReceipt&&<section>
           <h3>最近一次考察回執</h3>
           <strong>{view.reviewReceipt.heading}</strong>

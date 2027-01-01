@@ -4,6 +4,7 @@ import {committee,conflicts,holder,index,local,parentOf,placeName,provincial,isC
 import {me,meet,type Civic} from './society.ts'
 import {topicOf,story} from './works.ts'
 import {mayLead,mayVote} from './officials/model.ts'
+import {centralDuties} from './officials/centralService.ts'
 import {inspectionPost} from './inspectionCareer.ts'
 import {alignment,recordTie} from './network.ts'
 import {blocSpeaker} from './blocs.ts'
@@ -158,12 +159,18 @@ function eligibility(g:Game,seat:Seat|undefined,members:Person[],minimum:number,
 }
 export function policyView(g:Game,waiting=false){
   const {w}=g,p=me(g),seat=p.seat===null?undefined:w.seats[p.seat]
+  // 專業分工與行政編制分開。初任即有職務，承辦資格和個案授權仍須分別核對。
+  const post=inspectionPost(g,p.id)
+  const inspection=!!seat&&(!!post||p.supervision?.at===w.t||seat.agency==='discipline'||seat.agency==='supervision')
+  const course=g.inspectionCareer?.profiles[p.id]?.course
+  const assigned=seat&&policyHolder(g,seat)===p
   const collective=!!seat&&boardLevel(seat)
-  const members=seat&&collective&&!p.assignment&&policyHolder(g,seat)===p?board(g,seat.place):[]
+  const members=seat&&collective&&!p.assignment&&assigned?board(g,seat.place):[]
   // 財政另交他人者，仍可就無迴避的一般業務提出不動支的調研與回訪。
   const funds=seat&&seat.grade&&businessExcluded(g,p.id,seat.place,'財政')?
     [{id:0,name:'日常回訪',cost:0,hint:'財政分工已移交，僅用現有人力，不得追加或預留經費。'}]:budget(seat)
-  const blocked=eligibility(g,seat,members,funds[0]?.cost??0,waiting)
+  const central=seat?'':centralDuties(w,p)
+  const blocked=central?'中央專職依現任職權辦理，原地方施政卷宗僅供查閱。':eligibility(g,seat,members,funds[0]?.cost??0,waiting)
   const leads=seat&&!blocked?officers(g,seat):[]
   const history=(g.mandates??[]).toReversed().map(m=>{
     const issue=subject(m)
@@ -178,8 +185,15 @@ export function policyView(g:Game,waiting=false){
     action:dossiers[v.id].plans[v.method].title,result:(v.result??ym(v.due)+' 回查')+
       (v.amendment?' · '+ym(v.amendment.at)+(v.amendment.action==='field'?' 補救':v.amendment.action==='file-receipt'?' 簽收':' 說明'):'')
   }))
+  const role=central?central:inspection?post?.title??'紀檢監察分工待核':
+    seat&&!assigned?p.assignment?'交流協辦':'本期職權受限':scope(seat)
+  const advice=central?blocked:inspection?post?.qualified?'分工已生效，辦案須另有逐案授權。':
+    post?.kind==='籌備'?'目前只辦理籌備與收轉。':
+    course?'職前訓練至 '+ym(course.until)+'，期滿核驗後才可接受委派。':
+    '請先核對專業訓練及分工資格，取得委派後才能辦案。':
+    seat&&!p.assignment&&!assigned?blocked:jurisdiction(g,seat)
   return {
-    role:scope(seat&&policyHolder(g,seat)===p?seat:undefined),advice:seat&&!p.assignment&&policyHolder(g,seat)!==p?blocked:jurisdiction(g,seat),blocked,collective,funds,history,cases,
+    role,advice,inspection,blocked,collective,funds,history,cases,
     budget:g.locals[seat?.place??p.home].budget,
     filing:blocked?'':'時段 −1 · '+balance('精力',g.energy,g.energy-6),
     members:members.map(person=>member(g,person)),

@@ -118,6 +118,8 @@ export interface Person {
   vital?:import('../vitality.ts').VitalRecord
   /** 退休待遇核定時的正式任地。搬遷不改變原核定。 */
   pension?:{from:number;permille:number;service:number;place?:number}
+  /** 原一般公職已交接，仍有中央實職。末職卸任後才核對安置與退休。 */
+  centralService?:{from:number;former:number}
   retirementHeld?:number
   handover?:number
   death?:{at:number;cause:string;source:string}
@@ -192,6 +194,8 @@ export interface Opening {
   priority?:string
 }
 export interface Seat {
+  /** 辦公廳秘書的彙報關係跟隨職務，不攜走領導本人的權限。 */
+  secretary?:boolean
   /** 同在中央的職位按機關分開核驗主管與議事權。 */
   agency?:string
   id:number
@@ -237,6 +241,7 @@ export interface Supply {
   gaps:{place:number;grade:number;count:number}[]
 }
 export interface OfficeWorld {
+  leadership?:import('./centralService.ts').CentralService
   congress?:import('./congress.ts').Congress
   roster?:import('./congress.ts').Roster
   /** 兩個正常開局共用全國名冊。隔離試玩保留原分區與任職前史。 */
@@ -292,4 +297,4 @@ export interface OfficeWorld {
   /** 壓力場景可在測試器裡指定暫停補充的期限。正常局不設定。 */
   suspendHiringUntil?:number
 }
-export type Entry={name:string;birth:number;sex:'男'|'女';home:number;education:string;party:boolean;skill:number;trust:number;field?:string}
+export type Entry={track?:import('../api.ts').EntryTrack;name:string;birth:number;sex:'男'|'女';home:number;education:string;party:boolean;skill:number;trust:number;field?:string}

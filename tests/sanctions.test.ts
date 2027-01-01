@@ -7,6 +7,8 @@ import {salary} from '../packages/career/family.ts'
 import {newFinance,transfer} from '../packages/career/finance.ts'
 import {holder,leave,retireTick,type Seat} from '../packages/career/officials.ts'
 import {enroll,initialize} from '../packages/career/officials/generation.ts'
+import {centralDuties,centralTermsAt} from '../packages/career/officials/centralService.ts'
+import {jurisdiction} from '../packages/career/regimes.ts'
 import {mayHold,mayJoin,mayLead,mayRecruit,mayServe,mayVote,payGrade,paySeniority} from '../packages/career/officials/model.ts'
 import {correct,impose,remedyDeadline,remedyResponse,resumeOffice,sanctions,sanctionTick} from '../packages/career/sanctions.ts'
 import {newSociety,type Society} from '../packages/career/society.ts'
@@ -36,6 +38,31 @@ function sample(iso='2024-02-01',partyPost=false,grade=2){
   }
   return {s,p,w,office,t,fact}
 }
+
+test('舊案分開查行為日及現任中央實職。撤銷黨職不代替國家職務交接',()=>{
+  const {s,p,w,office,t,fact}=sample('2024-02-01',false,7)
+  leave(w,p)
+  p.retire=t
+  p.centralService={from:t,former:office.id}
+  const base={person:p.id,year:2022,seat:0,from:'2024-02-01',procedure:'受控決議',renewed:false}
+  w.leadership={terms:[{...base,office:'總書記'},{...base,office:'國家主席'}]}
+  const rows=[fact('利益交換',{conductAt:t-10,proceeds:50000})]
+  expect(jurisdiction(s,p.id,t,firstDay(t),{conductAt:t-10})).toMatchObject({status:'調任',active:true,origin:office.place})
+  const set=sanctions(s,p.id,rows,'原任卷',{lines:['黨紀'],day:firstDay(t)+1})
+  expect(set).toMatchObject({party:'撤銷黨內職務',removal:true})
+  impose(s,set)
+  expect(centralTermsAt(w,p.id,'2024-02-01')).toHaveLength(2)
+  expect(centralDuties(w,p)).toBe('國家主席')
+  expect(p.awaitingPost).toBeUndefined()
+  expect(p.departure).toBeUndefined()
+  expect(sanctions(s,p.id,rows,'另核原職',{lines:['政務'],day:firstDay(t)+2})).toMatchObject({administration:'降級',benefits:'無'})
+  const current=sanctions(s,p.id,[fact('利益交換',{grave:true,proceeds:50000})],'現任卷',{lines:['政務'],day:firstDay(t)+3})
+  expect(current.administration).toBe('撤職')
+  impose(s,current)
+  expect(centralDuties(w,p)).toBe('')
+  expect(p.centralService).toBeUndefined()
+  expect(p.awaitingPost?.former).toBe(office.id)
+})
 
 test('逐人處理，未證實、查明無責和無可用證據均不奪職，不以同卷他人財物追繳',()=>{
   const {s,p,fact}=sample()

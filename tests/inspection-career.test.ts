@@ -10,6 +10,7 @@ import {assignInspectionMission,assignInspectionSample,canJoin,eligibleInspector
 import type {Game} from '../packages/career/life.ts'
 import {answerOffer,boss,eligibility,leave,parentOf,province,baseRegions,isCentral,staffStep} from '../packages/career/officials.ts'
 import {deskView,supervisionTick} from '../packages/career/oversight.ts'
+import {policyView,proposePolicy} from '../packages/career/policy.ts'
 import {assignCase,opening,teamDuty,teamTick} from '../packages/career/taskforce.ts'
 import {hooks,me,newSociety,town} from '../packages/career/society.ts'
 
@@ -40,9 +41,17 @@ test('開局不重排原有席位、家庭與歷任，官職、職責及卷宗�
   initInspectionCareer(g,'紀檢')
   expect([JSON.stringify(w.seats),JSON.stringify(w.people.map(p=>[p.id,p.terms])),JSON.stringify(g.families)]).toEqual(baseline)
   expect(inspectionPost(g,id)).toMatchObject({role:'承辦',track:'紀檢',qualified:false})
+  const initial=policyView(g)
+  expect(initial.inspection).toBe(true)
+  expect(initial.role).toBe(view(g).title)
+  expect(initial.advice).toContain('職前訓練至')
+  expect(initial.history).toEqual([])
+  expect(initial.topics).toEqual([])
   expect(eligibleInspectors(g,'專案',town(g)).some(p=>p.person===id)).toBe(false)
   tick(g,2)
   expect(inspectionPost(g,id)?.qualified).toBe(true)
+  expect(policyView(g).advice).toContain('逐案授權')
+  expect(policyView(g).topics).toEqual([])
   expect(duty(g,'未經授權',id)).toBeUndefined()
   const b=fresh()
   me(b).party=false
@@ -50,6 +59,33 @@ test('開局不重排原有席位、家庭與歷任，官職、職責及卷宗�
   expect(b.inspectionCareer).toBeUndefined()
   initInspectionCareer(b,'監察')
   expect(inspectionPost(b,me(b).id)?.kind).toBe('行政監察')
+  expect(policyView(b).advice).toContain('職前訓練至')
+})
+
+test('轉任紀檢監察與卸任後皆可回查地方舊卷，原案不能恢復提案權',()=>{
+  const g=fresh(),p=competent(g)
+  initInspectionCareer(g)
+  const local=policyView(g),topic=local.topics[0]
+  expect(local.inspection).toBe(false)
+  const action={type:'policy' as const,topic:topic.id,lead:p.id,fund:0}
+  proposePolicy(g,action)
+  step(g,{type:'choose',id:'mandate-vote-0'})
+  for(let i=0;i<5;i++){act(g,'培訓');tick(g,2)}
+  tick(g,14)
+  act(g,'轉入',{track:'監察'})
+  tick(g,2)
+  const transferred=policyView(g)
+  expect(transferred.inspection).toBe(true)
+  expect(transferred.role).toBe(inspectionPost(g,p.id)?.title)
+  expect(transferred.history[0]).toMatchObject({name:topic.name,current:false})
+  expect(()=>proposePolicy(g,action)).toThrow('紀檢監察')
+  leave(g.w,p)
+  inspectionCareerTick(g)
+  const former=policyView(g)
+  expect(former.inspection).toBe(false)
+  expect(former.role).toBe('離任回顧')
+  expect(former.history).toEqual(transferred.history)
+  expect(()=>proposePolicy(g,action)).toThrow('目前沒有在任職務')
 })
 
 test('本縣受訓承辦可自薦市級協查。當期僅一次匿名提示，核准後限卷核閱，跳過、改派或撤證失效',()=>{

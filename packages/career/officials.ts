@@ -1,5 +1,6 @@
 import {businessExcluded,inLawConflict} from './interests.ts'
-import {date,ym} from './time.ts'
+import {centralRoles,exclusive,hasCentralPost,substantive} from './officials/centralService.ts'
+import {date,ym,isoEnd} from './time.ts'
 import {congressStep} from './officials/congress.ts'
 import {ballot,councilStep,openMeeting} from './council.ts'
 import {canTransfer} from '../domain/authority.ts'
@@ -102,6 +103,60 @@ function updateRetirement(w:OfficeWorld,p:Person,due:number){
   if(old)w.departures[p.retire]=old.filter(id=>id!==p.id)
   p.retire=due
   scheduleRetirement(w,p)
+}
+// 先按中央各實職的生效日交接，後處理普通職務到齡。黨代表大會當選本身不交職。
+// 生效日落在本期，以期末持有的實職計下一期權限，履歷另保留確切日期。
+export function settleCentralPosts(w:OfficeWorld,h:Hooks){
+  if(!w.leadership)return
+  const t=w.t,day=isoEnd(t),previous=isoEnd(t-1)
+  const people=new Set(w.leadership.terms.filter(r=>substantive(r.office)).map(r=>r.person))
+  for(const id of people){
+    const p=w.people[id]
+    if(!p)throw Error('中央職務須對應本局人物。')
+    const held=centralRoles(w,p,t).filter(r=>substantive(r.office))
+    const full=held.find(r=>exclusive(r.office))
+    if(p.death||p.resigned!==undefined||p.departure?.reason==='開除'){
+      delete p.centralService
+      continue
+    }
+    // 分任的黨職或軍委職務不要求立即交還地方職。任期內原職到齡只終止該席。
+    if(held.length&&p.seat!==null&&(full||p.retire<=t)){
+      const old=leave(w,p)
+      p.centralService={from:t,former:old.id}
+      delete p.assignment
+      delete p.handover
+      if(p.id===w.player){delete w.pendingTour;delete w.aim}
+      h.event({kind:'任免',seat:old.id,people:[id],text:p.name+'交回'+label(old,t)+'，繼續擔任'+held.map(r=>r.office).join('、')+'。原職交由組織另行補實。'})
+    }
+    if(held.length&&p.seat===null&&p.awaitingPost){
+      p.centralService={from:t,former:p.awaitingPost.former}
+      delete p.awaitingPost
+      delete p.departure
+    }
+    for(const row of w.leadership.terms){
+      if(row.person!==id||!substantive(row.office))continue
+      const start=row.from>previous&&row.from<=day
+      const end=row.to&&row.to>previous&&row.to<=day
+      if(start||end)h.event({kind:'中央任免',people:[id],text:p.name+' · '+
+        (start?row.from+' '+row.procedure+'，'+(row.renewed?'續任':'出任')+row.office+'。':'')+
+        (end?row.to+' 卸任'+row.office+'。':'')})
+    }
+    if(held.length||!p.centralService)continue
+    const {former}=p.centralService
+    delete p.centralService
+    if(p.seat!==null)continue
+    if(p.retire<=t){
+      p.retire=t
+      p.departure={at:t,reason:'退休'}
+      w.totals.retired++
+      h.event({kind:'退休',people:[id],text:p.name+'已交回最後一項中央實職，到齡辦理退休。'})
+    }else{
+      p.departure={at:t,reason:'卸任'}
+      p.awaitingPost={source:'central-'+id+'-'+t,from:t,former,grade:p.grade,restored:false,rotation:true}
+      const rows=w.reassignments??=[]
+      if(!rows.includes(id))rows.push(id)
+    }
+  }
 }
 function retire(w:OfficeWorld,t:number,h:Hooks){
   for(const id of w.departures[t]??[]){
@@ -291,7 +346,9 @@ function suggestTour(w:OfficeWorld,t:number,h:Hooks){
   const origin=w.seats[me.seat]
   const request=requestedOffice(w)
   const preferred=w.aim&&w.aim.until>t&&w.aim.kind!=='職位'?w.aim.place:requestedPlace(w)
-  const type=(preferred===undefined?me.tours.length%2===0:province[preferred]===province[origin.place])?'借調':'掛職'
+  // 中央無副科帶教席，初任辦事員按地方實任副科職缺所在區域洽詢掛職。
+  const localTraining=isCentral(origin.place)&&me.grade===0
+  const type=!localTraining&&(preferred===undefined?me.tours.length%2===0:province[preferred]===province[origin.place])?'借調':'掛職'
   const incoming=index(w).byGrade[Math.min(me.grade+1,w.national?8:6)].filter(s=>(s.place!==origin.place||!sameAgency(s,origin))&&s.person!==null&&s.person!==w.spouse&&(!s.party||me.party)&&allowedDestination(w,s.place,t)&&!familyConflict(w,me.id,s,t+2)&&holder(w,s)&&
     (type==='借調'?province[s.place]===province[origin.place]:province[s.place]!==province[origin.place]))
   if(!incoming.length)return
@@ -502,7 +559,7 @@ export function reviewDevelopment(w:OfficeWorld,h:Hooks,reserved:Set<number>){
     if(s.person===null||s.person===w.spouse||s.person===by.id||reserved.has(s.person)||
       eligibility(w,p.id,s.id,start,h))continue
     const old=w.people[s.person],term=old.terms.at(-1)!
-    if(old.retire<=t+2||old.retire>t+12||old.retire!==retireTick(old.birth,old.sex,old.grade,true)||term.extension||
+    if(hasCentralPost(w,old)||old.retire<=t+2||old.retire>t+12||old.retire!==retireTick(old.birth,old.sex,old.grade,true)||term.extension||
       t-term.from<48||old.assignment||old.handover!==undefined||old.pendingRelease||w.resignation?.person===old.id||
       old.retirementHeld!==undefined||!authorizedSigner(w,old,t)||!mayHold(old,t)||h.underInquiry?.(old.id)||
       conflicts(w,by.id,old.id)||inLawConflict(w,by.id,old.id)||businessExcluded({w},by.id,s.place,s.field))continue
@@ -556,7 +613,7 @@ function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
       !eligibility(w,p.id,x.id,t+1,h))
     const frozen=reserved.has(p.id)||!!p.assignment||!!h.underInquiry?.(p.id)
     const outgoing=!frozen&&t-term.from>=24&&(retiring||current&&!!alternative)
-    const secondLine=outgoing&&retiring&&current&&t>=75&&s.grade>=5
+    const secondLine=outgoing&&retiring&&current&&t>=75&&s.grade>=5&&!hasCentralPost(w,p)
     const result=secondLine?'卸任，退居二線':outgoing?'卸任':!current?'暫停履職，待複核':reviewMove?'暫續任，候調':prepared?'留任':'屆中到任，續任'
     const basis=!current?'履職資格複核受限':retiring?'半年內到齡':reorganize?'連任及交流審議':
       confidence<142?'任內考察與班子評議未獲支持':'本屆考察與班子評議'
@@ -567,6 +624,11 @@ function renewOffices(w:OfficeWorld,h:Hooks,reserved:Set<number>){
     if(outgoing){
       if(alternative)alternative.opening!.placement={person:p.id,until:t+1}
       leave(w,p)
+      if(hasCentralPost(w,p)){
+        p.centralService={from:t,former:s.id}
+        h.event({kind:'換屆',seat:s.id,people:[p.id],text:cycle.name+'，原職已交接，中央實職繼續履行。'})
+        continue
+      }
       p.departure={at:t,reason:'卸任'}
       p.awaitingPost={source:'term-'+p.id+'-'+t,from:t,former:s.id,grade:p.grade,restored:false,rotation:true,...secondLine&&{secondLine}}
       const pending=w.reassignments??=[]
@@ -582,6 +644,7 @@ export function staffStep(w:OfficeWorld,t:number,h:Hooks){
   if(t!==w.t+1)throw Error('人事日程必須按半月依序結算')
   if(w.offer)throw Error('須先答覆徵詢')
   w.t=t
+  settleCentralPosts(w,h)
   retire(w,t,h)
   const exit=w.resignation
   if(exit&&exit.at===t){

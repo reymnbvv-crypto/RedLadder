@@ -5,6 +5,7 @@ import {money,salary} from './family.ts'
 import {inspectionMission,inspectionPost} from './inspectionCareer.ts'
 import {note,type Game} from './life.ts'
 import {leave,placeName,provincial,retireTick,title,type Person} from './officials.ts'
+import {centralDuties,hasCentralPost} from './officials/centralService.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {home,me,personPost,town,type Society} from './society.ts'
 import {age,date,dayLabel,firstDay,span,year,ym} from './time.ts'
@@ -75,9 +76,17 @@ export function checkRetirements(g:Game,t:number){
       delete w.resignation
     }
   }
-  for(const id of w.departures[t]??[]){
+  // 地方到齡日程可能早已結束。最後一項中央實職交接時，再查羈押或立案能否辦退。
+  const due=new Set(w.departures[t])
+  for(const {person} of w.leadership?.terms??[]){
+    const p=w.people[person]
+    if(p?.centralService&&p.retire<=t)due.add(person)
+  }
+  for(const id of due){
     const p=w.people[id]
-    if(!p||p.retire!==t||p.death||p.resigned!==undefined||p.departure?.reason==='開除')continue
+    if(!p||p.death||p.resigned!==undefined||p.departure?.reason==='開除')continue
+    if(p.centralService?p.retire>t:p.retire!==t)continue
+    if(hasCentralPost(w,p,t))continue
     if(!detained(p,t)&&!filed(g,p,t,true))continue
     p.retirementHeld??=p.retire
     p.retire=t+1
@@ -122,6 +131,7 @@ function block(g:Game,mode:Petition,approved=false){
   const resign=mode==='辭去公職',office=mode==='卸任',medical=mode==='病退鑑定'
   if(detained(p,t))return '人身拘束期間暫不能辦理退離交接。'
   if(p.seat===null||p.death||p.retire<=t||p.pendingRelease)return '目前已無可交接的現職。'
+  if(!office&&hasCentralPost(g.w,p))return '中央實職尚在任，須分別辦理交接。'
   if(filed(g,p,t,!resign&&!office))return '立案調查或相關程序未結，須先核對處理結果。'
   if(q.auditUntil&&t<q.auditUntil)return '本人仍在接受審計。'
   if(q.essentialUntil&&t<q.essentialUntil||inspectionMission(g,p.id)||
@@ -227,7 +237,9 @@ function handover(g:Game,q:Paper){
   const old=leave(w,p)
   w.offer=null
   delete w.pendingTour
-  if(mode==='卸任'){
+  if(mode==='卸任'&&hasCentralPost(w,p)){
+    p.centralService={from:t,former:old.id}
+  }else if(mode==='卸任'){
     p.departure={at:t,reason:'卸任'}
     p.awaitingPost={source,from:t,former:old.id,grade:p.grade,restored:false}
     const entries=w.reassignments??=[]
@@ -290,7 +302,7 @@ export function exitTick(g:Game){
     x.raised=true
     recordExit(g,'退休暫緩','原定 '+ym(p.retirementHeld)+' 到齡，'+(detained(p,t)?'人身拘束尚未解除':'調查程序未結')+'，須待機關再核。')
   }
-  if(p.seat!==null&&!p.pendingRelease){
+  if((p.seat!==null||hasCentralPost(g.w,p))&&!p.pendingRelease){
     if(x.last){
       recordExit(g,'重新任職','按現有資格及新職缺重新任職，原職及原卷權限不自動恢復。')
       delete x.last
@@ -344,6 +356,11 @@ export function answerExit(g:Game,id:string){
 export function exitView(g:Game){
   const p=me(g),t=g.w.t,q=g.exit.request,rule=rules(g)
   const detail:string[]=[]
+  const high=centralDuties(g.w,p)
+  if(high){
+    detail.push('中央實職 · '+high+'。任期逐職計算，卸下原職仍保留其餘有效分工。')
+    if(p.seat===null)return {summary:'中央履職 · '+high,detail,records:g.exit.entries.slice(),options:[]}
+  }
   if(p.seat!==null){
     detail.push(rule.scope+'。'+rule.authority,
       '服務年限 '+span(g.exit.service??t-p.entered)+'，試算繳費與視同繳費 '+contribution(g)+' 個月。')

@@ -1,10 +1,11 @@
 import {expect,test} from 'vitest'
+import summit from '../data/scenarios/summit.json' with {type:'json'}
 import {findPeople} from '../packages/career/view.ts'
 import {defaults} from '../packages/career/api.ts'
 import {start} from '../packages/career/game.ts'
 import {vitalityTick} from '../packages/career/vitality.ts'
 import {initialize} from '../packages/career/officials/generation.ts'
-import {answerCongress,centralOffice,centralPeers,centralTitle,congressDecision,congressStep,membershipExit} from '../packages/career/officials/congress.ts'
+import {answerCongress,currentPrincipals,publicRoster,centralOffice,centralPeers,centralTitle,congressDecision,congressStep,membershipExit} from '../packages/career/officials/congress.ts'
 import type {Hooks,OfficeWorld} from '../packages/career/officials/model.ts'
 import {civilDay,periodOf} from '../packages/career/time.ts'
 import {jurisdiction} from '../packages/career/regimes.ts'
@@ -34,6 +35,7 @@ test('本局實任者經組織徵詢、比較與差額選舉才當選。公職�
   expect(()=>answerCongress(w,'congress-fake',visits)).toThrow()
   expect(JSON.stringify(p)).toBe(before)
   answerCongress(w,'congress-consent',visits)
+  congressStep(w,h) // 同一期重入不重發徵詢，答覆保留。
   expect(congressDecision(w,3)).toBeUndefined()
   expect(()=>answerCongress(w,'congress-pass',visits)).toThrow()
   to(w,at-1)
@@ -48,7 +50,7 @@ test('本局實任者經組織徵詢、比較與差額選舉才當選。公職�
   const {central,...unchanged}=p
   expect(JSON.stringify(unchanged)).toBe(before)
   expect(centralPeers(w,p)).toHaveLength(4)
-  expect(w.roster?.principals).toHaveLength(21)
+  expect(w.roster?.principals).toHaveLength(31)
   expect(w.roster?.reserves).toHaveLength(17)
 })
 test('不足五年黨齡、婉辭、考察期間停權及落選均不授職，無實績不能補報',()=>{
@@ -73,6 +75,7 @@ test('候補按本屆得票次序遞補。同一缺額只用一次，原順序�
   w.player=p.id
   const seat=p.seat
   expect(centralOffice(p,w.t)?.order).toBe(1)
+  expect(currentPrincipals(w)).not.toContain(p.id)
   expect(centralPeers(w,p)).toHaveLength(2)
   to(w,at+1)
   lost.party=false
@@ -84,8 +87,10 @@ test('候補按本屆得票次序遞補。同一缺額只用一次，原順序�
   to(w,review)
   congressStep(w,h)
   expect(r.vacancies).toBe(0)
-  expect(r.principals).toHaveLength(21)
-  expect(new Set(r.principals.concat(r.reserves)).size).toBe(37)
+  expect(r.principals).toHaveLength(31)
+  expect(currentPrincipals(w,h,civilDay('2023-02-27'))).not.toContain(p.id)
+  expect(currentPrincipals(w,h,civilDay('2023-02-28'))).toContain(p.id)
+  expect(new Set(r.principals.concat(r.reserves)).size).toBe(47)
   expect(p.central).toEqual([{term:20,role:'中央候補委員',from:at,fromDay:civilDay('2022-10-22'),route:'當選',order:1,to:review,toDay:civilDay('2023-02-28'),vacated:'遞補'},
     {term:20,role:'中央委員',from:review,fromDay:civilDay('2023-02-28'),route:'遞補'}])
   expect(p.seat).toBe(seat)
@@ -128,6 +133,8 @@ test('持續在職可再受考察。未當選即屆滿，下一屆不沿用舊�
   expect(p.central?.[0]).toMatchObject({term:20,vacated:'屆滿',to:at+120})
   expect(centralOffice(q,w.t)).toBeUndefined()
   expect(w.roster?.day).toBeUndefined()
+  expect(centralOffice(p,w.t)?.fromDay).toBe(civilDay('2027-'+summit.projection.congress))
+  expect(w.roster?.full).toBe(summit.projection.bureau+summit.projection.standing)
   expect(w.roster?.reserves.includes(q.id)).toBe(false)
 })
 
@@ -208,14 +215,100 @@ test('正式票在投票前因資格複核少選一席，留缺到下次全會�
   expect(suspended.size).toBeGreaterThan(0)
   to(w,at,{...h,underInquiry:id=>suspended.has(id)})
   const r=w.roster!,next=w.people[r.reserves[0]]
-  expect(r.principals).toHaveLength(20)
+  expect(r.principals).toHaveLength(30)
   expect(r.vacancies).toBe(1)
   expect(r.reserves).toHaveLength(17)
   to(w,review-1)
   expect(centralOffice(next,w.t)?.role).toBe('中央候補委員')
   to(w,review)
   expect(centralOffice(next,w.t)).toMatchObject({role:'中央委員',from:review,route:'遞補'})
-  expect(r.principals).toHaveLength(21)
+  expect(r.principals).toHaveLength(31)
   expect(r.vacancies).toBe(0)
   expect(r.reserves).toHaveLength(16)
+})
+
+
+test.each(summit.calendar)('第 $term 屆由同一批實任人選擴大差額選舉，查名冊和日期不重選',cycle=>{
+  const day=civilDay(cycle.congress),t=periodOf(day),w=initialize(25,t-8,undefined,true)
+  const total=w.people.length
+  congressStep(w,h)
+  expect(publicRoster(w)).toBeUndefined()
+  const candidates=w.congress!.field.map(q=>q.id)
+  expect(new Set(candidates).size).toBe(candidates.length)
+  expect(candidates.length).toBeGreaterThan(w.congress!.full+w.congress!.alternate)
+  to(w,t-4)
+  const ranked=JSON.stringify(w.congress)
+  congressStep(w,{...h,support:()=>{throw Error('本屆已評議')}})
+  expect(JSON.stringify(w.congress)).toBe(ranked)
+  const finalists=w.congress!.field.map(q=>q.id)
+  expect(new Set(finalists).size).toBe(finalists.length)
+  to(w,t)
+  const r=publicRoster(w)!
+  expect(r.term).toBe(cycle.term)
+  expect(r.full).toBe(cycle.bureau+cycle.standing)
+  expect(r.principals.length).toBe(r.full)
+  expect(r.reserves.length).toBe(r.alternate)
+  const elected=r.principals.concat(r.reserves)
+  expect(new Set(elected).size).toBe(elected.length)
+  expect(elected.every(id=>finalists.includes(id)&&w.seats[w.people[id].seat!].person===id)).toBe(true)
+  expect(finalists.some(id=>!elected.includes(id))).toBe(true)
+  expect(w.people.length).toBe(total)
+  expect(currentPrincipals(w,h,day-1)).toEqual([])
+  expect(currentPrincipals(w,h,day)).toEqual(r.principals)
+  expect(publicRoster(w)).toEqual(r)
+  expect(currentPrincipals(w)).toHaveLength(r.full)
+})
+
+test('公開名冊按有效身分查詢，內部另查停權、調查或職務限制，喪失黨籍及身故即退榜',()=>{
+  const w=ballot(),r=w.roster!
+  const [party,caseId,suspended,lost,deceased,lead]=r.principals
+  w.people[party].restrictions=[{scope:'黨權',from:at,source:'原案'}]
+  w.people[suspended].restrictions=[{scope:'履職',from:at,source:'原案'}]
+  w.people[lead].restrictions=[{scope:'領導職',from:at,source:'原案'}]
+  w.people[lost].party=false
+  w.people[deceased].death={at,cause:'病故',source:'死亡登記'}
+  const names=publicRoster(w)!
+  expect(names.principals).toEqual(r.principals.filter(id=>id!==lost&&id!==deceased))
+  expect(names.vacancies).toBe(2)
+  const eligible=currentPrincipals(w,{...h,underInquiry:id=>id===caseId})
+  expect(eligible).toEqual(names.principals.filter(id=>![party,caseId,suspended,lead].includes(id)))
+  expect(w.roster!.principals.length).toBe(r.full)
+  names.principals.length=0
+  expect(publicRoster(w)?.principals.length).toBe(r.full-2)
+  w.t=at+120
+  expect(publicRoster(w)).toBeUndefined()
+  expect(currentPrincipals(w)).toEqual([])
+})
+
+test('不足額不另指定當選者，同一人重複送入審查或票單仍只計一席',()=>{
+  const w=fresh(),ids=new Set([1567,2344,2255])
+  const k={...h,underInquiry:(id:number)=>!ids.has(id)}
+  congressStep(w,k)
+  const r=w.congress!
+  expect(r.field.map(q=>q.id).sort()).toEqual([...ids].sort())
+  r.field.push({...r.field[0]})
+  to(w,at-4,k)
+  expect(r.field.length).toBe(ids.size)
+  r.field.push({...r.field[0],ballot:'候補'})
+  to(w,at,k)
+  const roster=publicRoster(w)!
+  expect(roster.principals.slice().sort()).toEqual([...ids].sort())
+  expect(roster.reserves).toEqual([])
+  expect(roster.vacancies).toBe(roster.full-ids.size)
+  for(const id of ids)expect(w.people[id].central).toHaveLength(1)
+})
+
+
+test('同半月遞補完成後再喪失黨籍，讀回當期不得再開一次全會',()=>{
+  const w=ballot()
+  to(w,review)
+  const restored=JSON.parse(JSON.stringify(w)) as OfficeWorld
+  const r=restored.roster!,first=r.reserves[0]
+  restored.people[r.principals[0]].party=false
+  congressStep(restored,h)
+  expect(publicRoster(restored)?.vacancies).toBe(1)
+  expect(currentPrincipals(restored)).not.toContain(first)
+  to(restored,periodOf(civilDay('2024-07-18')))
+  expect(currentPrincipals(restored)).toContain(first)
+  expect(publicRoster(restored)?.vacancies).toBe(0)
 })

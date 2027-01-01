@@ -20,11 +20,11 @@ function Orders({view,act,busy,close}:Play&{close:()=>void}){
     <p className="st-muted">逐案親議會收到更多例行來文，重點親議只請你決定要事。下列說明列出委託日常的範圍。調整立即存檔，保留已送達的通知。</p>
     <p className="st-note">已有的職權才可委託。沒有人能代你認罪、放棄救濟、批准重大處分或作出重大醫療決定。</p>
     <div className="st-orders">{domains.map(area=>{
-      const stopped=!view.active&&['人事','施政','辦案'].includes(area)
+      const stopped=(!view.active||view.centralOnly===true)&&['人事','施政','辦案'].includes(area)
       return <div key={area}>
         <Select label={area+'委託'} value={view.orders[area]} options={meetingModes} disabled={busy||stopped}
           onChange={mode=>void act({type:'order',area,mode})}/>
-        <small>{stopped?'已離開職務或暫停履職，原委託不授予職權。':orderScope[area]}</small>
+        <small>{stopped?'原職已交接或暫停履職，原委託不授予職權。':orderScope[area]}</small>
       </div>
     })}</div>
     <h3>交代與回執</h3>
@@ -104,7 +104,7 @@ export function Desk(props:Play){
         </section>}
         <ReadingLevel/>
   </>
-  const adjust=view.active&&<button className="st-text st-adjust" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
+  const adjust=view.active&&!view.centralOnly&&<button className="st-text st-adjust" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
   const plan=view.schedule.length?'自訂日程':view.focus
   return <>
     <header className="st-clockhead">
@@ -128,7 +128,7 @@ export function Desk(props:Play){
             {view.active&&!!view.duty.offers.length&&<div className="st-review-link">
               <a className="st-text" href="#career/discipline/work"><NotebookPen/>本期承辦及協查申請 · {view.duty.offers.length} 份<ChevronRight/></a>
             </div>}
-            {view.active&&<div className="st-mobile-plan"><span>{plan} · {3-view.visits} 個時段</span>{adjust}</div>}
+            {view.active&&!view.centralOnly&&<div className="st-mobile-plan"><span>{plan} · {3-view.visits} 個時段</span>{adjust}</div>}
             {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
               <Clock key={view.t} {...props}/>}
             {!view.active&&!ended&&<Lifetime {...props}/>}
@@ -152,13 +152,13 @@ export function Desk(props:Play){
           <div className="st-between"><h2><CalendarClock/>{ended?'人生回顧':view.active?'工作安排':'本人近況'}</h2>
             {adjust}
           </div>
-          <div className="st-plan"><b>{view.active?plan:view.vitality.summary}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
-          {view.active&&<p className="st-muted">{view.schedule.length?'預定　'+plannedSlots(view.focus,view.schedule,view.visits):hints[focuses.indexOf(view.focus)]}</p>}
+          <div className="st-plan"><b>{view.centralOnly?me.post:view.active?plan:view.vitality.summary}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
+          {view.active&&!view.centralOnly&&<p className="st-muted">{view.schedule.length?'預定　'+plannedSlots(view.focus,view.schedule,view.visits):hints[focuses.indexOf(view.focus)]}</p>}
           {view.active&&view.lastSchedule&&(d||!view.briefing.includes(view.lastSchedule))&&<p className="st-note">{view.lastSchedule}</p>}
           {!d&&view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
           <Scores view={view}/>
           <p className={view.energy<30?'st-alert':'st-muted'}>{view.stamina}</p>
-          <p className="st-muted">{view.start.difficulty} · {view.active?view.preference:me.post}</p>
+          <p className="st-muted">{view.start.difficulty} · {view.active&&!view.centralOnly?view.preference:me.post}</p>
           {showIntent(view)&&<div className="st-between">
             {view.intent.current&&<small>{view.intent.current}</small>}
             <a className="st-text" href="#career/team">查看任用去向<ChevronRight/></a>
@@ -171,9 +171,9 @@ export function Desk(props:Play){
           {view.relations.promises.length>0&&<Facts facts={view.relations.promises}/>}
           {(d||view.goal!==view.objective)&&<p className="st-focus">{view.goal}</p>}
         </section>
-        {view.active&&<><Council {...props}/>
-        <Regional {...props}/>
-        <Policy {...props}/></>}
+        {view.active&&!view.centralOnly&&<><Council {...props}/>
+        <Regional {...props}/></>}
+        {(view.active||!!view.policy.history.length||!!view.policy.cases.length)&&<Policy {...props}/>}
         <section>
           <div className="st-between"><h2><Users/>班子</h2><a className="st-text" href="#career/team">人事名冊<ChevronRight/></a></div>
           {view.boss?<Contact person={view.boss} disabled={busy} inspect={inspect}/>:<p className="st-muted">目前沒有主管資料。</p>}

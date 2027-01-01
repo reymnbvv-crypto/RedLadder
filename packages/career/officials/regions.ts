@@ -182,6 +182,7 @@ function centralTitle(agency:string,grade:number,t:number,unit?:string){
   const prefix=era?.name??a.name
   if(grade>=7)return prefix+(grade===7?'副':'')+(era?.director??a.director)
   const office=unit??a.unit
+  if(grade===0)return prefix+office+(yearAt(t)<1993?'辦事員':'科員')
   const head=office.endsWith('室')?'主任':office.slice(-1)+'長'
   return prefix+office+(grade>=5?(grade===5?'副':'')+head:grade===4?'處長':'副處長')
 }
@@ -417,6 +418,14 @@ export function boss(w:OfficeWorld,id:number,allowActing=true){
     if(host&&host!==p&&!conflicts(w,id,host.id))return host
   }
   const {byPlace}=index(w)
+  if(work.secretary&&!p.assignment){
+    // 服務當地實任的省級黨務領導。原任調走不自動跟隨，代理、迴避和停職者不接收。
+    for(const s of byPlace[work.place]){
+      if(!s.party||s.grade<7)continue
+      const head=holder(w,s,false)
+      if(head&&mayVote(head,w.t)&&!conflicts(w,id,head.id))return head
+    }
+  }
   let place=work.place
   for(;;){
     let found:Person|undefined

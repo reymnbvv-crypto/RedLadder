@@ -28,10 +28,11 @@ import {blocSchema,blocAction,personalBloc} from './blocs.ts'
 import {rightSchema,rightsDecision,answerRight,rightAction} from './justice.ts'
 import {caseSchema,caseAction,caseResolve} from './cases.ts'
 import {z} from 'zod'
+import {centralDuties,servingOffice} from './officials/centralService.ts'
 import {mayHold,mayServe,detained} from './officials/model.ts'
 import {beforeAdvance,family,officer,unit,record,tenure} from './events.ts'
 import {agencyName,isCentral,province,regionKey} from './officials/regions.ts'
-import {meetingModes,scenarios,backgrounds,budgets,entryAge,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
+import {meetingModes,scenarios,backgrounds,budgets,entryAge,entryTracks,requiredSchool,focuses,majors,schools,difficulties,preferences,intents,spouseTypes,type Action,type Decision,type Setup} from './api.ts'
 import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,entryPlaces,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,followProject,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine,orderAgenda,recallDecision} from './life.ts'
@@ -51,6 +52,7 @@ import {date,limit,month,roll,span,year,ym} from './time.ts'
 
 const id=z.string().min(1).max(64)
 const setupSchema=z.strictObject({
+  entry:z.enum(entryTracks).optional(),
   mortality:z.enum(mortalities).optional(),route:z.enum(lifeRoutes).optional(),
   mirror:z.enum(mirrors).optional(),inspection:z.enum(['紀檢','監察']).optional(),
   trial:z.enum(trials).optional(),
@@ -88,6 +90,11 @@ export function parseSetup(raw:unknown):Setup{
   const parsed=setupSchema.safeParse(raw)
   if(!parsed.success)throw Error('請檢查姓名、出生月、年齡與入仕資料。')
   const s=parsed.data
+  if(s.entry){
+    if(s.route||s.mirror||s.trial||s.audition||s.scenario||s.inspection)throw Error('機關入仕限一般生涯，不能併用試玩或紀檢監察分工。')
+    if(schools.indexOf(s.education)<schools.indexOf(requiredSchool(s.entry)))throw Error(s.entry+'報到至少須有'+requiredSchool(s.entry)+'學歷。')
+    if(s.entry==='領導秘書'&&!s.party)throw Error('省委辦公廳領導秘書須有黨員資格。')
+  }
   if(s.route&&(s.year!==1991||s.seed!==scenes.seed||s.scenario||s.audition||s.trial||s.mirror||s.inspection))throw Error('離職試玩須使用原定的任職前史。')
   if(s.mirror&&(s.year!==1991||s.seed!==scenes.seed||s.scenario||s.audition||s.trial))throw Error('角色對照須使用原定的案件時間線。')
   if(s.inspection&&(s.mirror||s.scenario||s.audition||s.inspection==='紀檢'&&!s.party||s.inspection==='監察'&&s.year===1979))
@@ -137,17 +144,18 @@ export function start(raw:Setup,protectedCities?:readonly string[],scope:'全國
   const skill=52+schools.indexOf(education)*5+(bg==='知識分子'?4:0)
   const trust=54+(bg==='高幹子弟'?8:bg==='基層幹部'?5:0)
   const field=({財經:'財政',中文:'文教',法律:'綜合',工業:'工業',農業:'農業'} as const)[setup.major]
-  const p=role?.p??addPlayer(s.w,joined,{...setup,birth,home:place,field,skill,trust})
+  const p=role?.p??addPlayer(s.w,joined,{...setup,track:setup.entry,birth,home:place,field,skill,trust})
   s.w.difficulty=setup.difficulty
   s.w.preference='服從安排'
   if(!role)p.early=''
+  const station=setup.entry?s.w.seats[p.seat!].place:place
   if(role){
     // 只補玩家專有的分帳約定。原任的子女、居所、收支和配偶都已有前史。
     const f=s.families[p.id]
     f.arrangement=household(p,place,joined,seed,{...setup,married:false}).arrangement!
     if(f.spouse&&f.home!==place){f.arrangement.visits=true;f.arrangement.review=joined+12}
     setup.married=!!f.spouse
-  }else s.families[p.id]=household(p,place,joined,seed,setup)
+  }else s.families[p.id]=household(p,station,joined,seed,setup)
   const g:Game={...s,start:{...setup,place},joined,agenda:[],projects:[],visits:[],energy:85,insight:0,exhaustion:0,health:100,
     ...personalState(),
     focus:'實地調研',schedule:[],nextWork:joined+1,promise:-1,care:0,partyReview:joined+14,exam:-1,documents:0,
@@ -174,9 +182,13 @@ export function start(raw:Setup,protectedCities?:readonly string[],scope:'全國
   }
   const path=setup.year===1979?(education==='大學'?'工農兵學員分配':'地方選調'):'畢業分配'
   const lead=boss(s.w,p.id),post=inspectionPost(g,p.id)
-  note(g,'報到',path+'。在'+placeName(place,joined)+'擔任'+personPost(g.w,p)+'，'+
+  if(setup.entry==='領導秘書'&&lead&&lead.grade>=7){
+    meet(g,lead.id,'隨班聽取交代',1)
+    note(g,'分工',lead.name+'交代你準備調研摘要，先核對材料，再向本人報告。可在往來中請益，不能代行批示、表決或任免。',lead.id)
+  }
+  note(g,'報到',path+'。在'+placeName(station,joined)+'擔任'+personPost(g.w,p)+'，'+
     (post?(lead?'編制主管 · '+lead.name+'。':'編制主管待補。')+inspectionLead(g,post)+'。':lead?'向'+lead.name+'報到。':'等候分工。')+
-    '先接手一份材料，滿年考核留用。',lead?.id)
+    '先接手一份材料，滿年考核留用。'+(setup.entry?'本局入仕前無公職。可爭取地方副科實缺或下基層交流，按實際履歷考察。':''),lead?.id)
   syncFamily(g)
   return g
 }
@@ -595,7 +607,8 @@ function tick(g:Game){
   if(p.seat===null||!mayServe(p,t)){
     g.agenda=g.agenda.filter(a=>!['辦公','任免','回任','交流','重大卷宗','中期查驗','培訓','組織'].includes(a.kind)&&
       !a.options[0]?.id.startsWith('mandate-'))
-    g.briefing=personPost(w,p)+'。家庭、健康及案件仍逐期結算。'
+    g.briefing=servingOffice(w,p)?'中央履職 · '+centralDuties(w,p)+'。原職已交接，任內工作與舊案繼續追蹤。':
+      personPost(w,p)+(p.centralService?'，暫停履職':'')+'。家庭、健康及案件仍逐期結算。'
     if(t%6===0||prev!==p.seat)updateCircle(g)
     w.offer=null
     delete g.course
@@ -832,7 +845,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       for(let i=0;i<a.ticks&&!g.ended;i++){
         const n=home(g).major.length
         const incapacity=p.vital?.disability?.source
-        const seated=p.seat!==null,active=seated&&mayServe(p,w.t),confined=detained(p,w.t),lastPaper=g.exit.entries.length
+        const seated=p.seat!==null,active=servingOffice(w,p),duties=centralDuties(w,p),confined=detained(p,w.t),lastPaper=g.exit.entries.length
         const rested=tick(g)
         receipts(g,n)
         if(!g.ended){
@@ -845,7 +858,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
         }
         const duty=patrolReminders(g)
         observe?.()
-        if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==(p.seat!==null&&mayServe(p,w.t))||
+        if(g.ended||duty||invitation(g)||incapacity!==p.vital?.disability?.source||seated!==(p.seat!==null)||active!==servingOffice(w,p)||duties!==centralDuties(w,p)||
           confined!==detained(p,w.t)||lastPaper!==g.exit.entries.length||
           w.offer||g.agenda.length||hasMeeting(w)||rightsDecision(g)||personalDecision(g)||deskDecision(g)||
           reviewOptions(w).length||congressDecision(w,3-g.visits.length)||beforeAdvance(g,p.id)||skipped&&atRisk(g,skipped).length)break

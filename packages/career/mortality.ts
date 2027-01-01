@@ -1,4 +1,5 @@
 import {membershipExit} from './officials/congress.ts'
+import {closeCentralRoles} from './officials/centralService.ts'
 import {settlePartnerDeath} from './estate.ts'
 import {family,officer,record,unit,unschedule} from './events.ts'
 import {endInspectionCareer} from './inspectionCareer.ts'
@@ -26,6 +27,8 @@ export function death(s:Society,id:number,cause:string,source:string,day=firstDa
   }
   p.death={at:t,cause,source:code}
   membershipExit(p,t,day)
+  closeCentralRoles(w,p,day,'身故')
+  delete p.centralService
   p.departure={at:t,reason:'死亡'}
   // 身故可能發生在本期核任及派案之後。只截止本人授權，原卷與其他承辦人繼續有效。
   for(const file of s.cases.active)leaveCase(s,s.cases.files[file],id,false,day)

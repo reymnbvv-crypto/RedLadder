@@ -1,7 +1,7 @@
 import config from '../../../data/scenarios/officials.json' with {type:'json'}
 import type {Entry,OfficeWorld,Person,Seat} from './model.ts'
 import {clamp,pick,retireTick} from './appointments.ts'
-import {buildPosts,entryPlaces,fields,index,local,places,postFrom,regionKey,yearAt} from './regions.ts'
+import {activePost,buildPosts,entryPlaces,fields,index,local,places,postFrom,province,regionId,regionKey,title,yearAt} from './regions.ts'
 
 const names=new WeakMap<OfficeWorld,Set<string>>()
 function fullName(w:OfficeWorld,id:number,t:number,sex:Person['sex'],birth:number){
@@ -108,15 +108,42 @@ export function initialize(seed:number,at:number,protectedCities?:readonly strin
   function drawOffset(id:number){return pick(seed,id,at,96,countySeats.length)}
   return w
 }
+// 普通開局只啟用一名預留的辦事人員。機關沿用當期編制，不接管業務科長或處長的席位。
+function entryDesk(w:OfficeWorld,t:number,entry:Entry):Seat{
+  const id=w.seats.length
+  const county=entry.home
+  if(!entry.track){
+    const rows=index(w).byPlace[county].filter(s=>s.grade===0&&!s.party)
+    const base=rows.find(s=>entry.field===s.field)??rows[0]
+    return {id,place:county,key:[regionKey(county),base.field,base.title,'報到'].join('/'),
+      grade:0,field:base.field,chief:false,title:base.title,person:null}
+  }
+  if(!w.national)throw Error('機關報到限全國普通生涯。')
+  const central=entry.track==='中央機關',secretary=entry.track==='領導秘書'
+  const place=central?regionId('central'):province[county]
+  const active=index(w).byPlace[place].filter(a=>activePost(a,t))
+  const desk={id,place,grade:0,person:null,chief:false}
+  if(secretary){
+    if(!entry.party||!active.some(a=>a.party&&a.grade>=7))throw Error('此地目前無法安排黨務秘書。')
+    return {...desk,field:'綜合',party:true,secretary:true,title:'省委辦公廳領導秘書',key:regionKey(place)+'/辦公廳/秘書/報到'}
+  }
+  const units=active.filter(a=>!a.party&&!a.chief&&a.grade===(central?3:2)&&a.agency!=='supervision')
+  const base=units.find(a=>a.field===entry.field)??units.find(a=>a.field==='綜合')??units[0]
+  if(!base)throw Error('所選年代及地區沒有可供報到的業務單位。')
+  if(central){
+    const seat={...desk,field:base.field,agency:base.agency,key:'central/'+base.agency+'/0',title:''}
+    seat.title=title(seat,t)
+    return seat
+  }
+  return {...desk,field:base.field,key:regionKey(place)+'/'+base.field+'/業務科/報到',
+    title:base.title.replace(/科長$/,'辦事員')}
+}
 export function addPlayer(w:OfficeWorld,t:number,entry:Entry){
   if(t!==w.t||w.player!==null||!(w.national?entryPlaces:places).some(p=>p.id===entry.home)||t-entry.birth<18*24)throw Error('入職時間或地點無法安排')
-  const rows=index(w).byPlace[entry.home].filter(s=>s.grade===0&&!s.party)
-  const base=rows.find(s=>entry.field===s.field)??rows[0]
-  // 劇本預留的一名報到員額，只在此局加入玩家時啟用。此後交回一般補缺程序。
-  const key=[regionKey(base.place),base.field,base.title,'報到'].join('/')
-  const s:Seat={place:base.place,id:w.seats.length,key,grade:0,field:base.field,chief:false,title:base.title,person:null}
+  const s=entryDesk(w,t,entry)
   w.seats.push(s)
-  const p=enroll(w,t,s,false,entry)
+  const p=enroll(w,t,s,false,entry.track?{...entry,field:s.field}:entry)
+  if(entry.track)p.terms[0].reason=entry.track+'報到'
   w.player=p.id
   w.joinedCounts={hired:w.totals.hired,retired:w.totals.retired,crossed:w.totals.crossed}
   w.nextOffer=t+24
