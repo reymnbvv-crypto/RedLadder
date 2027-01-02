@@ -1,3 +1,4 @@
+import {cashOutlook} from './family.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {assisted,type Decision,type Fact,type Option} from './api.ts'
 import {
@@ -479,7 +480,7 @@ function aidOption(g:Game){
 function financialReview(g:Game){
   const t=g.w.t,f=home(g),a=plan(g),m=estimate(me(g),f,t,town(g))
   const more=Math.round(m.spouse*.72)-m.shared
-  enqueue(g,'家事','下個月的錢從哪裡來','共同帳已有壓力。周轉借款上限按本年基準月薪六倍扣除共同負債估算。超額帳款留待日後補繳。',[
+  enqueue(g,'家事','下個月的錢從哪裡來',cashOutlook(f,m).text+'周轉借款上限按本年基準月薪六倍扣除共同負債估算。超額帳款留待日後補繳。',[
     {id:'house-save',title:'縮減日常開支',detail:'改採節儉的家用預算，優先補繳欠款。'},
     ...(more>0?[{id:'share-rate',title:'重談家用，改按比例',detail:'本月可多分攤 '+money(more)+'。'+shareText,
       disabled:a.trust<45?'配偶希望先履行陪伴約定。':undefined}]:[]),
@@ -625,7 +626,10 @@ export function familyTick(g:Game,last:number,automaticCare=false){
     a.review=-1
     return negotiate(g)
   }
-  if(a.relief<=t&&(f.unpaid||(f.pressure>=3&&f.cash+estimate(me(g),f,t,town(g)).delta<0)))return financialReview(g)
+  if(a.relief<=t&&(f.unpaid||(f.deficitMonths??0)>=2||f.pressure>=3)){
+    const m=estimate(me(g),f,t,town(g))
+    if(f.unpaid||cashOutlook(f,m).urgent||f.pressure>=3&&f.cash+m.delta<0)return financialReview(g)
+  }
   if(education(g))return
   if(w.spouse!==undefined&&careerProposal(g))return
   if(f.spouse&&a.repair===-1&&a.warning<=t&&(a.misses>=2||f.harmony<35)){

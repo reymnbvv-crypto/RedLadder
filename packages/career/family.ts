@@ -49,6 +49,7 @@ export type Household={
   linked?:boolean;debtTransfer?:number
   monthBefore?:number[]
   living?:LivingMonth[]
+  deficitMonths?:number
   extraDue?:Record<string,number>
 }
 // 逐年插值後以整數分結算。家庭財產、配偶保留部分與地方公款不共用餘額。
@@ -121,8 +122,19 @@ const area=province.map((id,place)=>{
   const r=data.areas.find(row=>row.keys.includes(regionKey(id))),urban=local(place)?1:1.12
   return {pay:urban*(r?.pay??1),living:urban*(r?.living??1),rent:r?.rent??1}
 })
-const livingCost=(f:Household,t:number,place:number,budget=f.budget)=>Math.round(rates(t)[1]*
-  data.standards[budget].factor*(f.spouse?1.66:1)*area[place].living)
+// 先以整戶金額四捨五入到分。細項僅供說明，同一筆成本只經月結扣一次。
+export function routineBudget(f:Household,t:number,place:number,budget=f.budget){
+  const era=data.routine.findLast(row=>row.from<=year(t))??data.routine[0]
+  const people=f.spouse?1.66:1
+  const family=(f.spouse?era.couple:0)+(f.children.some(b=>b<=t&&age(b,t)<22)?era.dependents:0)
+  const unit=rates(t)[1]*area[place].living*data.standards[budget].factor/1000
+  const total=Math.round(unit*((era.food+era.transit+era.upkeep+era.gifts)*people+family))
+  const transit=Math.round(unit*era.transit*people)
+  const upkeep=Math.round(unit*(era.upkeep*people+family))
+  const gifts=Math.round(unit*era.gifts*people)
+  return {total,transit,upkeep,gifts,food:total-transit-upkeep-gifts,era:era.label}
+}
+const livingCost=(f:Household,t:number,place:number,budget=f.budget)=>routineBudget(f,t,place,budget).total
 export const repayable=(f:Household,t:number,place:number)=>Math.min(f.debt,Math.max(0,f.cash-livingCost(f,t,place)))
 export function salary(p:Member,t:number,place:number,grade=p.grade){
   if(p.death&&p.death.at<=t||detained(p,t)||
@@ -192,7 +204,7 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   const shared=a?.contract==='定額'?Math.min(spouse,a.fixed):a?.contract==='分項'?
     Math.min(spouse,Math.round(living*.85)):Math.round(spouse*.72)
   const privatePay=a&&f.spouse?Math.round(pay*.1):0
-  const costs=livingCost(f,t,place)
+  const routine=routineBudget(f,t,place),costs=routine.total
   const tuition=schooling(f.children,t,living)
   const care=(a?.parentsLostAt??Infinity)<=t?0:Math.round(living*(age(p.birth,t)>=33?.23:.1))
   const housing=away?Math.round(rent*area[place].rent):0
@@ -212,7 +224,7 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   // 高於適中的日常用度單列。先保留贍養、育兒、扶養和兩地開支，還本及補繳只用餘款。
   const upgrade=costs>0&&data.standards[f.budget].factor>1?costs-livingCost(f,t,place,'適中'):0
   const basicGap=Math.max(0,necessary-upgrade-income),upgradeGap=Math.max(0,necessary-income)-basicGap
-  return {pay,privatePay,spouse,shared,costs,tuition,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
+  return {routine,pay,privatePay,spouse,shared,costs,tuition,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
     delta:income-expenses,upgrade,basicGap,upgradeGap}
 }
 export function budgetOptions(p:Member,f:Household,t:number,place:number):FamilyView['budgetOptions']{
@@ -334,6 +346,9 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   const m=estimate(p,f,t,place),a=f.arrangement
   if(a)a.own+=m.privatePay
   if(m.arrears)f.unpaid!-=m.arrears
+  // 只觀察經常收支，不把借款撥入當作改善，也不把一次大額採買誤算成每月短缺。
+  if(m.delta<0)f.deficitMonths=(f.deficitMonths??0)+1
+  else if(f.deficitMonths)delete f.deficitMonths
   const debt=f.debt,owed=f.unpaid??0
   // 只保留近期周轉壓力。關係上的失約、信任和和睦沿用自己的復原規則。
   if(f.cash+m.delta>=0&&!f.unpaid)f.pressure=Math.max(0,f.pressure-(m.delta>=0?2:1))
@@ -494,6 +509,16 @@ function monthDetails(m?:LivingMonth){
     (m.borrowed?'，本次周轉 '+money(m.borrowed):'')+(m.unpaid?'，新增未付 '+money(m.unpaid):'')+
     (m.comfort?'。改善生活使和睦另升 '+m.comfort+' 點':'')
 }
+export function cashOutlook(f:Household,m:ReturnType<typeof estimate>){
+  const months=m.delta<0?Math.floor(f.cash/-m.delta):undefined
+  const urgent=months!==undefined&&months<3&&(f.deficitMonths??0)>=2
+  const text=months===undefined?
+    (f.unpaid?'有未付帳款，結餘先作補繳。':m.income?'每月可留存約 '+Math.round(m.delta/m.income*100)+'% 共同收入。':'暫無經常收入。'):
+    (f.deficitMonths?'已連續 '+f.deficitMonths+' 個月短缺。':'')+
+    (months?'按現有用度，積蓄可再支應 '+months+' 個月。':'現有積蓄不足以填補一個月缺口。')+
+    (m.upgradeGap?'調回適中每月可少支 '+money(m.upgrade)+'。':'')
+  return {months,urgent,text}
+}
 export function familyView(p:Member,f:Household,t:number,place:number,sharedSavings?:string):FamilyView{
   const m=estimate(p,f,t,place)
   const s=f.spouse,a=f.arrangement
@@ -549,7 +574,10 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
       {label:p.pension?'退休待遇':'月薪與津貼',value:money(m.pay)},
       ...(a&&(s||a.own)?[{label:'本人帳月留／結存',value:money(m.privatePay)+' ／ '+money(a.own)}]:[]),
       ...(s?[{label:'配偶月收入',value:money(m.spouse)},{label:'其中繳家用',value:money(m.shared)+' · '+(a?.contract??'比例')},{label:'配偶的家屬帳',value:sharedSavings??'可在親屬頁詢問'}]:[]),
+      {label:'周轉預估',value:cashOutlook(f,m).text},
       {label:'日常生活',value:money(m.costs)+(m.upgrade?'（含自選升級 '+money(m.upgrade)+'）':'')},
+      {label:'其中 · '+m.routine.era,value:'衣食 '+money(m.routine.food)+'、交通 '+money(m.routine.transit)+
+        '、家用維護 '+money(m.routine.upkeep)+'、人情 '+money(m.routine.gifts)},
       ...(m.upgrade||m.basicGap?[{label:'每月缺口',value:gaps(m.basicGap,m.upgradeGap)}]:[]),
       {label:'贍養與教育',value:money(m.tuition+m.care)},
       {label:'異地居住',value:money(m.housing)},...(m.travel?[{label:'按月預付團聚交通',value:money(m.travel)}]:[]),

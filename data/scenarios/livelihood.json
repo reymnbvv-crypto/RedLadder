@@ -2,6 +2,16 @@
   "care":{"periods":12,"elder":5,"shared":2,"companionship":6},
   "source":"遊戲估算。當年人民幣元，每列依序為年份、入職月薪、單人基本支出、異地生活差額。兩年之間線性插值，非統計資料。",
   "assumptions":"地區薪資、生活費與異地居住費使用劇本倍率，未列地區各為 1。縣以上薪資與生活費另乘 1.12。生活水準依當地生活費估算。和睦效果只在季末有餘力時生效，依次為每季額外改善及上限。",
+  "routineNote":"每列為當地單人生活基準的千分比。交通、雜費與人情已含於用度。成家及有未獨立子女的額外家務由全戶共同負擔一次。費率屬劇本估算。",
+  "routine":[
+    {"from":1979,"label":"單位供應","food":900,"transit":25,"upkeep":45,"gifts":30,"couple":62,"dependents":161},
+    {"from":1985,"label":"耐用品普及","food":883,"transit":39,"upkeep":53,"gifts":35,"couple":67,"dependents":149},
+    {"from":1992,"label":"市場轉型","food":856,"transit":57,"upkeep":61,"gifts":46,"couple":60,"dependents":130},
+    {"from":1998,"label":"家庭服務增加","food":821,"transit":78,"upkeep":72,"gifts":54,"couple":54,"dependents":100},
+    {"from":2008,"label":"交通與通信普及","food":790,"transit":98,"upkeep":78,"gifts":59,"couple":46,"dependents":76},
+    {"from":2018,"label":"城市生活","food":772,"transit":102,"upkeep":79,"gifts":57,"couple":28,"dependents":43},
+    {"from":2026,"label":"延伸推估","food":766,"transit":101,"upkeep":85,"gifts":58,"couple":27,"dependents":42}
+  ],
   "areas":[
     {"keys":["bj","sh","central"],"pay":1.15,"living":1.24,"rent":1.4},
     {"keys":["tj","js","zj","gd"],"pay":1.1,"living":1.15,"rent":1.22},
