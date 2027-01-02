@@ -62,6 +62,8 @@
 
 ## 進行中與待辦事項
 
+**[半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽)已定案，尚未實作。** 「安排工作」置頂三個可重複的時段，取消全時段長期方針。補足說明、適時提醒、自動經營人脈及爭取機會，維持升遷難度。
+
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 
 **[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　履約與迴避、手機排程、收付及文稿校驗完成。[C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright 及線上核對，已集中部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)。B 批舊測試誤判滑入動畫，僅修正測試後 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 全數通過，未再部署。見[外審複核與各批紀錄](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)。該版抽樣作歷史基準，1D.8 已取消舊版配對。
@@ -129,6 +131,7 @@
 
 ## 活躍文件導航
 
+- 1E.6 後續設計 · [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽) · [排程與施政結算交接](HANDOFF.md#半月日程與施政結算)
 - 1E 交付 · [兩年代長局](docs/validation/CAREER_1E_SAMPLES.md) · [第二段交接](HANDOFF.md#1e-第二段交接) · [第一段交接](HANDOFF.md#1e-第一段交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [外審後決定](DECISIONS.md#1e-外審後決定) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 

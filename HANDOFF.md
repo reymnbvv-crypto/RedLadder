@@ -6,6 +6,12 @@
 
 依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 驗收與限制](docs/validation/CAREER_1E_VALIDATION.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
 
+## 半月日程與施政結算
+
+[1E.6 試玩後的四項改善與介面決定](DECISIONS.md#半月日程與日常接洽)已記錄，尚未開發。保留現行升遷難度。移除「長期方針」時要保留去向意願、三格跨期沿用及既有時段占用規則。
+
+目前[安排工作](apps/preview/career/Schedule.tsx)有兩套輸入。[半月排程](packages/career/assignments.ts)優先用 `g.schedule`，但[施政半年結算](packages/career/policy.ts)部分非班子案件仍按 `g.focus` 判定主持或調研投入。實作時讓這些案件依實際執行的相關時段結算，避免隱藏的舊方針或第一格代表整期。核對三格相同、混排及時段被占用的情形，並保留同版存讀與重播。
+
 ## 1E 第一段交接
 
 一般模式分兩段。第一段 1E.1～1E.3 完成任用、培養、入仕與中央名冊，沿用 1D.8 線上版至第二段集中發布。以下為第一段歷史紀錄，最新狀態見[第二段交接](#1e-第二段交接)。
