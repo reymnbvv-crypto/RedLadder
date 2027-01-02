@@ -1,6 +1,6 @@
 # 《仕途》開發進度
 
-[1E 兩年代實測](docs/validation/CAREER_1E_SAMPLES.md) · [1E 目前狀態](#1e-升遷與接班) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
+[1E 兩年代實測](docs/validation/CAREER_1E_SAMPLES.md) · [1F 家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
 
 ## 目前檔案架構
 - [AGENTS.md](AGENTS.md) — 儲存庫協作、驗證、提交與文件維護規範。
@@ -9,7 +9,7 @@
 - [換對話交接](HANDOFF.md) · [已定案設計](DECISIONS.md) · [資料進度](DATA_PROGRESS.md) · [候選接續](COLLECTION.md)
 - `data/candidates/`、`data/collection/`、`tools/history/collection.ts` — 主庫候選、順序清單與原子接續點。執行 npm run handoff 查看。
 - [README.md](README.md) — 公開網頁、兩封來函及四組生涯試玩、歷史試點、執行指令與本機裁決說明。
-- `packages/career/{api,time,family,household,couple}.ts`、`data/scenarios/livelihood.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
+- `packages/career/{api,time,family,household,couple,housing,education,childSupport,eldercare}.ts`、`data/scenarios/{livelihood,housing,education,eldercare}.json` — 生涯操作、半月曆、虛構家庭沿革及分帳，金額與年代費率為劇本估算。
 - `packages/career/{kin,finance,holdings,enterprise}.ts`、`data/scenarios/holdings.json` — 親屬自主成家與知情、收付款、投資估值、資產分割、企業經營與利益衝突。
 - `packages/career/{deals,dealStatus,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
 - `packages/career/events.ts`、`officials/model.ts` — 虛構事件、知情與案卷授權、在職及任用狀態、到期排程。
@@ -61,7 +61,7 @@
 
 ## 進行中與待辦事項
 
-**1F 第一批**　1F.1～1F.4 完成。原提交 Actions 揭露前史及固定重播差異，[回歸修正](docs/validation/CAREER_1F_VALIDATION.md#第一批主線回歸修正)已通過本機驗證。接續核對 Actions、1F.5 整合及集中發布。
+**1F 第一批**　[1F.1～1F.5](docs/validation/CAREER_1F_VALIDATION.md) 年代收支、住房、子女、父母照護、家計與調任比較已完成本機核對。[審查及修正](docs/reviews/REVIEW_1F.md)已回寫。接續核對集中發布及公開站。1F.6～1F.8 待啟動，長局留第三批。
 
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 

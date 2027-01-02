@@ -1,6 +1,6 @@
 import {expect,test} from '@playwright/test'
 
-test('手機改住租屋後，月租和預估結餘保留至重新載入',async({page:p})=>{
+test('手機改住租屋後，月租和預估結餘保留至重新載入及同版重播',{tag:'@pages'},async({page:p})=>{
   test.setTimeout(120_000)
   const button=(name:string)=>p.getByRole('button',{name,exact:true})
   await p.setViewportSize({width:320,height:800})
@@ -9,6 +9,10 @@ test('手機改住租屋後，月租和預估結餘保留至重新載入',async(
   await button('確認報到').click()
   await expect(p.locator('.st-clockhead')).toContainText('1979 年',{timeout:50_000})
   await p.getByRole('link',{name:'家庭',exact:true}).click()
+  const summary=p.getByRole('region',{name:'家計概況'})
+  await expect(summary).toContainText('可用餘額')
+  await expect(p.getByRole('heading',{name:'今年收支與準備金'})).toBeVisible()
+  await expect(button('添置自行車')).toBeEnabled()
   const rent=p.locator('dt').filter({hasText:'家人住處租金'}).locator('..').locator('dd')
   const cash=p.locator('.st-money-total dd').first()
   const balance=p.locator('.st-between').filter({hasText:'預估結餘'}).locator('strong')
@@ -23,5 +27,17 @@ test('手機改住租屋後，月租和預估結餘保留至重新載入',async(
   await p.reload()
   await expect(rent).toHaveText(monthly,{timeout:50_000})
   await expect(balance).toHaveText(after)
+  await button('奢華').click()
+  await expect(summary).toHaveClass(/st-short/)
+  await expect(summary).toContainText('調回適中')
+  const shown=await summary.innerText()
+  await p.locator('.st-nav a[href="#career/files"]').click()
+  const [file]=await Promise.all([p.waitForEvent('download'),button('匯出本局').click()])
+  await p.getByLabel('選擇生涯檔案').setInputFiles(await file.path())
+  await expect(p.locator('.st-clockhead')).toContainText('1979 年',{timeout:50_000})
+  await p.getByRole('link',{name:'家庭',exact:true}).click()
+  await expect(summary).toHaveText(shown,{useInnerText:true})
+  await expect(rent).toHaveText(monthly)
+  await expect(button('奢華')).toHaveAttribute('aria-pressed','true')
   await expect(p.locator('.st-toast[role=alert]')).toHaveCount(0)
 })

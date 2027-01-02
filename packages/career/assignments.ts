@@ -1,3 +1,5 @@
+import {paidRest} from './family.ts'
+import {familyCar} from './holdings.ts'
 import assignments from '../../data/scenarios/assignments.json' with {type:'json'}
 import type {Game} from './life.ts'
 import {businessExcluded,inLawConflict} from './interests.ts'
@@ -9,7 +11,7 @@ import {atWork,home,me,town} from './society.ts'
 import {careSlots,careCredit} from './household.ts'
 import {canDirect} from './works.ts'
 import {roll} from './time.ts'
-import {allocate,occupiedLabel,replenishment,type Planning} from './timetable.ts'
+import {allocate,occupiedLabel,replenishment,travelSaving,type Planning} from './timetable.ts'
 
 type Duty={seat:number;from:number;post?:string}
 export type Pledge={
@@ -153,7 +155,11 @@ function recovery(g:Game,t:number,before:number,prior:number){
   const support=(f.harmony>=55?1:0)-(f.pressure>1?2:0)
   const travel=t===g.w.t+1&&g.visits.some(i=>i>=0&&g.w.people[i]&&atWork(g.w,g.w.people[i])!==town(g))
   const crisis=g.crises?.some(c=>c.acts.some(a=>a.by===p.id&&a.at>=t-2&&a.at<=t))
-  return {before,prior,support,travel,crisis:!!crisis,health:g.health,separate:separate(g),national:!!g.w.national,senior:years>=55}
+  return {before,prior,support:support+paidRest(f,t),car:familyCar(g),travel,crisis:!!crisis,health:g.health,separate:separate(g),national:!!g.w.national,senior:years>=55}
+}
+// 無一般席位者仍按同一份已付款紀錄及實際行程計算生活便利。
+export function householdRecovery(g:Game,t:number,care:number){
+  return paidRest(home(g),t)+travelSaving(recovery(g,t,0,0),care)
 }
 export function recover(g:Game,t:number,energy:number,before:number,prior:number,rest:number,care:number,used:number){
   return replenishment(recovery(g,t,before,prior),energy,rest,care,used)

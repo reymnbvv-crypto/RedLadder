@@ -39,7 +39,7 @@ import {meetingModes,scenarios,backgrounds,budgets,entryAge,entryTracks,required
 import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,entryPlaces,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,followProject,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine,orderAgenda,recallDecision} from './life.ts'
-import {planning,recover,timetable} from './assignments.ts'
+import {householdRecovery,planning,recover,timetable} from './assignments.ts'
 import {occupiedLabel,previewSchedule,taskLabel} from './timetable.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,hooks} from './society.ts'
 import {estimate,expenseText,household,money,spend} from './family.ts'
@@ -361,7 +361,7 @@ export function pending(g:Game):Decision|null{
     facts.push({key:'mandate',label:'紀檢監察分工',value:warning+handover})
   }
   if(!isCentral(s.place))facts.push(...briefingAt(g,s.place))
-  offerFacts(g,s.place,grade,facts,incoming)
+  offerFacts(g,s.place,grade,facts,incoming,stay,go)
   const origin=town(g),away=origin!==s.place,cross=province[origin]!==province[s.place]
   const prior=g.w.deferred
   const restricted=prior&&prior.until>t?prior:undefined
@@ -587,14 +587,17 @@ function tick(g:Game){
   if(g.start.audition&&!fixed&&!g.inspectionCareer)initInspectionCareer(g)
   const last=town(g),old=boss(w,p.id)?.id,prev=p.seat,news=f.changes.length
   const prior=inspectionPost(g,p.id),tour=p.assignment
+  const beforeTransfer=estimate(p,f,w.t,last)
   const personal=p.seat===null||!mayServe(p,w.t)
   const rested=!personal&&routine(g,t)
   if(personal){
     delete g.lastSchedule
-    g.care+=Math.min(Math.max(0,3-g.visits.length),careSlots(g,t))
+    const care=Math.min(Math.max(0,3-g.visits.length),careSlots(g,t))
+    g.care+=care
+    const rest=householdRecovery(g,t,care)
     g.visits=[]
     g.exhaustion=Math.max(0,g.exhaustion-1)
-    g.energy=Math.min(g.health,g.energy+6)
+    g.energy=Math.min(g.health,g.energy+6+rest)
     if(w.national){g.load=Math.max(0,(g.load??0)-3);g.lastRecovery=g.energy}
     g.briefing=hasCentralPost(w,p)?'本期按中央分工履職，日常交由各部門與地方辦理。':'本期無在職分工，按送達文書處理案件及家事。'
   }
@@ -639,7 +642,7 @@ function tick(g:Game){
     reviewProjects(g)
     if(w.national)policyStep(g)
     oldWorkStep(g)
-    familyTick(g,last,personal)
+    familyTick(g,last,personal,beforeTransfer)
     settleFamily(g)
     for(const [,text] of f.changes.slice(news))note(g,'家事',text)
     return rested
@@ -648,7 +651,7 @@ function tick(g:Game){
     note(g,'培訓',p.training>=g.course.target?'進修結業，培訓已達本次選派目標。任用仍須另行考察。':'課程到期，已修時段保留，剩餘部分可自行排課。')
     delete g.course
   }
-  familyTick(g,last,personal)
+  familyTick(g,last,personal,beforeTransfer)
   settleFamily(g)
   for(const [,text] of f.changes.slice(news))note(g,'家事',text)
   const current=boss(w,p.id)

@@ -347,6 +347,13 @@
 .st-aim select{max-width:100%}
 .st-aim small{display:block}
 .st-budgets{margin-top:12px;gap:6px}
+.st-outlook{margin:15px 0 21px;border-left:3px solid var(--leaf);background:#edf2e9;padding:12px 16px;color:var(--jade);overflow-wrap:anywhere}
+.st-outlook.st-short{background:#fbecdf;border-color:var(--rust);color:var(--rust)}
+.st-outlook b{font:bold 21px Georgia,var(--serif);font-variant-numeric:tabular-nums}
+.st-outlook p,.st-outlook ul{margin:6px 0;font-size:14px;line-height:1.65}
+.st-outlook ul{padding-left:18px}
+.st-pupil{padding-block:10px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.st-pupil summary{font-weight:600;line-height:1.65;color:var(--jade);cursor:pointer}
 .st-housing{margin:16px 0;border-block:1px solid var(--rule)}
 .st-housing>summary{padding:12px 0;font-weight:600;color:var(--leaf)}
 .st-housing[open]{padding-bottom:14px}

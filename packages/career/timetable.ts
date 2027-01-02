@@ -5,7 +5,7 @@ type Focus=View['focus']
 type Slot={i:number;task:Focus|'體力不足';energy:number;delegated:boolean}
 type Rules={reserved:boolean;separate:boolean;course:boolean;study:number;training:number}
 type Recovery={
-  health:number;support:number;before:number;prior:number;separate:boolean
+  health:number;car?:boolean;support:number;before:number;prior:number;separate:boolean
   national:boolean;senior:boolean;travel:boolean;crisis:boolean
 }
 // 編輯日程只傳本人已知的限制。精力已扣掉辦過的事及本期預定的親自督辦。
@@ -47,8 +47,11 @@ function arrange(plan:readonly Focus[],rules:Rules,used:number,energy:number,see
   return {slots,energy,study,training,rest,care,used}
 }
 
+export const travelSaving=(r:Pick<Recovery,'car'|'travel'|'separate'>,care:number)=>
+  r.car&&(r.travel||care>0&&r.separate)?1:0
 export function replenishment(r:Recovery,energy:number,rest:number,care:number,used:number){
   let gain=7+(energy<55?3:0)+r.support
+  gain+=travelSaving(r,care)
   if(!r.national)return {energy:Math.min(r.health,limit(energy+gain)),load:0,warn:false}
   const strained=r.before-energy>=14||used===3||care>0&&r.separate||r.travel
   const demand=Number(strained)+Number(r.travel)+Number(r.crisis)

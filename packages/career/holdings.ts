@@ -47,6 +47,9 @@ const net=(item:Asset)=>item.value-percent(item.value,market.items[item.product]
 const ticket=(n?:number)=>n?'（清冊第 '+n+' 號）':''
 const description=(item:Asset)=>ym(item.at)+' 購置的'+item.product+ticket(item.number)
 
+export function familyCar(g:Game){
+  return g.holdings.items.some(item=>item.product==='家用汽車'&&current(g,item)&&!item.dispute)
+}
 // 只列本段婚姻新增的共有市價，原住房、婚前獨有及前段婚姻尚未結清的持分另計。
 export function sharesOverview(g:Game):number{
   const f=home(g)

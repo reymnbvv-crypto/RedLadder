@@ -223,7 +223,9 @@ export function Family(props:Play){
   const {view,busy,act,inspect}=props
   const [part,show]=useState<typeof sections[number]>(location.hash.startsWith('#career/family/kin/')?'親屬':'日常家計')
   const domain:Domain=part==='企業'?'企業':part==='資產'||part==='收付'?'財產':'家事'
-  const f=view.family
+  const f=view.family,{outlook}=f
+  const deposits=view.finance.deposits
+  const investments=view.holdings.items.filter(x=>!x.disputed&&x.portion===100)
   const guests=view.team.filter(p=>f.guests.includes(p.id))
   const [chosen,invite]=useState<number>()
   const guest=guests.find(o=>o.id===chosen)??guests[0]
@@ -264,13 +266,20 @@ export function Family(props:Play){
           <div><dt>住房與共有權益</dt><dd>{amount(f.assets)}</dd></div>
           <div><dt>待償負債</dt><dd>{amount(f.debt)}</dd></div>
         </dl>
+        <section aria-label="家計概況" className={'st-outlook'+(outlook.warning?' st-short':'')}>
+          <div className="st-between"><strong>可用餘額</strong><b>{amount(outlook.available)}</b></div>
+          <p>已預留一個月的缺口及其餘未付款。{outlook.text}</p>
+          {!!outlook.future.length&&<><strong>已知的家庭安排</strong>
+            <ul>{outlook.future.map((row,i)=><li key={i}>{row}</li>)}</ul></>}
+        </section>
         {f.agreements.length>0&&<>
           <h3>住處與家庭約定</h3>
           <Facts facts={f.agreements}/>
         </>}
         {!!f.pupils?.length&&<>
           <h3>子女成長與資助</h3>
-          {f.pupils.map(row=><details key={row.id}>
+          {view.decision&&<p className="st-muted">先處理辦公桌上的決定，再調整教育或答覆子女。</p>}
+          {f.pupils.map(row=><details className="st-pupil" key={row.id}>
             <summary>{row.title}</summary>
             <p className="st-muted">{row.detail}</p>
             {!view.ended&&!view.confined&&row.options.length>0&&
@@ -315,11 +324,21 @@ export function Family(props:Play){
         <h2><Banknote/>本月家用預算</h2>
         <dl className="st-money">
           <div><dt>共同收入</dt><dd>{amount(f.income)}</dd></div>
-          <div><dt>必要支出</dt><dd>{amount(f.expenses)}</dd></div>
+          <div><dt>預計支出</dt><dd>{amount(f.expenses)}</dd></div>
         </dl>
         <div className={'st-note st-between'+(net<0?' st-alert':'')}>預估結餘 <strong>{amount(net)}</strong></div>
         <Facts facts={f.breakdown}/>
         <p className="st-muted">{f.note}</p>
+        <h3>今年收支與準備金</h3>
+        <Facts facts={outlook.details}/>
+        <p className="st-muted">年內實支包含大額購置、轉帳與還本。借入款只計入現金增減。</p>
+        <h3>本人資產與養老</h3>
+        <Facts facts={[
+          {label:'本人帳',value:amount(view.finance.personal)},
+          {label:'定存本金',value:amount(deposits.reduce((n,d)=>n+d.principal,0))+(deposits.length?'，下一筆 '+deposits[0].end+' 到期':'')},
+          {label:'本人獨有資產',value:amount(investments.reduce((n,item)=>n+item.share,0))+'，未計入共同帳。'}
+        ]}/>
+        <p className="st-muted">在「收付」安排定存或轉入家計，在「資產」查估值與持分。退休後仍須支付房貸和家用，遺囑在「履歷」辦理。</p>
       </section>
     </div>
     <section className="st-sheet st-ledger">

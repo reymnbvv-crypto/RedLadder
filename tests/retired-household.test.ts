@@ -211,3 +211,14 @@ test.each(['先搬家','先送達'])('退休後仍須就原任收款答覆，原
   expect(JSON.stringify(g.book.facts[id])).toBe(original)
   expect(tenure(w,p)).toBeUndefined()
 })
+
+test('退休後已添置的耐用品仍在半月恢復生效，沒有普通席位也只加一次',()=>{
+  const {g}=setup()
+  retire(g)
+  g.energy=43
+  const control=structuredClone(g)
+  step(g,{type:'spend',id:'appliance'})
+  for(const game of [g,control])step(game,{type:'advance',ticks:1})
+  expect(g.w.t).toBe(control.w.t)
+  expect(g.energy).toBe(control.energy+1)
+})

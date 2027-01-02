@@ -3,7 +3,7 @@
   "items":{
     "郵票收藏":{"open":1979,"months":0.5,"low":-18,"high":22,"fee":6,"maintenance":0,"benefit":0,"channel":821,"note":"地方集郵市場收購，行情漲跌較大。"},
     "國債":{"open":1991,"months":1,"low":2,"high":5,"fee":1,"maintenance":0,"benefit":0,"channel":822,"note":"以合法債券投資試算。利息併入估值，轉售時一次結算。"},
-    "家用汽車":{"open":1992,"months":25,"low":-19,"high":-9,"fee":4,"maintenance":2,"benefit":5,"channel":823,"note":"每年折舊，定期保養可減緩車況下滑。"},
+    "家用汽車":{"open":1992,"months":25,"low":-19,"high":-9,"fee":4,"maintenance":2,"benefit":5,"channel":823,"note":"每年折舊，定期保養可減緩車況下滑。夫妻分居照護或手動跨地接洽時，每半月省 1 點精力。"},
     "商品住宅":{"open":1998,"months":42,"low":-7,"high":12,"fee":5,"maintenance":1,"benefit":2,"channel":824,"note":"按現居地購置，可另買多套。原自住房及房貸仍由家庭帳處理。"}
   }
 }

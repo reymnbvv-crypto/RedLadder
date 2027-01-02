@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1F.4'
+export const edition='1F.5'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -99,6 +99,7 @@ export type Fact={label:string;value:string;key?:string;section?:'basis'|'positi
 export type Option={id:string;title:string;detail:string;disabled?:string;confirm?:string
   action?:string;condition?:string;cost?:string;income?:string;forecast?:string;next?:string;risk?:string}
 export type Decision={dealIds?:string[];people?:{id:number;name:string}[];kind:string;title:string;body:string;options:Option[];facts:Fact[]
+  beforeTransfer?:{pay:number;income:number;spouse:number;shared:number;rent:number;due:number;fees:number;nursing:number}
   topic?:string;notified?:boolean;values?:Partial<Record<'企業名稱'|'請託標的',string>>
   event?:{type:string;role:string;stage:string;variant?:string;question?:string;background?:string}
   voice?:{id:string;source:string;channel:string;line:string}}
@@ -106,6 +107,7 @@ export type Officer={id:number;name:string;age:number;place:string;post:string;g
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;canRecommend:boolean;hint:string;actions:Option[]}
 export type RecordLine={date:string;kind:string;text:string;person?:number;source?:string}
 export type FamilyView={
+  outlook:{available:number;warning:boolean;text:string;details:Fact[];future:string[]}
   pupils?:ReturnType<typeof import('./childSupport.ts').studentView>
   budgetOptions:{budget:typeof budgets[number];costs:string;balance:string;effect:string}[]
   spouse:string;spouseId?:number;children:string;note:string;budget:typeof budgets[number];harmony:number

@@ -929,7 +929,7 @@ function closePartner(g:Game,who:Actor,original:Fact,id?:number){
     if(id!==undefined&&w.resignation?.person===id)delete w.resignation
     a.visits=false
     a.review=-1
-    if(a.task!=='陪伴孩子就學'&&a.schoolCompanion===undefined){a.repair=-1;a.careAt=0;delete a.task}
+    if(a.task!=='陪伴孩子就學'&&a.schoolCompanion===undefined){a.repair=-1;a.careAt=0;delete a.task;delete a.companyHelp}
     delete a.careerTerm
     delete a.awayReview
     k.role=b.role='已故配偶'

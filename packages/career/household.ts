@@ -2,7 +2,7 @@ import {splitDwelling} from './housing.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {assisted,type Decision,type Fact,type Option} from './api.ts'
 import {
-  affordable,cashOutlook,carePolicy,credit,estimate,expenseText,familyActions,formerPupils,introduction,maintenance,marriageAge,marriageType,
+  affordable,cashOutlook,carePolicy,companyNeed,credit,estimate,expenseText,familyActions,formerPupils,introduction,maintenance,marriageAge,marriageType,
   marry,money,moneyFlow,jointCharge,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,settleFormer,willing,
   type Household,type PreviousHome
 } from './family.ts'
@@ -233,7 +233,7 @@ function divorce(g:Game,guardian:PreviousHome['guardian']){
   a.trust=60;a.misses=0;a.visits=false;a.review=-1;a.matchAfter=t+12
   const child=a.schoolCompanion===undefined?undefined:a.pupils?.[a.schoolCompanion]
   if(!child||!f.children.includes(child.birth)){
-    a.repair=-1;a.careAt=0;delete a.schoolCompanion;delete a.task
+    a.repair=-1;a.careAt=0;delete a.schoolCompanion;delete a.task;delete a.companyHelp
   }
   delete a.careerTerm;delete a.awayReview
   const text='與'+s.name+'離婚。對方分得 '+money(share.cash)+' 存款、'+money(share.assets)+' 房產權益，承擔 '+
@@ -250,22 +250,82 @@ function intent(f:Household,t:number){
   if(f.pressure)return '家計吃緊，希望保留一份穩定收入。'
   return '希望留在目前的工作崗位。'
 }
-export function offerFacts(g:Game,place:number,grade:number,facts:Fact[],p=me(g)){
+type Monthly=ReturnType<typeof estimate>
+const rentTotal=(m:Monthly)=>m.shelter.rate+m.housing
+const due=(m:Monthly)=>m.shelter.principal+m.shelter.interest
+// 通知只保存交接前的八個已知金額。其後的住處、照護時段和餘款隨查閱重新試算。
+function previousBudget(m:Monthly){
+  return {pay:m.pay,income:m.income,spouse:m.spouse,shared:m.shared,rent:rentTotal(m),due:due(m),fees:m.education.fees,nursing:m.nursing}
+}
+function transferBudget(g:Game,before:NonNullable<Decision['beforeTransfer']>,m:Monthly,facts:Fact[]){
+  const f=home(g),s=f.spouse,t=g.w.t,a=plan(g)
+  const compare=(old:number,next:number)=>old===next?money(next):money(old)+' → '+money(next)
+  facts.push({key:'transferIncome',label:'調任前後月入',value:'本人 '+compare(before.pay,m.pay)+
+    '，共同帳實收 '+compare(before.income,m.income)+'。'})
+  if(s)facts.push({key:'transferPartner',label:'配偶工作',value:(s.resume>t?'待復工':s.job)+
+    '，月入 '+compare(before.spouse,m.spouse)+'，繳家用 '+compare(before.shared,m.shared)+'。'})
+  const rent=compare(before.rent,rentTotal(m))
+  facts.push({key:'transferHousing',label:'住處與月租',value:m.shelter.kind+(m.away?'，兩地月租合計 ':'，月租 ')+rent+
+    (m.travel?'，另預付探親交通 '+money(m.travel):'')+
+    (due(m)||before.due?'，房貸應繳本息 '+compare(before.due,due(m)):'')+
+    (m.shelter.rentIn?'，另收租 '+money(m.shelter.rentIn):'')+'。'})
+  if(m.tuition){
+    const final=f.children.some(b=>[11,14,17].includes(age(b,t)))
+    const need=a.schoolCompanion!==undefined&&a.repair>t?companyNeed(a)-a.careAt:0
+    facts.push({key:'transferSchool',label:'子女每月開支',value:'衣食 '+money(m.education.subsistence)+
+      '，托育及教育 '+compare(before.fees,m.education.fees)+'。'+
+      (final?'孩子接近畢業，搬遷時須考慮學期安排。':'沿用現行方案。')+
+      (need>0?'陪伴尚需 '+need+' 個時段。':'')})
+  }
+  if(m.care){
+    const need=g.promise>t?(a.careNeed??carePolicy.elder)-g.care:0
+    facts.push({key:'transferElders',label:'長輩每月開支',value:'贍養 '+money(m.care-m.nursing)+
+      (m.nursing||before.nursing?'，醫療及照護 '+compare(before.nursing,m.nursing):'')+'。'+
+      (need>0?date(g.promise-1)+' 前尚需 '+need+' 個照護時段。':'')})
+  }
+}
+// 當期先付搬遷費，才有可用於本月還本的存款。未付本金留在原房貸，不另列生活欠款。
+function relocation(g:Game,place:number,p=me(g),grade=p.grade){
+  const f=home(g),t=g.w.t,cost=f.home===place?0:2*rates(t)[2],cash=Math.max(0,f.cash-cost)
+  const m=estimate(p,{...f,cash},t,place,'move',grade),short=m.shelter.principal-m.mortgage
+  const loan=due(m)?'，房貸應繳本息 '+money(due(m))+(short?'，其中未付本金 '+money(short):''):''
+  return {cost,cash,m,loan}
+}
+function moveDetail({m,loan}:ReturnType<typeof relocation>){
+  return '配偶繳家用 '+money(m.shared)+'，新居月租 '+money(m.shelter.rate)+'，免兩地往返'+loan+'。本月結餘 '+money(m.delta)+'，另計搬遷費。'
+}
+function moveAmount(fact:Fact,move:ReturnType<typeof relocation>):Fact[]{
+  const {m,cost,cash}=move
+  if(fact.key==='moveMonths')return m.delta<0?[{...fact,value:Math.floor(cash/-m.delta)+' 個月'}]:[]
+  if(fact.key==='moveBalance'||fact.key==='moveFirstBalance')return [{...fact,value:money(fact.key==='moveBalance'?m.delta:m.delta-cost)}]
+  if(fact.key==='transferMove')return [{...fact,value:moveDetail(move)}]
+  return [fact]
+}
+export function offerFacts(g:Game,place:number,grade:number,facts:Fact[],p=me(g),
+  before=estimate(me(g),home(g),g.w.t,town(g)),m=estimate(p,home(g),g.w.t,place,'current',grade)){
   const f=home(g),t=g.w.t
+  transferBudget(g,previousBudget(before),m,facts)
   if(!f.spouse)return
   if(f.home===place){
-    if(f.home!==town(g))facts.push({key:'livingPlan',section:'position',label:'家庭安排',value:'回到家人所在地，不再分攤兩地住費。'})
+    if(before.away)facts.push({key:'livingPlan',section:'position',label:'家庭安排',value:'回到家人所在地，不再分攤兩地住費。'})
     return
   }
-  const m=estimate(p,f,t,place,'current',grade),move=2*rates(t)[2],agree=willing(f,t)
+  const move=relocation(g,place,p,grade),agree=willing(f,t)
   facts.push({key:'familyPlace',label:'家庭居地',value:placeName(f.home,t)},
     {key:'rentAway',label:'異地居住月費',value:money(m.housing)},
     {key:'spouseIntent',section:'position',label:'配偶意向',value:f.spouse.officer!==undefined?outlook(g):agree?'願意商量搬遷，約'+(f.spouse.mobile?'三':'八')+'個月沒有工作收入。':intent(f,t)})
-  if(f.spouse.officer!==undefined)householdComparison(g,place,grade,facts,p)
+  if(f.spouse.officer!==undefined){
+    const comparisons:Fact[]=[]
+    householdComparison(g,place,grade,comparisons,p)
+    facts.push(...comparisons.flatMap(row=>moveAmount(row,move)))
+  }
   if(m.delta<0)facts.push({key:'cashMonths',label:'存款可支應',value:Math.floor(f.cash/-m.delta)+' 個月'})
-  if(agree){
-    if(!facts.some(item=>item.key==='moveCost'))facts.push({key:'moveCost',label:'一次搬遷費',value:money(move)})
-    facts.push({key:'moveFirstBalance',label:'隨遷首月結餘',value:money(estimate(p,f,t,place,'move',grade).delta-move)})
+  if(agree||facts.some(item=>item.key==='moveBalance')){
+    facts.push({key:'transferMove',label:agree?'隨遷後每月':'若辭職隨遷',value:moveDetail(move)})
+    if(agree){
+      if(!facts.some(item=>item.key==='moveCost'))facts.push({key:'moveCost',label:'一次搬遷費',value:money(move.cost)})
+      facts.push({key:'moveFirstBalance',label:'隨遷首月結餘',value:money(move.m.delta-move.cost)})
+    }
   }
 }
 function semesterEnd(t:number){
@@ -289,12 +349,20 @@ function livingApart(g:Game):Option[]{
   options.push(...coupleOptions(g))
   return options
 }
-export function transferOptions(g:Game,last:number,options:Option[],facts:Fact[]){
-  const f=home(g),place=town(g),t=g.w.t
-  if(!f.spouse||last===place)return
-  offerFacts(g,place,me(g).grade,facts)
-  if(place===f.home)return
-  const m=estimate(me(g),f,t,place)
+export function transferOptions(g:Game,last:number,options:Option[],facts:Fact[],before?:Monthly){
+  const f=home(g),place=town(g),t=g.w.t,p=me(g)
+  const m=estimate(p,f,t,place)
+  if(before){
+    facts.push({key:'hereBalance',label:'交接前預估月餘',value:money(before.delta)})
+    if(last===place||!f.spouse||place===f.home)
+      facts.push({key:'monthlyBalance',label:'到任預估月餘',value:money(m.delta)})
+  }
+  if(last===place){
+    if(before)transferBudget(g,previousBudget(before),m,facts)
+    return
+  }
+  offerFacts(g,place,p.grade,facts,p,before??estimate(p,f,t,last),m)
+  if(!f.spouse||place===f.home)return
   if(f.spouse.officer===undefined||!plan(g).visits)facts.push({key:'monthlyBalance',label:plan(g).visits?'分居每月結餘':'未計探親月餘',value:money(m.delta)})
   facts.push({key:'jointCash',label:'共同帳',value:money(f.cash)})
   // 在外借調後回到原工作地，若家庭仍在第三地，沿用既有約定。
@@ -363,7 +431,7 @@ export function careSlots(g:Game,t:number,elderDone=g.care,companyDone=plan(g).c
   const a=plan(g)
   if(detained(me(g),t))return 0
   const elder=g.promise>=t&&elderDone<(a.careNeed??carePolicy.elder)
-  const company=a.repair>=t&&companyDone<carePolicy.companionship
+  const company=a.repair>=t&&companyDone<companyNeed(a)
   const visit=a.visits&&t%6===5&&home(g).home!==town(g)
   if(t%2===1&&(elder||company)&&!hasSchedule(g))return Number(elder)+Number(company)
   return Number(visit||g.w.difficulty!=='寫實'&&t%2===1&&company||assisted(g.w.difficulty)&&elder)
@@ -374,7 +442,7 @@ export function careCredit(g:Game,t:number,slots:number,elderDone:number,company
   const a=plan(g)
   if(a.repair<t)return {elder:slots,company:0}
   if(g.promise<t)return {elder:slots,company:slots}
-  const company=Math.max(0,carePolicy.companionship-companyDone)
+  const company=Math.max(0,companyNeed(a)-companyDone)
   const elder=Math.max(0,(a.careNeed??carePolicy.elder)-elderDone)
   const given=automatic&&slots===2&&company&&elder?1:
     Math.min(company,a.repair<g.promise?slots:Math.max(0,slots-elder))
@@ -384,7 +452,7 @@ export function careCredit(g:Game,t:number,slots:number,elderDone:number,company
 export function owesCare(g:Game){
   const a=plan(g)
   return g.promise>=g.w.t&&g.care<(a.careNeed??carePolicy.elder)||
-    a.repair>=g.w.t&&a.careAt<carePolicy.companionship
+    a.repair>=g.w.t&&a.careAt<companyNeed(a)
 }
 // 到期的那一期會先執行日程，再做結算。畫面上的「最晚安排」因此是前一個半月。
 export function homePromises(g:Game){
@@ -398,7 +466,7 @@ export function homePromises(g:Game){
     rows.push({key,title,due:due-1,need,done:Math.min(need,done),advice,automatic})
   }
   if(g.promise>t)add('elder','長輩照護',g.promise,a.careNeed??carePolicy.elder,g.care,true)
-  if(a.repair>t)add('company',a.task??'陪伴家人',a.repair,carePolicy.companionship,a.careAt,false)
+  if(a.repair>t)add('company',a.task??'陪伴家人',a.repair,companyNeed(a),a.careAt,false)
   rows.sort((x,y)=>x.due-y.due)
   if(a.visits&&home(g).home!==town(g)){
     const due=t+(10-t%6)%6
@@ -568,6 +636,11 @@ export function familyDecision(g:Game,entry:Decision):Decision{
   const held=detained(p,t),a=plan(g)
   const spouse=f.spouse?.officer===undefined?undefined:g.w.people[f.spouse.officer]
   const ledger=entry.kind==='家計'?ledgerChoices(g):undefined
+  const refreshed:Fact[]=[]
+  if(entry.facts.some(row=>row.key==='transferIncome'))
+    transferBudget(g,entry.beforeTransfer??previousBudget(current),current,refreshed)
+  let move:ReturnType<typeof relocation>|undefined
+  const moving=()=>move??=relocation(g,here)
   const charge=(o:Option,cents:number,disabled=affordable(f,cents))=>({...o,cost:moneyFlow('共同帳',f.cash,-cents),disabled})
   const options=entry.options.map(o=>{
     if(ledger)return {...o,...ledger.find(v=>v.id===o.id)}
@@ -592,7 +665,17 @@ export function familyDecision(g:Game,entry:Decision):Decision{
         risk:'失約會影響家庭和睦。'}
     }
     if(o.id==='house-aid')return aidOption(g)
-    if(o.id==='move')return charge(o,2*rates(t)[2],moveReason(g))
+    if(o.id==='apart'||o.id==='semester'||['reunion-self','reunion-spouse','reunion-third'].includes(o.id)){
+      const visits=o.id!=='semester'
+      const m=estimate(p,{...f,arrangement:{...a,visits}},t,here,'apart')
+      return {...o,forecast:(o.id.startsWith('reunion-')?'候缺期間':'分居期間')+'每月結餘 '+money(m.delta)+
+        '，含兩地月租 '+money(rentTotal(m))+(m.travel?'、探親交通 '+money(m.travel):'')+'。'}
+    }
+    if(o.id==='move'){
+      const {cost,m,loan}=moving()
+      return {...charge(o,cost,moveReason(g)),forecast:'隨遷後本月結餘 '+money(m.delta)+'，新居月租 '+money(m.shelter.rate)+
+        loan+'。首月扣搬遷費後 '+money(m.delta-cost)+'。'}
+    }
     if(o.id==='nurse')return {...o,cost:jointCharge(f,t,3*rates(t)[1])}
     if(o.id==='course-help')return charge(o,2*rates(t)[1])
     if(o.id.startsWith('school-help-'))return charge(o,schoolCost(t,Number(o.id.split('-')[2])))
@@ -625,24 +708,19 @@ export function familyDecision(g:Game,entry:Decision):Decision{
       case 'monthlyBalance':return update(money(current.delta))
       case 'cashMonths':return current.delta<0?update(Math.floor(f.cash/-current.delta)+' 個月'):[]
       case 'visitBalance':return update(money(estimate(p,{...f,arrangement:{...a,visits:true}},t,here,'apart').delta))
-      case 'moveBalance':case 'moveFirstBalance':case 'moveMonths':{
-        const delta=estimate(p,f,t,here,'move').delta,cost=f.home===here?0:2*rates(t)[2]
-        if(fact.key==='moveMonths')return delta<0?update(Math.floor(Math.max(0,f.cash-cost)/-delta)+' 個月'):[]
-        return update(money(fact.key==='moveBalance'?delta:delta-cost))
+      case 'rentAway':return update(money(current.housing))
+      case 'transferIncome':case 'transferPartner':case 'transferHousing':case 'transferSchool':case 'transferElders':{
+        const row=refreshed.find(v=>v.key===fact.key)
+        return row?update(row.value):[]
       }
+      case 'transferMove':case 'moveBalance':case 'moveFirstBalance':case 'moveMonths':return moveAmount(fact,moving())
       default:return [fact]
     }
   })
   return {...entry,options,facts}
 }
-export function familyTick(g:Game,last:number,automaticCare=false){
+export function familyTick(g:Game,last:number,automaticCare=false,before?:Monthly){
   const {w}=g,t=w.t,f=home(g),a=plan(g)
-  // 任免可能同時涉及兩人。等全體交接、退休和月結完成才把家庭比較附到任職通知，
-  // 避免使用前一任的住址、薪資或已出缺的職位。第三地的候缺地點也以此刻為準。
-  if(last!==town(g)&&f.spouse){
-    const notice=g.agenda.find(d=>d.kind==='任免'||d.kind==='回任'||d.kind==='交流')
-    if(notice)transferOptions(g,last,notice.options,notice.facts)
-  }
   if(w.spouse!==undefined){
     const other=g.families[w.spouse]
     f.spouse!.reserve=other.cash
@@ -663,9 +741,9 @@ export function familyTick(g:Game,last:number,automaticCare=false){
     promiseResult(g,false,'原定探親的時段被其他工作占用。')
   }
   if(a.repair!==-1){
-    a.careAt=Math.min(carePolicy.companionship,a.careAt+available)
+    a.careAt=Math.min(companyNeed(a),a.careAt+available)
     if(t>=a.repair){
-      const kept=a.careAt>=carePolicy.companionship
+      const kept=a.careAt>=companyNeed(a)
       const task=a.task??'陪伴約定'
       if(a.schoolCompanion!==undefined){
         const pupil=a.pupils?.[a.schoolCompanion]
@@ -675,7 +753,7 @@ export function familyTick(g:Game,last:number,automaticCare=false){
       promiseResult(g,kept,kept?'依約完成'+task+'，家人願意重新商量去向。':'沒有履行半年的'+task+'。')
       if(!kept&&a.task==='分擔進修期間的家務'&&f.spouse)delete f.spouse.courseAt
       a.repair=-1
-      delete a.task
+      delete a.task;delete a.companyHelp
     }
   }
   if(g.promise>=t&&!livingParent(g)){
@@ -699,6 +777,14 @@ export function familyTick(g:Game,last:number,automaticCare=false){
   }
   // 大事依期限逐一處理。通知與回任在同一半月時，不再追加相同的隨遷問題。
   if(t>=f.nextCare)careDecision(g)
+  // 同一半月可能同時交接、調職和履約。完成本期照護分配後再附上家庭比較。
+  if(before||last!==town(g)){
+    const notice=g.agenda.find(d=>d.kind==='任免'||d.kind==='回任'||d.kind==='交流')
+    if(notice){
+      if(before)notice.beforeTransfer=previousBudget(before)
+      transferOptions(g,last,notice.options,notice.facts,before)
+    }
+  }
   if(g.agenda.length||w.offer)return
   if(w.resignation)return
   if(!detained(me(g),t)&&!f.spouse&&f.nextMarriage!==-1&&t>=f.nextMarriage&&marriageAge(me(g),t))return propose(g)
