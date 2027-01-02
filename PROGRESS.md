@@ -62,8 +62,6 @@
 
 ## 進行中與待辦事項
 
-**1E.7 [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽)**　已完成置頂三格、方針說明、預覽與實辦、施政半年結算、自動接洽、三項持續委託及本任備忘。維持四檔任用規則。[獨立審查](docs/reviews/REVIEW_1E.md#1e7-半月日程與日常接洽)及[本機驗收](docs/validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽)完成，接續 [Actions、集中部署及線上核對](HANDOFF.md#半月日程與施政結算)。
-
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 
 **[1C.8.6 收尾修正](DECISIONS.md#1c86-收尾修正)**　履約與迴避、手機排程、收付及文稿校驗完成。[C 83aa1ef](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52994192642) 通過 845 項 Vitest、79 項 Playwright 及線上核對，已集中部署至 [GitHub Pages](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979)。B 批舊測試誤判滑入動畫，僅修正測試後 [dac5360](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/52995994146) 全數通過，未再部署。見[外審複核與各批紀錄](docs/archive/HANDOFF_1C.md#1c86-開發與驗證)。該版抽樣作歷史基準，1D.8 已取消舊版配對。
@@ -72,7 +70,11 @@
 
 ### 1E 升遷與接班
 
-**1E.6 已集中部署至 GitHub Pages，兩年代完整仕途及線上核對通過。** [第一段交接](HANDOFF.md#1e-第一段交接) · [第二段交接](HANDOFF.md#1e-第二段交接) · [完整生涯](docs/validation/CAREER_1E_SAMPLES.md) · [外審處理](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
+**1E.7 [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽)**　已完成置頂三格、方針說明、預覽與實辦、施政半年結算、自動接洽、三項持續委託及本任備忘。維持四檔任用規則。[獨立審查](docs/reviews/REVIEW_1E.md#1e7-半月日程與日常接洽) · [驗收紀錄](docs/validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽) · [Actions 交接](HANDOFF.md#半月日程與施政結算)。
+
+[1E.7 發布 042bb54](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325) 已通過 1,343 項 Vitest、100 項 Chromium、Pages 部署與 [5 項公開站測試](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325/job/164898927827)。舊版可匯出保留，請在 1E.7 另開新局。先前 16 局屬 1E.6，本次未增加長局。
+
+**前版 1E.6 已通過兩年代完整仕途及線上核對。** [第一段交接](HANDOFF.md#1e-第一段交接) · [第二段交接](HANDOFF.md#1e-第二段交接) · [完整生涯](docs/validation/CAREER_1E_SAMPLES.md) · [外審處理](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
 
 [發布 3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053) 的驗證、部署與四項公開站 Chromium 通過。[1979](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本與交接](HANDOFF.md#可以恢復的狀態)。六批臨時計畫已結案，保留[長期決定](DECISIONS.md#1e-正式驗收與推演界線)。
 
@@ -92,7 +94,7 @@
 
 #### 普通生涯與高層推演銜接
 
-沿用 1D.7，按[六項銜接共識](DECISIONS.md#1e-普通生涯與高層銜接)及[正式完成標準](DECISIONS.md#1e-完整仕途與接班)驗收。兩年代首局均從基層任用、入局、入常至總書記，續任、施政、安排接班，分開交出黨職與國家職，收到繼任者的回執，直至自然死亡。換屆前後手動存讀及 [907、999 筆指令重播](docs/validation/CAREER_1E_SAMPLES.md#存讀與重播)均通過。保留舊檔匯出，1E.6 另開新局。
+沿用 1D.7，按[六項銜接共識](DECISIONS.md#1e-普通生涯與高層銜接)及[正式完成標準](DECISIONS.md#1e-完整仕途與接班)驗收。兩年代首局均從基層任用、入局、入常至總書記，續任、施政、安排接班，分開交出黨職與國家職，收到繼任者的回執，直至自然死亡。換屆前後手動存讀及 [907、999 筆指令重播](docs/validation/CAREER_1E_SAMPLES.md#存讀與重播)均通過。該批紀錄僅適用於 1E.6。
 
 ### 1D 執行進度
 
