@@ -42,9 +42,13 @@
 
 [正式 16 局](docs/validation/CAREER_1F_SAMPLES.md) · [原始指令及結果](docs/validation/CAREER_1F.json) · [受控對照](docs/validation/CAREER_1F_CONTROLS.md) · [獨立審查](docs/reviews/REVIEW_1F.md#1f8-整合審查) · [本機驗收](docs/validation/CAREER_1F_VALIDATION.md#1f8-整合驗收)
 
-1F.8 以 5682fed 為基礎，1979、1991 年各八局，共 24,744 筆指令。兩個清廉普通戶都能退休前還完房貸，但仍發生連續赤字。偶發索求出現已付款未查實、失約未得款，長期及大額策略有部分查實、處分、追繳及未查獲的款項。自然結果不作一般玩家落馬率。
+1F.8 以 5682fed 為基礎，1979、1991 年各八局，共 24,744 筆指令。兩個清廉普通戶都能在退休前還完房貸，但仍發生連續赤字。偶發索求出現已付款未查實、失約未得款，長期及大額策略有部分查實、處分、追繳及未查獲的款項。這批結果不能推算一般玩家落馬率。
 
 集中修正月底復職漏列本人月結，以及統計時誤把配偶析產當作經常支出。三局循原指令續接，兩局以原指令核帳並核對終局，未加開樣本。保留升遷、邀約與查處參數。1F 八項已驗收，臨時計畫的長期內容見[設計決策](DECISIONS.md#1f-家庭經濟與貪腐查處)。不追加長局、非阻斷調校或舊版相容。下一步由使用者決定。
+
+[發布提交 f2206d9](https://github.com/reymnbvv-crypto/RedLadder/commit/f2206d9d0235c4230efdc662178fa25ce34e3e55) 與固定名冊提交 `1b2bd92` 同次推送。[主線驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373742/job/165061494469)通過型別檢查、148 檔 1,429 項 Vitest、重新建庫、建置及 101 項 Chromium。[交接查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373844)通過。僅集中[部署一次](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373742/job/165066479177)。
+
+[公開站核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373742/job/165066559899)通過，讀回生涯 `1F.8` 及本次發布提交。核對公開首頁、版本檔、離線快取、生涯背景程式、世界及史料分包，7 項 Chromium 實測涵蓋半月日程與存讀、離線重載、手機家計與重播、兩年代報到、委託及紀檢分工與收權。其後只回寫交接與進度，沒有再次部署。
 
 ## 半月日程與施政結算
 
@@ -133,8 +137,9 @@
 ## 可以恢復的狀態
 
 - **主庫生涯 1F.8。** [第三批](#1f-第三批)驗收完成，新版請另開新局。保留舊檔辨識、匯出與同版重播。
-- **GitHub Pages 現行生涯 1F.5。** [1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) · [試玩步驟](README.md#全國篇試玩) · [完整仕途](docs/validation/CAREER_1E_SAMPLES.md)。舊局可在存檔簿匯出保留，1F.5 另開新局。
-- **1F.5 公開版本。** [線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)讀回提交 `f990adf290a6d5e37339269424aa094ac24e8d13`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。已比對首頁、版本、離線快取、生涯程式及史料分包，完成手機家計、重播及原有公開站操作。
+- **GitHub Pages 現行生涯 1F.8。** [1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) · [試玩步驟](README.md#全國篇試玩) · [完整仕途](docs/validation/CAREER_1E_SAMPLES.md)。舊局可在存檔簿匯出保留，1F.8 另開新局。
+- **1F.8 公開版本。** [線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373742/job/165066559899)讀回提交 `f2206d9d0235c4230efdc662178fa25ce34e3e55`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。詳見[集中驗收與部署](#1f-第三批)及[16 局觀察](docs/validation/CAREER_1F_SAMPLES.md)。
+- **前版 1F.5。** [線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)讀回提交 `f990adf290a6d5e37339269424aa094ac24e8d13`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。已比對首頁、版本、離線快取、生涯程式及史料分包，完成手機家計、重播及原有公開站操作。
 - **前版 1E.8。** [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53265358372) 從公開站讀回提交 `c02b6d440c17410a040815dae12f344350cd6c89`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。首頁、離線快取和分包均已核對。後續僅更新交接與進度，無須再次部署。
 - **前版 1E.7。** [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325) 讀回提交 `042bb5454795b002fd74d61c064cd309a5897265`、世界 `d9c361537685a23d`、資料 `85b41e61c979`，首頁、離線快取和分包均已核對。[驗證與交接](#半月日程與施政結算)。後續文件提交不重複部署。
 - **前版 1E.6。** 兩年代完成後對已驗證的 [3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/commit/3ee08b5f0e0f1331eb2e2c894d592a34372242c5) 手動執行 [53172831053](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053)。[驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164658656376)、[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164663853908)、[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164663942001)均通過。公開站回報生涯 `1E.6`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。四項公開站 Chromium 實測通過。後續封存提交只更新文件和驗收紀錄，無須再次部署。

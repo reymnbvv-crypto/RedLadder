@@ -61,7 +61,7 @@
 
 ## 進行中與待辦事項
 
-**1F.8 整合驗收完成**　[兩年代 16／16 局](docs/validation/CAREER_1F_SAMPLES.md)，[封存 24,744 筆指令](docs/validation/CAREER_1F.json)及[受控配對](docs/validation/CAREER_1F_CONTROLS.md)。[第一批](HANDOFF.md#1f-第一批)家計與[第二批](HANDOFF.md#1f-第二批)查處已整合。僅修復復職當月明細與析產統計，保留接洽、升遷及監督參數。長局停止，後續方向待議。[第三批發布與線上紀錄](HANDOFF.md#1f-第三批)。
+**1F.8 已發布**　[f2206d9](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373742) 通過 1,429 項 Vitest、101 項 Chromium、部署及 [7 項線上操作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53299373742/job/165066559899)。[兩年代 16／16 局](docs/validation/CAREER_1F_SAMPLES.md)，[封存 24,744 筆指令](docs/validation/CAREER_1F.json)及[受控配對](docs/validation/CAREER_1F_CONTROLS.md)。[第一批](HANDOFF.md#1f-第一批)家計與[第二批](HANDOFF.md#1f-第二批)查處已整合。僅修復復職當月明細與析產統計，保留接洽、升遷及監督參數。長局停止，後續方向待議。[第三批發布與線上紀錄](HANDOFF.md#1f-第三批)。
 
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 
