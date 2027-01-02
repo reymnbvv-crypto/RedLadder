@@ -72,9 +72,11 @@
 
 **1E.8 [手動接洽與自動輪替](DECISIONS.md#手動接洽與自動輪替)**　手動優先，同一人每半月一次，經營人脈仍隔兩個月自動輪替。保留原收益及升遷規則。[驗收](docs/validation/CAREER_1E_VALIDATION.md#1e8-手動接洽與自動輪替) · [發布與交接](HANDOFF.md#半月日程與施政結算)。
 
-**1E.7 [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽)**　已完成置頂三格、方針說明、預覽與實辦、施政半年結算、自動接洽、三項持續委託及本任備忘。維持四檔任用規則。[獨立審查](docs/reviews/REVIEW_1E.md#1e7-半月日程與日常接洽) · [驗收紀錄](docs/validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽) · [Actions 交接](HANDOFF.md#半月日程與施政結算)。
+[1E.8 發布 c02b6d4](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53265358372) 已通過 1,346 項 Vitest、100 項 Chromium、Pages 部署和 [5 項公開站測試](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53265358372/job/164958138526)。已核對自動請益後下一期可拜訪同一上級及匯出重播。1E.8 需另開新局，舊局可匯出。
 
-[1E.7 發布 042bb54](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325) 已通過 1,343 項 Vitest、100 項 Chromium、Pages 部署與 [5 項公開站測試](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325/job/164898927827)。舊版可匯出保留，請在 1E.7 另開新局。先前 16 局屬 1E.6，本次未增加長局。
+**前版 1E.7 [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽)**　已完成置頂三格、方針說明、預覽與實辦、施政半年結算、自動接洽、三項持續委託及本任備忘。維持四檔任用規則。[獨立審查](docs/reviews/REVIEW_1E.md#1e7-半月日程與日常接洽) · [驗收紀錄](docs/validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽) · [Actions 交接](HANDOFF.md#半月日程與施政結算)。
+
+[1E.7 發布 042bb54](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325) 已通過 1,343 項 Vitest、100 項 Chromium、Pages 部署與 [5 項公開站測試](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325/job/164898927827)。先前 16 局屬 1E.6，1E.7 及 1E.8 未增加長局。
 
 **前版 1E.6 已通過兩年代完整仕途及線上核對。** [第一段交接](HANDOFF.md#1e-第一段交接) · [第二段交接](HANDOFF.md#1e-第二段交接) · [完整生涯](docs/validation/CAREER_1E_SAMPLES.md) · [外審處理](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
 
