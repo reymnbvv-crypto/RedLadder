@@ -1,3 +1,4 @@
+import {quotation} from '../packages/career/housing.ts'
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {known,officer,record} from '../packages/career/events.ts'
@@ -67,8 +68,8 @@ test('承接住房僅登記變動，按揭自住房與新購多套住宅分列�
   expect(old.cash).toBe(prior)
   const g=fresh(),f=home(g),base=funded(g)
   step(g,{type:'spend',id:'home'})
-  const original=f.assets
-  expect(original).toBe(38*base)
+  const original=f.assets,quote=quotation(f.home,g.w.t)
+  expect(original).toBe(quote.house.price)
   expect(holdingsView(g).dwelling).toBe(original/100)
   expect(g.book.facts[g.holdings.housing[0]].links).toEqual(['expense-'+f.major.at(-1)!.id])
   const familyCash=f.cash,personal=f.arrangement!.own
@@ -81,7 +82,7 @@ test('承接住房僅登記變動，按揭自住房與新購多套住宅分列�
   expect(f.cash).toBe(familyCash-42*base)
   expect(f.arrangement!.own).toBe(personal-43*base)
   expect(f.assets).toBe(original)
-  expect(f.debt).toBe(20*base)
+  expect(f.debt).toBe(quote.house.principal)
   g.w.t+=24
   holdingsTick(g)
   const jointHouse=g.holdings.items[0]
@@ -171,6 +172,7 @@ test('按揭自住房、另購共有住宅及個人住宅並存，估值後分�
   const g=fresh(),f=home(g),base=funded(g),a=f.arrangement!
   const former=partnerId(f.id,f.spouse!)
   f.children.push(g.w.t)
+  const purchase=quotation(f.home,g.w.t).house
   step(g,{type:'spend',id:'home'})
   step(g,market(g,'商品住宅'))
   step(g,market(g,'商品住宅','本人'))
@@ -190,9 +192,9 @@ test('按揭自住房、另購共有住宅及個人住宅並存，估值後分�
   step(g,{type:'choose',id:'divorce-away'})
   const ex=a.previous[0]
   expect(ex.guardian).toBe('對方')
-  expect(ex.assets).toBe(Math.floor(38*base*.6))
-  expect(ex.debt+f.debt).toBe(20*base)
-  expect(ex.assets+f.assets).toBe(38*base)
+  expect(ex.assets).toBe(Math.floor(purchase.price*60/100))
+  expect(ex.debt+f.debt).toBe(purchase.principal)
+  expect(ex.assets+f.assets).toBe(purchase.price)
   expect(holdingsView(g).dwelling).toBe(f.assets/100)
   expect(sharesOverview(g)).toBe(0)
   expect(shared.dispute).toMatchObject({former,percent:60})

@@ -1,3 +1,4 @@
+import {splitDwelling} from './housing.ts'
 import {z} from 'zod'
 import type {Collection} from './adjudication.ts'
 import {followFiles,type AfterReview} from './aftercare.ts'
@@ -301,8 +302,8 @@ function inventory(g:Game,estimate=false){
   const together=spouse!==undefined&&estateLiving(g,spouse,g.w.t)
   const half=(n:number)=>together?Math.floor(n/2):0
   const title=g.book.facts[g.holdings.housing.at(-1)??'']
-  const separate=f.spouse&&title&&title.at<f.spouse.from
-  const other={cash:half(f.cash),housing:separate?0:half(f.assets),debt:half(f.debt),unpaid:half(f.unpaid??0)}
+  const separate=f.spouse&&(f.dwelling?.at??title?.at??Infinity)<f.spouse.from
+  const other={cash:half(f.cash),housing:separate?0:half(f.assets),debt:half(f.debt-(separate?f.dwelling?.principal??0:0)),unpaid:half(f.unpaid??0)}
   const cash=f.cash-other.cash,housing=f.assets-other.housing,personal=f.arrangement!.own
   const deposits=g.finance.deposits.filter(d=>d.owner===mine&&d.closed===undefined)
   const deposit=sum(deposits.map(d=>d.principal+(d.end<=g.w.t?Math.floor(d.principal*d.rate/10000):0)))
@@ -350,6 +351,7 @@ function realize(g:Game,sheet:Portfolio,start:string,target:number){
   f.unpaid=sheet.other.unpaid
   f.arrangement!.own=0
   if(sheet.housing){
+    delete f.dwelling
     f.assets=sheet.other.housing
     g.holdings.dwelling=f.assets
     const prior=g.holdings.housing.at(-1)
@@ -834,8 +836,9 @@ function closePartner(g:Game,who:Actor,original:Fact,id?:number){
   // 原始共同帳沿用本人身故時的分帳精度。已離婚者不再分現有家庭財產。
   const half=(n:number)=>now?Math.floor(n/2):0
   const title=g.book.facts[g.holdings.housing.at(-1)??'']
-  const common=half(f.cash),debt=half(f.debt),arrears=half(f.unpaid??0)
-  const dwelling=now&&title&&title.at<f.spouse!.from?0:half(f.assets)
+  const separate=now&&(f.dwelling?.at??title?.at??Infinity)<f.spouse!.from
+  const common=half(f.cash),debt=half(f.debt-(separate?f.dwelling?.principal??0:0)),arrears=half(f.unpaid??0)
+  const dwelling=separate?0:half(f.assets)
   if(!other&&ex&&ex.balance<0){ex.unpaid-=ex.balance;ex.balance=0}
   const cash=kinCash(g,k),housing=(profile?.assets??0)+dwelling
   const charges:Debt[]=[]
@@ -861,6 +864,7 @@ function closePartner(g:Game,who:Actor,original:Fact,id?:number){
     if(now){
       if(arrears)f.unpaid!-=arrears
       post(f,t,0,common,0,0,0,-debt)
+      if(dwelling)splitDwelling(f,50)
       f.assets-=dwelling
       payment(g,family(f.id),registry,common,'共同帳析產',[source])
     }
@@ -868,6 +872,7 @@ function closePartner(g:Game,who:Actor,original:Fact,id?:number){
     closeRelativeProperty(g,b)
     const personal=kinCash(g,k)
     if(other){
+      delete other.dwelling
       other.assets=0
       other.unpaid=0
       post(other,t,0,personal,0,0,0,-other.debt)

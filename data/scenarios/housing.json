@@ -1,0 +1,20 @@
+{
+  "source":"遊戲估算。價格以所在地入職月薪為單位，房租另計。地區依序為普通縣、地市、省會及發達地區、特大城市。",
+  "cities":["bj","sh","central"],
+  "developed":["js","zj","gd","tj"],
+  "markets":[
+    {"from":1992,"price":[36,54,70,98],"rent":[0.08,0.10,0.12,0.15]},
+    {"from":1998,"price":[42,61,81,115],"rent":[0.10,0.13,0.15,0.18]},
+    {"from":2007,"price":[51,74,95,133],"rent":[0.11,0.14,0.17,0.20]},
+    {"from":2008,"price":[54,78,106,159],"rent":[0.12,0.15,0.18,0.21]},
+    {"from":2018,"price":[66,104,152,206],"rent":[0.13,0.16,0.19,0.22]},
+    {"from":2025,"price":[74,115,168,226],"rent":[0.13,0.16,0.19,0.22]}
+  ],
+  "terms":[
+    {"id":"home","kind":"普通住宅","scale":1,"deposit":30,"years":20},
+    {"id":"home-better","kind":"改善住宅","scale":1.55,"deposit":30,"years":25},
+    {"id":"home-grand","kind":"高級住宅","scale":2.4,"deposit":35,"years":30},
+    {"id":"home-reform","kind":"房改住房","scale":0.45,"deposit":20,"years":15}
+  ],
+  "interest":5,"fee":3,"upkeep":0.5,"rentYield":0.85,"restrictedYears":5
+}

@@ -81,8 +81,9 @@ export function syncHoldings(g:Game){
     const actors=[person,joint(g)]
     if(f.spouse)actors.push(partnerId(f.id,f.spouse))
     if(ex)actors.push(partnerId(f.id,ex.partner))
-    const label=ex?'離婚分帳後':purchase&&purchase.at===t?'購置自住房後':'承接原帳'
-    const links=latest?[latest]:source?[source.id]:[]
+    const label=ex?'離婚分帳後':purchase&&purchase.at===t?'購置自住房後':
+      f.dwelling?.valued===t?'依所在地行情調整估值':f.assets<h.dwelling?'住房持分變動':'承接原帳'
+    const links=[...(latest?[latest]:[]),...(source&&purchase?.at===t?[source.id]:[])]
     if(record(g,{id,at:t,kind:'住房權益',text:label+'，本戶自住房權益 '+money(f.assets)+'。',links,actors,
       place:regionKey(purchase?.place??f.home)},actors)){
       h.dwelling=f.assets

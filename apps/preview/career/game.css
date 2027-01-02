@@ -347,6 +347,9 @@
 .st-aim select{max-width:100%}
 .st-aim small{display:block}
 .st-budgets{margin-top:12px;gap:6px}
+.st-housing{margin:16px 0;border-block:1px solid var(--rule)}
+.st-housing>summary{padding:12px 0;font-weight:600;color:var(--leaf)}
+.st-housing[open]{padding-bottom:14px}
 .st .st-budgets button{width:100%;min-height:44px;text-align:left;white-space:normal;gap:12px}
 .st-budgets strong{flex:none;font-size:16px}
 .st-budgets button>span{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 16px}

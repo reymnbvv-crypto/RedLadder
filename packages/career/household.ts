@@ -1,8 +1,8 @@
-import {cashOutlook} from './family.ts'
+import {splitDwelling} from './housing.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {assisted,type Decision,type Fact,type Option} from './api.ts'
 import {
-  affordable,carePolicy,credit,estimate,expenseText,familyActions,introduction,maintenance,marriageAge,marriageType,
+  affordable,cashOutlook,carePolicy,credit,estimate,expenseText,familyActions,introduction,maintenance,marriageAge,marriageType,
   marry,money,moneyFlow,jointCharge,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,settleFormer,willing,
   type Household,type PreviousHome
 } from './family.ts'
@@ -122,6 +122,8 @@ function syncPartner(s:Society){
   careerStep(s)
   spouse.salary=partnerIncome(q,spouse,t,payPlace(s,q))
   spouse.reserve=other.cash
+  // 婚前房產仍在幹部本人帳。共同帳只記可居住的地點，避免另收同地租金。
+  spouse.ownPlace=other.dwelling?.let?undefined:other.dwelling?.place
   other.contributions={pay:spouse.salary,shared:estimate(me(s),f,t,town(s)).shared}
   other.home=f.home;other.harmony=f.harmony;other.apart=f.apart;other.pressure=f.pressure
   other.spouse!.job=personPost(w,me(s));other.spouse!.reserve=a.own
@@ -176,7 +178,8 @@ function allocation(f:Household,guardian:PreviousHome['guardian'],t:number){
   const percent=children.length?(guardian==='本人'?40:60):50
   const portion=(amount:number)=>Math.floor(amount*percent/100)
   const own=f.arrangement!.previous.reduce((sum,e)=>sum+(e.unreceived??0),0)
-  return {children,guardian,cash:portion(f.cash),assets:portion(f.assets),debt:portion(f.debt),unpaid:portion(Math.max(0,(f.unpaid??0)-own))}
+  const d=f.dwelling,privateHome=d&&d.at<f.spouse!.from
+  return {children,guardian,cash:portion(f.cash),assets:portion(f.assets-(privateHome?d.value:0)),debt:portion(f.debt-(privateHome?d.principal:0)),unpaid:portion(Math.max(0,(f.unpaid??0)-own))}
 }
 function separationOption(f:Household,t:number,guardian:PreviousHome['guardian']):Option{
   const share=allocation(f,guardian,t),minor=share.children.length
@@ -205,6 +208,7 @@ function divorce(g:Game,guardian:PreviousHome['guardian']){
   const share=allocation(f,guardian,t)
   const ex:PreviousHome={...share,partner:s,until:t,balance:s.reserve+share.cash,paid:0,received:0}
   a.previous.push(ex)
+  if(f.dwelling&&f.dwelling.at>=s.from)splitDwelling(f,share.children.length?(guardian==='本人'?40:60):50)
   f.assets-=share.assets
   if(share.unpaid)f.unpaid!-=share.unpaid
   post(f,t,0,share.cash,0,0,0,-share.debt)
@@ -480,7 +484,7 @@ function aidOption(g:Game){
 function financialReview(g:Game){
   const t=g.w.t,f=home(g),a=plan(g),m=estimate(me(g),f,t,town(g))
   const more=Math.round(m.spouse*.72)-m.shared
-  enqueue(g,'家事','下個月的錢從哪裡來',cashOutlook(f,m).text+'周轉借款上限按本年基準月薪六倍扣除共同負債估算。超額帳款留待日後補繳。',[
+  enqueue(g,'家事','下個月的錢從哪裡來',cashOutlook(f,m).text+'周轉借款上限按本年基準月薪六倍扣除周轉本金估算，按揭另計。超額帳款留待日後補繳。',[
     {id:'house-save',title:'縮減日常開支',detail:'改採節儉的家用預算，優先補繳欠款。'},
     ...(more>0?[{id:'share-rate',title:'重談家用，改按比例',detail:'本月可多分攤 '+money(more)+'。'+shareText,
       disabled:a.trust<45?'配偶希望先履行陪伴約定。':undefined}]:[]),

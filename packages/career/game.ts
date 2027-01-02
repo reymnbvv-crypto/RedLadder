@@ -976,7 +976,14 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       if(dinner?.disabled)throw Error(dinner.disabled)
       const guest=dinner?w.people[a.guest??dinner.guests[0]]:undefined
       if(dinner&&(!guest||!dinner.guests.includes(guest.id)))throw Error('請從工作圈選一名在任的同事。')
-      const f=home(g),prior=f.cash,text=spend(f,t,a.id,town(g),guest?.name)
+      const f=home(g),prior=f.cash,sale=a.id==='home-sell'?f.dwelling:undefined,principal=sale?.principal??0
+      const text=spend(f,t,a.id,town(g),guest?.name,p)
+      if(sale){
+        const person=officer(p.id),from=unit('購房人-'+f.id+'-'+t),to=family(f.id),net=f.cash-prior+principal
+        record(g,{id:'sale-'+f.id+'-'+t,at:t,kind:'住房權益',actors:[person,from,to],links:g.holdings.housing.slice(-1),
+          place:regionKey(sale.place),text:'出售住房持分，扣費後實收 '+money(net)+'，清償房貸本金 '+money(principal)+'。',
+          payment:{from,to,cents:net}},[person])
+      }
       if(a.id==='bridge'||a.id==='own'){
         const person=officer(me(g).id),from=a.id==='bridge'?unit('信用社'):person,to=family(me(g).id)
         record(g,{id:'budget-'+f.id+'-'+t,at:t,kind:'調度',actors:[...new Set([person,from,to])],

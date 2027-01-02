@@ -27,6 +27,7 @@ import summitPolicy from '../../data/scenarios/summitPolicy.json' with {type:'js
 import centralCommittee from '../../data/scenarios/centralCommittee.json' with {type:'json'}
 import national from '../../data/scenarios/national.json' with {type:'json'}
 import offices from '../../data/scenarios/officials.json' with {type:'json'}
+import housing from '../../data/scenarios/housing.json' with {type:'json'}
 import costs from '../../data/scenarios/livelihood.json' with {type:'json'}
 import market from '../../data/scenarios/holdings.json' with {type:'json'}
 import vitality from '../../data/scenarios/vitality.json' with {type:'json'}
@@ -38,7 +39,7 @@ import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,centralCommittee,summit,summitPolicy,crises,directions,costs,issues,policy,history,scenes,works,workRisk,waterLinks,market,regimes,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,centralCommittee,summit,summitPolicy,crises,directions,costs,housing,issues,policy,history,scenes,works,workRisk,waterLinks,market,regimes,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){

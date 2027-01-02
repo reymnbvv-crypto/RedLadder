@@ -18,7 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  # 純驗證依提交分組，避免連續里程碑互相取消。手動和正式發布仍共用分支鎖。
+  group: pages-${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[publish-pages] ') && github.sha || github.ref }}
   cancel-in-progress: false
 
 jobs:

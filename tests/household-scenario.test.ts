@@ -156,13 +156,14 @@ test('購房借款只撥一次，年結後同日支出回補當年，月帳及�
   const f=household(member,0,t,99,defaults)
   f.cash=initial
   spend(f,t,'home',0)
-  expect(f.cash).toBe(initial-18*base)
+  const down=Math.round(42*base*.30)
+  expect(f.cash).toBe(initial-down)
   for(let n=t+1;n<=t+23;n+=2)settle(member,f,n,0,99,true,true)
   const old=f.cash
   spend(f,t+23,'parents',0)
   expect(f.cash).toBe(old-rates(t)[1])
   const [,i,o,c,d,finance,paid,price]=f.annual[0]
-  expect([finance,price,d]).toEqual([20*base,38*base,20*base-paid])
+  expect([finance,price,d]).toEqual([42*base-down,42*base,42*base-down-paid])
   expect(initial+i+finance-o).toBe(c)
   expect(f.monthly.at(-1)![3]).toBe(f.cash)
   expect(f.out).toBe(0)

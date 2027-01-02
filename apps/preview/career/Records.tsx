@@ -229,7 +229,9 @@ export function Family(props:Play){
   const guest=guests.find(o=>o.id===chosen)??guests[0]
   const net=f.income-f.expenses
   const isAgreement=(id:string)=>['separate','match','together','arrange','split'].includes(id)
-  const expenses=f.options.filter(o=>!isAgreement(o.id))
+  const isHome=(id:string)=>id==='home'||id.startsWith('home-')
+  const housing=f.options.filter(o=>isHome(o.id))
+  const expenses=f.options.filter(o=>!isAgreement(o.id)&&!isHome(o.id))
   const dinner=expenses.find(o=>o.id==='gather')
   const agreements=f.options.filter(o=>isAgreement(o.id))
   return <>
@@ -277,6 +279,11 @@ export function Family(props:Play){
               <span><span>{costs}</span><span>{balance}</span><small>{effect}</small></span>
             </button>)}
           </div>
+          {housing.length>0&&<details className="st-housing">
+            <summary>住房安排 · 比較住處與費用</summary>
+            <p className="st-muted">每月可辦一件住房或額外收支。報價以當年幣值估算，房貸按購屋時約定計息。另購的投資住房請到「資產」查閱。</p>
+            <Options items={housing} choose={id=>void act({type:'spend',id})} busy={busy}/>
+          </details>}
           <h3>額外收支</h3>
           {guest&&dinner&&<div className="st-guests">
             <label className="st-input"><span>聚餐邀請對象</span>

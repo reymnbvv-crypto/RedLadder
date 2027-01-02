@@ -1,3 +1,4 @@
+import {housingAction,housingFacts,housingMonth,housingOptions,serviceMortgage,shelterBudget,type Dwelling,type Residence} from './housing.ts'
 import {detained,payGrade,paySeniority,type Person} from './officials/model.ts'
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
 import {age,limit,roll,year,ym} from './time.ts'
@@ -5,7 +6,7 @@ import {backgrounds,balance,budgets,effort,type Setup,type FamilyView,type Optio
 import {local,placeName,province,regionKey} from './officials/regions.ts'
 
 export const carePolicy=data.care
-export type Member=Partial<Pick<Person,'seat'|'restrictions'|'death'|'departure'|'custody'|'additionalCustody'|'probation'|'additionalProbation'|'inspectionPay'|'pension'|'sanctionEffects'|'payStep'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
+export type Member=Partial<Pick<Person,'home'|'seat'|'restrictions'|'death'|'departure'|'custody'|'additionalCustody'|'probation'|'additionalProbation'|'inspectionPay'|'pension'|'sanctionEffects'|'payStep'>>&{id:number;birth:number;grade:number;entered:number;sex?:Setup['sex']}
 export type Expense={at:number;id:string;amount:number;paid?:number;reason:string;source:string;beneficiary:string;place:number;effect?:string}
 type Budget=FamilyView['budget']
 // 每月只列玩家共同帳的日常負擔。額外匯入、贈與、非法所得仍按各自的收款原件追溯。
@@ -17,7 +18,7 @@ type LivingMonth={
 }
 export type Partner={
   id:string;name:string;job:string;from:number;rate:number;reserve:number;resume:number;mobile:boolean
-  officer?:number;salary?:number;willing?:boolean
+  officer?:number;salary?:number;willing?:boolean;ownPlace?:number
   /** 已離任者仍沿用原本的人物編號和個人帳。 */
   stage?:'交接'|'退休'|'待業'|'求職'|'再就業'|'顧家'
   pension?:'公職'|'再就業'|'無'
@@ -42,6 +43,7 @@ export type Household={
   children:number[];budget:FamilyView['budget'];harmony:number;cash:number;debt:number;assets:number
   major:Expense[];monthly:number[][];annual:number[][];since:number;last:number;income:number;out:number;pressure:number
   changes:[number,string][];nextMarriage:number;childDue:number;nextCare:number;apart:number;lastSpend:number
+  residence?:Residence;dwelling?:Dwelling;reformed?:boolean;origin?:number
   arrangement?:Arrangement
   // 同一筆薪資只從任職者家庭入帳一次，轉給共同帳的部分由玩家家計申報。
   contributions?:{shared:number;pay:number}
@@ -103,7 +105,7 @@ export function household(p:Member,place:number,t:number,seed:number,setup?:Setu
   const pick=(c:number,max:number)=>roll(seed,p.id,p.birth,c,max)
   const factor=setup?[1,3,4,7,5][backgrounds.indexOf(setup.background)]:1+pick(2,8)+Math.floor((t-p.entered)/60)
   const fund=Math.max(1,factor)*rates(t)[0]
-  const f:Household={id:p.id,home:place,spouse:null,children:[],budget:'適中',harmony:68+pick(3,16),
+  const f:Household={id:p.id,home:place,origin:p.home??place,spouse:null,children:[],budget:'適中',harmony:68+pick(3,16),
     cash:fund,debt:0,assets:0,major:[],monthly:[],annual:[],since:t,last:t-1,income:0,out:0,pressure:0,
     changes:[],nextMarriage:p.birth+(23+pick(1,9))*24+pick(4,12)*2,
     childDue:-1,nextCare:Math.max(t,p.birth+28*24)+pick(13,60)*2+12,apart:0,lastSpend:t-2}
@@ -178,7 +180,9 @@ export function settleFormer(ex:PreviousHome,t:number,incoming:number,outgoing:n
   ex.settled=t
   return {pay,out:paid+arrears+principal}
 }
-export const credit=(f:Household,t:number)=>Math.max(0,rates(t)[0]*6-f.debt)
+// 周轉額度只扣未清的周轉本金。按揭另依原契約繳息、還本。
+const bridgeDebt=(f:Household)=>Math.max(0,f.debt-(f.dwelling?.principal??0))
+export const credit=(f:Household,t:number)=>Math.max(0,rates(t)[0]*6-bridgeDebt(f))
 export const monthlyTravel=(t:number)=>Math.round(rates(t)[2]*.25)
 export const retiredMove=(s:Partner)=>s.pension==='無'?'配偶已退休，無退休收入。':
   s.pension==='再就業'?'配偶再就業退休收入照領。':'配偶退休收入照領。'
@@ -207,7 +211,8 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   const routine=routineBudget(f,t,place),costs=routine.total
   const tuition=schooling(f.children,t,living)
   const care=(a?.parentsLostAt??Infinity)<=t?0:Math.round(living*(age(p.birth,t)>=33?.23:.1))
-  const housing=away?Math.round(rent*area[place].rent):0
+  const shelter=shelterBudget(f,t,place,away,Math.round(rent*area[place].rent))
+  const housing=shelter.housing
   const travel=away&&a?.visits&&!detained(p,t)?monthlyTravel(t):0
   let incoming=0,outgoing=0
   if(a)for(const ex of a.previous){
@@ -215,16 +220,19 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
     if(ex.guardian==='本人')incoming+=amount
     else outgoing+=amount
   }
-  const income=pay-privatePay+shared+incoming
-  const necessary=costs+tuition+care+housing+travel+outgoing
+  const income=pay-privatePay+shared+incoming+shelter.rentIn
+  // 扶養費優先。未能支付的本金仍在按揭餘額裡，不再列為另一筆生活欠款。
+  const mortgage=Math.min(shelter.principal,Math.max(0,f.cash+income-outgoing))
+  const necessary=costs+tuition+care+housing+travel+outgoing+shelter.rate+shelter.maintenance+shelter.interest+mortgage
   const available=Math.max(0,income-necessary)
   const arrears=Math.min(f.unpaid??0,available)
-  const loan=Math.min(f.debt,Math.round(base*.21),available-arrears)
-  const expenses=necessary+arrears+loan
+  const bridge=Math.min(bridgeDebt(f),Math.round(base*.21),available-arrears)
+  const loan=bridge+mortgage
+  const expenses=necessary+arrears+bridge
   // 高於適中的日常用度單列。先保留贍養、育兒、扶養和兩地開支，還本及補繳只用餘款。
   const upgrade=costs>0&&data.standards[f.budget].factor>1?costs-livingCost(f,t,place,'適中'):0
   const basicGap=Math.max(0,necessary-upgrade-income),upgradeGap=Math.max(0,necessary-income)-basicGap
-  return {routine,pay,privatePay,spouse,shared,costs,tuition,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
+  return {routine,shelter,mortgage,away,pay,privatePay,spouse,shared,costs,tuition,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
     delta:income-expenses,upgrade,basicGap,upgradeGap}
 }
 export function budgetOptions(p:Member,f:Household,t:number,place:number):FamilyView['budgetOptions']{
@@ -245,6 +253,13 @@ function adjust(row:number[],f:Household,i:number,o:number,loan:number,paid:numb
   }
 }
 export function post(f:Household,t:number,i:number,o:number,borrow=0,paid=0,purchase=0,transfer=0){
+  // 額外還款先清周轉本金，再減按揭。月供的本金已由 serviceMortgage 入帳。
+  if(f.dwelling&&paid>0){
+    const d=f.dwelling,before=d.principal
+    d.principal=Math.min(before,Math.max(0,f.debt-paid))
+    d.overdue=Math.max(0,d.overdue-(before-d.principal))
+    if(!d.principal)d.left=0
+  }
   f.cash+=i+borrow-o
   f.debt+=borrow-paid+transfer
   if(f.cash<0){
@@ -321,10 +336,15 @@ function close(f:Household,t:number,detail:boolean,income:number,out:number){
 export function settle(p:Member,f:Household,t:number,place:number,seed:number,detail:boolean,player=false){
   if((p.death?.at??Infinity)<=t||t<=f.last||t%2===0)return
   if(f.contributions){
+    housingMonth(p,f,t,true)
     const {pay,shared}=f.contributions
-    const loan=Math.min(f.debt,pay-shared,Math.round(rates(t)[0]*.21))
-    post(f,t,pay,shared+loan,0,loan)
-    close(f,t,detail,pay,shared+loan)
+    const shelter=shelterBudget(f,t,place,false,0)
+    const mortgage=Math.min(shelter.principal,Math.max(0,f.cash+pay+shelter.rentIn-shared))
+    const loan=mortgage+Math.min(bridgeDebt(f),Math.max(0,pay+shelter.rentIn-shared-mortgage-shelter.interest-shelter.maintenance),Math.round(rates(t)[0]*.21))
+    serviceMortgage(f,t,shelter.principal,mortgage)
+    const out=shared+loan+shelter.interest+shelter.maintenance
+    post(f,t,pay+shelter.rentIn,out,0,loan)
+    close(f,t,detail,pay+shelter.rentIn,out)
     return
   }
   if(!player&&f.nextMarriage!==-1&&t>=f.nextMarriage)marry(f,seed,t)
@@ -338,11 +358,7 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
     payFor(f,t,fee,'家人住院',place,'父母')
     f.nextCare=t+96+2*roll(seed,f.id,t,15,50)
   }
-  if(!player&&!f.assets&&year(t)>=1998&&f.cash>=rates(t)[0]*30&&age(p.birth,t)>=30){
-    const price=rates(t)[0]*38
-    payFor(f,t,price,'購置住房',place,'家庭')
-    f.assets=price
-  }
+  housingMonth(p,f,t,player)
   const m=estimate(p,f,t,place),a=f.arrangement
   if(a)a.own+=m.privatePay
   if(m.arrears)f.unpaid!-=m.arrears
@@ -352,18 +368,21 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   const debt=f.debt,owed=f.unpaid??0
   // 只保留近期周轉壓力。關係上的失約、信任和和睦沿用自己的復原規則。
   if(f.cash+m.delta>=0&&!f.unpaid)f.pressure=Math.max(0,f.pressure-(m.delta>=0?2:1))
+  serviceMortgage(f,t,m.shelter.principal,m.mortgage)
   post(f,t,m.income,m.expenses,0,m.loan)
   if(f.spouse)f.spouse.reserve+=m.spouse-m.shared
-  f.apart=m.housing?f.apart+1:0
+  f.apart=m.away?f.apart+1:0
   if(a){
     let bonus=0
     // 季末探親可緩和分居壓力。多年分隔仍要靠額外陪伴維繫。
     if(t%6===5){
       const stress=(f.pressure>=2||f.unpaid?3:0)+(f.apart>4&&!a.visits?2:f.apart>=24&&t%24===23?1:0)
       const homeCare=!f.apart&&f.spouse?.stage==='顧家'
-      const comfort=f.spouse&&a.trust<45?52:f.apart?66:homeCare?84:78
+      const crowded=f.spouse&&f.children.length&&['單位宿舍','同住父母家'].includes(m.shelter.kind)
+      const roomy=m.shelter.kind==='寬敞公房'||m.shelter.kind==='自住'&&['改善住宅','高級住宅'].includes(f.dwelling!.kind)
+      const comfort=f.spouse&&a.trust<45?52:f.apart?66:crowded?68:(homeCare?84:78)+(roomy?6:0)
       f.harmony=limit(f.harmony-stress+(!stress&&f.harmony<comfort?(homeCare?3:2):0))
-      if(m.upgrade&&!stress&&!f.apart&&!f.debt&&!f.unpaid&&(!f.spouse||a.trust>=45)){
+      if(m.upgrade&&!stress&&!f.apart&&!bridgeDebt(f)&&!f.dwelling?.overdue&&!f.unpaid&&(!f.spouse||a.trust>=45)){
         const level=data.standards[f.budget]
         bonus=Math.max(0,Math.min(level.bonus,level.ceiling-f.harmony))
         f.harmony+=bonus
@@ -397,18 +416,17 @@ function extras(f:Household,t:number,place:number){
   ]
   return plans.filter(o=>o.amount>0&&(f.extraDue?.[o.id]??-Infinity)<=t)
 }
-export function expenses(f:Household,t:number,place?:number):Option[]{
+export function expenses(f:Household,t:number,place?:number,p?:Member):Option[]{
   const [base,living]=rates(t)
   if(Math.floor(t/2)===Math.floor(f.lastSpend/2))return []
   const charge=(amount:number)=>moneyFlow('共同帳',f.cash,-amount)
   const list:Option[]=[
     {id:'parents',title:'給父母添家用',detail:'本月多寄一筆生活費。',cost:charge(living),disabled:affordable(f,living)},
     {id:'gather',title:'邀同事聚餐',detail:'記下實際受邀者，排場也會引起議論。',cost:charge(base*2)+' · '+effort(0,1),disabled:affordable(f,base*2)}]
-  if(!f.assets&&year(t)>=1998)list.push({id:'home',title:'購置自住房',detail:'總價 '+money(38*base)+'，先付頭期款，餘款按月還。',
-    cost:charge(18*base),next:'房貸 +'+money(20*base)+'，列入共同負債。',disabled:affordable(f,18*base)})
+  list.push(...housingOptions(f,t,place??f.home,p))
   if(f.debt>0){
     const amount=Math.min(repayable(f,t,place??f.home),base*3)
-    list.push({id:'repay',title:'提前還款',detail:'保留本月日常生活費後，優先償還本金。',
+    list.push({id:'repay',title:'提前還款',detail:'保留本月日常生活費後，先還周轉款，餘款再還房貸本金。',
       cost:amount?charge(amount):undefined,disabled:amount?undefined:'保留日常生活費後沒有餘款'})
   }
   if(f.spouse&&f.spouse.officer===undefined&&f.home!==place&&f.apart>0&&willing(f,t)){
@@ -433,9 +451,10 @@ export function expenses(f:Household,t:number,place?:number):Option[]{
   }
   return list
 }
-export function spend(f:Household,t:number,id:string,place:number,guest='同事'){
-  const option=expenses(f,t,place).find(o=>o.id===id)
+export function spend(f:Household,t:number,id:string,place:number,guest='同事',p?:Member){
+  const option=expenses(f,t,place,p).find(o=>o.id===id)
   if(!option||option.disabled)throw Error('家計已經變動，請重新查閱')
+  if(id==='home'||id.startsWith('home-'))return housingAction(f,t,place,option)
   const [base,living]=rates(t)
   const item=extras(f,t,place).find(o=>o.id===id)
   if(item){
@@ -456,12 +475,10 @@ export function spend(f:Household,t:number,id:string,place:number,guest='同事'
     post(f,t,id==='own'?amount:0,0,id==='bridge'?amount:0)
     f.changes.push([t,(id==='own'?'本人帳轉入共同帳 ':'周轉借款撥入共同帳 ')+money(amount)])
   }else{
-    const amount=id==='home'?38*base:id==='repay'?Math.min(repayable(f,t,place),base*3):id==='parents'?living:base*2
-    if(id==='home')f.assets+=amount
-    const loan=id==='home'?20*base:0
+    const amount=id==='repay'?Math.min(repayable(f,t,place),base*3):id==='parents'?living:base*2
     f.major.push({id:[f.id,t,f.major.length].join('-'),at:t,reason:option.title,amount,place,
-      beneficiary:id==='gather'?guest:id==='parents'?'父母':'家庭',source:loan?'共同帳頭期款 '+money(amount-loan)+' 與房貸 '+money(loan):'共同帳'})
-    post(f,t,0,amount,loan,id==='repay'?amount:0,id==='home'?amount:0)
+      beneficiary:id==='gather'?guest:id==='parents'?'父母':'家庭',source:'共同帳'})
+    post(f,t,0,amount,0,id==='repay'?amount:0)
   }
   f.harmony=limit(f.harmony+(id==='gather'?-4:id==='bridge'||id==='own'?0:3)); f.lastSpend=t
   return option.title
@@ -556,13 +573,14 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
     children:children.join('、')||'尚無子女',
     note:[f.pressure?'家計吃緊，可用周轉額度 '+money(credit(f,t))+'，短缺超額部分列為未付。':'',
       '家用從共同帳逐月扣款，生活水準可隨時調整，下次月結生效。經常收入不含存款、額外匯款和借款。',
-      '本月家用預算按當年幣值估算，月結含大額往來。'+(year(t)<1998?'單位住房與實物供應已反映在基本開銷中。':'')].join(''),
+      '本月家用預算按當年幣值估算，月結含大額往來。'].join(''),
     budgetOptions:budgetOptions(p,f,t,place),
     budget:f.budget,harmony:f.harmony,cash:f.cash/100,debt:f.debt/100,assets:f.assets/100,income:m.income/100,expenses:m.expenses/100,
     agreements:[
+      ...housingFacts(f,t,m.shelter),
       ...(p.pension?.place!==undefined?[{label:'退休核定地',value:placeName(p.pension.place,t)+' · 搬遷後仍按此地試算'}]:[]),
-      ...(s?[{label:'家庭居地',value:placeName(f.home,t)+(m.housing?' · 兩地生活 '+f.apart+' 個月':' · 同住')}]:[]),
-      ...(m.housing?[{label:'兩地開支',value:'每月 '+money(m.housing+m.travel)+(m.travel?'，季末探親占一個時段':a?.visits?'，人身受限期間暫停探親':'，未約定探親')}]:[]),
+      ...(s?[{label:'家庭居地',value:placeName(f.home,t)+(m.away?' · 兩地生活 '+f.apart+' 個月':' · 同住')}]:[]),
+      ...(m.away?[{label:'兩地開支',value:'每月 '+money(m.housing+m.travel)+(m.travel?'，季末探親占一個時段':a?.visits?'，人身受限期間暫停探親':'，未約定探親')}]:[]),
       ...(s?.target?[{label:'配偶志向',value:s.target}]:[]),
       ...(s?.courseAt?[{label:'配偶進修',value:ym(s.courseAt)+' 預計結業'}]:[]),
       ...(s?.application?[{label:'辦理進度',value:s.application}]:[]),
@@ -580,9 +598,14 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
         '、家用維護 '+money(m.routine.upkeep)+'、人情 '+money(m.routine.gifts)},
       ...(m.upgrade||m.basicGap?[{label:'每月缺口',value:gaps(m.basicGap,m.upgradeGap)}]:[]),
       {label:'贍養與教育',value:money(m.tuition+m.care)},
+      ...(m.shelter.rate?[{label:'家人住處租金',value:money(m.shelter.rate)}]:[]),
+      ...(m.shelter.rentIn?[{label:'收取租金',value:money(m.shelter.rentIn)}]:[]),
+      ...(m.shelter.maintenance?[{label:'房屋維護',value:money(m.shelter.maintenance)}]:[]),
+      ...(m.shelter.principal?[{label:'房貸本息',value:'本金 '+money(m.mortgage)+' ／ 利息 '+money(m.shelter.interest)+
+        (m.mortgage<m.shelter.principal?'，尚差本金 '+money(m.shelter.principal-m.mortgage):'')}]:[]),
       {label:'異地居住',value:money(m.housing)},...(m.travel?[{label:'按月預付團聚交通',value:money(m.travel)}]:[]),
       ...(m.incoming||m.outgoing?[{label:'扶養費收／付',value:money(m.incoming)+' ／ '+money(m.outgoing)}]:[]),
-      {label:'每月還款',value:money(m.loan)},...(f.unpaid?[{label:'未付／本月補繳',value:money(f.unpaid)+' ／ '+money(m.arrears)}]:[]),...former],
-    ledger,options:[...expenses(f,t,place),...familyActions(p,f,t,place)]
+      {label:'周轉還本',value:money(m.loan-m.mortgage)},...(f.unpaid?[{label:'未付／本月補繳',value:money(f.unpaid)+' ／ '+money(m.arrears)}]:[]),...former],
+    ledger,options:[...expenses(f,t,place,p),...familyActions(p,f,t,place)]
   }
 }

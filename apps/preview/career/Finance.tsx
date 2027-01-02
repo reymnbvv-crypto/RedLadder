@@ -32,8 +32,8 @@ export function FinancePanel(play:Play){
     mode==='借款'||mode==='還款'?[preview('共同帳',v.joint,mode==='借款'?cents:-cents),preview('共同負債',v.debt,mode==='借款'?cents:-cents)].join(' · '):
     mode==='定存'||personal?preview('本人帳',v.personal,-cents):preview('共同帳',v.joint,-cents)
   const terms={
-    借款:'信用社先行撥款。與既有借款合併，按月以餘款還本。劇本按本金估算，未另計息。',
-    還款:'先留足本月「日常生活」預算，再用共同帳餘款償還未清本金。',
+    借款:'周轉款按月以餘款還本，未另計息。房貸分開計息，不占周轉額度。',
+    還款:'先留足本月「日常生活」預算，先還周轉款，餘款再還房貸本金。',
     轉入家計:'從本人帳撥入共同帳，配偶可查到這筆錢。',
     定存:'動用本人帳存款，存期一年，年利率 '+v.interest+'%。到期自動轉回。提前解約不付息。',
     贈與:'款項存入對方的家屬帳，由親屬自行安排。每人一年可洽談一次贈與或資助。',
