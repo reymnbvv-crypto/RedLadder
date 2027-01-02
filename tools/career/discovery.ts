@@ -23,7 +23,7 @@ const samples=Number(args.values.samples),firstSeed=Number(args.values['first-se
 assert(Number.isSafeInteger(samples)&&samples>=64&&samples<=8192,'每組種子數須為 64 到 8192 的整數')
 assert(Number.isSafeInteger(firstSeed)&&firstSeed>0&&lastSeed<=2147483647,'種子範圍無效')
 const historySeed=383
-// 暢玩與寬鬆使用相同監督率，保留三種不同機率的原始對照。
+// 四檔分別對照普通發現及可裁量跟進。固定程序另驗難度不影響證據與裁判。
 const levels=difficulties
 type Level=typeof levels[number]
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
