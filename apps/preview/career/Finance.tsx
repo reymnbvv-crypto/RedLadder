@@ -85,7 +85,7 @@ export function FinancePanel(play:Play){
         <Receipt play={play} match={a=>a.type==='finance'&&!modes.some(m=>a.mode===m)}/>
         {v.care&&<>
           <h3>{v.care.name}的住院療養</h3>
-          <p className="st-muted">本年可安排一次。家屬陪護另議，自費由共同帳支付。借款支付則列入共同負債，按月還本。</p>
+          <p className="st-muted">本年可自選一次額外療養，與家事通知中的醫療帳單分開計費。家屬陪護另議，自費由共同帳支付。借款支付則列入共同負債，按月還本。</p>
           <div className="st-actions">
             <button className="st-quiet" disabled={paused||v.joint<v.care.price} onClick={()=>void send({mode:'自費醫療'})}>自費 {amount(v.care.price)}</button>
             <button className="st-quiet" disabled={paused||v.credit<v.care.price} onClick={()=>void send({mode:'借款醫療'})}>借款支付 {amount(v.care.price)}</button>

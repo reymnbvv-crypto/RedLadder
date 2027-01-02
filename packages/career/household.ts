@@ -13,6 +13,8 @@ import {atWork,home,me,meet,personPost,town,type Society} from './society.ts'
 import {age,date,limit,month,roll,ym} from './time.ts'
 import {hasMeeting} from './council.ts'
 import {ledgerChoices} from './finance.ts'
+import {changeKin,spouseCanCare,syncElders} from './kin.ts'
+import {benefits,episode,medicalBill,nextVisit,nursingCost,onset,plans,type CarePlan} from './eldercare.ts'
 import {sharesOverview} from './holdings.ts'
 import {enterpriseValue} from './enterprise.ts'
 import {careerChoice,careerProposal,careerStep,coupleOptions,householdComparison,outlook,partnerIncome,resignReason} from './couple.ts'
@@ -432,18 +434,77 @@ function promiseResult(g:Game,kept:boolean,description:string){
 }
 export const livingParent=(g:Game)=>g.kin.people.some(k=>(k.role==='父親'||k.role==='母親')&&k.dead===undefined)
 function careDecision(g:Game){
-  const f=home(g),t=g.w.t,cost=3*rates(t)[1]
+  const f=home(g),t=g.w.t,p=me(g),[base,living]=rates(t)
   if(!livingParent(g))return
-  const older=age(me(g).birth,t)>=45
-  const helper=f.spouse&&['顧家','退休'].includes(f.spouse.stage??'')&&plan(g).trust>=45
-  enqueue(g,'家事',older?'長輩身邊缺人照應':'家裡來了封急信',
-    (older?'父母年事漸高，買菜、看診都得有人陪。':'老人出院後需要一段時間照護。')+
-    (f.apart?'配偶和你住在兩地，回家輪班牽涉兩邊的日程。':'家裡希望你這半年多抽空回來。'),[
-    ...(!detained(me(g),t)?[{id:'care',title:'答應回家輪班',detail:'半年內安排 '+carePolicy.elder+' 個照顧家庭時段。'}]:[]),
-    ...(helper&&!detained(me(g),t)?[{id:'care-pair',title:'與配偶分擔照護',detail:'配偶願意接手日常照護，你需在半年內安排 '+carePolicy.shared+' 個時段陪診。'}]:[]),
-    {id:'nurse',title:'與家人合請看護',detail:'請人協助照顧長輩。',cost:jointCharge(f,t,cost)}
-  ],[{key:'jointCash',label:'共同帳',value:money(f.cash)},{key:'creditLimit',label:'可借額度',value:money(credit(f,t))}])
-  f.nextCare=t+120+2*roll(g.w.seed,me(g).id,t,12,48)
+  syncElders(g)
+  const elders=plan(g).elders
+  if(!elders?.length||elders.some(e=>e.treatment))return
+  const e=elders[roll(g.w.seed,p.id,t,1250,elders.length)]
+  const parent=g.kin.people.find(k=>k.role===e.role)!
+  const sibling=g.kin.people.find(k=>k.role==='手足'&&k.dead===undefined)
+  const r=e.treatment=onset(e,t,g.w.seed,p.id)
+  const illness=episode(r.kind)
+  // 來信時這次診療已發生。按實際分攤記一次醫療費，選項只決定之後的照護。
+  const b=medicalBill(e,t,base,living,parent,sibling)
+  if(b.own)changeKin(g,parent,-b.own)
+  if(b.other&&sibling)changeKin(g,sibling,-b.other)
+  payFor(f,t,b.joint,illness.name,e.origin,e.role)
+  const receipt=f.major.at(-1)!
+  receipt.effect='原費用 '+money(b.total)+'，保障抵付 '+money(b.insured)+'，長輩自付 '+money(b.own)+'，手足分擔 '+money(b.other)
+  const helper=spouseCanCare(g)
+  const here=town(g)
+  function offer(id:CarePlan,title:string,detail:string,charge?:number):Option{
+    const initial=nursingCost(e,r.start,base,here,id)
+    const later=nursingCost(e,r.start+carePolicy.periods,base,here,id)
+    return {id,title,detail,cost:charge?jointCharge(f,t,charge):undefined,
+      forecast:'按本年估算，藥費及照護每月 '+money(initial)+
+        (later&&later!==initial?'，半年後改由當地接手，每月 '+money(later):'')+'。'}
+  }
+  const options:Option[]=[]
+  if(!detained(p,t)){
+    options.push(offer('care','答應回家輪班','半年內安排 '+carePolicy.elder+' 個照顧家庭時段。'+
+      (e.origin!==here?'另計往返原居地的陪診交通費。':'')))
+    if(helper)options.push(offer('care-pair','與配偶分擔照護','配偶願意接手起居，你需在半年內安排 '+carePolicy.shared+' 個時段陪診。'))
+    const shared=f.residence?.kind==='同住父母家'&&f.residence.place===here&&f.home===here&&e.origin===here
+    if(!shared)options.push(offer('care-home','接到身邊同住','療程期間住在本人任地，先付安置費，半年內安排 3 個時段陪診。',living))
+  }
+  if(sibling&&sibling.trust>=55&&age(sibling.birth,t)>=22)
+    options.push(offer('care-kin','請手足就近輪班','手足願意照應半年，家裡按月貼補交通費。'))
+  options.push(offer('nurse','與家人合請看護','一次預付半年看護費，不占用本人的日程。',living*3),
+    offer('care-local','在原居地安排照護','委託住處附近的人手定期上門，服務費隨月結算。'))
+  enqueue(g,'家事',e.role+'的'+illness.name+'與照護',
+    e.role+parent.name+'來信說，這次'+illness.name+'的帳單已經分攤。'+
+    '從 '+ym(r.start)+' 到 '+ym(r.until-2)+'，需要 '+illness.months+' 個月的照應。'+
+    (f.apart?'你和配偶住在兩地，輪班還要協調兩邊的日程。':''),options,[
+    {key:'carePatient',label:'需要照護',value:e.role},
+    {key:'careLocation',label:'原居地',value:placeName(e.origin,t)},
+    {key:'careBenefits',label:'醫療保障',value:e.track+' · 本次抵付 '+benefits(e,t).coverage+'%'},
+    {key:'careReceipt',label:'本戶診療帳',value:expenseText(receipt)},
+    {key:'jointCash',label:'共同帳',value:money(f.cash)},
+    {key:'creditLimit',label:'可借額度',value:money(credit(f,t))}])
+  f.nextCare=nextVisit(e,t,g.w.seed,p.id)
+}
+
+function arrangeCare(g:Game,id:CarePlan){
+  const t=g.w.t,f=home(g),a=plan(g),living=rates(t)[1]
+  const patient=g.agenda[0]?.facts.find(row=>row.key==='carePatient')?.value
+  const r=a.elders?.find(e=>e.role===patient)?.treatment
+  if(patient&&(!r||r.plan))throw Error('這次照護安排已結束。')
+  if(r)r.plan=id
+  const text=(patient??'父母')+' · '+plans[id]+'。'
+  if(id==='nurse'||id==='care-home'){
+    payFor(f,t,id==='nurse'?3*living:living,id==='nurse'?'聘請看護':'長輩安置',town(g),patient??'父母')
+    if(id==='nurse'){
+      f.harmony=limit(f.harmony+4)
+      return text+'照護費 · '+expenseText(f.major.at(-1)!)+'。'
+    }
+  }
+  if(id==='care'||id==='care-pair'||id==='care-home'){
+    g.promise=t+carePolicy.periods;g.care=0;a.lastCare=0
+    a.careNeed=id==='care'?carePolicy.elder:id==='care-pair'?carePolicy.shared:3
+    return text+'半年內安排 '+a.careNeed+' 個照護時段。'
+  }
+  return text+'由下次月結起支付照護費。'
 }
 const schoolCost=(t:number,years:number)=>rates(t)[1]*(years===6?1:years===14?2:3)
 function education(g:Game){
@@ -518,10 +579,13 @@ export function familyDecision(g:Game,entry:Decision):Decision{
       if(held)return {...o,disabled:'人身受限期間不能承諾定期探親。'}
       if(o.id!=='apart'&&spouse&&detained(spouse,t))return {...o,disabled:'配偶人身受限，暫不能辦理團聚調動。'}
     }
-    const elder=o.id==='care'||o.id==='care-pair'
+    if(o.id==='care-kin'&&!g.kin.people.some(k=>k.role==='手足'&&k.dead===undefined&&k.trust>=55&&age(k.birth,t)>=22))
+      return {...o,disabled:'手足目前無法協助。'}
+    if(o.id==='care-home')o={...o,cost:jointCharge(f,t,rates(t)[1])}
+    const elder=o.id==='care'||o.id==='care-pair'||o.id==='care-home'
     if(elder||accompaniment.has(o.id)){
       if(held)return {...o,disabled:'人身受限期間不能承諾親自照護。'}
-      if(o.id==='care-pair'&&(!f.spouse||!['顧家','退休'].includes(f.spouse.stage??'')||a.trust<45||spouse&&detained(spouse,t)))
+      if(o.id==='care-pair'&&!spouseCanCare(g))
         return {...o,disabled:'配偶目前不能分擔照護。'}
       if(!elder&&a.repair!==-1)return {...o,disabled:'已有陪伴約定，'+ym(a.repair)+' 回顧。'}
       return {...o,next:'最晚 '+date(t+carePolicy.periods-1)+' 安排完畢。'+careAdvice(g,elder),
@@ -688,13 +752,8 @@ export function familyResolve(g:Game,id:string){
     case 'semester':case 'apart':
       a.visits=id==='apart';a.review=a.visits?-1:semesterEnd(t)
       text=a.visits?'保留兩地住處，按季探親，按月分攤交通與居住費。':'先分居到 '+ym(a.review)+'，學期結束再議。';break
-    case 'care':case 'care-pair':
-      g.promise=t+carePolicy.periods;g.care=0;a.lastCare=0
-      a.careNeed=id==='care'?carePolicy.elder:carePolicy.shared
-      text='已答應家裡，半年內安排 '+a.careNeed+' 個照護時段。';break
-    case 'nurse':
-      payFor(f,t,3*rates(t)[1],'聘請看護',place,'父母')
-      f.harmony=limit(f.harmony+4);text='照護費 · '+expenseText(f.major.at(-1)!)+'。';break
+    case 'care':case 'care-pair':case 'care-home':case 'care-kin':case 'care-local':case 'nurse':
+      text=arrangeCare(g,id);break
     case 'share-fixed':case 'share-rate':case 'share-need':
       a.contract=id==='share-fixed'?'定額':id==='share-rate'?'比例':'分項'
       a.fixed=Math.round(rates(t)[0]*.6)

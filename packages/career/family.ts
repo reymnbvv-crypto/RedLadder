@@ -2,6 +2,7 @@ import {housingAction,housingFacts,housingMonth,housingOptions,serviceMortgage,s
 import {detained,payGrade,paySeniority,type Person} from './officials/model.ts'
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
 import {childCosts,educationMonth,type Pupil} from './education.ts'
+import {autonomousEpisode,episode,medicalBill,nursingCost,plans,upkeep,type Elder} from './eldercare.ts'
 import {age,limit,roll,year,ym} from './time.ts'
 import {backgrounds,balance,budgets,effort,type Setup,type FamilyView,type Option} from './api.ts'
 import {local,placeName,province,regionKey} from './officials/regions.ts'
@@ -13,6 +14,7 @@ type Budget=FamilyView['budget']
 // 每月只列玩家共同帳的日常負擔。額外匯入、贈與、非法所得仍按各自的收款原件追溯。
 type LivingMonth={
   at:number;budget:Budget;costs:number;upgrade:number;basicGap:number;upgradeGap:number
+  nursing?:number
   borrowed:number;unpaid:number;comfort:number
   childFee?:number;childExtra?:number
   // 只在基本用度入不敷出時記下本期項目，避免事後拿新居地與新薪俸還原舊帳。
@@ -39,6 +41,7 @@ export type Arrangement={
   lastCare:number;previous:PreviousHome[];widowed?:number;parentsLostAt?:number
   pupils?:Pupil[];schoolTarget?:number;schoolCompanion?:number
   school?:number[];careerTerm?:number;awayReview?:number;task?:string;careNeed?:number
+  elders?:Elder[]
   retiredHome?:{from:number;place:number}
 }
 export type Household={
@@ -57,6 +60,7 @@ export type Household={
   living?:LivingMonth[]
   deficitMonths?:number
   extraDue?:Record<string,number>
+  autoCare?:Elder
 }
 // 逐年插值後以整數分結算。家庭財產、配偶保留部分與地方公款不共用餘額。
 const tables=new Map<number,number[]>()
@@ -220,7 +224,11 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   const routine=routineBudget(f,t,place),costs=routine.total
   const education=childCosts(f.children,t,base,living,a?.pupils??f.transferred)
   const tuition=education.total
-  const care=(a?.parentsLostAt??Infinity)<=t?0:Math.round(living*(age(p.birth,t)>=33?.23:.1))
+  const lost=(a?.parentsLostAt??Infinity)<=t
+  const nursing=lost?0:a?.elders?.reduce((sum,e)=>sum+nursingCost(e,t,base,place),0)??
+    (!a&&f.autoCare&&(f.autoCare.treatment?.start??Infinity)<=t?nursingCost(f.autoCare,t,base,place):0)
+  const support=lost?0:a?.elders?.reduce((sum,e)=>sum+upkeep(e,t,living),0)??Math.round(living*(age(p.birth,t)>=33?.23:.1))
+  const care=support+nursing
   const shelter=shelterBudget(f,t,place,away,Math.round(rent*area[place].rent))
   const housing=shelter.housing
   const travel=away&&a?.visits&&!detained(p,t)?monthlyTravel(t):0
@@ -242,7 +250,7 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   // 高於適中的日常用度單列。先保留贍養、育兒、扶養和兩地開支，還本及補繳只用餘款。
   const upgrade=costs>0&&data.standards[f.budget].factor>1?costs-livingCost(f,t,place,'適中'):0
   const basicGap=Math.max(0,necessary-upgrade-education.premium-income),upgradeGap=Math.max(0,necessary-income)-basicGap
-  return {routine,shelter,mortgage,away,pay,privatePay,spouse,shared,costs,tuition,education,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
+  return {routine,shelter,mortgage,away,pay,privatePay,spouse,shared,costs,tuition,education,care,nursing,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
     delta:income-expenses,upgrade,basicGap,upgradeGap}
 }
 export function budgetOptions(p:Member,f:Household,t:number,place:number):FamilyView['budgetOptions']{
@@ -363,9 +371,11 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   }
   if(!f.spouse)f.home=place
   if(!player&&f.home!==place&&f.spouse?.mobile&&f.apart>=8)relocate(f,place,t)
-  if(t>=f.nextCare&&!player){
-    const fee=rates(t)[1]*(2+roll(seed,f.id,t,14,4))
-    payFor(f,t,fee,'家人住院',place,'父母')
+  if(f.autoCare&&(player||t>=(f.autoCare.treatment?.until??0)))delete f.autoCare
+  if(t>=f.nextCare&&!player&&!f.arrangement){
+    const e=f.autoCare=autonomousEpisode(f.id,p.birth,f.home,t,seed)
+    const [base,living]=rates(t),b=medicalBill(e,t,base,living)
+    payFor(f,t,b.joint,episode(e.treatment!.kind).name,e.origin,e.role)
     f.nextCare=t+96+2*roll(seed,f.id,t,15,50)
   }
   housingMonth(p,f,t,player)
@@ -403,6 +413,7 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
     // post 已完成本月唯一一次扣款。只記本次周轉與未付，不把授信或積蓄當成薪俸。
     const months=f.living??=[]
     months.push({at:t,budget:f.budget,costs:m.costs,upgrade:m.upgrade,basicGap:m.basicGap,upgradeGap:m.upgradeGap,
+      ...(m.nursing?{nursing:m.nursing}:{}),
       borrowed:f.debt-debt+m.loan,unpaid:(f.unpaid??0)-owed,comfort:bonus,
       ...(m.education.fees?{childFee:m.education.fees,childExtra:m.education.premium}:{}),
       gap:m.basicGap?{income:m.income,housing:m.housing,travel:m.travel,tuition:m.tuition,care:m.care,maintenance:m.outgoing}:undefined})
@@ -537,6 +548,7 @@ function monthDetails(m?:LivingMonth){
     (m.childFee?'。托育及教育 '+money(m.childFee)+(m.childExtra?'（含自選 '+money(m.childExtra)+'）':''):'')+
     (m.basicGap||m.upgradeGap?'。'+gaps(m.basicGap,m.upgradeGap):'')+
     (m.borrowed?'，本次周轉 '+money(m.borrowed):'')+(m.unpaid?'，新增未付 '+money(m.unpaid):'')+
+    (m.nursing?'。長輩醫療及照護應付 '+money(m.nursing):'')+
     (m.comfort?'。改善生活使和睦另升 '+m.comfort+' 點':'')
 }
 export function cashOutlook(f:Household,m:ReturnType<typeof estimate>){
@@ -592,6 +604,17 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
     budget:f.budget,harmony:f.harmony,cash:f.cash/100,debt:f.debt/100,assets:f.assets/100,income:m.income/100,expenses:m.expenses/100,
     agreements:[
       ...housingFacts(f,t,m.shelter),
+      ...(a?.elders??[]).map(e=>{
+        const r=e.treatment,close=t%2?t:t+1
+        const label=e.role+' · '+age(e.birth,t)+' 歲'
+        const supply='每月補給 '+money(upkeep(e,t,rates(t)[1]))+'。'
+        if(!r?.plan||r.until<=close)return {label,value:supply}
+        const next=r.start+carePolicy.periods
+        const turnsLocal=r.until>next&&r.plan!=='care-home'&&r.plan!=='care-local'
+        const how=turnsLocal&&close>=next?plans['care-local']:plans[r.plan]
+        return {label,value:supply+episode(r.kind).name+'，'+how+'至 '+ym(r.until-2)+'。'+
+          (turnsLocal&&close<next?ym(next)+' 起轉當地接手，按月收服務費。':'')}
+      }),
       ...(p.pension?.place!==undefined?[{label:'退休核定地',value:placeName(p.pension.place,t)+' · 搬遷後仍按此地試算'}]:[]),
       ...(s?[{label:'家庭居地',value:placeName(f.home,t)+(m.away?' · 兩地生活 '+f.apart+' 個月':' · 同住')}]:[]),
       ...(m.away?[{label:'兩地開支',value:'每月 '+money(m.housing+m.travel)+(m.travel?'，季末探親占一個時段':a?.visits?'，人身受限期間暫停探親':'，未約定探親')}]:[]),
@@ -611,7 +634,8 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
       {label:'其中 · '+m.routine.era,value:'衣食 '+money(m.routine.food)+'、交通 '+money(m.routine.transit)+
         '、家用維護 '+money(m.routine.upkeep)+'、人情 '+money(m.routine.gifts)},
       ...(m.upgrade||m.education.premium||m.basicGap?[{label:'每月缺口',value:gaps(m.basicGap,m.upgradeGap)}]:[]),
-      {label:'贍養',value:money(m.care)},
+      {label:'贍養',value:money(m.care-m.nursing)},
+      ...(m.nursing?[{label:'長輩醫療及照護',value:money(m.nursing)}]:[]),
       ...(m.tuition?[{label:'子女衣食',value:money(m.education.subsistence)},
         {label:'托育及教育',value:money(m.education.fees)+(m.education.premium?'（含自選 '+money(m.education.premium)+'）':'')}]:[]),
       ...(m.shelter.rate?[{label:'家人住處租金',value:money(m.shelter.rate)}]:[]),

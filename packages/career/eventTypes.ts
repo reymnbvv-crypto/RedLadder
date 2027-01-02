@@ -169,7 +169,7 @@ register('duty.approve','辦案','辦案人','批准',{sign:inspect('核簽'),re
 register('family.marriage','家事','本人','婚事',{
   marry:/^marry$/,officer:/^marry-officer-\d+$/,later:/^single$/,decline:/^stay-single$/
 })
-register('family.care','家事','家屬','照護',{care:/^care$/,pair:/^care-pair$/,nurse:/^nurse$/})
+register('family.care','家事','家屬','照護',{care:/^care$/,pair:/^care-pair$/,nurse:/^nurse$/,home:/^care-home$/,kin:/^care-kin$/,local:/^care-local$/})
 register('family.school','家事','家屬','就學',{care:/^school-care$/,help:/^school-help-\d+$/,leave:/^school-leave$/})
 register('family.training','家事','家屬','配偶進修',{care:/^course-care$/,help:/^course-help$/,later:/^course-later$/})
 register('family.distance','家事','家屬','分居',{care:/^distance-care$/,plan:/^distance-plan$/,wait:/^distance-wait$/})

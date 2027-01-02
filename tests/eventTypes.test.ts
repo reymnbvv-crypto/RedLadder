@@ -77,7 +77,7 @@ const samples:[string,string,string,string?][]=[
   ['duty.review','辦案','送覆核 退補 申請迴避',inspect],
   ['duty.approve','辦案','核簽 退回重審 申請迴避',inspect],
   ['family.marriage','家事','marry marry-officer-12 single stay-single'],
-  ['family.care','家事','care care-pair nurse'],
+  ['family.care','家事','care care-pair nurse care-home care-kin care-local'],
   ['family.school','家事','school-care school-help-17 school-leave'],
   ['family.training','家事','course-care course-help course-later'],
   ['family.distance','家事','distance-care distance-plan distance-wait'],

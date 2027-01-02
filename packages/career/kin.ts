@@ -2,6 +2,7 @@ import {z} from 'zod'
 import life from '../../data/scenarios/livelihood.json' with {type:'json'}
 import names from '../../data/scenarios/officials.json' with {type:'json'}
 import type {Option,RecordLine} from './api.ts'
+import {benefits,track} from './eldercare.ts'
 import {inform,known,knownOriginal,officer,record,relative,type Actor} from './events.ts'
 import {graduate,pupil,stageOf,studyChoice} from './education.ts'
 import {formerPupils,maintenance,money,post,rates,schooling,settleFormer,type Partner} from './family.ts'
@@ -186,13 +187,56 @@ export function syncKin(g:Game){
   }
 }
 
-// 家計估算只收 Household，保留最後一名長輩的去世時點供月結與預算共用。
+export function spouseCanCare(g:Game){
+  const f=home(g),s=f.spouse,t=g.w.t
+  if(!s||!['顧家','退休'].includes(s.stage??'')||f.arrangement!.trust<45)return false
+  const partner=s.officer===undefined?undefined:g.w.people[s.officer]
+  return !partner||!detained(partner,t)&&(partner.death?.at??Infinity)>t
+}
+
+// 家計試算不依賴私人帳本。只保留父母的補給類別、原居地及仍在執行的療程。
 export function syncElders(g:Game){
-  const a=home(g).arrangement!
+  const f=home(g),a=f.arrangement!,t=g.w.t
   if(a.parentsLostAt!==undefined)return
   const parents=g.kin.people.filter(k=>k.role==='父親'||k.role==='母親')
-  if(parents.length===2&&parents.every(k=>(k.dead??Infinity)<=g.w.t))
-    a.parentsLostAt=Math.max(...parents.map(k=>k.dead!))
+  const elders=a.elders??=[]
+  for(const k of parents){
+    const role=k.role
+    if(role!=='父親'&&role!=='母親')continue
+    const e=elders.find(x=>x.role===role)
+    if((k.dead??Infinity)<=t){
+      if(!e)continue
+      if(e.treatment){
+        // 可能同一期先有來文，再於月結後確認身故。只撤掉這位的未決選項或未到期承諾。
+        g.agenda=g.agenda.filter(d=>!d.facts.some(row=>row.key==='carePatient'&&row.value===role))
+        if(e.treatment.at+life.care.periods===g.promise&&g.promise>=t){
+          g.promise=-1
+          delete a.careNeed
+        }
+        f.changes.push([t,role+'已故，停止後續醫療及照護安排。'])
+      }
+      elders.splice(elders.indexOf(e),1)
+    }else if(!e)elders.push({role,birth:k.birth,track:track(k,g.start.background),origin:me(g).home})
+    else{
+      e.birth=k.birth
+      if(k.job!=='退休')e.track=track(k,g.start.background)
+      const r=e.treatment
+      if(r&&t>=r.until){
+        f.changes.push([t,role+'本次療程結束，停止按月收費。'])
+        delete e.treatment
+      }else if(r&&t<r.start+life.care.periods&&(
+        r.plan==='care-kin'&&!g.kin.people.some(person=>person.role==='手足'&&person.dead===undefined)||
+        r.plan==='care-pair'&&!spouseCanCare(g))){
+        if(r.plan==='care-pair'&&r.at+life.care.periods===g.promise){
+          g.promise=-1
+          delete a.careNeed
+        }
+        r.plan='care-local'
+        f.changes.push([t,role+'改由原居地協助照護，按月支付服務費。'])
+      }
+    }
+  }
+  if(parents.length===2&&!elders.length)a.parentsLostAt=Math.max(...parents.map(k=>k.dead!))
 }
 
 const deceased=(k:Kin,t:number)=>k.dead!==undefined&&k.dead<=t
@@ -247,7 +291,8 @@ function settleKin(g:Game,k:Kin){
   }
   if(years<22&&!s)return
   const [base,living]=rates(t)
-  const rate=s?s.partner.resume>t?0:s.partner.rate:k.job==='退休'?65:78+roll(g.w.seed,me(g).id,k.birth,761,38)
+  const elder=k.job==='退休'?home(g).arrangement?.elders?.find(e=>e.role===k.role):undefined
+  const rate=s?s.partner.resume>t?0:s.partner.rate:elder?benefits(elder,t).pension:k.job==='退休'?65:78+roll(g.w.seed,me(g).id,k.birth,761,38)
   const result=k.role==='子女'?home(g).arrangement!.pupils?.find(p=>p.id===k.id)?.qualification:undefined
   const skill=result&&result!=='一般就業'&&years<60?8:0
   const income=Math.round(base*(rate+skill)/100),amount=kinCash(g,k)+income
@@ -392,7 +437,8 @@ export function kinView(g:Game){
       .concat(messages.get(k.id)??[]).reverse().sort((a,b)=>b.at-a.at).map(r=>r.line)
     const holder=k.ties.at(-1)?.guardian
     const dead=deceased(k,t),years=age(k.birth,dead?k.dead!:t)
-    const residence=dead?'已故':k.role==='子女'?(years>=22?'已獨立生活':holder===player?'本戶':'隨前配偶'):
+    const withPlayer=home(g).arrangement?.elders?.some(e=>e.role===k.role&&e.treatment?.plan==='care-home'&&e.treatment.until>t)
+    const residence=dead?'已故':withPlayer?'療程中與本人同住':k.role==='子女'?(years>=22?'已獨立生活':holder===player?'本戶':'隨前配偶'):
       k.role==='配偶'?(together(g,k)?'同住':'兩地生活'):'另戶生活'
     const disclosed=k.statement&&k.knownAt!==undefined&&k.knownAt<=t&&k.knownCash!==undefined&&
       known(g,player,k.statement).some(r=>r.by===k.id&&r.how==='告知')
