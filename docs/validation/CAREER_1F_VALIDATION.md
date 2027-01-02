@@ -69,3 +69,7 @@
 - 主工作區通過 Node 24 型別、建置與 15 檔 146 項定向測試，涵蓋家計、教育、照護、住房、兩地、任用、退休、分帳、家政與精力。
 - 三項 Chromium 通過。[手機租屋與重播](../../tests/browser/family-budget.spec.ts)在 320 像素看可用餘額、改租、重載、調高用度、核對缺口及重播後的選擇。[跨省與用度](../../tests/browser/national-career.spec.ts)自手機重載至桌面，[家庭資產](../../tests/browser/wealth.spec.ts)含詢問、借款、共有財產與離線讀回。第一項納入發布後公開站查核。
 - 第一批未執行正式長局。歷次 Actions、部署與公開站紀錄見[交接](../../HANDOFF.md#1f-第一批)。
+
+### 集中發布前的情境核對
+
+[修正 f153b75](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53275355550) 的 1,395 項單元測試及 [1F.5 cfc41b7](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53275744926) 的 1,404 項單元測試通過，兩次 Chromium 都是 98 項通過、相同三個情境前提失效，沒有部署。已核對[原本金、未成年親屬及新增照護](../reviews/REVIEW_1F.md#第一批瀏覽器回歸)，修正後本機型別、建置、34 項相關單元測試和上述三例加手機家計重播共 4 項瀏覽器測試通過。無擴大長局驗收。

@@ -540,7 +540,7 @@ function careDecision(g:Game){
     options.push(offer('care-kin','請手足就近輪班','手足願意照應半年，家裡按月貼補交通費。'))
   options.push(offer('nurse','與家人合請看護','一次預付半年看護費，不占用本人的日程。',living*3),
     offer('care-local','在原居地安排照護','委託住處附近的人手定期上門，服務費隨月結算。'))
-  enqueue(g,'家事',e.role+'的'+illness.name+'與照護',
+  enqueue(g,'家事',e.role+'的'+illness.name+(illness.name.endsWith('照護')?'':'與照護'),
     e.role+parent.name+'來信說，這次'+illness.name+'的帳單已經分攤。'+
     '從 '+ym(r.start)+' 到 '+ym(r.until-2)+'，需要 '+illness.months+' 個月的照應。'+
     (f.apart?'你和配偶住在兩地，輪班還要協調兩邊的日程。':''),options,[

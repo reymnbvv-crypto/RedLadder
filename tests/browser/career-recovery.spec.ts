@@ -63,12 +63,14 @@ test.describe('當下資格、操作錯誤與閱讀進度',()=>{
   })
 
   test('資助按 Enter 與提交鈕使用相同條件，子女未成年不發送，成年親屬可正常請求',async({page:p})=>{
-    await sample(p,'代付分工')
+    await sample(p,'三人爭一缺')
+    await button(p,'婉拒調動').click()
+    await ready(p)
     await link(p,'家庭').click()
     await button(p,'收付').click()
     const relative=p.getByLabel('往來親屬'),amount=p.getByLabel('金額（元）')
     await p.getByLabel('收付事由').selectOption({label:'請求資助'})
-    // 代付分工的家庭隨任職名冊產生。取這一家的子女與父親，不依名冊順序選人。
+    // 這位候選人的家庭有未成年子女。取這一家的子女與父親，不依名冊順序選人。
     const child=await relative.locator('option').filter({hasText:/^子女 \S+$/}).first().innerText()
     const father=await relative.locator('option').filter({hasText:/^父親 \S+$/}).innerText()
     await relative.selectOption({label:child})
