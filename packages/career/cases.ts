@@ -1,7 +1,7 @@
 import {assisted} from './api.ts'
 import {z} from 'zod'
 import {type Actor,type Exhibit,disclose,duty,inform,known,knownOriginal,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
-import {type WatchWorld,newWatch,discover,follow} from './detection.ts'
+import {type WatchWorld,newWatch,discover,follow,requiredReceipt} from './detection.ts'
 import {admitOrigin,evidenceOptions,findings,investigate,originChecks,originGroup,originConductAt,submitProof,type Channel,type Finding} from './evidence.ts'
 import {jurisdiction,regime,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
 import {type Game,enqueue,note} from './life.ts'
@@ -31,7 +31,7 @@ type Entry={at:number;day:number;kind:string;text:string;actor?:number;source?:s
 type Route={at:number;agency:Authority;notes:string[];reason:string;cross?:boolean}
 export type FileCase={
   id:string;at:number;stage:Stage;subjects:number[];origins:Origin[];primary:string
-  reopening?:boolean;routes:Route[];entries:Entry[];related:string[]
+  reopening?:boolean;intakeFrom?:number;routes:Route[];entries:Entry[];related:string[]
   next:number;revision:number;channel:number;result?:Finding[];closed?:number;filed?:number
   hold?:number;pressure?:string;escalated?:boolean;served?:number;more?:number
   supplement?:Origin[]
@@ -191,7 +191,18 @@ function create(s:Society,o:Origin){
 export function lodge(s:Society,o:Origin,forceSeparate=false){
   validate(s,o)
   const w=s.cases,old=w.files[w.received[key(o)]]
-  if(old)return old
+  if(o.mandatory)requiredReceipt(w.watch,o)
+  if(old){
+    // 私下施壓先抽查、事後由承辦人正式登記時，升格一次。原件及其首次收件紀錄不重建。
+    const prior=old.origins.find(q=>key(q)===key(o))
+    if(prior&&!prior.mandatory&&o.mandatory){
+      prior.mandatory=true
+      journal(s,old,'正式登記','已收到正式移送，列入必辦。',undefined,o.fact)
+      if(old.stage==='暫存'||old.stage==='結案')reopen(s,old,o.fact)
+      if(old.stage==='受理')delete old.intakeFrom
+    }
+    return old
+  }
   const ids=new Set([...(w.byPerson[o.subject]??[]),...(w.byFact[o.fact]??[]),...(o.deal?w.byDeal[o.deal]??[]:[]),
     ...(o.work!==undefined?w.byWork[o.work]??[]:[])])
   const related=[...ids].map(id=>w.files[id]).filter(c=>c.stage!=='合併'&&c.origins.some(q=>same(s,q,o)))
@@ -219,6 +230,7 @@ export function reopen(s:Society,c:FileCase,source:string){
   if(c.result)(c.archived??=[]).push({at:c.closed??s.w.t,findings:c.result})
   delete c.result;delete c.closed;delete c.served;delete c.filed;delete c.more
   c.stage='受理';c.reopening=true;c.channel=0;c.next=s.w.t+1
+  c.intakeFrom=c.origins.length-1
   s.cases.stats.reopened++
   add(s.cases.active,c.id)
   referral(s,c,'新材料送達，重核現管轄。')
@@ -582,7 +594,10 @@ function proceed(s:Society,c:FileCase){
   if(c.stage==='暫存')return
   if(c.stage==='司法'||c.stage==='執行')return justiceStep(s,c)
   if(c.stage==='受理'){
-    if(!c.reopening&&!c.origins.some(o=>o.mandatory)&&!c.origins.some(o=>follow(s,o))){
+    // 舊案必辦只及於當次收件。重啟因新的普通線索仍須判斷是否跟進。
+    const incoming=c.origins.slice(c.intakeFrom??0)
+    delete c.intakeFrom
+    if(!incoming.some(o=>o.mandatory)&&!incoming.some(o=>follow(s,o,c.origins))){
       c.stage='暫存'
       journal(s,c,'暫存','現有線索零散，等待新材料。')
       return

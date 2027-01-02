@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest'
-import {casesTick,newCases} from '../packages/career/cases.ts'
+import {casesTick,lodge,newCases} from '../packages/career/cases.ts'
 import {newDeals,type Deal} from '../packages/career/deals.ts'
+import {oversightRates} from '../packages/career/supervision.ts'
+import {roll} from '../packages/career/time.ts'
 import {discover,follow,inspectOrigins} from '../packages/career/detection.ts'
 import {family,firm,known,newBook,officer,record,relative,tenure,unit,type Fact} from '../packages/career/events.ts'
 import {rates} from '../packages/career/family.ts'
@@ -191,7 +193,7 @@ test('接受他人關說並簽辦另有待查線索，直接經手、無關文�
   }
 })
 
-test('同一交易只抽最強的一份，暫未跟進後另有更強行為得再查，重試同件不重新擲算',()=>{
+test('同一交易只抽最強的一份，暫未跟進後同年有更強行為也不能另抽',()=>{
   const s=sample()
   const d=deal(s)
   bill(s,d.id+'/paid')
@@ -212,7 +214,8 @@ test('同一交易只抽最強的一份，暫未跟進後另有更強行為得�
   retry.w.t++
   signal(retry,'關說',{deal:d.id})
   discover(retry)
-  expect(retry.cases.watch.stats.opportunities).toBe(2)
+  expect(retry.cases.watch.stats.opportunities).toBe(1)
+  expect(Object.values(retry.cases.watch.pool)[0].origin.fact).toBe('關說')
   expect(discover(retry)).toEqual([])
 })
 
@@ -338,7 +341,113 @@ test('正常存款、家庭與企業活動不推斷違規。大額親屬資助�
   transfer('銀行借款',3*amount,unit('信用社'))
   transfer('親屬贈與',2*amount,relative(person,'手足'))
   discover(s)
-  expect(s.cases.watch.stats.opportunities).toBe(2)
+  expect(s.cases.watch.stats.opportunities).toBe(1)
   const sources=Object.values(s.cases.watch.pool)
   expect(sources.every(v=>v.origin.subject===person&&v.origin.issue==='來源核對'&&!v.origin.mandatory)).toBe(true)
+})
+
+function received(s:Society,id:string,months:number,d?:Deal,area=place){
+  const from=firm('承包商'),to=officer(person)
+  signal(s,'利益款項',{id,actors:[from,to],deal:d?.id,place:regionKey(area),
+    payment:{from,to,cents:months*rates(s.w.t)[0]}})
+  d?.links.push(id)
+}
+
+test('每人十二個月只用一個抽樣值，新實收只上調額度，同約跨區按授權查各地原件',()=>{
+  const s=seek(g=>roll(g.w.seed,person,0,922,100000)>90000)
+  const d=deal(s)
+  signal(s,'職權干預',{deal:d.id})
+  expect(discover(s)).toEqual([])
+  const window=()=>Object.values(s.cases.watch.windows)[0]
+  const initial=window().chance
+  s.w.t=1
+  received(s,'甲',3,d,away)
+  discover(s)
+  s.w.t=2
+  received(s,'乙',3,d,away)
+  discover(s)
+  expect(window().chance).toBe(initial+4)
+  s.w.t=23
+  received(s,'另一約',1)
+  discover(s)
+  expect(window().chance).toBe(initial+7)
+  expect(s.cases.watch.stats.opportunities).toBe(1)
+  const visible:string[]=[]
+  inspectOrigins(s,away,'巡視',person,o=>{visible.push(o.fact);return true})
+  expect(visible).toEqual(['乙'])
+  s.w.t=24
+  received(s,'新一輪',1)
+  discover(s)
+  expect(s.cases.watch.latest[person]).toBe(24)
+  s.w.t=74
+  received(s,'隔了三年',1)
+  discover(s)
+  expect(s.cases.watch.recent[person]).toEqual(['另一約','新一輪','隔了三年'])
+})
+
+test('當期、一年與三年後只分配同一總額度，三年後的本件仍有明確金額',()=>{
+  const hits=new Set<number>()
+  for(let seed=1;seed<=512;seed++){
+    const s=sample(seed)
+    received(s,'專款',600)
+    const rate=oversightRates(s,person,0,[s.book.facts['專款']]).find
+    const draw=roll(seed,person,0,922,100000)
+    const due=draw<rate*700?0:draw<rate*900?24:draw<rate*1000?72:-1
+    hits.add(due)
+    for(const t of [0,12,24,48,72,96]){
+      s.w.t=t
+      const found=discover(s)
+      expect(found.length).toBe(t===due?1:0)
+      if(t===72&&due===72){
+        const [o]=found
+        const salt=[...'專款'].reduce((a,b)=>Math.imul(a,31)+b.charCodeAt(0),924)
+        expect(follow(s,o)).toBe(roll(seed,person,72,salt,10000)/100<oversightRates(s,person,72,[s.book.facts['專款']],0).follow)
+      }
+    }
+    expect(s.cases.watch.windows).toEqual({})
+    expect(s.cases.watch.stats.found).toBe(due<0?0:1)
+  }
+  expect(hits).toEqual(new Set([-1,0,24,72]))
+})
+
+test('只收約定時不把同約未揭露的實收送給跟進者，正式送達仍須受理離任後新給付',()=>{
+  for(let seed=1;seed<=100;seed++){
+    const a=sample(seed),b=sample(seed),d=deal(a),q=deal(b)
+    received(a,'隱藏給付',600,d)
+    const o={fact:q.agreed!,at:0,mandatory:false,subject:person,place,cause:'例行監督',issue:'利益交換',deal:q.id} as const
+    expect(follow(a,o)).toBe(follow(b,o))
+  }
+  const s=sample(),d=deal(s)
+  signal(s,'正式反映',{deal:d.id,links:[d.agreed!]})
+  discover(s)
+  s.w.t=100
+  received(s,'離任後給付',600,d)
+  discover(s)
+  expect(Object.values(s.cases.watch.pool)[0].origin.fact).toBe('離任後給付')
+  expect(s.cases.watch.stats).toMatchObject({opportunities:1,mandatory:1})
+})
+
+test('暫存後新線索自行判斷跟進，舊必辦不能沿用。正式登記可升格一次',()=>{
+  const s=sample(),d=deal(s)
+  signal(s,'正式反映',{deal:d.id})
+  const [old]=discover(s),c=lodge(s,old)
+  c.stage='暫存'
+  s.w.t=1
+  signal(s,'新材料',{deal:d.id})
+  const o={...old,at:1,fact:'新材料',mandatory:false}
+  lodge(s,o)
+  s.w.t=2
+  casesTick(s)
+  expect(s.cases.watch.stats.considered).toBe(1)
+  c.stage='暫存'
+  const formal={...o,at:2,mandatory:true}
+  expect(lodge(s,formal)).toBe(c)
+  expect(c.stage).toBe('受理')
+  const n=s.cases.stats.reopened
+  expect(lodge(s,formal)).toBe(c)
+  expect(s.cases.stats.reopened).toBe(n)
+  s.w.t=3
+  casesTick(s)
+  expect(c.stage).toBe('初核')
+  expect(s.cases.watch.stats.considered).toBe(1)
 })

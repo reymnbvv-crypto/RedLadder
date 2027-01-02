@@ -4,18 +4,22 @@ import {accountOwner,officer,tenure,type Fact} from './events.ts'
 import {rates} from './family.ts'
 import {regionId,regions} from './officials/regions.ts'
 import type {Society} from './society.ts'
-import {roll,year} from './time.ts'
+import {roll} from './time.ts'
+import {isBenefit,oversightRates} from './supervision.ts'
 
 // 計次單位是實際核查機會及收到的材料。必辦另列，不混入抽查的分母。
-type Lead={origin:Origin;rank:number;round:number;due:number;inspected?:number;checked?:number;found?:number}
+type Lead={origin:Origin;rank:number;places?:Record<number,Origin>;start?:number;inspected?:number;found?:number}
+type Window={subject:number;start:number;keys:string[];chance:number}
+
 export type WatchWorld={
   stats:{opportunities:number;found:number;considered:number;pursued:number;mandatory:number}
   pool:Record<string,Lead>;byPlace:Record<number,string[]>;due:Record<number,string[]>
-  receipts:Record<string,true>;required:Origin[];answers:Record<string,boolean>
+  recent:Record<number,string[]>;fresh:string[];latest:Record<number,number>;windows:Record<string,Window>
+  receipts:Record<string,number>;required:Origin[];answers:Record<string,boolean>
 }
 export function newWatch():WatchWorld{
   return {stats:{opportunities:0,found:0,considered:0,pursued:0,mandatory:0},
-    pool:{},byPlace:{},due:{},receipts:{},required:[],answers:{}}
+    pool:{},byPlace:{},due:{},recent:{},fresh:[],latest:{},windows:{},receipts:{},required:[],answers:{}}
 }
 type Rule={cause:Cause;issue:Issue;rank:number;mandatory?:boolean}
 const fixed=new Map<string,Cause>([
@@ -27,6 +31,7 @@ const routine=new Map<string,Rule>([
   ['主動索求',{cause:'例行監督',issue:'利益交換',rank:1}],
   ['達成約定',{cause:'例行監督',issue:'利益交換',rank:2}],
   ['第三方代付',{cause:'審計',issue:'違規收受',rank:3}],
+  ['挪取公款',{cause:'審計',issue:'違規收受',rank:3}],
   ['利益款項',{cause:'審計',issue:'違規收受',rank:3}],
   ['收受財物',{cause:'審計',issue:'違規收受',rank:3}],
   ['政治引薦',{cause:'例行監督',issue:'利益交換',rank:3}],
@@ -147,31 +152,32 @@ function sources(s:Society,f:Fact):Source[]{
 const sourceKey=(subject:number,id:string)=>subject+'|材料|'+id
 const group=(o:Origin)=>o.deal?o.subject+'|交易|'+o.deal:o.work!==undefined?o.subject+'|工程|'+o.work:sourceKey(o.subject,o.fact)
 const answerKey=(o:Origin)=>group(o)+'|'+o.fact
-function schedule(w:WatchWorld,id:string,due:number){
-  w.pool[id].due=due
-  ;(w.due[due]??=[]).push(id)
+// 正式收件及親辦直接移送共用，不能等同一材料日後又作普通抽查。
+export function requiredReceipt(w:WatchWorld,item:Origin){
+  const key=group(item)
+  w.receipts[key]=Math.max(item.at,w.receipts[key]??-Infinity)
+  if(w.pool[key]?.origin.at<=item.at)delete w.pool[key]
 }
 function ingest(s:Society){
   const w=s.cases.watch
   for(const id of s.book.signals){
     const f=s.book.facts[id]
-    if(!f||w.receipts['原件|'+id])continue
+    if(!f||w.receipts['原件|'+id]!==undefined)continue
     const rows=sources(s,f)
     if(!rows.length)continue
-    w.receipts['原件|'+id]=true
+    w.receipts['原件|'+id]=f.at
     for(const row of rows)register(s,f,row)
   }
 }
 function register(s:Society,f:Fact,{item,rank,linked}:Source){
-  const w=s.cases.watch,t=s.w.t,key=group(item)
+  const w=s.cases.watch,key=group(item)
   if(item.mandatory){
     w.required.push(item)
-    w.receipts[key]=true
-    delete w.pool[key]
+    requiredReceipt(w,item)
     // 反映人已送達單筆帳據時，不再把這張同人的收據當另一次抽查。
     for(const id of linked){
       const prior=sourceKey(item.subject,id)
-      w.receipts[prior]=true
+      w.receipts[prior]=item.at
       delete w.pool[prior]
     }
     return
@@ -182,94 +188,159 @@ function register(s:Society,f:Fact,{item,rank,linked}:Source){
     const old=s.book.facts[id]
     return old?.subject===item.subject&&old.work===item.work&&old.at<f.at&&['工程事故','工程未達標'].includes(old.kind)
   })
-  if(!later&&(w.receipts[key]||prior&&(prior.rank>=rank||prior.found!==undefined&&w.answers[answerKey(prior.origin)]!==false)))return
+  // 即使先有較高順位的關說，事成後付款也須計入。約定、退還和合法入帳不算實收。
+  const paid=isBenefit(f)
+  if(paid)(w.recent[item.subject]??=[]).push(f.id)
+  // 舊卷曾收到約定，不代表離任後的新給付也已查得。
+  const supplied=w.receipts[key],newPayment=paid&&f.at>Math.max(supplied??-Infinity,prior?.found??-Infinity)
+  if(!later&&!newPayment&&(supplied!==undefined||prior&&(!paid&&prior.rank>=rank||
+    prior.found!==undefined&&w.answers[answerKey(prior.origin)]!==false)))return
   if(!prior||prior.origin.place!==item.place){
     const entries=w.byPlace[item.place]??=[]
-    if(!later||!entries.includes(key))entries.push(key)
+    if(!entries.includes(key))entries.push(key)
   }
-  if(prior){
-    prior.origin=item
-    prior.rank=rank
-    delete prior.found
-    // 新行為可使已停止例行抽查的舊約再受注意，但不給同一輪額外的抽籤次數。
-    if(prior.due<0||prior.due>t)schedule(w,key,prior.checked===t?t+1:t)
-  }else{
-    w.pool[key]={origin:item,rank,round:0,due:t}
-    schedule(w,key,t)
+  if(!prior||later||rank>prior.rank||paid&&(prior.rank<=rank||prior.found!==undefined)){
+    w.pool[key]={origin:item,rank,...(prior?.places?{places:prior.places}:{})}
   }
+  if(prior&&prior.origin.place!==item.place){
+    // 同約異地的收據和簽辦，各自只能在有權核對的地方查閱。
+    const places=w.pool[key].places??={}
+    places[prior.origin.place]=prior.origin
+    places[item.place]=item
+  }
+  w.fresh.push(key)
 }
 
-// 1C.4 試算值，單位為百分點。三檔共用每次機會的抽樣值，角色、人際委託與畫面都不進入抽樣。
-export const discoveryRates={
-  暢玩:{find:12,follow:35},寬鬆:{find:12,follow:35},標準:{find:24,follow:56},寫實:{find:36,follow:78}
-} as const
-const ratesFor=(s:Society)=>discoveryRates[s.w.difficulty??'標準']
-function exposure(s:Society,o:Origin){
-  const f=s.book.facts[o.fact],p=s.w.people[o.subject],era=year(o.at)
-  const term=p.terms.findLast(r=>r.from<=f.at&&f.at<(r.to??Infinity))
-  const grade=term?s.w.seats[term.seat]?.grade:0
-  return (era>=2018?4:era>=1993?2:0)+(grade>=4?2:0)+(f.conduct?.omitted?4:0)+
-    (o.issue==='來源核對'?-7:o.issue==='利益衝突'?-3:0)
+function benefits(s:Society,subject:number){
+  const w=s.cases.watch,t=s.w.t
+  const ids=w.recent[subject]
+  if(!ids)return []
+  w.recent[subject]=ids.filter(id=>s.book.facts[id].at>t-72)
+  return w.recent[subject].map(id=>{
+    const f=s.book.facts[id]
+    const deal=f.deal??transaction(s,f)?.id
+    return !f.deal&&deal?{...f,deal}:f
+  })
 }
-function draw(s:Society,o:Origin,channel:number){
-  // 使用穩定的原件編號，調換線索順序不會替其他人重抽。
-  let salt=channel
-  for(let i=0;i<o.fact.length;i++)salt=Math.imul(salt,31)+o.fact.charCodeAt(i)
-  return roll(s.w.seed,o.subject,o.at,salt,100)
+
+// 以本人第一份可抽查材料起算十二個月。只保留這一輪的最高風險及原件索引。
+// 先處理同批必辦材料，避免剛收件的具名反映消耗該人的一般監督。
+function addWindows(s:Society){
+  const w=s.cases.watch,t=s.w.t,dirty=new Set<string>()
+  for(const key of w.fresh){
+    const l=w.pool[key]
+    if(!l||l.found!==undefined)continue
+    const subject=l.origin.subject
+    let start=w.latest[subject]
+    if(start===undefined||t>=start+24){
+      start=w.latest[subject]=t
+      w.windows[subject+'/'+start]={subject,start,keys:[],chance:-1}
+    }
+    const id=subject+'/'+start,row=w.windows[id]
+    if(!row)continue // 本輪已發現，不再以其他交易補抽
+    if(!row.keys.includes(key))row.keys.push(key)
+    l.start=start
+    dirty.add(id)
+  }
+  w.fresh=[]
+  return dirty
 }
-type Inspection='巡視'|'主動監督'
-function check(s:Society,lead:Lead,inspection?:Inspection):Origin|undefined{
-  const t=s.w.t,stats=s.cases.watch.stats
-  if(lead.found!==undefined||inspection&&lead.inspected===t)return
-  if(inspection)lead.inspected=t
-  else lead.checked=t
-  const o={...lead.origin,at:t,cause:inspection??lead.origin.cause}
-  stats.opportunities++
-  const chance=ratesFor(s).find+exposure(s,o)+2*(lead.rank-3)+(inspection?18:-4*lead.round)
-  if(draw(s,o,inspection?923:922)>=Math.max(1,chance))return
-  stats.found++
+// 同一隨機值逐步開放 70%、90%、100% 的額度。後續有新實收時只上調門檻。
+function ordinary(s:Society,id:string,portion:7|9|10){
+  const w=s.cases.watch,t=s.w.t,row=w.windows[id]
+  if(!row)return
+  const {subject,start}=row
+  const leads=row.keys.map(k=>w.pool[k]).filter(l=>l?.start===start&&l.found===undefined)
+  if(!leads.length){delete w.windows[id];return}
+  const first=row.chance<0
+  if(portion===7){
+    const paid=benefits(s,subject)
+    for(const l of leads){
+      const f=s.book.facts[l.origin.fact]
+      row.chance=Math.max(row.chance,oversightRates(s,subject,t,paid,f.at).find)
+    }
+    if(first){
+      ;(w.due[start+24]??=[]).push(id)
+      ;(w.due[start+72]??=[]).push(id)
+    }
+  }
+  if(first||portion!==7)w.stats.opportunities++
+  if(portion===10)delete w.windows[id]
+  if(roll(s.w.seed,subject,start,922,100000)>=Math.round(row.chance*portion*100))return
+  // 選一件具體線索。收受史、未被選到的交易及原始風險值不隨案送達。
+  const weight=(l:Lead)=>{
+    const f=s.book.facts[l.origin.fact]
+    return isBenefit(f)?f.payment.cents/rates(f.at)[0]:0
+  }
+  const lead=leads.sort((a,b)=>weight(b)-weight(a)||b.rank-a.rank||
+    (a.origin.fact<b.origin.fact?-1:1))[0]
   lead.found=t
-  return o
+  w.stats.found++
+  delete w.windows[id]
+  return {...lead.origin,at:t}
 }
 export function discover(s:Society):Origin[]{
   ingest(s)
   const w=s.cases.watch,t=s.w.t,items=w.required
   w.required=[]
   w.stats.mandatory+=items.length
-  // 首次未發現後一年、三年回查。之後保留原件供定向巡視及關聯案，不逐期重抽。
+  for(const id of addWindows(s)){
+    const o=ordinary(s,id,7)
+    if(o)items.push(o)
+  }
   for(const day of Object.keys(w.due)){
     if(+day>t)continue
-    const rows=w.due[+day]
-    delete w.due[+day]
-    for(const key of rows){
-      const lead=w.pool[key]
-      if(!lead||lead.due!==+day||lead.found!==undefined)continue
-      lead.due=-1
-      const o=check(s,lead)
+    for(const id of w.due[+day]){
+      const row=w.windows[id]
+      if(!row)continue
+      const o=ordinary(s,id,+day===row.start+24?9:10)
       if(o)items.push(o)
-      else if(lead.round<2)schedule(w,key,t+(lead.round++===0?24:48))
     }
+    delete w.due[+day]
   }
   return items
 }
+function draw(s:Society,o:Origin,channel:number){
+  let salt=channel
+  for(let i=0;i<o.fact.length;i++)salt=Math.imul(salt,31)+o.fact.charCodeAt(i)
+  return roll(s.w.seed,o.subject,o.at,salt,10000)/100
+}
+type Inspection='巡視'|'主動監督'
 export function inspectOrigins(s:Society,place:number,cause:Inspection,subject?:number,accept?:(origin:Origin)=>boolean):Origin[]{
   if(!regions[place]||subject!==undefined&&!s.w.people[subject])return []
   ingest(s)
-  const w=s.cases.watch,items:Origin[]=[]
+  const w=s.cases.watch,items:Origin[]=[],t=s.w.t
   for(const key of w.byPlace[place]??[]){
     const l=w.pool[key]
-    if(!l||l.origin.place!==place||subject!==undefined&&subject!==l.origin.subject||accept&&!accept(l.origin))continue
-    const o=check(s,l,cause)
-    if(o)items.push(o)
+    const local=l?.origin.place===place?l.origin:l?.places?.[place]
+    if(!l||!local||l.found!==undefined||l.inspected===t||
+      subject!==undefined&&subject!==local.subject||accept&&!accept(local))continue
+    l.inspected=t
+    const o={...local,at:t,cause},f=s.book.facts[o.fact]
+    // 另有管轄和明確核查範圍，沿用定向核查加成，不挪用其他地區的收受史。
+    const chance=oversightRates(s,o.subject,t,[f],f.at).find+18
+    w.stats.opportunities++
+    if(draw(s,o,923)>=chance)continue
+    l.found=t
+    w.stats.found++
+    items.push(o)
   }
   return items
 }
-export function follow(s:Society,o:Origin){
+export function follow(s:Society,o:Origin,scope:readonly Origin[]=[o]){
   if(o.mandatory)return true
   const w=s.cases.watch,key=answerKey(o)
   if(w.answers[key]!==undefined)return w.answers[key]
-  if(o.at>s.w.t||!s.w.people[o.subject]||!s.book.facts[o.fact]||s.book.facts[o.fact].at>o.at)return false
-  const take=draw(s,o,924)<ratesFor(s).follow+exposure(s,o)
+  const f=s.book.facts[o.fact]
+  if(o.at>s.w.t||!s.w.people[o.subject]||!f||f.at>o.at)return false
+  // 只按所收線索，不讀同約未發現的附件、收受史、他人的原件或後來才送到的材料。
+  // 三年後才發現的本件金額仍可見，只有其他案件的次數受三年限制。
+  const known=scope.flatMap(q=>{
+    const r=s.book.facts[q.fact]
+    if(q.subject!==o.subject||q.at>o.at||!r||r.at>o.at||r.id!==o.fact&&r.at<=o.at-72||!isBenefit(r))return []
+    return [!r.deal&&q.deal?{...r,deal:q.deal}:r]
+  })
+  const take=draw(s,o,924)<oversightRates(s,o.subject,o.at,known,f.at).follow
   w.stats.considered++
   if(take)w.stats.pursued++
   return w.answers[key]=take

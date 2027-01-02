@@ -1,6 +1,6 @@
 # 《仕途》開發進度
 
-[1E 兩年代實測](docs/validation/CAREER_1E_SAMPLES.md) · [1F 家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
+[1E 兩年代實測](docs/validation/CAREER_1E_SAMPLES.md) · [1F 家計與監督](docs/validation/CAREER_1F_VALIDATION.md) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
 
 ## 目前檔案架構
 - [AGENTS.md](AGENTS.md) — 儲存庫協作、驗證、提交與文件維護規範。
@@ -13,7 +13,7 @@
 - `packages/career/{kin,finance,holdings,enterprise}.ts`、`data/scenarios/holdings.json` — 親屬自主成家與知情、收付款、投資估值、資產分割、企業經營與利益衝突。
 - `packages/career/{deals,dealStatus,autonomy,influence,blocs}.ts` — 多方往來、自治接洽、實際干預與迴避、集團承諾及反映。
 - `packages/career/events.ts`、`officials/model.ts` — 虛構事件、知情與案卷授權、在職及任用狀態、到期排程。
-- `packages/career/{cases,detection,regimes,evidence,receiptLedger}.ts`、`data/scenarios/regimes.json` — 案源、移送、調查、取證與個人卷宗。[制度來源和待核範圍](docs/sources/DISCIPLINE_SOURCES.md)。
+- `packages/career/{cases,detection,supervision,regimes,evidence,receiptLedger}.ts`、`data/scenarios/{regimes,supervision}.json` — 案源、移送、調查、取證與個人卷宗。[制度來源和待核範圍](docs/sources/DISCIPLINE_SOURCES.md)。
 - `packages/career/{defense,justice,adjudication,sanctions,remedies,judiciary,sentencing,mortality,trial}.ts` — 申辯、處分、司法、執行與重案試玩。[刑事與救濟轉錄](docs/sources/JUSTICE_SOURCES.md)及[量刑窗口](data/scenarios/sentencing.json)。
 - `packages/career/{inspectionCareer,taskforce,oversight,caseNetwork,visit,mirror}.ts`、`data/scenarios/inspectionCareer.json` — 紀檢分工與專業生涯、逐案委派、會商、巡視及同一案卷的多角色試玩。
 - `packages/career/{separation,vitality,legacy,ventures,mortality,estate,aftercare,biography}.ts` — 退離、健康、故舊、下海、死亡、繼承、關聯案件續核與傳記。參數見 `data/scenarios/{vitality,ventures}.json`。
@@ -61,7 +61,7 @@
 
 ## 進行中與待辦事項
 
-**1F 第一批已發布**　[1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) 通過 1,404 項 Vitest、101 項 Chromium 及 [Pages 6 項線上操作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)。[家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [審查](docs/reviews/REVIEW_1F.md) · [交接](HANDOFF.md#1f-第一批)。1F.6～1F.7 待啟動，正式長局留 1F.8。
+**1F 第一批已發布**　[1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) 通過 1,404 項 Vitest、101 項 Chromium 及 [Pages 6 項線上操作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)。[家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [審查](docs/reviews/REVIEW_1F.md) · [交接](HANDOFF.md#1f-第一批)。**第二批**　[1F.6 一般監督](docs/validation/CAREER_1F_VALIDATION.md#1f6-一般監督)已通過本機分層驗證，接續 1F.7 取證。正式長局及部署留 1F.8。
 
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 

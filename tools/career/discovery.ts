@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {parseArgs} from 'node:util'
-import {defaults,originalDifficulties,edition} from '../../packages/career/api.ts'
+import {defaults,difficulties,edition} from '../../packages/career/api.ts'
 import {casesTick,lodge,newCases,terminal,type FileCase} from '../../packages/career/cases.ts'
 import {newDeals,propose} from '../../packages/career/deals.ts'
-import {discover,discoveryRates,follow,inspectOrigins} from '../../packages/career/detection.ts'
+import {discoveryRates} from '../../packages/career/supervision.ts'
+import {discover,follow,inspectOrigins} from '../../packages/career/detection.ts'
 import {firm,known,newBook,officer,record,relative,tenure,unit} from '../../packages/career/events.ts'
 import {rates} from '../../packages/career/family.ts'
 import {pending,start,step} from '../../packages/career/game.ts'
@@ -23,7 +24,7 @@ assert(Number.isSafeInteger(samples)&&samples>=64&&samples<=8192,'每組種子�
 assert(Number.isSafeInteger(firstSeed)&&firstSeed>0&&lastSeed<=2147483647,'種子範圍無效')
 const historySeed=383
 // 暢玩與寬鬆使用相同監督率，保留三種不同機率的原始對照。
-const levels=originalDifficulties
+const levels=difficulties
 type Level=typeof levels[number]
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
 
@@ -210,8 +211,10 @@ function summarize(c:Count,level:Level){
 const metrics=['foundRate','followRate','discretionaryRate','checkedRate'] as const
 function direction(rows:ReturnType<typeof summarize>[]){
   return Object.fromEntries(metrics.map(key=>{
-    const [a,b,c]=rows.map(r=>r[key])
-    return [key,a===null||b===null||c===null?'缺分母':a>b||b>c?'逆序':a===b||b===c?'持平':'遞增']
+    const values=rows.map(r=>r[key])
+    if(values.some(n=>n===null))return [key,'缺分母']
+    const changes=values.slice(1).map((v,i)=>v!-values[i]!)
+    return [key,changes.some(x=>x<0)?'逆序':changes.includes(0)?'持平':'遞增']
   }))
 }
 // 延伸觀察按正式排程讓未發現者回查。先發現但暫存的個案不會自動取得同一輪回查。
@@ -331,7 +334,7 @@ const procedureCheck=fixedProcedure()
 const result=study()
 console.log(JSON.stringify({edition,historySeed,firstSeed,lastSeed,samples,discoveryRates,
   scope:[
-    '各格固定原職、時間、原件與曝光，同一種子配對三檔及兩種身分。以玩家組列數，自治組逐筆核對，不重複加總。',
+    '各格固定原職、時間、原件與曝光，同一種子配對四檔及兩種身分。以玩家組列數，自治組逐筆核對，不重複加總。',
     '主表只測取得同一次初始機會後的規則。巡視及主動監督為給定機會，不推定各地當年均能派隊。未推算自由局抽查頻率或人手等候時間。',
     'rechecks 另列例行監督當期、一年及三年回查。以初始線索為分母累計實際跟進意向，不計為立案。earlyDeferrals 為較高難度較早發現卻暫存，較低難度於後一輪跟進。',
     'foundRate 是發現數除以機會數。followRate 是按裁量規則跟進數除以發現數，discretionaryRate 是該數除以機會數。無分母時列 null。',
