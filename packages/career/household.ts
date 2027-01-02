@@ -2,7 +2,7 @@ import {splitDwelling} from './housing.ts'
 import {detained,mayServe} from './officials/model.ts'
 import {assisted,type Decision,type Fact,type Option} from './api.ts'
 import {
-  affordable,cashOutlook,carePolicy,credit,estimate,expenseText,familyActions,introduction,maintenance,marriageAge,marriageType,
+  affordable,cashOutlook,carePolicy,credit,estimate,expenseText,familyActions,formerPupils,introduction,maintenance,marriageAge,marriageType,
   marry,money,moneyFlow,jointCharge,monthlyTravel,payFor,post,rates,relocate,retiredMove,salary,schooling,settle,settleFormer,willing,
   type Household,type PreviousHome
 } from './family.ts'
@@ -148,7 +148,8 @@ export function syncHousehold(s:Society){
   for(const ex of previous){
     if((ex.deceased??Infinity)<=t||ex.settled===t)continue
     const amount=maintenance(ex,t)
-    const tuition=ex.guardian==='對方'?schooling(ex.children,t):0
+    const students=formerPupils(f,ex)
+    const tuition=ex.guardian==='對方'?schooling(ex.children,t,undefined,students):0
     const q=ex.partner.officer===undefined?undefined:w.people[ex.partner.officer]
     const separate=q?.seat===null&&!hasCentralPost(w,q)
     if(!amount&&!tuition&&!ex.unreceived&&!separate)continue
@@ -162,6 +163,7 @@ export function syncHousehold(s:Society){
     if(q){
       ex.settled=t
       const other=s.families[q.id]
+      if(students)other.transferred=students
       // 在職者（含中央專職）的教育費與生活費由常規月結扣除。退休者走退休金帳。
       post(other,t,incoming,outgoing+(separate?tuition:0))
       if(separate){
@@ -199,7 +201,7 @@ function separation(g:Game,requested=false){
   if(!requested)options.push(cancel)
   enqueue(g,'家事',requested?s.name+'提出分開生活':'商談離婚',
     '本人帳和家屬帳各自保留。共同帳由照顧未成年子女的一方分六成，其餘四成。沒有共同未成年子女則均分。前段婚姻的安排照舊。另購的共有資產與企業收益權按同一比例分持，實物去留與折價另議。分配比例為本局協議，扶養費按當年水平調整。'+
-    (students.length?'本戶另有 '+students.length+' 名 18 至 21 歲在學子女，仍由本人負擔教育費至各滿 22 歲，目前每月 '+money(schooling(students,t))+'。':''),
+    (students.length?'本戶另有 '+students.length+' 名 18 至 21 歲在學子女，仍由本人負擔教育費至各滿 22 歲，目前每月 '+money(schooling(students,t,undefined,f.arrangement?.pupils))+'。':''),
     options,[{key:'jointCash',label:'共同帳可分存款',value:money(f.cash)},{key:'homeValue',label:'房產權益',value:money(f.assets)},
       {key:'jointAssets',label:'另購共有資產',value:money(sharesOverview(g))},{key:'jointBusiness',label:'共同企業權益',value:money(enterpriseValue(g,true))},{key:'jointDebt',label:'共同負債',value:money(f.debt)}])
 }
@@ -226,8 +228,12 @@ function divorce(g:Game,guardian:PreviousHome['guardian']){
     delete w.reunion;delete w.spouse
   }
   f.spouse=null;f.home=town(g);f.apart=0;f.childDue=-1;f.nextMarriage=t+72
-  a.trust=60;a.misses=0;a.visits=false;a.review=a.repair=-1;a.matchAfter=t+12
-  delete a.careerTerm;delete a.awayReview;delete a.task
+  a.trust=60;a.misses=0;a.visits=false;a.review=-1;a.matchAfter=t+12
+  const child=a.schoolCompanion===undefined?undefined:a.pupils?.[a.schoolCompanion]
+  if(!child||!f.children.includes(child.birth)){
+    a.repair=-1;a.careAt=0;delete a.schoolCompanion;delete a.task
+  }
+  delete a.careerTerm;delete a.awayReview
   const text='與'+s.name+'離婚。對方分得 '+money(share.cash)+' 存款、'+money(share.assets)+' 房產權益，承擔 '+
     money(share.debt)+' 債務。'+(share.unpaid?'未付帳款分擔 '+money(share.unpaid)+'。':'')+
     (share.children.length?'子女由'+guardian+'照顧，未成年扶養費按月結算。':'')
@@ -446,6 +452,7 @@ function education(g:Game){
     const years=age(birth,t),when=birth+years*24
     if(![6,14,17].includes(years)||a.school?.includes(when))continue
     a.school??=[];a.school.push(when)
+    a.schoolTarget=a.pupils?.findIndex(p=>p.here&&p.birth===birth)
     const cost=schoolCost(t,years)
     const what=years===6?'入學接送':years===14?'升學備考':'報考與住宿'
     const subject=years===6?'孩子要上小學，放學以後還沒人接。':years===14?'孩子面臨升學考試，晚自習後需要有人照應。':
@@ -456,7 +463,7 @@ function education(g:Game){
         disabled:a.repair!==-1?'已有陪伴約定，這半年不能再答應一份。':undefined},
       {id:'school-help-'+years,title:years===17?'補貼報名與安頓費':'請親友幫忙照顧',detail:'另外支付就學協助費。',cost:moneyFlow('共同帳',f.cash,-cost),disabled:affordable(f,cost)},
       {id:'school-leave',title:'維持工作安排',detail:'不額外支出或調整日程。',risk:'家人得自己設法，可能影響信任。'}
-    ],[{key:'familyPlace',section:'attachment',label:'家庭所在地',value:placeName(f.home,t)},{key:'educationCost',label:'每月教育費',value:money(schooling(f.children,t))}])
+    ],[{key:'familyPlace',section:'attachment',label:'家庭所在地',value:placeName(f.home,t)},{key:'educationCost',label:'每月子女衣食及教育',value:money(schooling(f.children,t,undefined,a.pupils))}])
     return true
   }
   return false
@@ -596,6 +603,11 @@ export function familyTick(g:Game,last:number,automaticCare=false){
     if(t>=a.repair){
       const kept=a.careAt>=carePolicy.companionship
       const task=a.task??'陪伴約定'
+      if(a.schoolCompanion!==undefined){
+        const pupil=a.pupils?.[a.schoolCompanion]
+        if(kept&&pupil?.here)pupil.company++
+        delete a.schoolCompanion
+      }
       promiseResult(g,kept,kept?'依約完成'+task+'，家人願意重新商量去向。':'沒有履行半年的'+task+'。')
       if(!kept&&a.task==='分擔進修期間的家務'&&f.spouse)delete f.spouse.courseAt
       a.repair=-1
@@ -690,6 +702,7 @@ export function familyResolve(g:Game,id:string){
     case 'house-repair':case 'school-care':case 'course-care':case 'distance-care':
       a.repair=t+carePolicy.periods;a.careAt=0;a.lastCare=g.care
       a.task=id==='school-care'?'陪伴孩子就學':id==='course-care'?'分擔進修期間的家務':id==='distance-care'?'兩地陪伴':'陪伴約定'
+      if(id==='school-care')a.schoolCompanion=a.schoolTarget
       if(id==='course-care')f.spouse!.courseAt=a.repair
       text='約好 '+ym(a.repair)+' 前留出 '+carePolicy.companionship+' 個時段，完成'+a.task+'。';break
     case 'course-help':
@@ -698,6 +711,10 @@ export function familyResolve(g:Game,id:string){
       text='共同帳支付 '+money(2*rates(t)[1])+' 請人幫忙，配偶預計 '+ym(f.spouse!.courseAt)+' 結業。';break
     case 'school-help-6':case 'school-help-14':case 'school-help-17':
       payFor(f,t,schoolCost(t,Number(id.split('-')[2])),'就學協助',f.home,'子女')
+      if(a.schoolTarget!==undefined&&!f.unpaid){
+        const child=a.pupils?.[a.schoolTarget]
+        if(child?.here)child.practice+=12
+      }
       f.harmony=limit(f.harmony+4)
       text='共同帳支付就學協助費 '+money(schoolCost(t,Number(id.split('-')[2])))+'。';break
     case 'school-leave':case 'course-later':case 'distance-wait':

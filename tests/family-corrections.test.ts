@@ -3,7 +3,7 @@ import {defaults} from '../packages/career/api.ts'
 import {partnerIncome} from '../packages/career/couple.ts'
 import {estateSuccessors,estateTick,settleEstate} from '../packages/career/estate.ts'
 import {officer,record,unit} from '../packages/career/events.ts'
-import {estimate,expenses,maintenance,rates,schooling,settle,spend} from '../packages/career/family.ts'
+import {estimate,expenses,formerPupils,maintenance,rates,schooling,settle,spend} from '../packages/career/family.ts'
 import {financeView} from '../packages/career/finance.ts'
 import {start,step} from '../packages/career/game.ts'
 import {livingParent,syncHousehold} from '../packages/career/household.ts'
@@ -40,7 +40,7 @@ function studentHome(){
 test('1979／7 分戶，滿 18 歲扶養停止、教育續至 22 歲，短缺列未付，日後收入補繳',()=>{
   const {g,f,p,ex,k,child}=studentHome()
   const t=g.w.t,[base,living]=rates(t),pay=Math.round(base*ex.partner.rate/100)
-  const tuition=schooling(ex.children,t)
+  const tuition=schooling(ex.children,t,undefined,formerPupils(home(g),ex))
   const adult=child.birth+18*24
   expect(maintenance(ex,adult-1)).toBeGreaterThan(0)
   expect(maintenance(ex,adult)).toBe(0)
@@ -118,7 +118,7 @@ test('一般配偶先亡，先析夫妻共有，原配偶私帳只入遺產一�
 test('分戶教育費有欠款，本人先亡時獨立帳不倒扣，不把負現金重算一次',()=>{
   const {g,ex,k,p}=studentHome()
   const t=g.w.t,[base,living]=rates(t)
-  const short=living+schooling(ex.children,t)-Math.round(base*ex.partner.rate/100)
+  const short=living+schooling(ex.children,t,undefined,formerPupils(home(g),ex))-Math.round(base*ex.partner.rate/100)
   expect(short).toBeGreaterThan(0)
   syncHousehold(g);kinTick(g)
   expect(ex.unpaid).toBe(short)

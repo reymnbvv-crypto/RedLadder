@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1F.2'
+export const edition='1F.3'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -106,6 +106,7 @@ export type Officer={id:number;name:string;age:number;place:string;post:string;g
 export type Dossier=Officer & {bio:Fact[];terms:Fact[];links:Fact[];canVisit:boolean;canRecommend:boolean;hint:string;actions:Option[]}
 export type RecordLine={date:string;kind:string;text:string;person?:number;source?:string}
 export type FamilyView={
+  pupils?:ReturnType<typeof import('./childSupport.ts').studentView>
   budgetOptions:{budget:typeof budgets[number];costs:string;balance:string;effect:string}[]
   spouse:string;spouseId?:number;children:string;note:string;budget:typeof budgets[number];harmony:number
   cash:number;debt:number;assets:number;income:number;expenses:number

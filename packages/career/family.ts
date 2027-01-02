@@ -1,6 +1,7 @@
 import {housingAction,housingFacts,housingMonth,housingOptions,serviceMortgage,shelterBudget,type Dwelling,type Residence} from './housing.ts'
 import {detained,payGrade,paySeniority,type Person} from './officials/model.ts'
 import data from '../../data/scenarios/livelihood.json' with {type:'json'}
+import {childCosts,educationMonth,type Pupil} from './education.ts'
 import {age,limit,roll,year,ym} from './time.ts'
 import {backgrounds,balance,budgets,effort,type Setup,type FamilyView,type Option} from './api.ts'
 import {local,placeName,province,regionKey} from './officials/regions.ts'
@@ -13,6 +14,7 @@ type Budget=FamilyView['budget']
 type LivingMonth={
   at:number;budget:Budget;costs:number;upgrade:number;basicGap:number;upgradeGap:number
   borrowed:number;unpaid:number;comfort:number
+  childFee?:number;childExtra?:number
   // 只在基本用度入不敷出時記下本期項目，避免事後拿新居地與新薪俸還原舊帳。
   gap?:{income:number;housing:number;travel:number;tuition:number;care:number;maintenance:number}
 }
@@ -35,11 +37,13 @@ export type Arrangement={
   contract:'比例'|'定額'|'分項';fixed:number;trust:number;misses:number;own:number
   visits:boolean;review:number;warning:number;relief:number;matchAfter:number;repair:number;careAt:number
   lastCare:number;previous:PreviousHome[];widowed?:number;parentsLostAt?:number
+  pupils?:Pupil[];schoolTarget?:number;schoolCompanion?:number
   school?:number[];careerTerm?:number;awayReview?:number;task?:string;careNeed?:number
   retiredHome?:{from:number;place:number}
 }
 export type Household={
   id:number;home:number;spouse:null|Partner
+  transferred?:Pupil[]
   children:number[];budget:FamilyView['budget'];harmony:number;cash:number;debt:number;assets:number
   major:Expense[];monthly:number[][];annual:number[][];since:number;last:number;income:number;out:number;pressure:number
   changes:[number,string][];nextMarriage:number;childDue:number;nextCare:number;apart:number;lastSpend:number
@@ -158,8 +162,13 @@ export function salary(p:Member,t:number,place:number,grade=p.grade){
   return Math.round(rates(t)[0]*(1+adjusted*.125+Math.min(35,age(p.entered,paySeniority(p,t)))*.009)*area[place].pay*factor)
 }
 export const maintenance=(ex:PreviousHome,t:number)=>(ex.deceased??Infinity)<=t?0:ex.children.filter(b=>age(b,t)<18).length*Math.round(rates(t)[1]*.28)
-export const schooling=(children:number[],t:number,living=rates(t)[1])=>children.reduce((v,b)=>
-  v+Math.round(living*(age(b,t)<15?.33:age(b,t)<22?.69:0)),0)
+// 分戶後沿用同一孩子的學習經歷與本人志願，對方自行負擔普通方案。
+export function formerPupils(f:Household,ex:PreviousHome){
+  if(ex.guardian!=='對方'||ex.deceased!==undefined)return
+  return f.arrangement?.pupils?.filter(p=>!p.here&&ex.children.includes(p.birth)).map(p=>({...p,here:true}))
+}
+export const schooling=(children:number[],t:number,living=rates(t)[1],pupils?:Pupil[])=>
+  childCosts(children,t,rates(t)[0],living,pupils).total
 // 普通前配偶沿用原分戶帳。扶養費如同其他非玩家家庭優先撥付，缺口記為實借，
 // 生活及教育費只列實支，未付由後續餘款先補繳再還本金。舊存檔的負額只轉一次。
 export function settleFormer(ex:PreviousHome,t:number,incoming:number,outgoing:number,tuition:number){
@@ -209,7 +218,8 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
     Math.min(spouse,Math.round(living*.85)):Math.round(spouse*.72)
   const privatePay=a&&f.spouse?Math.round(pay*.1):0
   const routine=routineBudget(f,t,place),costs=routine.total
-  const tuition=schooling(f.children,t,living)
+  const education=childCosts(f.children,t,base,living,a?.pupils??f.transferred)
+  const tuition=education.total
   const care=(a?.parentsLostAt??Infinity)<=t?0:Math.round(living*(age(p.birth,t)>=33?.23:.1))
   const shelter=shelterBudget(f,t,place,away,Math.round(rent*area[place].rent))
   const housing=shelter.housing
@@ -231,8 +241,8 @@ export function estimate(p:Member,f:Household,t:number,place:number,mode:'curren
   const expenses=necessary+arrears+bridge
   // 高於適中的日常用度單列。先保留贍養、育兒、扶養和兩地開支，還本及補繳只用餘款。
   const upgrade=costs>0&&data.standards[f.budget].factor>1?costs-livingCost(f,t,place,'適中'):0
-  const basicGap=Math.max(0,necessary-upgrade-income),upgradeGap=Math.max(0,necessary-income)-basicGap
-  return {routine,shelter,mortgage,away,pay,privatePay,spouse,shared,costs,tuition,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
+  const basicGap=Math.max(0,necessary-upgrade-education.premium-income),upgradeGap=Math.max(0,necessary-income)-basicGap
+  return {routine,shelter,mortgage,away,pay,privatePay,spouse,shared,costs,tuition,education,care,housing,travel,incoming,outgoing,arrears,loan,expenses,income,
     delta:income-expenses,upgrade,basicGap,upgradeGap}
 }
 export function budgetOptions(p:Member,f:Household,t:number,place:number):FamilyView['budgetOptions']{
@@ -370,6 +380,7 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   if(f.cash+m.delta>=0&&!f.unpaid)f.pressure=Math.max(0,f.pressure-(m.delta>=0?2:1))
   serviceMortgage(f,t,m.shelter.principal,m.mortgage)
   post(f,t,m.income,m.expenses,0,m.loan)
+  if(a?.pupils&&!f.unpaid)educationMonth(a.pupils,t)
   if(f.spouse)f.spouse.reserve+=m.spouse-m.shared
   f.apart=m.away?f.apart+1:0
   if(a){
@@ -393,6 +404,7 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
     const months=f.living??=[]
     months.push({at:t,budget:f.budget,costs:m.costs,upgrade:m.upgrade,basicGap:m.basicGap,upgradeGap:m.upgradeGap,
       borrowed:f.debt-debt+m.loan,unpaid:(f.unpaid??0)-owed,comfort:bonus,
+      ...(m.education.fees?{childFee:m.education.fees,childExtra:m.education.premium}:{}),
       gap:m.basicGap?{income:m.income,housing:m.housing,travel:m.travel,tuition:m.tuition,care:m.care,maintenance:m.outgoing}:undefined})
   }else{
     const stress=(f.pressure>1?3:0)+(f.apart>3&&f.apart%2===0?1:0)
@@ -522,6 +534,7 @@ function gaps(basicGap:number,upgradeGap:number){
 function monthDetails(m?:LivingMonth){
   if(!m)return ''
   return '。'+m.budget+'生活費應付 '+money(m.costs)+(m.upgrade?'（含自選升級 '+money(m.upgrade)+'）':'')+
+    (m.childFee?'。托育及教育 '+money(m.childFee)+(m.childExtra?'（含自選 '+money(m.childExtra)+'）':''):'')+
     (m.basicGap||m.upgradeGap?'。'+gaps(m.basicGap,m.upgradeGap):'')+
     (m.borrowed?'，本次周轉 '+money(m.borrowed):'')+(m.unpaid?'，新增未付 '+money(m.unpaid):'')+
     (m.comfort?'。改善生活使和睦另升 '+m.comfort+' 點':'')
@@ -533,24 +546,25 @@ export function cashOutlook(f:Household,m:ReturnType<typeof estimate>){
     (f.unpaid?'有未付帳款，結餘先作補繳。':m.income?'每月可留存約 '+Math.round(m.delta/m.income*100)+'% 共同收入。':'暫無經常收入。'):
     (f.deficitMonths?'已連續 '+f.deficitMonths+' 個月短缺。':'')+
     (months?'按現有用度，積蓄可再支應 '+months+' 個月。':'現有積蓄不足以填補一個月缺口。')+
-    (m.upgradeGap?'調回適中每月可少支 '+money(m.upgrade)+'。':'')
+    (m.upgradeGap&&m.upgrade?'調回適中每月可少支 '+money(m.upgrade)+'。':'')
   return {months,urgent,text}
 }
 export function familyView(p:Member,f:Household,t:number,place:number,sharedSavings?:string):FamilyView{
   const m=estimate(p,f,t,place)
   const s=f.spouse,a=f.arrangement
   const months=new Map(f.living?.slice(-12).map(item=>[item.at,item]))
-  const years=new Map<number,{basicGap:number;upgradeGap:number;upgrade:number;comfort:number}>()
+  const years=new Map<number,{basicGap:number;upgradeGap:number;upgrade:number;comfort:number;childFee:number}>()
   for(const item of f.living??[]){
-    const y=year(item.at),r=years.get(y)??{basicGap:0,upgradeGap:0,upgrade:0,comfort:0}
-    r.basicGap+=item.basicGap;r.upgradeGap+=item.upgradeGap;r.upgrade+=item.upgrade;r.comfort+=item.comfort
+    const y=year(item.at),r=years.get(y)??{basicGap:0,upgradeGap:0,upgrade:0,comfort:0,childFee:0}
+    r.basicGap+=item.basicGap;r.upgradeGap+=item.upgradeGap;r.upgrade+=item.upgrade+(item.childExtra??0);r.comfort+=item.comfort
+    r.childFee+=item.childFee??0
     years.set(y,r)
   }
   const recent=f.monthly.slice(-12).map(row=>({at:row[0],kind:'月結',text:accountLine(row)+monthDetails(months.get(row[0]))}))
   const annual=f.annual.map(row=>{
     const sum=years.get(year(row[0]))
     return {at:row[0],kind:'年結',text:accountLine(row)+(sum?'。全年自選升級應付 '+money(sum.upgrade)+'。'+
-      gaps(sum.basicGap,sum.upgradeGap)+(sum.comfort?'。改善生活使和睦累計另升 '+sum.comfort+' 點':''):'')}
+      (sum.childFee?'全年托育及教育應付 '+money(sum.childFee)+'。':'')+gaps(sum.basicGap,sum.upgradeGap)+(sum.comfort?'。改善生活使和睦累計另升 '+sum.comfort+' 點':''):'')}
   })
   const ledger=[
     ...recent,...annual,
@@ -596,8 +610,10 @@ export function familyView(p:Member,f:Household,t:number,place:number,sharedSavi
       {label:'日常生活',value:money(m.costs)+(m.upgrade?'（含自選升級 '+money(m.upgrade)+'）':'')},
       {label:'其中 · '+m.routine.era,value:'衣食 '+money(m.routine.food)+'、交通 '+money(m.routine.transit)+
         '、家用維護 '+money(m.routine.upkeep)+'、人情 '+money(m.routine.gifts)},
-      ...(m.upgrade||m.basicGap?[{label:'每月缺口',value:gaps(m.basicGap,m.upgradeGap)}]:[]),
-      {label:'贍養與教育',value:money(m.tuition+m.care)},
+      ...(m.upgrade||m.education.premium||m.basicGap?[{label:'每月缺口',value:gaps(m.basicGap,m.upgradeGap)}]:[]),
+      {label:'贍養',value:money(m.care)},
+      ...(m.tuition?[{label:'子女衣食',value:money(m.education.subsistence)},
+        {label:'托育及教育',value:money(m.education.fees)+(m.education.premium?'（含自選 '+money(m.education.premium)+'）':'')}]:[]),
       ...(m.shelter.rate?[{label:'家人住處租金',value:money(m.shelter.rate)}]:[]),
       ...(m.shelter.rentIn?[{label:'收取租金',value:money(m.shelter.rentIn)}]:[]),
       ...(m.shelter.maintenance?[{label:'房屋維護',value:money(m.shelter.maintenance)}]:[]),

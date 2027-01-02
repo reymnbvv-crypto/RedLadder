@@ -268,6 +268,15 @@ export function Family(props:Play){
           <h3>住處與家庭約定</h3>
           <Facts facts={f.agreements}/>
         </>}
+        {!!f.pupils?.length&&<>
+          <h3>子女成長與資助</h3>
+          {f.pupils.map(row=><details key={row.id}>
+            <summary>{row.title}</summary>
+            <p className="st-muted">{row.detail}</p>
+            {!view.ended&&!view.confined&&row.options.length>0&&
+              <Options items={row.options} choose={id=>void act({type:'spend',id})} busy={busy||!!view.decision}/>}
+          </details>)}
+        </>}
         {!view.ended&&!view.confined&&<>
           <h3>生活安排</h3>
           <p className="st-muted">選定後每月從共同帳支付，隨時能調整。長期短缺會消耗積蓄。</p>

@@ -14,6 +14,7 @@ import {inspectionPost,supervisorLabel} from './inspectionCareer.ts'
 import {deskView} from './oversight.ts'
 import {justiceView} from './justice.ts'
 import {casesView} from './cases.ts'
+import {studentView} from './childSupport.ts'
 import {kinView} from './kin.ts'
 import {holdingsView,sharesOverview} from './holdings.ts'
 import {enterpriseValue,enterpriseView} from './enterprise.ts'
@@ -174,6 +175,7 @@ export function display(g:Game,b:Bundle):View{
   const member=(id:number)=>({id,name:w.people[id].name})
   const difficulty=w.difficulty??'標準'
   const kin=kinView(g),family=familyView(p,f,t,town(g),kin.people.find(k=>k.role==='配偶')?.balance)
+  family.pupils=studentView(g)
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
   const letter=voiced(pending(g),t,regions[town(g)].key)
   const decision=letter?delivery(g,letter).decision:null,dinner=family.options.find(o=>o.id==='gather')

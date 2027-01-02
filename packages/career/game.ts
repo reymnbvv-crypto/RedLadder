@@ -22,6 +22,7 @@ import {newExit,exitSchema,exitDecision,exitAction,answerExit,exitTick,checkReti
 import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,rememberDeparture,legacyTick} from './legacy.ts'
 import {balance,lifeRoutes,mortalities,mirrors,trials,domains,pursuits,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,checkAsset,assetResolve,assetReply} from './holdings.ts'
+import {settleChildCredit,spendEducation} from './childSupport.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessOffer,businessAnswer,businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
 import {financeSchema,syncFinance,financeTick,financeAction} from './finance.ts'
@@ -206,6 +207,7 @@ function syncFamily(g:Game){
 function settleFamily(g:Game){
   syncFamily(g)
   kinTick(g)
+  settleChildCredit(g)
   holdingsTick(g)
   enterpriseTick(g)
   financeTick(g)
@@ -757,6 +759,7 @@ export function step(g:Game,a:Action,observe?:()=>void){
   if(me(g).death||a.type!=='advance'&&seated!==me(g).seat)
     closePledges(g,(text,id)=>note(g,'履約',text,id))
   if(me(g).death){
+    settleChildCredit(g)
     settleEstate(g)
     return
   }
@@ -791,7 +794,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
     throw Error('目前未在職或已暫停履職。')
   if((a.type==='works'||a.type==='policy'||a.type==='directive'||a.type==='province')&&inspectionPost(g,p.id))throw Error('已調任紀檢監察，原行政業務須由接任者處理。')
   if(a.type==='advance'&&(pending(g)||beforeAdvance(g,p.id)))throw Error('請先處理當前的決定。')
-  if(a.type==='spend'&&a.id==='retire-home'&&pending(g))throw Error('請先答覆辦公桌上的決定。')
+  if(a.type==='spend'&&(a.id==='retire-home'||a.id.startsWith('edu-'))&&pending(g))throw Error('請先答覆辦公桌上的決定。')
   if(a.type==='choose'){
     const choice=reply?.options.find(o=>o.id===a.id)
     if(!choice||choice.disabled)throw Error('決定已失效或不具備條件。')
@@ -972,6 +975,7 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       if(reviewOptions(w).length&&['separate','match','together','arrange','split'].includes(a.id))throw Error('請先完成考察補件。')
       if(a.id==='parents'&&!livingParent(g))throw Error('父母已故，不能再匯家用。')
       if(familySpend(g,a.id))return
+      if(a.id.startsWith('edu-'))return spendEducation(g,a.id)
       const dinner=a.id==='gather'?gathering(g):undefined
       if(dinner?.disabled)throw Error(dinner.disabled)
       const guest=dinner?w.people[a.guest??dinner.guests[0]]:undefined

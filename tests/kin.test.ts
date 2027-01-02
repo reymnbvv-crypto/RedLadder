@@ -222,7 +222,8 @@ test.each(['一般','幹部'] as const)('%s配偶的個人帳、雙生子女和�
   until(g,1)
   if(s.officer===undefined){
     const [base,living]=rates(1)
-    expect(ex.balance).toBe(from-100+Math.round(base*s.rate/100)-living-2*Math.round(living*.33)+maintenance(ex,1))
+    const infant=Math.round(living*.25)+Math.round(base*.6*.38/12)
+    expect(ex.balance).toBe(from-100+Math.round(base*s.rate/100)-living-2*infant+maintenance(ex,1))
   }
   until(g,12)
   step(g,{type:'spend',id:'match'})

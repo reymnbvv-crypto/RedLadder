@@ -196,3 +196,13 @@ test('幹部生前已經手而身後才出結果，保留原約和辦理結果�
     expect(g.book.facts[d.outcome].kind).toBe('資源分配結果')
   }
 })
+
+test('喪偶後仍可履行幼兒陪伴約定，保留原子女與期限',()=>{
+  const {g,w,a,q,child}=pair()
+  step(g,{type:'spend',id:'edu-0-'+w.t+'-care'})
+  const due=a.repair
+  die(g,q.id)
+  expect(a.repair).toBe(due)
+  expect(a.pupils?.[a.schoolCompanion!]?.id).toBe(child.id)
+  expect(a.task).toContain(child.name)
+})

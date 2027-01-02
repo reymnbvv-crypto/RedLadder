@@ -3,7 +3,8 @@ import life from '../../data/scenarios/livelihood.json' with {type:'json'}
 import names from '../../data/scenarios/officials.json' with {type:'json'}
 import type {Option,RecordLine} from './api.ts'
 import {inform,known,knownOriginal,officer,record,relative,type Actor} from './events.ts'
-import {maintenance,money,post,rates,schooling,settleFormer,type Partner} from './family.ts'
+import {graduate,pupil,stageOf,studyChoice} from './education.ts'
+import {formerPupils,maintenance,money,post,rates,schooling,settleFormer,type Partner} from './family.ts'
 import {note,type Game} from './life.ts'
 import {home,me,meet,personPost,town} from './society.ts'
 import {detained} from './officials/model.ts'
@@ -35,7 +36,7 @@ function source(g:Game,k:Kin){
   if(!partner||partnerId(f.id,partner)!==k.id)throw Error('配偶帳戶對應失效。')
   const ledger=partner.officer===undefined?undefined:g.families[partner.officer]
   if(partner.officer!==undefined&&!ledger)throw Error('配偶的家屬帳尚未載入。')
-  return {partner,ledger,ex}
+  return {partner,ledger,ex,pupils:ex?formerPupils(f,ex):undefined}
 }
 export function kinCash(g:Game,k:Kin){
   const s=source(g,k)
@@ -43,7 +44,7 @@ export function kinCash(g:Game,k:Kin){
 }
 // 夫妻月結、幹部個人帳和扶養期間的分戶收支都由原家計處理。
 function independent(s:ReturnType<typeof source>,t:number){
-  return !s||!!s.ex&&!s.ledger&&!maintenance(s.ex,t)&&!(s.ex.guardian==='對方'&&schooling(s.ex.children,t))
+  return !s||!!s.ex&&!s.ledger&&!maintenance(s.ex,t)&&!(s.ex.guardian==='對方'&&schooling(s.ex.children,t,undefined,s.pupils))
 }
 // 一般收支和贈與、投資都歸到發生月。月結當日再動帳也要更新該月與該年。
 function postPersonal(k:Kin,t:number,income:number,out:number){
@@ -158,11 +159,25 @@ export function syncKin(g:Game){
     const id=relative(f.id,'子女-'+birth+'-'+order)
     if(from>birth&&!g.kin.people.some(k=>k.id===id))kinship(g,id,birth,{from:birth,role:'子女',guardian:officer(p.id)})
     kinship(g,id,birth,{from,role:'子女',guardian})
+    const students=f.arrangement!.pupils??=[],k=g.kin.people.find(r=>r.id===id)!
+    const here=guardian===officer(p.id)
+    let person=students.find(v=>v.id===id)
+    if(!person){
+      person=pupil(g.w.seed,f.id,k,order,here)
+      students.push(person)
+    }
+    if(person.here!==here){person.here=here;delete person.level}
+    if(k.dead!==undefined)person.dead=k.dead
+    if(k.study)person.entry=k.study
+    else if(age(birth,t)>=18)person.entry??=studyChoice(person,person.entryDraw)
   }
   for(const ex of f.arrangement!.previous){
     if((ex.deceased??Infinity)<=t)continue
     partner(ex.partner,ex.until)
-    if(ex.guardian==='對方')for(const birth of ex.children)child(birth,partnerId(f.id,ex.partner),ex.until)
+    if(ex.guardian==='對方'){
+      for(const birth of ex.children)child(birth,partnerId(f.id,ex.partner),ex.until)
+      if(ex.partner.officer!==undefined)g.families[ex.partner.officer].transferred=formerPupils(f,ex)
+    }
   }
   if(f.spouse)partner(f.spouse)
   for(const birth of f.children){
@@ -233,7 +248,9 @@ function settleKin(g:Game,k:Kin){
   if(years<22&&!s)return
   const [base,living]=rates(t)
   const rate=s?s.partner.resume>t?0:s.partner.rate:k.job==='退休'?65:78+roll(g.w.seed,me(g).id,k.birth,761,38)
-  const income=Math.round(base*rate/100),amount=kinCash(g,k)+income
+  const result=k.role==='子女'?home(g).arrangement!.pupils?.find(p=>p.id===k.id)?.qualification:undefined
+  const skill=result&&result!=='一般就業'&&years<60?8:0
+  const income=Math.round(base*(rate+skill)/100),amount=kinCash(g,k)+income
   const out=Math.min(Math.max(0,amount),living)
   k.cash=amount-out
   postPersonal(k,t,income,out)
@@ -242,16 +259,24 @@ function employment(g:Game,k:Kin){
   const t=g.w.t
   if(k.role==='配偶'||k.role==='前配偶'||(t-k.birth)%24!==0)return
   const years=age(k.birth,t)
+  const f=home(g),student=k.role==='子女'?f.arrangement!.pupils?.find(p=>p.id===k.id):undefined
+  if(student?.here&&[0,3,6,12,15,18].includes(years))
+    f.changes.push([t,k.name+'進入'+stageOf(years,student).title+'階段，可在日常家計安排新的托育或教育預算。'])
   if(years===18&&k.role==='子女'){
     const seed=roll(g.w.seed,k.birth,t,764,100)
-    k.study=seed<30?'準備招考':seed<55||home(g).unpaid&&seed<75?'學徒訓練':'繼續升學'
+    k.study=student?.entry??(seed<30?'準備招考':seed<55||home(g).unpaid&&seed<75?'學徒訓練':'繼續升學')
     const text=k.name+'自己選擇'+k.study+'，日後自行決定求職和經營。',id='kin-study:'+k.id
     record(g,{id,at:t,kind:'親屬求學',text,actors:[k.id]},[k.id])
-    if(together(g,k)||canShare(g,k)){
+    if(student?.here||together(g,k)||canShare(g,k)){
       inform(g,id,officer(me(g).id),'告知',text,k.id)
       k.letters.push(id)
     }
   }
+  if(student&&years===22){
+    student.qualification=graduate(student,roll(g.w.seed,k.birth,t,3187,100))
+    if(student.here)f.changes.push([t,k.name+student.qualification+'，自此獨立負擔生活，另可在日常家計決定是否資助。'])
+  }
+  if(student&&years===25)f.changes.push([t,k.name+'來信商量成家立業的開支，可在日常家計回覆。'])
   let job=k.job
   if([6,22,60].includes(years))job=occupation(g,k.birth,k.role)
   else if(years>22&&years<60&&life.job.includes(job)&&roll(g.w.seed,k.birth,t,762,12)===0)
