@@ -7,7 +7,7 @@ import {targets} from './influence.ts'
 import {note,type Game} from './life.ts'
 import {local,regionKey,province} from './officials.ts'
 import {supervisionPlan,regime,jurisdiction} from './regimes.ts'
-import {sceneWorld,takeRole} from './scenes.ts'
+import {sceneWorld,paymentManager} from './scenes.ts'
 import {me,societyStep,type Society} from './society.ts'
 import {syncTeam,teamDuty,type CaseRole} from './taskforce.ts'
 import {age,month} from './time.ts'
@@ -25,10 +25,12 @@ export function mirrorWorld(protectedCities:readonly string[]|undefined,m:Mirror
 }
 const invalid=()=>Error('案件對照的原職、受理機關或交接者有變。')
 function payment(s:Society){
-  const {p}=takeRole(s,'takeover'),w=s.w,subject=p.id
+  const role=paymentManager(s)
+  if(!role)throw invalid()
+  const {p,work}=role,w=s.w,subject=p.id
+  w.player=subject
   initInspectionCareer(s)
-  const work=s.works.find(v=>v.manager===p.id&&!v.done&&v.end>=w.t+12)
-  const target=targets(s,p.id).find(t=>work&&t.work===work.id)
+  const target=targets(s,p.id).find(t=>t.work===work.id)
   if(!target)throw invalid()
   const place=target.place
   // 親屬先接受代付。兩個半月後公司才找本人談工程，是否承諾及簽辦是另外兩件事。

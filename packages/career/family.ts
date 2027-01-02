@@ -351,7 +351,7 @@ function close(f:Household,t:number,detail:boolean,income:number,out:number){
   }
   f.last=t
 }
-export function settle(p:Member,f:Household,t:number,place:number,seed:number,detail:boolean,player=false){
+export function settle(p:Member,f:Household,t:number,place:number,seed:number,detail:boolean,player=false,sceneOpening=false){
   if((p.death?.at??Infinity)<=t||t<=f.last||t%2===0)return
   if(f.contributions){
     housingMonth(p,f,t,true)
@@ -372,7 +372,11 @@ export function settle(p:Member,f:Household,t:number,place:number,seed:number,de
   if(!f.spouse)f.home=place
   if(!player&&f.home!==place&&f.spouse?.mobile&&f.apart>=8)relocate(f,place,t)
   if(f.autoCare&&(player||t>=(f.autoCare.treatment?.until??0)))delete f.autoCare
-  if(t>=f.nextCare&&!player&&!f.arrangement){
+  // 固定接任題以原醫療帳重建接手前名冊。一般報到與接手後一律按本局保障及療程結算。
+  if(sceneOpening&&t>=f.nextCare&&!player&&!f.arrangement){
+    payFor(f,t,rates(t)[1]*(2+roll(seed,f.id,t,14,4)),'家人住院',place,'父母')
+    f.nextCare=t+96+2*roll(seed,f.id,t,15,50)
+  }else if(t>=f.nextCare&&!player&&!f.arrangement){
     const e=f.autoCare=autonomousEpisode(f.id,p.birth,f.home,t,seed)
     const [base,living]=rates(t),b=medicalBill(e,t,base,living)
     payFor(f,t,b.joint,episode(e.treatment!.kind).name,e.origin,e.role)

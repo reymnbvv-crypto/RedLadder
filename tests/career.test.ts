@@ -147,13 +147,13 @@ for(const year of origins)test(year+' 皖閩原局十五年，快轉、查人、
   expect(me(g).tours.map(t=>t.kind)).toContain('掛職')
   expect(me(g).terms[1].reason).toBe('提拔')
   expect(me(g).grade).toBe(me(g).terms.filter(x=>x.reason==='提拔').length)
-  // 固定兩局的實際生效期與落選次數。1991 第三次交接是平調，不算第三次提拔。
+  // 家計會影響自治官員的交流及缺額，固定兩局的生效期、職級、異動與落選次數。
   expect(g.deals.rows.filter(d=>d.actor===me(g).id).every(d=>!d.agreed&&!d.intervention)).toBe(true)
   expect(g.deals.rows.some(d=>d.actor!==me(g).id&&d.intervention&&d.outcome)).toBe(true)
-  expect(me(g).grade).toBe(year===1979?3:2)
-  expect(me(g).terms.map(x=>x.from)).toEqual(year===1979?[0,75,203,310]:[300,422,544,633])
-  expect(me(g).terms.map(x=>x.reason)).toEqual(['報到','提拔','提拔',year===1979?'提拔':'平調'])
-  expect(g.log.filter(r=>r.kind==='落選')).toHaveLength(year===1979?3:4)
+  expect({grade:me(g).grade,terms:me(g).terms.map(x=>[x.from,x.reason]),losses:g.log.filter(r=>r.kind==='落選').length})
+    .toEqual(year===1979?
+      {grade:3,terms:[[0,'報到'],[75,'提拔'],[203,'提拔'],[329,'提拔']],losses:5}:
+      {grade:2,terms:[[300,'報到'],[503,'提拔'],[626,'提拔']],losses:7})
   const major=g.works.filter(v=>v.player?.consulted)
   expect(major).toHaveLength(Math.floor(g.projects.length/2))
   expect(new Set(major.map(v=>v.topic)).size).toBe(major.length)

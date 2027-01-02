@@ -213,7 +213,7 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
     for(const seat of w.seats){
       if(seat.person===null)continue
       const p=w.people[seat.person]
-      settle(p,s.families[p.id],t,p.assignment?.place??seat.place,w.seed,full.has(p.id),p.id===w.player)
+      settle(p,s.families[p.id],t,p.assignment?.place??seat.place,w.seed,full.has(p.id),p.id===w.player,preset==='1AB 試玩前史')
     }
     // 已交回普通席的中央幹部仍有一份薪資。夫妻分帳、玩家月結或兼任均不能重複入帳。
     for(const {person:id} of w.leadership?.terms??[]){

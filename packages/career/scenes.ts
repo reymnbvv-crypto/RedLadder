@@ -1,7 +1,7 @@
 import {stageOverlap} from './enterprise.ts'
 // 試玩局接手當期在任的虛構幹部。只布置初始關係、卷宗及待議名冊，
 // 其後的考察、投票、接補和交接全部走正常半月結算。
-import {story} from './works.ts'
+import {canDirect,story} from './works.ts'
 import {stageHazard} from './leadership.ts'
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {type Scenario,type Setup,defaults} from './api.ts'
@@ -63,6 +63,20 @@ export function takeExitRole(s:Society,route:import('./api.ts').LifeRoute){
   const setup:Setup={...defaults,year:1991,seed:scenes.seed,name:p.name,route,married:true,party:p.party,sex:p.sex,place:seat.place,
     age:age(p.birth,w.t),month:month(p.birth),education:p.education as Setup['education'],major:'財經'}
   return {setup,p}
+}
+// 代付對照要核查現任縣長能否簽辦這項工程，不要求任內恰好換過縣長。
+// 和交接試玩共用接任條件，另核實本人職權與尚未辦結的工程。
+export function paymentManager(s:Society){
+  const {w}=s,skip=booked(w)
+  const jobs=s.works.filter(v=>local(v.place)&&v.done===undefined&&!v.concession&&v.end>=w.t+12)
+    .sort((a,b)=>b.loan-a.loan||b.end-a.end)
+  for(const work of jobs){
+    const p=w.people[work.manager]
+    if(p.seat===null||!p.party)continue
+    const seat=w.seats[p.seat]
+    if(seat.person===p.id&&seat.chief&&!seat.party&&seat.place===work.place&&available(w,seat,skip)&&canDirect(s,work,p))
+      return {p,work}
+  }
 }
 export function takeRole(s:Society,id:Scenario){
   const {w}=s,skip=booked(w),seats=w.seats.filter(v=>available(w,v,skip))

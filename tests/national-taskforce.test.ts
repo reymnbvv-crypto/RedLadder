@@ -1,6 +1,6 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
-import {agency,lodge,scope} from '../packages/career/cases.ts'
+import {agency,lodge,newCases,scope} from '../packages/career/cases.ts'
 import {officer,unit,readFile,record} from '../packages/career/events.ts'
 import {pending,start,step,stopForNotice} from '../packages/career/game.ts'
 import {estimate,marry,money,rates} from '../packages/career/family.ts'
@@ -118,6 +118,8 @@ test('皖閩平調後兩省行政監察各核其任期，兩地紀檢按現職�
 test('中央主動監督跨 2003 年四月按現名列任職，沿用原席不改舊檔',()=>{
   const g=fresh()
   g.w=initialize(25,(2003-1979)*24+5,undefined,true)
+  // 換用 2003 年名冊時，另一局的 1991 年未結案編號並不對應本批人員。
+  g.cases=newCases()
   delete g.inspectionCareer
   initInspectionCareer(g)
   const {w}=g,seat=index(w).byPlace[center].find(s=>s.agency==='planning'&&holder(w,s,false))!
