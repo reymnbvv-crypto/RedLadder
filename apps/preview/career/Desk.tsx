@@ -3,7 +3,8 @@ import {ArrowRight,CalendarClock,ChevronDown,ChevronRight,ChevronsRight,Clipboar
 import {Regional,WorkNotice} from './Regional.tsx'
 import {Council} from './Council.tsx'
 import {Policy} from './Policy.tsx'
-import {domains,focuses,meetingModes,plannedSlots,type Domain,type View} from '../../../packages/career/api.ts'
+import {domains,meetingModes,type Domain,type View} from '../../../packages/career/api.ts'
+import {previewSchedule} from '../../../packages/career/timetable.ts'
 import {orderScope} from '../../../packages/career/orderScope.ts'
 import {detailsCount,ReadingLevel,useDisplay,Worklist} from './Worklist.tsx'
 import {month,year} from '../../../packages/career/time.ts'
@@ -12,7 +13,7 @@ import {amount,Contact,Facts,Modal,numbers,Receipt,Select,showIntent,Timeline,ty
 import {DecisionSheet} from './Decision.tsx'
 import {centralReadId} from './centralRead.ts'
 import {commitmentAction,PromiseDigest} from './Commitments.tsx'
-import {hints,Plan} from './Schedule.tsx'
+import {Plan,scheduleOf} from './Schedule.tsx'
 function Orders({view,act,busy,close}:Play&{close:()=>void}){
   const [area,select]=useState<Domain|'全部'>('全部')
   const recent=view.log.filter(r=>r.kind==='委託'?(area==='全部'||r.text.startsWith(area)):
@@ -106,8 +107,7 @@ export function Desk(props:Play){
         </section>}
         <ReadingLevel/>
   </>
-  const adjust=view.active&&!view.centralOnly&&<button className="st-text st-adjust" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>調整方針</button>
-  const plan=view.schedule.length?'自訂日程':view.focus
+  const adjust=view.active&&!view.centralOnly&&<button className="st-text st-adjust" type="button" disabled={busy} onClick={()=>show(true)}><SlidersHorizontal/>安排工作</button>
   return <>
     <header className="st-clockhead">
       <div><span><MapPin/>{me.place}</span><strong>{view.date}</strong></div>
@@ -136,7 +136,7 @@ export function Desk(props:Play){
             {view.active&&!!view.duty.offers.length&&<div className="st-review-link">
               <a className="st-text" href="#career/discipline/work"><NotebookPen/>本期承辦及協查申請 · {view.duty.offers.length} 份<ChevronRight/></a>
             </div>}
-            {view.active&&!view.centralOnly&&<div className="st-mobile-plan"><span>{plan} · {3-view.visits} 個時段</span>{adjust}</div>}
+            {view.active&&!view.centralOnly&&<div className="st-mobile-plan"><span>半月日程 · {3-view.visits} 個時段</span>{adjust}</div>}
             {ended?<div className="st-actions"><a href="#career/life" className="st-quiet">遺產與家族後續</a><a href="#career/life/story" className="st-primary">人生傳記 <ArrowRight/></a></div>:
               <Clock key={view.t} {...props}/>}
             {!view.active&&!ended&&<Lifetime {...props}/>}
@@ -160,8 +160,8 @@ export function Desk(props:Play){
           <div className="st-between"><h2><CalendarClock/>{ended?'人生回顧':view.active?'工作安排':'本人近況'}</h2>
             {adjust}
           </div>
-          <div className="st-plan"><b>{view.centralOnly?me.post:view.active?plan:view.vitality.summary}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
-          {view.active&&!view.centralOnly&&<p className="st-muted">{view.schedule.length?'預定　'+plannedSlots(view.focus,view.schedule,view.visits):hints[focuses.indexOf(view.focus)]}</p>}
+          <div className="st-plan"><b>{view.centralOnly?me.post:view.active?'半月日程':view.vitality.summary}</b><span>{ended?view.retire:'剩餘 '+(3-view.visits)+' 個時段'}</span></div>
+          {view.active&&!view.centralOnly&&<p className="st-muted">預定　{previewSchedule(view.planning,scheduleOf(view),view.pursuits).tasks.join(' ／ ')}</p>}
           {view.active&&view.lastSchedule&&(d||!view.briefing.includes(view.lastSchedule))&&<p className="st-note">{view.lastSchedule}</p>}
           {!d&&view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
           <Scores view={view}/>

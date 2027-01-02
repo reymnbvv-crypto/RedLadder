@@ -1,12 +1,12 @@
 import {assisted,intents,type Intent,type Option,type Fact} from './api.ts'
-import {agencyName,canRecommend,conflicts,holder,index,isCentral,placeName,provincial,recommendReason,recordResult,sameAgency,sameOffice,title,type Hooks,type OfficeWorld,type Person,type Seat} from './officials.ts'
+import {agencyName,boss,canRecommend,conflicts,dutySeat,holder,index,isCentral,placeName,provincial,recommendReason,recordResult,sameAgency,sameOffice,title,type Hooks,type OfficeWorld,type Person,type Seat} from './officials.ts'
 import {authorizedSigner,recommendation,sponsor} from './officials/appointments.ts'
 import {businessExcluded,inLawConflict} from './interests.ts'
 import {mayServe} from './officials/model.ts'
 import {assignment,brief,canAssist,onDuty,pledgeDuty,recused,sharedTask,transferReason,workOrders,workPaused,type Pledge,type WorkOrder} from './assignments.ts'
 export {workFor,workOrders,prioritize,type WorkOrder} from './assignments.ts'
 import {appointmentBoard,conflictsInContest,conflictsInNomination,councilPromises,meetingPlace} from './council.ts'
-import {directory,retiredGuide,underReview,type Directory} from './directory.ts'
+import {access,directory,retiredGuide,underReview,type Directory} from './directory.ts'
 export {retiredGuide}
 import type {Game} from './life.ts'
 import {atWork,me,meet,personPost,town,type Society} from './society.ts'
@@ -391,6 +391,56 @@ export function backing(s:Society,id:number,seat:number,excluded?:readonly numbe
 export function fulfillsVisit(g:Game,id:number,intent?:Intent){
   const q=g.network?.promiseTo
   return !!q&&q.id===id&&q.action===intent&&g.w.t<q.due
+}
+
+// 親自接洽、按日程往來採同一套業務判定。具名推薦、個人能力與評價另由原操作結算。
+export function discussionSucceeds(g:Game,other:Person,intent:'請益'|'合作'|'推薦'){
+  const {w}=g,p=me(g)
+  const guidance=other.goal==='培養後進'&&intent==='請益'?18:
+    other.goal==='專業深耕'&&intent==='合作'&&other.field===dutySeat(w,p)?.field?12:0
+  return p.field===other.field||roll(w.seed,other.id,Math.floor(w.t/6),74,100)<other.trust+guidance
+}
+
+// 一個已實辦的「經營人脈」時段只聯繫一人。時段、精力與本期負荷全由半月日程計算。
+export function routineContact(g:Game){
+  const {w}=g,p=me(g),desk=dutySeat(w,p),t=w.t
+  if(!desk||p.seat===null||g.ended||!mayServe(p,t)||g.visits.length>=3)return
+  const lead=boss(w,p.id),contacts=new Map(g.circle.map(c=>[c.id,c]))
+  const recent={上級:-Infinity,同僚:-Infinity,下屬:-Infinity,同事:-Infinity}
+  const candidates:{o:Person;role:keyof typeof recent;last:number;distance:number}[]=[]
+  for(const id of g.contacts){
+    const o=w.people[id],c=contacts.get(id)
+    if(!o||o===p||!current(w,o)||recused(g,o)||reserved(g,id,p.id)||reserved(g,p.id,id))continue
+    // 同機關原可接洽，異地限已建立工作交集的直屬上級。
+    if(!sameOffice(desk,w.seats[o.seat!])&&(o!==lead||access(g,id)))continue
+    const direct=o!==lead&&o.grade<=p.grade&&boss(w,id)===p
+    const role=o===lead?'上級':direct?'下屬':o.grade===p.grade?'同僚':'同事'
+    const last=c?.times?c.last:-Infinity
+    recent[role]=Math.max(recent[role],last)
+    if(g.visits.includes(id)||t-last<4)continue
+    candidates.push({o,role,last,distance:Math.abs(o.grade-p.grade)})
+  }
+  // 先拜訪直屬上級。同僚與下屬按最近聯繫的時間輪替，再由同機關其他同事補位。
+  const rank={上級:0,同僚:1,下屬:2,同事:3}
+  if(recent.同僚>recent.下屬){rank.同僚=2;rank.下屬=1}
+  const selected=candidates.sort((a,b)=>rank[a.role]-rank[b.role]||a.last-b.last||a.distance-b.distance)[0]
+  if(!selected)return
+  const {o,role}=selected,id=o.id
+  // 換任後先請益，日後可再談合作。請益或意見不合都不算共同辦事。
+  const since=Math.max(p.assignment?.from??p.terms.at(-1)!.from,o.terms.at(-1)!.from)
+  const prior=g.network?.ties[id]?.events.findLast(e=>e.at>=since&&(e.kind==='請益'||e.kind==='合作'))
+  const advise=o===lead&&prior?.kind!=='請益'
+  const intent:'請益'|'合作'=advise?'請益':'合作'
+  const success=discussionSucceeds(g,o,intent)
+  const result=advise?(success?'取得業務指點':'須先補齊材料'):(success?'確認分工':'分工未談妥')
+  const detail='日常接洽 · '+intent+'，'+result+'。'
+  recordTie(g,id,success?intent:'分歧',detail)
+  meet(g,id,intent,success?6:-2)
+  if(success){
+    p.links.push([t,advise?'受教':'共事',id])
+    o.links.push([t,advise?'指導':'共事',p.id])
+  }
+  return {id,intent,text:role+o.name+' · '+intent+'，'+result}
 }
 export function workload(g:Game){
   const due=g.network?.pledges.filter(q=>q.done<6)??[]

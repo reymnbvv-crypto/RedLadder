@@ -9,6 +9,10 @@ import {exitView} from '../packages/career/separation.ts'
 import {me,meet,town} from '../packages/career/society.ts'
 import {date} from '../packages/career/time.ts'
 import {dossier} from '../packages/career/view.ts'
+import {planning,plannedTime,timetable} from '../packages/career/assignments.ts'
+import {previewSchedule} from '../packages/career/timetable.ts'
+import {launch,localTeam} from '../packages/career/works.ts'
+import {supervise} from '../packages/career/leadership.ts'
 
 let base:Game
 beforeAll(()=>{base=start(defaults)},60000)
@@ -21,6 +25,84 @@ function two(g:Game){
   step(g,{type:'visit',id:other,intent:'承接要務'})
   step(g,{type:'plan',focus:'主持工作',schedule:[]})
 }
+
+test('個人調研按實辦計入，提案、照護、進修和精力不足的格子不能重算',()=>{
+  const g=fresh()
+  step(g,{type:'policy',topic:'grain',lead:me(g).id,fund:0})
+  step(g,{type:'choose',id:'mandate-vote-0'})
+  const plan:Game['schedule']=['主持工作','主持工作','實地調研']
+  step(g,{type:'plan',focus:'休養調整',schedule:plan})
+  const care=structuredClone(g),tired=structuredClone(g),same=structuredClone(g)
+  care.w.difficulty='暢玩'
+  care.promise=10
+  care.course={target:me(care).training+1,due:6}
+  tired.energy=5
+  same.schedule=['實地調研','實地調研','實地調研']
+  const forecast=previewSchedule(planning(care),plan)
+  expect(forecast.tasks).toEqual(['已占用','家庭照護（預留）','進修培訓（選派）'])
+  for(const branch of [g,care,tired,same]){
+    const expected=previewSchedule(planning(branch),branch.schedule)
+    step(branch,{type:'advance',ticks:1})
+    expect(branch.lastSchedule).toContain(expected.tasks.join(' ／ '))
+    expect(branch.energy).toBe(expected.recovered)
+    expect(branch.mandates![0].slots??0).toBe(branch===g||branch===same?2:0)
+  }
+})
+test('季末親自督辦的時段與精力只計一次，試排不改工程或已占用時段',()=>{
+  const g=fresh(),place=town(g),author=localTeam(g,place).find(p=>p.grade===1)!
+  const work=launch(g,place,0,author,1)
+  g.w.player=work.manager
+  work.player={from:g.w.t,role:'親辦',direct:true,marks:[]}
+  g.w.t=5;g.energy=12;g.visits=[-2]
+  g.schedule=['主持工作','主持工作','主持工作']
+  const proposed=previewSchedule(planning(g),g.schedule)
+  expect(proposed.tasks).toEqual(['會前查核','親自督辦','體力不足'])
+  expect(proposed.energy).toBe(10)
+  expect(previewSchedule(planning(g),['主持工作','主持工作','休養調整']).energy).toBe(15)
+  expect(g.visits).toEqual([-2])
+  expect(g.energy).toBe(12)
+  expect(work.player.supervised).toBeUndefined()
+  supervise(g,6)
+  expect(g.visits).toEqual([-2,-1])
+  const day=timetable(g,6,g.visits.length,g.energy)
+  expect(day.slots.map(s=>s.task)).toEqual(['體力不足'])
+  expect(day.energy).toBe(proposed.energy)
+})
+test('委託進修只借用一個實辦人脈格，優先選派課程，手排已足或達標即停止',()=>{
+  const g=start({...defaults,year:1991,scenario:'study'}),p=me(g)
+  const selected=structuredClone(g)
+  step(selected,{type:'choose',id:'course-attend'})
+  step(g,{type:'choose',id:'course-decline'})
+  const plan:Game['schedule']=['經營人脈','經營人脈','經營人脈']
+  const forecast=(branch:Game,schedule=plan)=>previewSchedule(planning(branch),schedule,['爭取培訓'])
+  expect(forecast(selected).tasks).toEqual(['進修培訓（選派）','進修培訓（選派）','經營人脈'])
+  const preview=forecast(g)
+  expect(preview.tasks).toEqual(['進修培訓（委託）','經營人脈','經營人脈'])
+  expect(preview.energy).toBe(g.energy-11)
+  expect(previewSchedule(planning(g),plan,[]).tasks).toEqual(plan)
+  expect(g.pursuits??[]).toEqual([])
+  const next=structuredClone(g)
+  step(next,{type:'plan',focus:'經營人脈',schedule:plan,pursuits:['爭取培訓']})
+  expect(plannedTime(next,next.w.t+1).energy).toBe(preview.energy)
+  step(next,{type:'advance',ticks:1})
+  expect(next.lastSchedule).toContain('進修培訓（委託）')
+  expect(next.energy).toBe(preview.recovered)
+  expect(next.study).toBe(1)
+  expect(me(next).training).toBe(p.training)
+  expect(next.schedule).toEqual(plan)
+  p.training=selected.course!.target-1
+  g.study=5
+  const manual:Game['schedule']=['經營人脈','主持工作','進修培訓']
+  expect(forecast(g,manual).tasks).toEqual(manual)
+  g.visits=[-1]
+  expect(forecast(g).tasks).toEqual(['已占用','進修培訓（委託）','經營人脈'])
+  g.visits=[]
+  p.training++
+  g.study=0
+  expect(forecast(g).tasks).toEqual(plan)
+  p.grade=6;p.training=0
+  expect(forecast(g).tasks).toEqual(plan)
+},60000)
 
 test('來訪後僅依約支持原對象可免再約，不能重複、透支或替另一人順便出面',()=>{
   const g=fresh()

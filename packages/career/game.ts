@@ -3,7 +3,7 @@ import {answerCentral,centralTick,answerReform} from './centralElection.ts'
 import {atRisk} from './commitmentTime.ts'
 import {oldWorkStep,workDecision,submissionCost,supervise,assignmentReport,workAction,workStep,answerWork,briefingAt} from './leadership.ts'
 import {story,responsibility} from './works.ts'
-import {access,checkAim,registerAim} from './directory.ts'
+import {access,checkAim,registerAim,pursueOpening} from './directory.ts'
 import {stageScenario,takeRole,takeExitRole,sceneWorld} from './scenes.ts'
 import scenes from '../../data/scenarios/careerScenes.json' with {type:'json'}
 import {resolveApproach,approachStep} from './approach.ts'
@@ -20,7 +20,7 @@ import {newEstate,estateSchema,estateAction,estateTick,settleEstate,estateAfter}
 import {newVentures,venturesSchema,venturesTick,venturesAction,ventureDecision,answerVenture} from './ventures.ts'
 import {newExit,exitSchema,exitDecision,exitAction,answerExit,exitTick,checkRetirements} from './separation.ts'
 import {newLegacy,legacySchema,legacyDecision,legacyAction,answerLegacy,rememberDeparture,legacyTick} from './legacy.ts'
-import {balance,lifeRoutes,mortalities,mirrors,trials,domains,plannedSlots,type Domain,type Orders} from './api.ts'
+import {balance,lifeRoutes,mortalities,mirrors,trials,domains,pursuits,type Domain,type Orders} from './api.ts'
 import {assetSchema,newHoldings,syncHoldings,holdingsTick,assetAction,checkAsset,assetResolve,assetReply} from './holdings.ts'
 import {kinSchema,syncKin,kinTick,kinAction,changeKin} from './kin.ts'
 import {businessOffer,businessAnswer,businessSchema,newEnterprise,syncEnterprise,enterpriseTick,businessAction,businessResolve,businessReply} from './enterprise.ts'
@@ -38,11 +38,12 @@ import {meetingModes,scenarios,backgrounds,budgets,entryAge,entryTracks,required
 import {presentEvent} from './eventText.ts'
 import {addPlayer,dutySeat,answerOffer,boss,index,trainingNeed,reviewOptions,submitReview,gradeName,placeName,entryPlaces,places,title,type Hooks} from './officials.ts'
 import {type Game,appraisalCase,followProject,note,enqueue,resolve,reviewProjects,scheduleEvents,projectDecision,fileRoutine,orderAgenda,recallDecision} from './life.ts'
-import {recover,timetable} from './assignments.ts'
+import {planning,recover,timetable} from './assignments.ts'
+import {occupiedLabel,previewSchedule,taskLabel} from './timetable.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,hooks} from './society.ts'
 import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,careSlots,syncHousehold,owesCare} from './household.ts'
-import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit} from './network.ts'
+import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit,routineContact,discussionSucceeds} from './network.ts'
 import {deferTerms,offerTerms,needsRotation,recommendation} from './officials/appointments.ts'
 import {disputeStep,disputeAction,resolveDispute,disputeDecision} from './disputes.ts'
 import {congressDecision,answerCongress} from './officials/congress.ts'
@@ -76,7 +77,8 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('choose'),id}),
   z.strictObject({type:z.literal('budget'),budget:z.enum(budgets)}),
   z.strictObject({type:z.literal('priority'),key:z.string().max(64)}),
-  z.strictObject({type:z.literal('plan'),focus:z.enum(focuses),schedule:z.array(z.enum(focuses)).refine(a=>!a.length||a.length===3)}),
+  z.strictObject({type:z.literal('plan'),focus:z.enum(focuses),schedule:z.array(z.enum(focuses)).refine(a=>!a.length||a.length===3),
+    pursuits:z.array(z.enum(pursuits)).max(pursuits.length).refine(a=>a.length===new Set(a).size).optional()}),
   z.strictObject({type:z.literal('visit'),id:z.int().nonnegative(),intent:z.enum(intents)}),
   z.strictObject({type:z.literal('spend'),id,guest:z.int().nonnegative().optional()}),
   z.strictObject({type:z.literal('meeting'),mode:z.enum(meetingModes)}),
@@ -418,9 +420,7 @@ function visit(g:Game,a:Extract<Action,{type:'visit'}>){
     note(g,'人際',outreach(g,other,a.intent),a.id)
     return
   }
-  const guidance=other.goal==='培養後進'&&a.intent==='請益'?18:
-    other.goal==='專業深耕'&&a.intent==='合作'&&other.field===w.seats[p.assignment?.seat??p.seat!].field?12:0
-  const success=p.field===other.field||roll(w.seed,a.id,Math.floor(t/6),74,100)<other.trust+guidance
+  const success=discussionSucceeds(g,other,a.intent)
   const relation=g.circle.find(c=>c.id===a.id)
   const train=a.intent==='請益',refer=a.intent==='推薦'
   let reply=refer?'已提交後備培訓推薦，須經正式任免才算升遷。':train?
@@ -501,10 +501,10 @@ function routine(g:Game,t:number){
   supervise(g,t)
   const {slots,rest,care}=timetable(g,t,g.visits.length,g.energy)
   // 只留最近一次結算，以免同一期其他來文蓋過時段安排，或改排下期時回寫上期結果。
-  const done:string[]=g.visits.map((id,i)=>i>=used?'親自督辦':id>=0?'人際接洽':id===-2?'會前查核':'已占用')
-  for(const {i,task,energy} of slots){
-    const changed=task!==(g.schedule[i]??g.focus)
-    done.push(changed&&task==='照顧家庭'?'家庭照護（預留）':changed&&task==='進修培訓'?'進修培訓（選派）':task)
+  const done:string[]=g.visits.map((id,i)=>i>=used?'親自督辦':occupiedLabel(id))
+  let checkedPost=false
+  for(const {i,task,energy,delegated} of slots){
+    done.push(taskLabel(task,g.schedule[i]??g.focus,delegated))
     const lucky=(c:number,n:number)=>roll(g.w.seed,p.id,t,80+i*10+c,n)===0
     g.energy=energy
     if(task==='休養調整')continue
@@ -522,6 +522,19 @@ function routine(g:Game,t:number){
         p.merit=limit(p.merit+1)
       }
     }else if(task==='經營人脈'){
+      // 只使用實際排到的人脈格。查職缺與一般往來擇一，不再扣手動接洽的費用。
+      const request=checkedPost?undefined:pursueOpening(g)
+      checkedPost=true
+      if(request){
+        done[i]=request.summary
+        note(g,'人事委託',request.text)
+        continue
+      }
+      const contact=routineContact(g)
+      if(contact){
+        done[i]='經營人脈（'+contact.intent+' · '+g.w.people[contact.id].name+'）'
+        note(g,'人際委託',contact.text,contact.id)
+      }else done[i]='經營人脈（暫無合適人選）'
       if(lucky(7,p.trust<75?10:42))p.trust=limit(p.trust+1)
     }else if(task==='進修培訓'){
       // 三個時段折合半個月。未占用的格子都能累積，零頭隨同版進度保存。
@@ -530,7 +543,9 @@ function routine(g:Game,t:number){
         if(g.study>=6){p.training++;g.study-=6}
       }
       if(lucky(4,p.skill<80?18:350))p.skill=limit(p.skill+1)
+      if(delegated)note(g,'人事委託','利用一個人脈時段進修，已計入下一級培訓。')
     }else{
+      workOnPolicy(g,'實地調研')
       if(g.energy>=30)research++
       if(lucky(1,p.merit<75?16:70)){
         if(q)q.service=limit(q.service+1)
@@ -560,7 +575,7 @@ function routine(g:Game,t:number){
   if(tired&&g.exhaustion%4===0)g.health=Math.max(65,g.health-2)
   if(rest&&g.exhaustion===0)g.health=limit(g.health+1)
   if(tired&&(oldEnergy>=30||g.exhaustion===4))
-    note(g,'過勞','精力不足，現場查證與工作品質下降。調整方針可安排休養，連續四期過勞會影響健康。',undefined,t)
+    note(g,'過勞','精力不足，現場查證與工作品質下降。可在半月日程安排休養，連續四期過勞會影響健康。',undefined,t)
   g.visits=[]
   return rest>0
 }
@@ -651,7 +666,7 @@ function tick(g:Game){
     p.trust=limit(p.trust*.85+(p.merit>=75?11:9)+(current&&g.circle.some(c=>c.id===current.id&&c.respect>=62)?2:0))
     p.merit=limit(p.merit*.83+9)
     const gap=p.grade<(w.national?8:6)?trainingNeed(p,t,p.grade+1)-p.training:0
-    if(gap>0)g.appraisal+='下一級培訓尚缺 '+(gap*6-(g.study??0))+' 個時段，可在調整方針中自行排課。'
+    if(gap>0)g.appraisal+='下一級培訓尚缺 '+(gap*6-(g.study??0))+' 個時段，可在半月日程自行排課。'
     note(g,'年評',g.appraisal,current?.id)
     courseOffer(g)
   }
@@ -981,10 +996,14 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       return
     }
     case 'priority':prioritize(g,a.key);return
-    case 'plan':
-      g.focus=a.focus;g.schedule=a.schedule.slice()
-      g.briefing=(g.schedule.length?'自訂日程':'沿用「'+g.focus+'」方針')+'，本期預定　'+plannedSlots(g.focus,g.schedule,g.visits.length)+'。'
+    case 'plan':{
+      g.schedule=a.schedule.length?a.schedule.slice():[a.focus,a.focus,a.focus]
+      g.focus=g.schedule[0]
+      if(a.pursuits)g.pursuits=a.pursuits.slice()
+      const plan=previewSchedule(planning(g),g.schedule,g.pursuits)
+      g.briefing='半月日程，本期預定　'+plan.tasks.join(' ／ ')+'。'
       return
+    }
   }
 }
 export const summary=(g:Game)=>({name:g.start.name,date:date(g.w.t),year:year(g.w.t),post:personPost(g.w,me(g))})

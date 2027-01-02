@@ -2,12 +2,14 @@ import assignments from '../../data/scenarios/assignments.json' with {type:'json
 import type {Game} from './life.ts'
 import {businessExcluded,inLawConflict} from './interests.ts'
 import {mayLead,mayServe,mayVote,type Person} from './officials/model.ts'
+import {trainingNeed} from './officials/appointments.ts'
 import {activePost,conflicts,dutySeat,holder,placeName,sameAgency} from './officials/regions.ts'
 import {inspectionPost} from './inspectionCareer.ts'
 import {atWork,home,me,town} from './society.ts'
 import {careSlots,careCredit} from './household.ts'
 import {canDirect} from './works.ts'
-import {limit,roll} from './time.ts'
+import {roll} from './time.ts'
+import {allocate,occupiedLabel,replenishment,type Planning} from './timetable.ts'
 
 type Duty={seat:number;from:number;post?:string}
 export type Pledge={
@@ -111,62 +113,66 @@ export function sharedTask(g:Game,id:number){
 const separate=(g:Game)=>home(g).spouse!==null&&home(g).home!==town(g)
 const lessonsLeft=(g:Game)=>g.course?Math.max(0,(g.course.target-me(g).training)*6-(g.study??0)):0
 
-// 先扣接洽和督辦，再排家庭預留與進修。缺精力未出席的課不抵堂數，後一格仍會補課。
-export function timetable(g:Game,t:number,used:number,energy:number,study=lessonsLeft(g),
-  elder=g.care,company=home(g).arrangement?.careAt){
-  const plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
+function trainingLeft(g:Game,t:number){
+  const p=me(g)
+  if(p.seat===null||p.grade>=(g.w.national?8:6)||p.training>=36)return 0
+  const target=Math.min(36,trainingNeed(p,t,p.grade+1))
+  return Math.max(0,(target-p.training)*6-(g.study??0))
+}
+function rules(g:Game,t:number,study=lessonsLeft(g),elder=g.care,company=home(g).arrangement?.careAt,training=trainingLeft(g,t)){
   const reserved=!!home(g).arrangement&&careSlots(g,t,elder,company)>0
-  let lessons=0,rest=0,care=0
-  const slots:{i:number;task:Game['focus']|'體力不足';energy:number}[]=[]
-  for(let i=used;i<plan.length;i++){
-    const due=g.course&&t<=g.course.due&&study>0&&lessons<2
-    let task:Game['focus']|'體力不足'=i===used&&reserved?'照顧家庭':due?'進修培訓':plan[i]
-    if(task==='休養調整'){energy=limit(energy+7);rest++}
-    else if(task==='照顧家庭'){energy=limit(energy+(separate(g)?-2:1));care++}
-    else if(energy<9){energy+=2;task='體力不足'}
-    else{
-      if(task==='進修培訓'){lessons++;study--}
-      energy-=task==='主持工作'?5:task==='經營人脈'?4:3
-    }
-    slots.push({i,task,energy})
-  }
-  return {slots,energy,study,rest,care,used}
+  return {study,training,reserved,separate:separate(g),course:!!g.course&&t<=g.course.due&&study>0}
+}
+export function timetable(g:Game,t:number,used:number,energy:number,study=lessonsLeft(g),
+  elder=g.care,company=home(g).arrangement?.careAt,training=trainingLeft(g,t)){
+  const plan=g.schedule.length?g.schedule:[g.focus,g.focus,g.focus]
+  return allocate(plan,rules(g,t,study,elder,company,training),used,energy,g.pursuits)
 }
 
-export function plannedTime(g:Game,t:number,energy=g.energy,study=lessonsLeft(g),elder=g.care,company=home(g).arrangement?.careAt){
+function occupiedTime(g:Game,t:number,energy:number){
   const p=me(g)
-  let used=t===g.w.t+1?g.visits.length:0
+  const immediate=t===g.w.t+1
+  let used=immediate?g.visits.length:0
   if(t%6===0&&!p.supervision)for(const v of g.works){
     if(used>=3||energy<12)break
-    if(v.player?.direct&&v.manager===p.id&&v.place===town(g)&&!v.done&&v.end>=t&&canDirect(g,v,p)){
+    if(v.player?.direct&&v.manager===p.id&&v.place===town(g)&&!v.done&&(immediate||v.end>=t)&&canDirect(g,v,p)){
       used++;energy-=4
     }
   }
-  return timetable(g,t,used,energy,study,elder,company)
+  return {used,energy}
+}
+export function plannedTime(g:Game,t:number,energy=g.energy,study=lessonsLeft(g),elder=g.care,
+  company=home(g).arrangement?.careAt,training=trainingLeft(g,t)){
+  const start=occupiedTime(g,t,energy)
+  return timetable(g,t,start.used,start.energy,study,elder,company,training)
 }
 
 // 排程試算與逐期執行使用同一恢復規則。試算只取已發生的奔波和本人已參與的危機。
-export function recover(g:Game,t:number,energy:number,before:number,prior:number,rest:number,care:number,used:number){
-  const f=home(g)
-  let gain=7+(energy<55?3:0)+(f.harmony>=55?1:0)-(f.pressure>1?2:0)
-  if(!g.w.national)return {energy:Math.min(g.health,limit(energy+gain)),load:0,warn:false}
-  const p=me(g),years=Math.floor((t-p.birth)/24)
+function recovery(g:Game,t:number,before:number,prior:number){
+  const f=home(g),p=me(g),years=Math.floor((t-p.birth)/24)
+  const support=(f.harmony>=55?1:0)-(f.pressure>1?2:0)
   const travel=t===g.w.t+1&&g.visits.some(i=>i>=0&&g.w.people[i]&&atWork(g.w,g.w.people[i])!==town(g))
-  const strained=before-energy>=14||used===3||care>0&&separate(g)||travel
   const crisis=g.crises?.some(c=>c.acts.some(a=>a.by===p.id&&a.at>=t-2&&a.at<=t))
-  const demand=Number(strained)+Number(travel)+Number(!!crisis)
-  const load=Math.min(12,Math.max(0,prior+(rest?-4:demand||-2)))
-  gain+=3-Math.floor(load/5)-(g.health<80?1:0)-(years>=55&&load>=3?1:0)
-  return {energy:Math.min(g.health,limit(energy+gain)),load,warn:load>=5&&prior<5}
+  return {before,prior,support,travel,crisis:!!crisis,health:g.health,separate:separate(g),national:!!g.w.national,senior:years>=55}
+}
+export function recover(g:Game,t:number,energy:number,before:number,prior:number,rest:number,care:number,used:number){
+  return replenishment(recovery(g,t,before,prior),energy,rest,care,used)
+}
+export function planning(g:Game):Planning{
+  const t=g.w.t+1,{used,energy}=occupiedTime(g,t,g.energy)
+  const occupied:string[]=g.visits.map(occupiedLabel)
+  while(occupied.length<used)occupied.push('親自督辦')
+  return {occupied,energy,...rules(g,t),...recovery(g,t,g.lastRecovery??Math.max(85,g.energy),g.load??0)}
 }
 
 // 只按已知日程估計，沒有模擬未來人事與突發事件。交卷期限內，後一件不能搶用前一件的格數。
 function forecast(g:Game,rows:WorkOrder[]){
   const start=g.w.t,a=home(g).arrangement
   let load=g.load??0,before=g.lastRecovery??Math.max(85,g.energy)
-  let energy=g.energy,study=lessonsLeft(g),elder=g.care,company=a?.careAt??0
+  let energy=g.energy,study=lessonsLeft(g),elder=g.care,company=a?.careAt??0,trained=0
   for(let t=start+1;rows.some(r=>r.due>=t&&r.forecast<6&&!r.paused);t++){
-    const day=plannedTime(g,t,energy,study,elder,company)
+    const day=plannedTime(g,t,energy,study,elder,company,Math.max(0,trainingLeft(g,t)-trained))
+    trained+=day.slots.filter(s=>s.task==='進修培訓').length
     study=day.study
     if(a&&day.care){
       const credit=careCredit(g,t,day.care,elder,company)

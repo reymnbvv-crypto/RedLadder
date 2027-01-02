@@ -93,7 +93,7 @@ export function Career(){
   const pause=useRef(false)
   const [remaining,remind]=useState<number|'餘生'>()
   const warned=useRef('')
-  const signature=(v:Play['view'])=>JSON.stringify([v.t,v.deadlines,v.visits,v.energy,v.schedule,v.focus])
+  const signature=(v:Play['view'])=>JSON.stringify([v.t,v.deadlines,v.visits,v.energy,v.schedule,v.focus,v.pursuits])
   useEffect(()=>()=>{pause.current=true},[page])
   const positions=useRef<Record<string,number>>({})
   const {view,dirty}=data

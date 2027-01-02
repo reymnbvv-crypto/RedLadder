@@ -107,7 +107,8 @@ export function commitments(g:Game,v:Omit<View,'commitments'>,
       status:proposal?'待答覆':ongoing?'進行中':'已結束',at:m.from,
       detail:m.place+' · '+m.lead+'承辦 · '+m.goal+' · '+m.status+' '+m.progress+'%。',
       next:(proposal?'等待辦公桌議決。':ongoing?'預定 '+date(m.due)+' 核驗。'+
-        (m.current?(m.collective?'本輪已投入 '+m.slots+' 個時段主持工作。':'按工作方針推進。'):'已交接或暫無職權，仍保留原經手責任。'):'')+
+        (m.current?'本輪已投入 '+m.slots+' 個時段'+(m.paper&&!m.collective?'主持工作或實地調研。':'主持工作。'):
+          '已交接或暫無職權，仍保留原經手責任。'):'')+
         (guarantee?'書記具名，未達標另扣組織評價 6 點。':m.guarantee==='經費'?'已預留三點應急經費。':''),
       plan:ongoing&&m.current&&v.active?'主持工作':undefined,link:proposal?desk:v.active?desk+'/policy':undefined,cta:proposal?'查看議案':'查閱任期卷宗'})
   }

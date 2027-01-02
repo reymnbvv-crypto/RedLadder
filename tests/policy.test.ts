@@ -146,6 +146,45 @@ test('經辦人僅能選調研，交流期間不取得主官權限，省直只�
   const province=asOfficial(s=>s.grade===5,world.locals.length-1)
   expect(policyView(province).role).toContain('部務協調')
 })
+test('半年施政只認實辦時段，個人調研可混排主持和調研，不受結算時的整期方針影響',()=>{
+  const initial=asOfficial(s=>s.grade===0&&s.field==='農業')
+  proposePolicy(initial,{type:'policy',lead:me(initial).id,topic:'grain',fund:0})
+  decide(initial,'mandate-vote-0')
+  function run(slots:number,focus:Game['focus']){
+    const g=structuredClone(initial),m=g.mandates![0]
+    g.focus=focus
+    for(let at=1;at<=12;at++){
+      if(at<=slots)workOnPolicy(g,at%2?'實地調研':'主持工作')
+      g.w.t=at
+      policyStep(g)
+    }
+    expect(m.record.at(-1)?.value).toContain('本期主持與調研共 '+slots+' 個時段')
+    expect(m.slots).toBe(0)
+    return m.progress
+  }
+  const base=run(0,'主持工作')
+  expect(run(0,'實地調研')).toBe(base)
+  expect(run(5,'實地調研')).toBe(base)
+  expect(run(6,'休養調整')).toBe(base+1)
+  expect(run(12,'照顧家庭')).toBe(base+2)
+})
+test('部門專案及班子案均只計主持，無履職資格期間不增加投入',()=>{
+  const unit=asOfficial(s=>s.grade===1&&!s.party),board=asOfficial(chief)
+  const v=policyView(unit)
+  proposePolicy(unit,{type:'policy',lead:v.leads[0].id,topic:v.topics[0].id,fund:0})
+  assign(board)
+  for(const g of [unit,board]){
+    decide(g,'mandate-share-0')
+    const m=g.mandates![0]
+    expect(m.status).toBe('執行中')
+    workOnPolicy(g,'實地調研')
+    workOnPolicy(g)
+    expect(m.slots).toBe(1)
+    me(g).assignment={kind:'掛職',place:2,seat:index(g.w).byPlace[2].find(chief)!.id,from:0,until:24}
+    workOnPolicy(g)
+    expect(m.slots).toBe(1)
+  }
+})
 test('當任班子議事，配偶迴避，書記可承諾成效，行政首長可預留經費',()=>{
   const g=asOfficial(secretary)
   const members=policyView(g).members

@@ -26,7 +26,7 @@ async function separate(p:Page,early:boolean){
   await button(p,'推進至下一件事').click()
   await ready(p)
   await expect(button(p,'推演餘生')).toBeVisible()
-  await expect(button(p,'調整方針')).toHaveCount(0)
+  await expect(button(p,'安排工作')).toHaveCount(0)
   await expect(p.locator('.st-clockhead')).toContainText(early?'提前退休':'已辭職')
 }
 async function download(p:Page,person:string){

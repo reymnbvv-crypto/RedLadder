@@ -34,10 +34,10 @@ function Proposal({policy,act,busy,close}:{policy:Agenda;act:Play['act'];busy:bo
       <button key={f.id} disabled={f.cost>policy.budget} aria-pressed={f.id===fund.id} type="button"
         onClick={()=>setFund(f)}>{f.name} · {f.cost} 點</button>)}</div>
     <p className="st-muted" aria-live="polite">{fund.hint}{fund.cost>0&&<>按原案通過後 {balance(civicLabels.budget,policy.budget,policy.budget-fund.cost)}。</>}</p>
-    <p className="st-muted">每半年核對進度，驗收時需完成 100%。{policy.collective?
-      '每半年實際主持工作滿六個時段有助推進，十二個時段以上效果更好。'+
-        (fund.cost?'對口案卷達標、具名分工與應急經費有助降低風險。':'以經手的對口案卷和分工紀錄核驗。'):
-      policy.funds[0].cost===0?'實地調研或主持工作都有幫助。':'主持工作、對口案卷達標都有幫助。'}調任後由接任者續辦。</p>
+    <p className="st-muted">每半年核對進度，驗收時需完成 100%。每半年實際{!policy.collective&&!fund.cost?
+      '主持工作與實地調研合計':'主持工作'}滿六個時段有助推進，十二個時段以上效果更好。{policy.collective?
+      (fund.cost?'對口案卷達標、具名分工與應急經費有助降低風險。':'以經手的對口案卷和分工紀錄核驗。'):
+      fund.cost?'對口案卷達標也有幫助。':''}調任後由接任者續辦。</p>
     <p className="st-note">提案立即用去 {policy.filing}。答覆不另占時段。</p>
     <button type="button" className="st-primary" disabled={busy} onClick={()=>void choose()}>
       {policy.collective?'提交議案':'送出工作計畫'}<ArrowRight/>

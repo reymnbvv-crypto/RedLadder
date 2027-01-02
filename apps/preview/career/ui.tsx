@@ -40,7 +40,8 @@ export function outcome(before:View,next:View,action:Action,confirmation?:string
   if(action.type==='priority')text=next.briefing
   if(action.type==='plan'){
     const first=next.relations.orders.find(o=>o.priority)
-    text=(next.schedule.length?'已更新半月日程 · '+next.schedule.join(' ／ ')+'。':'已改按「'+next.focus+'」方針安排。')+
+    text='已更新半月日程 · '+next.schedule.join(' ／ ')+'。'+
+      (next.pursuits.length?'持續委託 '+next.pursuits.join('、')+'。':'')+
       (first?'主持時段優先辦理「'+first.title+'」。':'')
   }
   if(action.type==='oversight'&&action.mode==='申請迴避'&&!next.duty.files.some(f=>f.id===action.file))
@@ -69,12 +70,12 @@ export function Receipt({play,match,follow}:{play:Play;match:(action:Action)=>bo
 export function Back({active}:{active?:boolean}){
   return <a className="st-text" href={active?url('desk'):url('start')}><ArrowLeft/>{active?'返回本局':'回到封面'}</a>
 }
-export function Select<T extends string|number>({label,value,options,format=String,onChange,disabled=false}:{
-  label:string;value:T;options:readonly T[];format?:(v:T)=>string;onChange:(v:T)=>void;disabled?:boolean
+export function Select<T extends string|number>({label,value,options,format=String,onChange,disabled=false,describedBy}:{
+  label:string;value:T;options:readonly T[];format?:(v:T)=>string;onChange:(v:T)=>void;disabled?:boolean;describedBy?:string
 }){
   const id=useId()
   return <label className="st-input" htmlFor={id}><span>{label}</span>
-    <span><select id={id} value={value} aria-label={label} onChange={e=>onChange(options[e.target.selectedIndex])} disabled={disabled}>
+    <span><select id={id} value={value} aria-label={label} aria-describedby={describedBy} onChange={e=>onChange(options[e.target.selectedIndex])} disabled={disabled}>
       {options.map(v=><option key={v} value={v}>{format(v)}</option>)}
     </select><ChevronDown/></span>
   </label>

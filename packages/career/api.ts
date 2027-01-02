@@ -1,5 +1,5 @@
 // 遊戲畫面只接收當事人可知的資料。內部金額記到分，畫面傳元。
-export const edition='1E.6'
+export const edition='1E.7'
 // 同一指標的名稱、單位及收支方向由決策、帳簿與回執共用。金額傳元，內部以分記帳者先換算。
 export const civicLabels={service:'公共服務',safety:'生態安全',support:'民意支持',work:'就業',economy:'經濟',stability:'社會穩定',budget:'地方財力',debt:'地方債務'} as const
 const currency=new Intl.NumberFormat('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -29,9 +29,8 @@ export const backgrounds=['工農家庭','知識分子','基層幹部','高幹�
 export const schools=['中專','大專','大學','研究生'] as const
 export const majors=['農業','工業','財經','中文','法律'] as const
 export const focuses=['實地調研','主持工作','進修培訓','經營人脈','照顧家庭','休養調整'] as const
-export function plannedSlots(focus:View['focus'],schedule:View['schedule'],used:number){
-  return (schedule.length?schedule:[focus,focus,focus]).map((task,i)=>i<used?'已占用':task).join(' ／ ')
-}
+export const pursuits=['爭取升遷','爭取培訓','爭取交流'] as const
+export type Pursuit=typeof pursuits[number]
 export const originalDifficulties=['寬鬆','標準','寫實'] as const
 export const difficulties=['暢玩',...originalDifficulties] as const
 export type Difficulty=typeof difficulties[number]
@@ -83,7 +82,7 @@ export type Action=
   |{type:'advance';ticks:number;watch?:true} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
   |{type:'priority';key:string}
-  |{type:'plan';focus:typeof focuses[number];schedule:typeof focuses[number][]} // 0 或 3 個時段
+  |{type:'plan';focus:typeof focuses[number];schedule:typeof focuses[number][];pursuits?:Pursuit[]} // 空陣列為腳本指定三格同一事務的簡寫
   |{type:'budget';budget:typeof budgets[number]}
   |{type:'visit';id:number;intent:Intent} // 消耗本半月一個時段
   |{type:'spend';id:string;guest?:number}
@@ -136,6 +135,7 @@ export type View={
   team:Officer[];boss?:Officer;stats:Fact[];bio:Fact[];governance:Fact[]
   merit:number;skill:number;trust:number;energy:number;goal:string
   focus:typeof focuses[number];schedule:typeof focuses[number][];visits:number
+  pursuits:Pursuit[];planning:import('./timetable.ts').Planning
   decision:Decision|null;family:FamilyView;log:RecordLine[];news:RecordLine[]
   briefing:string;lastSchedule?:string;objective:string;preference:typeof preferences[number]
   careWarning:string

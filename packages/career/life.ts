@@ -21,6 +21,8 @@ type Project={
   capacity:number;host?:number;result?:string;serial:number;lead:boolean;followed?:number;lastWork?:number;amendment?:{at:number;action:string}
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'lastSchedule'|'log'|'ended'> & {
+  pursuits?:View['pursuits']
+  withdrawnPosts?:{key:string;until:number}[]
   centre?:import('./centralElection.ts').CentralAgenda
   nationalPolicy?:import("./centralPolicy.ts").NationalPolicy
   wording?:{until?:Record<string,number>;receipts?:Record<number,string>}

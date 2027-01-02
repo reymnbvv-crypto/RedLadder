@@ -51,11 +51,11 @@ export function agendaField(g:Game){
   const m=active(g)
   return m&&!me(g).assignment?subject(m).field:undefined
 }
-// 實際主持才計入。接洽、照護、進修或精力不足所占的時段不重複計算。
-export function workOnPolicy(g:Game){
+// 每個實辦時段只記一次。個人調研案另接受實地調研，班子案仍只計主持。
+export function workOnPolicy(g:Game,task:'主持工作'|'實地調研'='主持工作'){
   if(me(g).assignment)return
   const m=active(g)
-  if(m?.collective)m.slots=(m.slots??0)+1
+  if(m&&(task==='主持工作'||m.paper&&!m.collective))m.slots=(m.slots??0)+1
 }
 
 // 與考察時已核實的個人紀錄取較高者。原單位的主持證明可隨調任攜帶，未結案不算成果。
@@ -174,7 +174,7 @@ export function policyView(g:Game,waiting=false){
   const leads=seat&&!blocked?officers(g,seat):[]
   const history=(g.mandates??[]).toReversed().map(m=>{
     const issue=subject(m)
-    return {from:m.from,due:m.due,leadId:m.lead,guarantee:m.guarantee,collective:m.collective,slots:m.slots??0,
+    return {from:m.from,due:m.due,leadId:m.lead,guarantee:m.guarantee,collective:m.collective,paper:m.paper,slots:m.slots??0,
       name:issue.name,goal:issue.goal,status:m.status,progress:m.progress,record:m.record,
       post:title(w.seats[m.seat],m.from),place:placeName(m.place,m.from),period:ym(m.from)+' – '+ym(m.due),
       current:current(g,m),lead:g.w.people[m.lead].name,cost:m.cost,
@@ -509,7 +509,7 @@ export function policyStep(g:Game){
     const experience=operator?Math.round((operator.skill-60)/12)+(fit?2:0):-5
     const support=(m.collective&&m.votes.every(v=>v.support)?1:0)+(m.guarantee==='經費'?1:0)
     const slots=m.slots??0
-    const priorities=m.collective?(slots>=12?2:slots>=6?1:0):here&&(g.focus==='主持工作'||m.paper&&g.focus==='實地調研')?2:0
+    const priorities=slots>=12?2:slots>=6?1:0
     const link=g.projects.find(v=>v.due>w.t-12&&v.due<=w.t&&v.place===m.place&&v.result&&dossiers[v.id].field===issue.field)
     const works=g.works.filter(v=>v.place===m.place&&v.done!==undefined&&v.done>w.t-12&&v.done<=w.t&&topicOf(v).field===issue.field)
     const follow=works.reduce((n,v)=>n+(v.pass?3:-3),0)
@@ -524,7 +524,7 @@ export function policyStep(g:Game){
       (q.budget<10?3:0)-(m.receiver===null?3:0)-(delay?4:0)
     m.progress=limit(m.progress+Math.max(0,pace))
     const progress='完成 '+m.progress+'%。'+(terrain?'本地產業、交通與財力條件使本期進度'+(terrain>0?'加快':'放緩')+'。':'')+(!operator?'承辦人待補。':fit?'承辦人有對口經驗。':'承辦單位跨業務協作。')+
-      (m.collective?'本期主持 '+slots+' 個時段。':'')+(m.handover?'本期有人事交接。':'')+
+      (m.paper&&!m.collective?'本期主持與調研共 ':'本期主持 ')+slots+' 個時段。'+(m.handover?'本期有人事交接。':'')+
       (q.budget<20?'地方財力吃緊。':'')+(delay?'協調延誤，少完成四個百分點。':'')+
       (link?'對口公文'+link.result+'，影響本期進度。':'')+
       works.map(v=>'「'+story(v).name+'」'+(v.pass?'驗收通過，進度加三。':'驗收未過，進度減三。')).join('')

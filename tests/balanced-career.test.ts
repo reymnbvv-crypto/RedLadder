@@ -60,10 +60,10 @@ const plan=(g:Game,focus:Game['focus'],schedule:Game['schedule']=[])=>{
   clear(g)
   step(g,{type:'plan',focus,schedule})
 }
-test('自訂三格培訓、混排與取消分開顯示預定和實辦，季報按當期結果',()=>{
+test('半月三格培訓、混排與全期同一事務分開顯示預定和實辦，季報按當期結果',()=>{
   const g=open(),p=me(g),initial=p.training
   plan(g,'實地調研',['進修培訓','進修培訓','進修培訓'])
-  expect(g.briefing).toContain('自訂日程，本期預定　進修培訓 ／ 進修培訓 ／ 進修培訓')
+  expect(g.briefing).toContain('半月日程，本期預定　進修培訓 ／ 進修培訓 ／ 進修培訓')
   expect(g.lastSchedule).toBeUndefined()
   period(g)
   expect(g.lastSchedule).toContain('進修培訓 × 3。培訓累計 '+initial+' 個月，另 3／6')
@@ -77,7 +77,7 @@ test('自訂三格培訓、混排與取消分開顯示預定和實辦，季報�
   expect(report).toContain('本期實辦　休養調整 ／ 主持工作 ／ 進修培訓')
   expect(report).not.toContain('實地調研')
   plan(g,'實地調研')
-  expect(g.briefing).toContain('沿用「實地調研」方針')
+  expect(g.briefing).toContain('本期預定　實地調研 ／ 實地調研 ／ 實地調研')
   period(g)
   expect(g.lastSchedule).toContain('實地調研 × 3')
   expect(g.lastSchedule).not.toContain('培訓')
@@ -88,7 +88,7 @@ test('接洽、照護與選派按實辦順序入簡報，三格已滿不虛報�
   g.promise=10
   g.course={target:me(g).training+1,due:4}
   plan(g,'主持工作',['實地調研','主持工作','休養調整'])
-  expect(g.briefing).toContain('已占用 ／ 主持工作 ／ 休養調整')
+  expect(g.briefing).toContain('人際接洽 ／ 家庭照護（預留） ／ 進修培訓（選派）')
   period(g)
   expect(g.lastSchedule).toContain('人際接洽 ／ 家庭照護（預留） ／ 進修培訓（選派）')
   expect(g.study).toBe(1)

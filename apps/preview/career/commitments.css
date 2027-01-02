@@ -69,8 +69,8 @@
   .st-promises.is-urgent .st-promise>p{line-height:1.55}
   .st .st-promise :is(a,button,summary),.st-promises .st-receipt,.st-promise-digest .st-receipt{
     scroll-margin-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-  .st-modal:has(.st-plan-submit){scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-  .st-plan-submit{position:sticky;bottom:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));
-    background:var(--ivory);border-top:1px solid var(--guide)}
-  .st-modal-content .st-plan-submit .st-primary{margin:0}
 }
+.st-modal:has(.st-plan-submit){scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.st-plan-submit{position:sticky;bottom:0;margin-top:14px;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));
+  background:var(--ivory);border-top:1px solid var(--guide)}
+.st-modal-content .st-plan-submit .st-primary{margin:0}

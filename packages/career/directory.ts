@@ -1,5 +1,5 @@
 import {centralPeers} from './officials/congress.ts'
-import {mayServe} from './officials/model.ts'
+import {mayHold,mayServe} from './officials/model.ts'
 import type {Option,View} from './api.ts'
 import {appointmentBoard,meetingPlace} from './council.ts'
 import {supervisorLabel} from './inspectionCareer.ts'
@@ -13,7 +13,7 @@ import {date,ym} from './time.ts'
 
 type Intention=NonNullable<OfficeWorld['aim']>
 type Item=View['intent']['options'][number]
-function agenda(g:Game){
+function agenda(g:Game,postsOnly=false){
   const {w}=g,p=me(g),t=w.t,items:{view:Item;aim:Intention}[]=[]
   if(!w.national||g.ended||!mayServe(p,t)||p.seat===null||p.handover!==undefined)return items
   const current=w.seats[p.seat],here=current.place
@@ -50,6 +50,7 @@ function agenda(g:Game){
       placeName(s.place,t)+' · '+title(s,t),source+' · '+ym(o.since)+' 出缺',
       gradeName(s.grade,t)+(leap?'。久缺可申報越級，須上級核准。':early?'。可申報破格，須上級核准。':'。')+'本輪提名前可提出，至多保留半年。仍須考察、議決與正式交接。',blocked)
   }
+  if(postsOnly)return items
   for(const r of activeRegions(w)){
     const place=r.id
     if(isCentral(place)){
@@ -94,9 +95,42 @@ export function checkAim(g:Game,key:string){
 }
 export function registerAim(g:Game,key:string){
   const {w}=g,a=checkAim(g,key)
-  if(!a){delete w.aim;return '撤回任用意願，已在辦的考察與原有任命不變。'}
+  if(!a){
+    const prior=w.aim!
+    if(prior.kind==='職位'){
+      g.withdrawnPosts=(g.withdrawnPosts??[]).filter(row=>row.key!==prior.key&&row.until>w.t)
+      g.withdrawnPosts.push({key:prior.key,until:prior.until})
+    }
+    delete w.aim
+    return '撤回任用意願，已在辦的考察與原有任命不變。'
+  }
+  return fileAim(w,a)
+}
+function fileAim(w:OfficeWorld,a:Intention){
   w.aim=a
   return '登記爭取'+targetLabel(w,a)+'。意願有效至 '+ym(a.until)+' 前，組織仍須審查實缺與資格。'
+}
+
+// 僅在實辦人脈時段看一次名冊。與手動申報共用消息來源、職缺資格、意願效期及原有任用程序。
+export function pursueOpening(g:Game){
+  const {w,pursuits}=g,t=w.t,p=me(g)
+  const promotion=pursuits?.includes('爭取升遷'),exchange=pursuits?.includes('爭取交流')
+  if(!w.national||!promotion&&!exchange||p.seat===null||p.assignment||!mayHold(p,t)||p.holdUntil>t||
+    w.offer||w.pendingTour||w.aim&&w.aim.until>t||requestedOffice(w)||underReview(w))return
+  const current=w.seats[p.seat]
+  let selected:{aim:Intention;kind:string;priority:number}|undefined
+  for(const {aim,view} of agenda(g,true)){
+    if(view.blocked||aim.seat===undefined||g.withdrawnPosts?.some(row=>row.key===aim.key&&row.until>t))continue
+    const s=w.seats[aim.seat],higher=s.grade>p.grade,away=!sameOffice(current,s)
+    if(w.preference==='爭取黨務'&&!s.party||w.preference==='爭取交流'&&!away)continue
+    if(higher?!promotion:!exchange||!away)continue
+    // 同時委託時先看提拔，再看同級交流。同類先看專業對口，保留原名冊順序。
+    const priority=Number(higher)*2+Number(s.field===p.field)
+    if(!selected||priority>selected.priority)selected={aim,kind:higher?'爭取升遷':'爭取交流',priority}
+  }
+  if(!selected)return
+  const {kind,aim}=selected
+  return {summary:kind+'（'+targetLabel(w,aim)+'）',text:kind+' · '+fileAim(w,aim)}
 }
 
 export function access(g:Game,id:number){

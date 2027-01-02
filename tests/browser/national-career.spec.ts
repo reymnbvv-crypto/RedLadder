@@ -17,7 +17,7 @@ test('手機表達跨省意願並調高家計，桌機重載後核對收支與�
   const summary=p.locator('.st-summary')
   const plan=await summary.locator('.st-plan').innerText()
   const scores=await summary.locator('.st-scores').innerText()
-  await button('調整方針').click()
+  await button('安排工作').click()
   const shortcut=p.getByRole('dialog').getByRole('link',{name:'查看任用去向'})
   await button('爭取交流').click()
   await expect(shortcut).toHaveCount(0)

@@ -40,6 +40,38 @@
 .st-plan b{font-size:18px;letter-spacing:.035em}
 .st-plan span{font-size:13px;color:var(--sub)}
 .st-plan+.st-muted{margin-top:5px}
+.st-plan-slots,.st-pursuits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.st-plan-slots .st-input select{color:var(--jade);min-height:44px;font-weight:600}
+.st-plan-quick{margin-top:12px;font-size:14px;color:var(--jade)}
+.st-plan-quick .st-filters{margin-top:6px}
+.st-plan-preview{background:#ecf0e4;padding:10px 13px;margin:14px 0 4px;color:var(--jade);
+  font-size:14px;line-height:1.65;border-left:3px solid var(--leaf)}
+.st-plan-preview .st-between{gap:0 8px}
+.st-plan-preview .st-between span{font-size:13px}
+.st-plan-preview p{margin:3px 0 0}
+.st-plan-preview b{color:var(--rust);font-weight:500}
+.st-plan-effects>div{display:grid;grid-template-columns:84px 1fr;gap:10px;padding:10px 0;
+  border-bottom:1px solid var(--rule);font-size:14px;line-height:1.6}
+.st-plan-effects strong{color:var(--jade)}
+.st-plan-effects small{display:block;font-weight:400}
+.st-pursuits label{display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;
+  font-size:14px;min-height:44px;background:var(--field);border:1px solid var(--guide);border-radius:4px;color:var(--jade)}
+.st-pursuits input{width:16px;height:16px;margin:0;accent-color:var(--jade);cursor:inherit}
+.st-pursuits label:has(:checked){border-color:var(--leaf);background:#ecf0e4}
+.st-pursuits label:has(:disabled){cursor:default;opacity:.65}
+.st-pursuits+.st-alert{font-size:14px;margin-top:10px}
+.st-plan-last{overflow-wrap:anywhere}
+@media(max-width:410px){
+  .st-plan-slots,.st-pursuits{gap:6px}
+  .st-plan-slots .st-input select{padding:6px 18px 6px 5px}
+  .st-plan-slots .st-input svg.lucide{right:3px;width:14px}
+  .st-pursuits label{gap:4px}
+  .st-plan-preview{padding:8px 10px}
+}
+@media(max-width:319px){
+  .st-plan-slots,.st-pursuits{grid-template-columns:1fr}
+  .st-plan-slots .st-input{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+}
 .st-scores{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
 .st-summary .st-scores{grid-template-columns:1fr 1fr;gap:10px 24px;margin:16px 0}
 .st-scores>div>span{justify-content:space-between;color:#625e4c;font-size:14px;white-space:nowrap}

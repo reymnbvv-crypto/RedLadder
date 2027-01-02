@@ -8,9 +8,9 @@
 
 ## 半月日程與施政結算
 
-[1E.6 試玩後的四項改善與介面決定](DECISIONS.md#半月日程與日常接洽)已記錄，尚未開發。保留現行升遷難度。移除「長期方針」時要保留去向意願、三格跨期沿用及既有時段占用規則。
+**1E.7 首批**　[四項改善與介面決定](DECISIONS.md#半月日程與日常接洽)分兩批交付。首批完成[安排工作](apps/preview/career/Schedule.tsx)與[共用試算](packages/career/timetable.ts)、[實際投入結算](packages/career/policy.ts)、[自動往來](packages/career/network.ts)和[已知職缺委託](packages/career/directory.ts)。各檔升遷難度維持原設定。下一批補到任與主持提醒，確認存讀和重播後集中發布。
 
-目前[安排工作](apps/preview/career/Schedule.tsx)有兩套輸入。[半月排程](packages/career/assignments.ts)優先用 `g.schedule`，但[施政半年結算](packages/career/policy.ts)部分非班子案件仍按 `g.focus` 判定主持或調研投入。實作時讓這些案件依實際執行的相關時段結算，避免隱藏的舊方針或第一格代表整期。核對三格相同、混排及時段被占用的情形，並保留同版存讀與重播。
+玩家只操作三格日程，腳本仍可用空陣列表示三格同一事務。非班子案不再按 `g.focus` 取得進度。預覽、承諾試算及實辦共用時段分配規則，恢復值屬估算。獨立審查重現連續撤回兩個職缺會重報第一個，已按職缺與原效期分開記憶並加入回歸。
 
 ## 1E 第一段交接
 

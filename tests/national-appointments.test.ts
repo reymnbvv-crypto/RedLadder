@@ -5,7 +5,7 @@ import {careerGuidance,eligibility,evaluate,fitsAim,mayReportEarly,mayRequestEar
 import {adjudicate,procedure,recordResult,shortlist} from '../packages/career/officials/review.ts'
 import {answerOffer,leave,staffStep} from '../packages/career/officials.ts'
 import type {Hooks,OfficeWorld,Person,Seat} from '../packages/career/officials/model.ts'
-import {intentView,registerAim} from '../packages/career/directory.ts'
+import {intentView,pursueOpening,registerAim} from '../packages/career/directory.ts'
 import type {Game} from '../packages/career/life.ts'
 import {hooks as societyHooks} from '../packages/career/society.ts'
 
@@ -68,6 +68,66 @@ function knownVacancies(w:OfficeWorld,other?:number){
   const option=(s:Seat)=>intentView(g).options.find(o=>o.key===key(s))!
   return {g,key,option}
 }
+
+test('人脈時段代為登記與手動等效，保留個人意願，撤回後不立即重報同一職缺',()=>{
+  const {w,p,s}=early(),{g,key,option}=knownVacancies(w)
+  expect(option(s).blocked).toBeUndefined()
+  const old=p.seat,grade=p.grade,preference=w.preference
+  expect(pursueOpening(g)).toBeUndefined()
+  g.pursuits=['爭取升遷']
+  registerAim(g,'area/gd')
+  expect(pursueOpening(g)).toBeUndefined()
+  expect(w.aim?.key).toBe('area/gd')
+  registerAim(g,'')
+  const receipt=pursueOpening(g)
+  expect(receipt?.summary).toContain('爭取升遷')
+  const filed=w.aim
+  expect(filed?.key).toBe(key(s))
+  expect(pursueOpening(g)).toBeUndefined()
+  registerAim(g,'')
+  expect(pursueOpening(g)).toBeUndefined()
+  expect(w.aim).toBeUndefined()
+  expect(registerAim(g,key(s))).toBe(receipt?.text.slice('爭取升遷 · '.length))
+  expect(w.aim).toEqual(filed)
+  expect([p.seat,p.grade,w.preference]).toEqual([old,grade,preference])
+  expect(s.person).toBeNull()
+})
+
+test('交流委託不越過未公開消息、本地意願、家庭暫緩與交流任期',()=>{
+  const t=960,w=initialize(24,t,undefined,true)
+  const old=index(w).byPlaceGrade[0][0].find(s=>!s.party&&s.field==='綜合')!
+  const [remote,contact]=index(w).byPlaceGrade[1][0].filter(s=>!s.party&&s.field==='綜合')
+  const p=w.people[old.person!]
+  w.player=p.id
+  prepare(w,p,96)
+  open(w,remote)
+  const {g,key}=knownVacancies(w)
+  g.pursuits=['爭取交流']
+  expect(pursueOpening(g)).toBeUndefined()
+  g.circle=knownVacancies(w,contact.person!).g.circle
+  w.preference='留在本地'
+  expect(pursueOpening(g)).toBeUndefined()
+  w.preference='爭取交流'
+  w.deferred={scope:'local',place:old.place,until:t+12}
+  expect(pursueOpening(g)).toBeUndefined()
+  delete w.deferred
+  p.terms.at(-1)!.from=t-65
+  expect(pursueOpening(g)).toBeUndefined()
+  p.terms.at(-1)!.from=t-67
+  expect(pursueOpening(g)?.summary).toContain('爭取交流')
+  expect(w.aim?.key).toBe(key(remote))
+  expect(p.seat).toBe(old.id)
+  // 兩次撤回都應生效，不能在兩個職缺之間反覆代報。
+  registerAim(g,'')
+  const [another,source]=index(w).byPlaceGrade[2][0].filter(s=>!s.party&&s.field==='綜合')
+  open(w,another)
+  g.circle.push(...knownVacancies(w,source.person!).g.circle)
+  expect(pursueOpening(g)?.summary).toContain('爭取交流')
+  expect(w.aim?.key).toBe(key(another))
+  registerAim(g,'')
+  expect(pursueOpening(g)).toBeUndefined()
+  expect(w.aim).toBeUndefined()
+})
 
 test('平調騰出的實缺阻止連環平調，仍向有來源的下一級幹部開放提拔',()=>{
   const w=initialize(1979,302,undefined,true),s=w.seats[67],old=w.seats[66]
