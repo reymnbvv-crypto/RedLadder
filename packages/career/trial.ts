@@ -23,7 +23,7 @@ export function beginTrial(g:Game,kind:Trial,play:(g:Game,a:Action)=>void){
   if(!d.paid||!d.agreed||!d.intervention)throw Error('未能還原重案付款、約定及簽辦。')
   const fact=d.id+'/petition',actors=[d.partner,unit('主管機關')],at=g.w.t
   record(g,{id:fact,kind:'正式反映',subject,place:regionKey(target.place),deal:d.id,text:'工程行反映付款與承諾，須另核原始材料。',
-    issue:'利益交換',actors,at,links:[d.paid,d.agreed,d.intervention]},actors)
+    issue:'利益交換',actors,at,links:[d.paid,d.agreed,d.intervention],attachments:[d.paid,d.agreed,d.intervention]},actors)
   const c=lodge(g,{subject,fact,at,cause:'舉報',issue:'利益交換',place:target.place,mandatory:true,deal:d.id,work:target.work})
   c.trial={kind,subject,paid:d.paid}
 }

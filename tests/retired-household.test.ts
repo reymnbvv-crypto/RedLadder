@@ -186,6 +186,7 @@ test('退休留原地只見經手工程，仍須答覆原案，不能動用現�
 test.each(['先搬家','先送達'])('退休後仍須就原任收款答覆，原件不變也不恢復職權 · %s',order=>{
   const {g,w,p,place,move}=setup(true)
   const who=officer(p.id),id='原任地收款'
+  w.seed=8 // 兩種搬遷順序都採取得本人筆錄的受控情境。
   expect(transfer(g,{id,from:contractor(g).id,to:who,benefit:who,cents:1800,kind:'利益款項',text:'本人收款。'})).toBe(true)
   const original=JSON.stringify(g.book.facts[id])
   retire(g)

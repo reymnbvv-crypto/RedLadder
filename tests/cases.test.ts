@@ -288,7 +288,9 @@ function direct(g:Game,issue:'違規經商'|'違規收受',links:string[]=[],rec
   return {at:g.w.t,issue,place:town(g),subject:p.id,cause:'審計',mandatory:true,fact}
 }
 test.each(['違規經商','違規收受'] as const)('獨立%s按可追溯的簽辦或收款線索初核，不需先有利益交換',issue=>{
-  const g=fresh(),c=lodge(g,direct(g,issue))
+  const g=fresh()
+  g.w.seed=7 // 獨立收款案有本人親歷筆錄，另測無法取得的情形。
+  const c=lodge(g,direct(g,issue))
   tick(g,2)
   expect(c.stage).toBe('立案')
   expect(findings(g,c)[0].liability).toBe(issue==='違規收受'?'收受':issue)

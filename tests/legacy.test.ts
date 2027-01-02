@@ -43,10 +43,11 @@ function action(g:Game,mode:LegacyAction['mode'],id:number){
   expect(option,mode+' '+id).toBeDefined()
   return option!.action
 }
-function oldCase(g:Game,p:Person,deal?:string){
+function oldCase(g:Game,p:Person,deal?:string,attachment?:string){
   const t=g.w.t,place=g.w.seats[p.seat!].place
   const fact='old-source'
-  record(g,{id:fact,kind:'先前材料',actors:[unit('舊單位')],at:t,text:'非公開筆錄。',place:regionKey(place),subject:p.id,deal})
+  record(g,{id:fact,kind:'先前材料',actors:[unit('舊單位')],at:t,text:'非公開筆錄。',place:regionKey(place),subject:p.id,deal,
+    ...(attachment?{links:[attachment],attachments:[attachment]}:{})})
   return lodge(g,{subject:p.id,place,fact,issue:deal?'利益交換':'來源核對',deal,at:t,cause:'舉報',mandatory:true})
 }
 function next(g:Game,p:Person){
@@ -232,8 +233,12 @@ function closed(proof:'親歷'|'傳聞'|'已核'){
   g.deals.rows.push(d)
   const source=dealFact(g,d,'達成約定','私下商議物資條件。',proof==='傳聞'?[officer(p.id),d.partner]:undefined)
   if(proof==='傳聞')inform(g,source,officer(q.id),'傳聞','據說有人參加。')
-  const c=oldCase(g,p,d.id)
-  if(proof==='已核'){c.stage='初核';investigate(g,c,'談話')}
+  const c=oldCase(g,p,d.id,proof==='已核'?source:undefined)
+  if(proof==='已核'){
+    c.stage='初核'
+    investigate(g,c,'談話')
+    expect(findings(g,c)[0].facts).toContain(source)
+  }
   c.stage='結案';c.closed=w.t;c.result=[]
   g.cases.active=[]
   g.book.signals=[]

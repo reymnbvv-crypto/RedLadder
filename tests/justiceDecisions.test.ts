@@ -12,6 +12,7 @@ import {date} from '../packages/career/time.ts'
 
 test('核對與補查保留辦理狀態，申辯案由只能引用本人已收到的完整通知',()=>{
   const g=start({...defaults,party:true,background:'高幹子弟',seed:323}),id=me(g).id,who=officer(id)
+  g.w.seed=11 // 同追繳送達測例，先取得本人親歷的收款陳述。
   transfer(g,{id:'受款',from:contractor(g).id,to:who,benefit:who,cents:1800,kind:'利益款項',text:'本人收取工程行款項。'})
   const file=lodge(g,{subject:id,place:town(g),at:g.w.t,cause:'舉報',issue:'違規收受',mandatory:true,fact:'受款'})
   function nextLetter(){

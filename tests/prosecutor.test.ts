@@ -43,8 +43,9 @@ function file(date:string,option:{partial?:boolean;refuse?:boolean;exclude?:bool
     links:['paid','promise','contact','reply','result'],paid:'paid',agreed:'promise',outcome:'result',
     success:!!option.success,revision:1,talks:1,next:at+1})
   if(option.selfReport)caseAction(g,{type:'case',mode:'自行說明',id:'paper-1'})
+  // 司法試驗從已移交的收據、約定、關說、答覆與辦理結果開始，逐件經各自的查證程序。
   const c=lodge(g,{at,subject,place,deal,cause:option.selfReport?'自報':'舉報',issue:'利益交換',mandatory:true,
-    fact:option.selfReport?'explain-'+subject+'-paid':'paid'})
+    fact:option.selfReport?'explain-'+subject+'-paid':'paid',extra:['promise','contact','reply','result']})
   c.stage='初核'
   for(const channel of ['查帳','談話','職權','現場','反證'] as const)investigate(g,c,channel)
   openHearing(g,c)

@@ -42,8 +42,8 @@ function payment(s:Society){
   const plan=supervisionPlan(regime(w.t),province[place],'巡視','黨紀')
   if(!plan.available)throw invalid()
   const at=w.t,actors=[unit('省委巡視組'),unit('醫療費核查')],fact='mirror-bill'
-  record(s,{id:fact,at,actors,subject,kind:'巡視移交',place:regionKey(place),links:[d.paid],
-    issue:'利益交換',deal:d.id,work:target.work,text:'來信指工程行代付家人醫療費。請另核付款、知情與經手。'},actors)
+  record(s,{id:fact,at,actors,subject,kind:'巡視移交',place:regionKey(place),links:[d.paid],attachments:[d.paid],
+    issue:'利益交換',deal:d.id,work:target.work,text:'來信附工程行代付家人醫療費的收據。請另核付款、知情與經手。'},actors)
   const c=lodge(s,{at,place,cause:'巡視',issue:'利益交換',mandatory:true,subject,deal:d.id,fact,work:target.work})
   c.next=at+2
   return {c,p}

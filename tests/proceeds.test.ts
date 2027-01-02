@@ -43,6 +43,8 @@ function portion(g:Game,id:string,cents:number){
   return {id,from:self(g),to:contractor(g).id,benefit:self(g),cents,kind:'退還款項',links:['給付'],text:'退還部分。'}
 }
 function hearing(g:Game){
+  // 沿用接任情境，固定能取得本人收款證言的分支後，依查帳與談話結果辦理追繳。
+  g.w.seed=11
   const p=me(g)
   cash(g)
   const c=lodge(g,{subject:p.id,place:town(g),at:g.w.t,cause:'舉報',issue:'違規收受',mandatory:true,fact:'給付'})

@@ -36,13 +36,14 @@ import vitality from '../../data/scenarios/vitality.json' with {type:'json'}
 import ventures from '../../data/scenarios/ventures.json' with {type:'json'}
 import investigation from '../../data/scenarios/inspectionCareer.json' with {type:'json'}
 import sentencing from '../../data/scenarios/sentencing.json' with {type:'json'}
+import acquisition from '../../data/scenarios/acquisition.json' with {type:'json'}
 import supervision from '../../data/scenarios/supervision.json' with {type:'json'}
 import regimes from '../../data/scenarios/regimes.json' with {type:'json'}
 import issues from '../../data/scenarios/portfolios.json' with {type:'json'}
 
 export {edition}
 export function rules(bundle:Bundle){
-  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,centralCommittee,summit,summitPolicy,crises,directions,costs,housing,eldercare,education,issues,policy,history,scenes,works,workRisk,waterLinks,market,regimes,supervision,sentencing,investigation,vitality,ventures},
+  return {deferSnapshots:true,version:edition+'-'+bundle.manifest.revision,world:{bundle,assignments,eventBook,voices,offices,national,centralCommittee,summit,summitPolicy,crises,directions,costs,housing,eldercare,education,issues,policy,history,scenes,works,workRisk,waterLinks,market,regimes,supervision,acquisition,sentencing,investigation,vitality,ventures},
     start:(s:Setup)=>start(s,protection(bundle,s.year)),step,preflight,parseSetup,parseAction,summary}
 }
 export function service(bundle:Bundle,packSnapshot?:typeof compress,afterReply?:(prepare:()=>void)=>void){

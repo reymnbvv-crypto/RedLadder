@@ -1,3 +1,4 @@
+import {acquire,testimonySource} from './acquisition.ts'
 import type {FileCase,Issue,Origin} from './cases.ts'
 import {meetingPlace} from './council.ts'
 import {accountOwner,collect,duty,family,known,officer,readFile,receive,tenure,type Actor,type Exhibit,type Fact} from './events.ts'
@@ -52,7 +53,7 @@ function entries(s:Society,c:FileCase){
   // 併入的舊卷可能比本卷更早取得原件。同一來源採最早取得的可採材料。
   return Object.values(doc.pieces).filter((p):p is Entry=>!!p.evidence&&p.at<=s.w.t).sort((a,b)=>a.at-b.at)
 }
-const referrals=new Set(['正式反映','指定移送','關聯案件','審計移送','巡視移交','巡察移交','派駐移交','自報'])
+const referrals=new Set(['協查回函','正式反映','指定移送','關聯案件','審計移送','巡視移交','巡察移交','派駐移交','自報'])
 // 獨立收據沿收件規則按受益人、收款人及經手人定位。只用於分卷，不推定本人知情或收受。
 function receiptSubject(f:Fact){
   if(f.subject!==undefined||!f.payment||f.deal||f.work!==undefined)return f.subject
@@ -195,8 +196,8 @@ function validOffice(s:Society,f:Fact,target?:RequestTarget){
   return seat.chief&&(!provincial(v.place)||seat.field==='綜合')||seat.field===topicOf(v).field
 }
 
-function corroborated(s:Society,f:Fact,subject?:number){
-  const present=new Set(f.actors.filter(a=>known(s,a,f.id,f.at).some(k=>k.how==='親歷'&&k.text===f.text)))
+function corroborated(s:Society,f:Fact,subject?:number,obtained?:Set<Actor>){
+  const present=obtained??new Set(f.actors.filter(a=>known(s,a,f.id,f.at).some(k=>k.how==='親歷'&&k.text===f.text)))
   if(householdDialogue.has(f.kind)){
     if(subject===undefined||subject!==f.subject||!f.deal||!f.actors.some(a=>a.startsWith('kin:'+subject+':')&&present.has(a)))return false
     // 冒名時可以核對親屬和企業的兩份原話。官員沒有在場，不能替他補一份知情筆錄。
@@ -218,12 +219,23 @@ function material(s:Society,origins:Origin[],pieces:Entry[]){
   const ids=new Set(origins.flatMap(o=>[o.fact,...(o.extra??[])]))
   const deal=originDeal(s,origins[0])
   const accident=origins.some(o=>s.book.facts[o.fact]?.conduct?.chain)
-  if(deal)for(const id of deal.links)ids.add(id)
+  // 後臺知道交易編號，不等於卷內有可追查的來源。來信須另有具體對應材料。
+  if(deal&&origins.some(o=>{
+    const f=s.book.facts[o.fact]
+    const specific=(id:string)=>{
+      const q=s.book.facts[id]
+      return q&&q.at<=o.at&&!referrals.has(q.kind)&&q.kind!=='傳聞'&&
+        (q.deal===deal.id||deal.links.includes(id))&&!!channelOf(q,[])
+    }
+    if(f.kind==='傳聞'||f.kind==='轉述')return false
+    return specific(f.id)||o.extra?.some(specific)||f.links?.some(specific)||
+      !!f.conduct?.chain&&specific(f.conduct.chain.decision)
+  }))for(const id of deal.links)ids.add(id)
   for(const p of pieces)if(p.evidence.channel==='送件'&&p.kind==='反證')ids.add(p.fact)
   const selected:Fact[]=[]
   for(const id of ids){
     const f=s.book.facts[id]
-    if(!f||f.at>s.w.t||f.deal&&deal&&f.deal!==deal.id)continue
+    if(!f||f.at>s.w.t||f.deal&&deal&&f.deal!==deal.id||f.kind==='傳聞'||f.kind==='轉述')continue
     // 只有正式就任後收件的衝突才能連回同一人的任前答覆。家屬報表和交易並未一併授權。
     if(f.kind==='任前取捨')continue
     if(f.kind==='利益衝突'&&f.subject!==undefined&&origins.some(o=>o.subject===f.subject&&!o.deal&&o.issue==='利益衝突')){
@@ -258,6 +270,11 @@ function material(s:Society,origins:Origin[],pieces:Entry[]){
     }
   }
   return {deal,selected}
+}
+export function withoutSource(s:Society,o:Origin){
+  if(!['利益交換','違規收受','違規經商'].includes(o.issue))return false
+  const {selected}=material(s,[o],[])
+  return !selected.some(f=>channelOf(f,selected))
 }
 // 只從本次收件可追溯的材料決定手段。即使有可查方向，仍需逐項查權、核實。
 export function originChecks(s:Society,o:Origin){
@@ -298,10 +315,9 @@ export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:n
           // 生前留存的筆錄仍可核閱，不能從帳證與知情紀錄替死者造出新供述。
           if(!s.w.people[subject]||s.w.people[subject].death)continue
           const witness=officer(subject)
-          const reports=known(s,witness,f.id)
-          const seen=reports.find(k=>k.how==='親歷')??reports.find(k=>k.how==='告知')
-          if(!seen||pieces.some(p=>p.fact===f.id&&p.evidence.witness===witness&&p.evidence.how===seen.how&&p.evidence.channel==='談話'))continue
-          insert(s,c,{fact:f.id,source:f.id,kind:'證言',text:date(seen.at)+' · 既存紀錄顯示當事人'+(seen.how==='親歷'?'親自經手':'經他人告知')+'這筆收付。',
+          const seen=testimonySource(s,f,witness)
+          if(!seen||!acquire(s,c,origins,pieces,f,deal,witness)||pieces.some(p=>p.fact===f.id&&p.evidence.witness===witness&&p.evidence.how===seen.how&&p.evidence.channel==='談話'))continue
+          insert(s,c,{fact:f.id,source:f.id,kind:'證言',text:date(seen.at)+' · 當事人表示曾'+(seen.how==='親歷'?'親自經手':'經他人告知')+'這筆收付。',
             evidence:{group:key,channel,subject,witness,how:seen.how,learned:seen.at,claim:'知情'}},investigator)
           count++
         }
@@ -309,12 +325,20 @@ export function investigate(s:Society,c:FileCase,channel:Channel,investigator?:n
       const original=channelOf(f,selected)
       const checkProof=channel==='反證'&&(submitted.has(f.id)||lawful.has(f.kind))
       if(!original||original!==channel&&!checkProof||pieces.some(p=>p.fact===f.id&&(p.kind==='核實'||p.kind==='原件')))continue
+      const obtained=acquire(s,c,origins,pieces,f,deal)
+      let witnesses:Set<Actor>|undefined
+      if(!obtained){
+        if(original!=='談話')continue
+        // 私約未調得仍可分別訪談，只有實際願意提供原話的在場者能互證。
+        witnesses=new Set(f.actors.filter(a=>testimonySource(s,f,a)?.how==='親歷'&&acquire(s,c,origins,pieces,f,deal,a)))
+        if(!witnesses.size)continue
+      }
       const evidence:EvidenceRecord={group:key,channel,subject:deal?f.subject??(deal.links.includes(f.id)?deal.actor:undefined):receiptSubject(f)}
       if(original==='職權'&&(f.office||f.kind==='簽辦'||f.kind==='職權干預'))
         evidence.validOffice=validOffice(s,f,deal?.target)
       if(deal?.outcome===f.id&&channel==='現場')evidence.outcome=deal.success
       if(deal?.refunded===f.id&&refunds.has(f.kind))evidence.refundOf=deal.paid
-      const unverified=original==='談話'&&!corroborated(s,f,evidence.subject)
+      const unverified=original==='談話'&&!corroborated(s,f,evidence.subject,witnesses)
       if(unverified&&pieces.some(p=>p.fact===f.id&&p.kind==='證言'&&p.evidence.channel===channel))continue
       insert(s,c,{fact:f.id,source:f.id,kind:unverified?'證言':channel==='反證'||channel==='談話'?'核實':'原件',
         text:f.kind+' · '+f.text,evidence},investigator)

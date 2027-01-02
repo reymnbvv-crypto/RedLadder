@@ -1,8 +1,11 @@
-import {agency,denied,journal,lodge,type FileCase} from './cases.ts'
+import {acquire,supplied} from './acquisition.ts'
+import {agency,denied,journal,lodge,type FileCase,type Origin} from './cases.ts'
 import {findings,type Finding} from './evidence.ts'
 import {officer,readFile,record,tenure,unit,type Actor,type Exhibit,type Fact} from './events.ts'
+import {originConflict} from './interests.ts'
 import type {Game} from './life.ts'
 import {placeName,regions} from './officials/regions.ts'
+import {reviewPermission} from './oversight.ts'
 import {me,type Society} from './society.ts'
 import {teamDuty} from './taskforce.ts'
 import {date,firstDay} from './time.ts'
@@ -145,13 +148,13 @@ export function evidenceNetwork(g:Game,current:Access,others:Access[]){
 
 // 同一筆款項雖有數份證言，仍只算一個來源。函查還須有同一往來的約定或職權原件。
 // 能否發函只看申請者已獲授權的材料，不暗示別處是否已有卷宗。
-export function auditPivots(s:Society,c:FileCase,id:number){
+function auditEvidence(s:Society,c:FileCase,id:number){
   if(teamDuty(s,c,id)!=='調查'||!['初核','立案','調查'].includes(c.stage))throw denied()
   // 直屬上級的限卷協查只授核閱。縱已有兩份原件，對外函調仍由原承辦人員處理。
-  if(c.team?.members.some(m=>m.person===id&&m.assistance&&m.from<=s.w.t&&m.until>s.w.t))return []
-  if(!Object.values(s.book.files[c.id].pieces).some(p=>p.kind==='原件'&&p.evidence?.channel==='查帳'))return []
+  if(c.team?.members.some(m=>m.person===id&&m.assistance&&m.from<=s.w.t&&m.until>s.w.t))return
+  if(!Object.values(s.book.files[c.id].pieces).some(p=>p.kind==='原件'&&p.evidence?.channel==='查帳'))return
   const proof=roots(s,c,id),docs=proof.pieces.filter(proof.original)
-  return docs.flatMap(p=>{
+  const pivots=docs.flatMap(p=>{
     const f=s.book.facts[p.fact],firm=f.payment?.from
     if(!firm?.startsWith('firm:')||!f.deal||!['第三方代付','利益款項','收受財物'].includes(f.kind))return []
     const support=docs.find(x=>{
@@ -162,21 +165,26 @@ export function auditPivots(s:Society,c:FileCase,id:number){
     })
     return support?[{firm,source:f,corroboration:support.fact}]:[]
   })
+  return {docs,pivots}
+}
+export function auditPivots(s:Society,c:FileCase,id:number){
+  return auditEvidence(s,c,id)?.pivots??[]
 }
 
 // 依已核實的付款企業調取其他具名給付。每筆必須另有對應的約定，不按企業名冊或集團名單立案。
 // 收件機關只取這筆款項及同筆往來，回函不開放異地卷。原有案件須有尚未收取的新原件才可重啟。
 export function auditTransfers(s:Society,c:FileCase,id:number){
-  const pivots=auditPivots(s,c,id)
+  const evidence=auditEvidence(s,c,id)
   const seat=c.team?.members.findLast(m=>m.person===id&&m.from<=s.w.t&&m.until>s.w.t),office=tenure(s.w,s.w.people[id])
-  if(!pivots.length||!seat||seat.assistance||!office)throw denied()
-  const byFirm=new Map(pivots.map(p=>[p.firm,p]))
+  if(!evidence?.pivots.length||!seat||seat.assistance||!office||!reviewPermission(s,c,id).allowed)throw denied()
+  const byFirm=new Map(evidence.pivots.map(p=>[p.firm,p]))
   let count=0,cross=0
   for(const d of s.deals.rows){
     const pivot=byFirm.get(d.partner)
     if(!pivot||!d.paid||!d.agreed||d.at>s.w.t||c.origins.some(o=>o.deal===d.id))continue
     const pay=s.book.facts[d.paid],agreement=s.book.facts[d.agreed]
-    if(!pay||!agreement||pay.at>s.w.t||agreement.at>s.w.t||pay.payment?.from!==d.partner||
+    if(!pay||!agreement||pay.at<d.at||agreement.at<d.at||pay.at>s.w.t||agreement.at>s.w.t||
+      pay.payment?.from!==d.partner||(pay.payment.benefit??pay.payment.to)!==d.benefit||
       !['第三方代付','利益款項','收受財物'].includes(pay.kind)||pay.payment.cents<=0||
       pay.deal!==d.id||pay.subject!==d.actor||!d.links.includes(pay.id)||!d.links.includes(agreement.id)||
       agreement.deal!==d.id||agreement.kind!=='達成約定'||agreement.subject!==d.actor||
@@ -185,16 +193,27 @@ export function auditTransfers(s:Society,c:FileCase,id:number){
     const existing=(s.cases.byDeal[d.id]??[]).map(key=>s.cases.files[key]).filter(o=>o.stage!=='合併'&&
       o.origins.some(v=>v.subject===d.actor&&v.deal===d.id))
     if(existing.some(old=>!['結案','暫存','受理','初核','調查','立案'].includes(old.stage)))continue
-    const fresh=refs.find(key=>!existing.some(old=>old.origins.some(o=>o.fact===key||o.extra?.includes(key))||
-      Object.values(s.book.files[old.id].pieces).some(e=>e.fact===key&&(e.kind==='核實'||e.kind==='原件'))))
+    const fresh=refs.find(key=>!existing.some(old=>supplied(s,old.origins,
+      Object.values(s.book.files[old.id].pieces),s.book.facts[key])))
     if(!fresh)continue
     const source='check/'+pay.id+'/'+fresh
     if(s.book.facts[source])continue
+    const transfer:Origin={at:s.w.t,place:d.target.place,fact:fresh,extra:refs.filter(k=>k!==fresh),subject:d.actor,
+      cause:'關聯案件',deal:d.id,work:d.target.work,issue:'利益交換',mandatory:true,via:c.id}
+    if(originConflict(s,id,transfer))continue
+    // 此時只握有本卷可見的往來。實際取得兩份異地原件以前，不把預備移送的附件當作已知材料。
+    const origins=c.origins.filter(o=>o.deal===pivot.source.deal)
+    const docs=evidence.docs.filter(p=>s.book.facts[p.fact].deal===pivot.source.deal)
+    if(!acquire(s,c,origins,docs,pay,d)||!acquire(s,c,origins,docs,agreement,d))continue
     const at=s.w.t,actors=[unit(c.primary),unit('收付核對機關')]
     const links=[pivot.source.id,pivot.corroboration,...refs,seat.source],day=Math.max(firstDay(at),...links.map(k=>s.book.facts[k].day??0))
     record(s,{id:source,kind:'協查回函',text:'核對付款人及另一筆具名約定，另送有權機關。',actors,at,day,links,office},actors)
-    const other=lodge(s,{at,place:d.target.place,fact:fresh,extra:refs.filter(k=>k!==fresh),subject:d.actor,
-      cause:'關聯案件',deal:d.id,work:d.target.work,issue:'利益交換',mandatory:true,via:c.id})
+    // 若先前僅有同筆普通線索，按本次回函及其實際到件日登記正本。
+    if(existing.some(old=>old.origins.some(o=>o.fact===fresh))){
+      transfer.fact=source
+      transfer.extra=refs
+    }
+    const other=lodge(s,transfer)
     if(other===c){
       journal(s,c,'協查回函','核對同一工程的另一筆約定及給付，按同一當事人補入本卷。',id,source,day)
       count++

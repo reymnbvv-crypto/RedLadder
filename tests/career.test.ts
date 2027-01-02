@@ -158,8 +158,8 @@ for(const year of origins)test(year+' 皖閩原局十五年，快轉、查人、
   expect(g.deals.rows.some(d=>d.actor!==me(g).id&&d.intervention&&d.outcome)).toBe(true)
   expect({grade:me(g).grade,terms:me(g).terms.map(x=>[x.from,x.reason]),losses:g.log.filter(r=>r.kind==='落選').length})
     .toEqual(year===1979?
-      {grade:3,terms:[[0,'報到'],[133,'提拔'],[249,'提拔'],[346,'提拔']],losses:4}:
-      {grade:0,terms:[[300,'報到']],losses:12})
+      {grade:2,terms:[[0,'報到'],[130,'提拔'],[259,'提拔'],[354,'平調']],losses:6}:
+      {grade:0,terms:[[300,'報到']],losses:9})
   const major=g.works.filter(v=>v.player?.consulted)
   expect(major).toHaveLength(Math.floor(g.projects.length/2))
   expect(new Set(major.map(v=>v.topic)).size).toBe(major.length)

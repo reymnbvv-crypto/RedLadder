@@ -59,6 +59,10 @@ test('一般生涯由接洽、自報、主動繳回到法院審查普通緩刑�
   expect(g.book.facts[d.disposition!].kind).toBe('婉拒關說')
   const receipt=casesView(g).receipts.find(o=>o.label===g.book.facts[d.paid!].text)!
   step(g,{type:'case',mode:'自行說明',id:receipt.id})
+  // 自報收據並不等同交出約定。再以本人可用的實際時段補交原約。
+  for(let n=0;n<12&&(g.visits.length>=3||pending(g));n++)next(g)
+  const contract=casesView(g).receipts.find(o=>o.label===g.book.facts[d.agreed!].text)!
+  step(g,{type:'case',mode:'自行說明',id:contract.id})
   const paper='explain-'+p.id+'-'+d.paid
   const self=()=>Object.values(g.cases.files).find(c=>c.origins.some(x=>x.fact===paper))
   const subject=()=>{const c=self();return c?hearings(g,c)[0]:undefined}

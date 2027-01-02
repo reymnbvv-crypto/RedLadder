@@ -43,7 +43,7 @@ function petition(){
   assert(d.paid&&d.agreed&&d.intervention)
   const id=d.id+'/petition',actors=[d.partner,unit('主管機關')]
   record(g,{id,kind:'正式反映',subject:actor,place:regionKey(target.place),deal:d.id,
-    text:'工程行反映付款與承諾，請核對原始材料。',issue:'利益交換',actors,at:g.w.t,links:[d.paid,d.agreed,d.intervention]},actors)
+    text:'工程行反映付款與承諾，請核對原始材料。',issue:'利益交換',actors,at:g.w.t,links:[d.paid,d.agreed,d.intervention],attachments:[d.paid,d.agreed,d.intervention]},actors)
   assert(!g.cases.byFact[id])
   return {id,actor,opening:JSON.stringify(g),evidence:digest([id,d.paid,d.agreed,d.intervention].map(key=>g.book.facts[key]))}
 }

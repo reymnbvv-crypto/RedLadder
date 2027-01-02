@@ -2,7 +2,7 @@ import {assisted} from './api.ts'
 import {z} from 'zod'
 import {type Actor,type Exhibit,disclose,duty,inform,known,knownOriginal,officer,openFile,readFile,receive,record,tenure,unit,withdraw} from './events.ts'
 import {type WatchWorld,newWatch,discover,follow,requiredReceipt} from './detection.ts'
-import {admitOrigin,evidenceOptions,findings,investigate,originChecks,originGroup,originConductAt,submitProof,type Channel,type Finding} from './evidence.ts'
+import {admitOrigin,withoutSource,evidenceOptions,findings,investigate,originChecks,originGroup,originConductAt,submitProof,type Channel,type Finding} from './evidence.ts'
 import {jurisdiction,regime,regimeSource,measureDecision,filingDecision,type Authority,type Designation} from './regimes.ts'
 import {type Game,enqueue,note} from './life.ts'
 import {me,type Society} from './society.ts'
@@ -197,6 +197,7 @@ export function lodge(s:Society,o:Origin,forceSeparate=false){
     const prior=old.origins.find(q=>key(q)===key(o))
     if(prior&&!prior.mandatory&&o.mandatory){
       prior.mandatory=true
+      for(const id of o.extra??[])add(prior.extra??=[],id)
       journal(s,old,'正式登記','已收到正式移送，列入必辦。',undefined,o.fact)
       if(old.stage==='暫存'||old.stage==='結案')reopen(s,old,o.fact)
       if(old.stage==='受理')delete old.intakeFrom
@@ -517,6 +518,13 @@ function preliminary(s:Society,c:FileCase){
   }
   const clear=findings(s,c),j=scope(s,c)
   const facts=clear.some(r=>r.facts.length>0)
+  if(!facts&&c.origins.every(o=>withoutSource(s,o))){
+    c.stage='暫存'
+    closeTeam(s,c)
+    for(const grant of s.book.files[c.id].grants)grant.until=Math.min(grant.until,s.w.t)
+    journal(s,c,'暫存','已核對來件，尚無具體可查的來源。待有新材料再辦。')
+    return
+  }
   const grounds=clear.some(r=>!['未證實','澄清'].includes(r.liability)||
     r.liability==='未證實'&&r.facts.some(key=>{
       const f=s.book.facts[key]
@@ -748,7 +756,7 @@ export function caseAction(g:Game,a:CaseAction){
     const f=g.book.facts[paper.source],who=officer(p.id)
     const actors=[who,unit('受理機關')],text='主動說明本人已知的'+f.kind+'，提交憑據核對。'
     record(g,{id:'explain-'+p.id+'-'+paper.source,at:g.w.t,day:sourceDay(g,paper.source),kind:'自報',subject:p.id,deal:f.deal,work:f.work,
-      place:f.place,actors,links:[paper.source],text,issue:f.issue??(f.kind==='簽辦'||f.kind==='隱患未報'?'失職':f.deal?'利益交換':'來源核對')},actors)
+      place:f.place,actors,links:[paper.source],attachments:[paper.source],text,issue:f.issue??(f.kind==='簽辦'||f.kind==='隱患未報'?'失職':f.deal?'利益交換':'來源核對')},actors)
     note(g,'自報',text)
     return
   }

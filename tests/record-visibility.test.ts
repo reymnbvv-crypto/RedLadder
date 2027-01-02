@@ -104,6 +104,7 @@ test('私下代付只有片段消息，正式接洽時仍補送憑證。僅傳�
 
 function recovery(){
   const g=fresh(),id=me(g).id,who=officer(id),fact='受款'
+  g.w.seed=11 // 固定已取得本人陳述的調查分支，另核對決定是否送達。
   transfer(g,{id:fact,from:contractor(g).id,to:who,benefit:who,cents:1800,kind:'利益款項',text:'本人收取工程行款項。'})
   expect(casesView(g).receipts.some(r=>r.label.includes('本人收取'))).toBe(true)
   home(g).arrangement!.own=0

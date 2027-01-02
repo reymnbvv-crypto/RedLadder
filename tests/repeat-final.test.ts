@@ -40,14 +40,16 @@ function prepare(date='2009-03-01'){
     target:{kind:'資源分配',place,label:'設備'},started:'對方接洽',form:'現金',cents,demand:'先付款',
     links:['paid','promise','contact','reply','result'],paid:'paid',agreed:'promise',outcome:'result',
     success:false,revision:1,talks:1,next:at+1})
-  const c=lodge(g,{at,subject,place,deal,cause:'舉報',issue:'利益交換',mandatory:true,fact:'paid'})
+  // 初次移交僅限原收據及當時已取得的約定、關說、答覆和分配結果。後續新款須另交原件。
+  const c=lodge(g,{at,subject,place,deal,cause:'舉報',issue:'利益交換',mandatory:true,fact:'paid',
+    extra:['promise','contact','reply','result']})
   g.book.signals=[]
   return {g,c,p,payer,other:g.w.people[other.id],gift:g.deals.rows[0]}
 }
-function repeat(g:Game,c:FileCase,id:string,separate=false){
+function repeat(g:Game,c:FileCase,id:string,separate=false,receipt='paid'){
   const origin=c.origins[0],at=g.w.t
   record(g,{id,at,kind:'正式反映',text:'補附原給付收據。',actors:[unit('反映人')],
-    subject:origin.subject,deal:origin.deal,links:['paid']})
+    subject:origin.subject,deal:origin.deal,links:[receipt],attachments:[receipt]})
   return lodge(g,{...origin,at,fact:id},separate)
 }
 function right(g:Game){
@@ -134,7 +136,7 @@ test.each(['1999-03-01','2009-03-01'])('%s 後續取得的新原件與已判收�
   g.book.signals=[]
   const first=close(g,c)
   gift.links.push('second')
-  expect(repeat(g,c,'補交收據')).toBe(c)
+  expect(repeat(g,c,'補交收據',false,'second')).toBe(c)
   const next=close(g,c)
   if(date==='2009-03-01')expect(c.routes.at(-1)?.agency.power).toBe('偵查')
   expect(next.court?.judgments.map(v=>v.months)).toEqual([36,36])
@@ -158,7 +160,7 @@ test('同一往來由另一人另行受託及經手，依其個人原件查核�
   g.book.signals=[]
   const first=close(g,c)
   gift.links.push('other-promise','other-step')
-  const another=lodge(g,{...c.origins[0],at:g.w.t,subject:other.id,fact:'other-step'})
+  const another=lodge(g,{...c.origins[0],at:g.w.t,subject:other.id,fact:'other-step',extra:['paid','other-promise']})
   const second=close(g,another)
   expect(second.person).toBe(other.id)
   expect(second.court?.matters?.[0].paid).toEqual(['paid'])

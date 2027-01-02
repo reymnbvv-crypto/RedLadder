@@ -81,6 +81,8 @@ test('同源消息三次轉述仍是一份來源，受益、知情、簽辦和�
   answer(g,d,'yes')
   expect(findings(g,c)[0]).toEqual(first)
   g.w.t++
+  // 固定可取得知情、約定、職權、工程結果和退還材料的分支，仍按各原件形成時點逐件調查。
+  g.w.seed=51
   investigate(g,c,'談話')
   expect(findings(g,c)[0]).toMatchObject({liability:'收受',proceeds:d.cents,knownAt:d.at+2})
   investigate(g,c,'職權')
@@ -114,7 +116,7 @@ test('同源消息三次轉述仍是一份來源，受益、知情、簽辦和�
 test('個人送件須先獲告知，事後知情不倒推收款時知情；矛盾陳述排除後留存核對依據',()=>{
   const g=fresh(),id=me(g).id,d=request(g)
   answer(g,d,'report')
-  const c=inquiry(g,d.paid!,{deal:d.id}),row=check(g,c)
+  const c=inquiry(g,d.paid!,{deal:d.id,extra:[d.disclosed!,d.recused!]}),row=check(g,c)
   expect(row.liability).toBe('澄清')
   c.stage='核對'
   expect(evidenceOptions(g,c,id)).toEqual([])
@@ -198,7 +200,7 @@ test('壓案人另核當時任期，不能把原案金流轉成施壓者收入�
 test('正式更正只排除同一人、同一來源的指定原件，不改原帳和取得時間',()=>{
   const g=fresh(),d=request(g)
   answer(g,d,'yes')
-  const c=inquiry(g,d.paid!,{deal:d.id}),row=check(g,c)
+  const c=inquiry(g,d.paid!,{deal:d.id,extra:[d.agreed!,d.intervention!]}),row=check(g,c)
   expect(row.liability).toBe('利益交換')
   const payment=JSON.stringify(g.book.facts[d.paid!]),original=row.references.find(r=>r.fact===d.paid)!
   g.w.t++
@@ -223,6 +225,7 @@ test('同一獨立給付先遭抽查、次期補入反映，保留兩次收件�
   const g=fresh(),id=me(g).id,person=officer(id),payer=contractor(g).id
   transfer(g,{id:'funds',from:payer,to:person,benefit:person,cents:3200,kind:'利益款項',text:'企業付款。'})
   const c=inquiry(g,'funds',{issue:'違規收受',cause:'審計'})
+  g.w.seed=8 // 本人就收款經過作證，後續反映只增列收件。
   expect(check(g,c)).toMatchObject({liability:'收受',proceeds:3200})
   g.w.t++
   record(g,{id:'complaint',at:g.w.t,kind:'正式反映',actors:[payer,unit('收件')],links:['funds'],text:'另附原收款憑證。'})
@@ -267,7 +270,9 @@ test('保留移入原卷的舊號與缺號，補件不碰撞，重複原件及�
   const first=inquiry(g,'paid',{subject:id,issue:'違規收受'}),folder=g.book.files[first.id]
   const old=Object.values(folder.pieces)[0],kept=first.id+'/evidence/2'
   receive(g,first.id,{...old,id:kept,kind:'轉述',via:old.id})
+  g.w.seed=8 // 同一份親歷陳述隨卷移入，另卷核對仍按原抽樣。
   const early=check(g,first)
+  expect(early.knownAt,'應先取得 '+owner+' 本人的親歷陳述').toBe(g.w.t)
   expect(folder.pieces[kept].via).toBe(old.id)
   g.w.t++
   const second=lodge(g,{...first.origins[0],at:g.w.t,issue:'利益交換'},true)
@@ -296,7 +301,7 @@ test('僅有轉告與單方說法不證明本人同意。單方證言可列為�
   c.stage='核對'
   disclose(g,c.id,first.pieces[0],who)
   expect(evidenceOptions(g,c,id)).toEqual([])
-  inform(g,d.paid!,who,'告知','請託人持付款憑證來說明。',d.partner)
+  inform(g,d.paid!,who,'告知','請託人持付款憑證來說明。'+g.book.facts[d.paid!].text,d.partner)
   const denial=statement(g,c,id,d.paid!,'不知情')
   const after=check(g,c)
   expect(after.disputed).toContain(denial)
@@ -306,6 +311,7 @@ test('僅有轉告與單方說法不證明本人同意。單方證言可列為�
 
 test('親屬冒名、本人核對和默許依當時原件分列。親屬的私下表態不倒填本人知情或答應請託',()=>{
   const g=fresh(),p=me(g),d=request(g,true),c=inquiry(g,d.paid!,{deal:d.id})
+  g.w.seed=55 // 分別調得親屬冒名、本人核對與默許三份材料。
   const first=check(g,c)
   expect(first.facts).toContain(d.impersonated)
   expect(first.reasons.join('')).toContain('借用本人名義')

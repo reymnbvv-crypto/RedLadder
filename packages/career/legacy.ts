@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {supplied} from './acquisition.ts'
 import type {Decision,Option} from './api.ts'
 import {receiptOf} from './cases.ts'
 import {known,officer,record,tenure,unit,type Fact} from './events.ts'
@@ -289,10 +290,9 @@ function supplement(g:Game,p:Person,rows:Contact[]){
       for(const c of files){
         const origin=c.origins.find(o=>o.subject===p.id&&
           (f.deal!==undefined&&f.deal===o.deal||f.deal===undefined&&o.deal===undefined&&f.work!==undefined&&f.work===o.work))
-        if(!origin||c.origins.some(o=>o.fact===key||o.extra?.includes(key)||g.book.facts[o.fact].links?.includes(key))||
-          Object.values(g.book.files[c.id].pieces).some(e=>e.fact===key))continue
+        if(!origin||supplied(g,c.origins,Object.values(g.book.files[c.id].pieces),f))continue
         const id=write(g,'正式反映',witness.name+'送交親歷的「'+f.kind+'」原件，供核對先前經手的事項。',[witness.id],
-          {links:[key],place:f.place??f.office?.region??regionKey(origin.place),subject:p.id,issue:origin.issue,deal:f.deal,work:f.work},true)
+          {links:[key],attachments:[key],place:f.place??f.office?.region??regionKey(origin.place),subject:p.id,issue:origin.issue,deal:f.deal,work:f.work},true)
         g.legacy.submitted[key]=true
         if(f.deal){
           const d=g.deals.rows.find(d=>d.id===f.deal)

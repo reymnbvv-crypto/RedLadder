@@ -1,4 +1,5 @@
 import {beforeAll,expect,test} from 'vitest'
+import {acquire} from '../packages/career/acquisition.ts'
 import {defaults,mirrors,type Mirror} from '../packages/career/api.ts'
 import {auditPivots,auditTransfers} from '../packages/career/caseNetwork.ts'
 import {scope,casesTick,casesView,closeInquiry,jointAuthority,lodge,mergeFiles,newCases,seek,type FileCase} from '../packages/career/cases.ts'
@@ -577,7 +578,9 @@ test('同一份立案通知下可請求查證或不當請託。表態、失勢�
 
 function newLetter(g:Game,c:FileCase){
   const o=c.origins[0],at=g.w.t,fact='另函'
-  record(g,{id:fact,kind:'來函',at,actors:[unit('工程來函')],text:'另卷未公開內容',subject:o.subject,deal:o.deal})
+  const paid=g.deals.rows.find(d=>d.id===o.deal)!.paid!
+  record(g,{id:fact,kind:'來函',at,actors:[unit('工程來函')],text:'另卷未公開內容',subject:o.subject,deal:o.deal,
+    links:[paid],attachments:[paid]})
   return lodge(g,{...o,at,fact},true)
 }
 test('申請承辦前只見匿名補缺。兩卷須各有給付原件才連線，撤權後即使主卷版次不變也不能回讀',()=>{
@@ -628,12 +631,14 @@ test('跨區申請協查須正式指定，不繼承調查權。缺件、到期�
   expect(()=>step(g,a)).toThrow()
 },10000)
 
-test('循款查得異地新給付才重啟舊卷。空有同企業或同名角色不轉送，兩地另核管轄和責任',()=>{
+function auditScene(seed:number){
   const g=fresh('代付調查'),c=subject(g)
   expect(deskView(g).files[0].options.some(o=>o.action.mode==='循款協查')).toBe(false)
   step(g,option(g,'調閱','查帳'))
   expect(deskView(g).files[0].options.some(o=>o.action.mode==='循款協查')).toBe(false)
   next(g)
+  // 固定委派及已取得的兩份本卷原件，只改後續協查的抽樣，重新取得本人操作憑證。
+  g.w.seed=seed
   const request=option(g,'循款協查'),d=g.deals.rows.find(x=>x.id===c.origins[0].deal)!
   const place=9,at=g.w.t
   const people=g.w.people.filter(p=>p.seat!==null&&g.w.seats[p.seat].place===place&&p.grade<=1&&
@@ -654,9 +659,38 @@ test('循款查得異地新給付才重啟舊卷。空有同企業或同名角�
   closeInquiry(g,old,'未取得給付材料。')
   g.cases.active=g.cases.active.filter(k=>k!==old.id)
   expect(option(g,'循款協查')).toEqual(request)
+  const targetDeal=g.deals.rows.find(o=>o.id===deal)!
+  const acquired=[paid,agreed].map(k=>acquire(g,c,c.origins,[],g.book.facts[k],targetDeal))
+  return {g,c,request,paid,agreed,old,other,innocent,targetDeal,acquired}
+}
+
+test.each([[3,true,false],[1,false,true]] as const)('循款只取得一份原件不移送，玩家及自治重查結果一致，種子 %i',(seed,payment,agreement)=>{
+  const {g,c,request,old,acquired}=auditScene(seed),id=me(g).id
+  expect(acquired).toEqual([payment,agreement])
+  const before=JSON.stringify([old,c,graph(g)])
+  for(const player of [id,null,id]){
+    const paired={...g,w:{...g.w,player}}
+    expect(auditTransfers(paired,c,id)).toEqual({count:0,cross:0})
+  }
+  expect(JSON.stringify([old,c,graph(g)])).toBe(before)
+  step(g,request)
+  expect(old.stage).toBe('結案')
+  expect(c.related).not.toContain(old.id)
+  expect(c.handling!.actions.at(-1)?.text).toContain('未收到可另行移送的新材料')
+  expect(JSON.stringify(graph(g))).not.toMatch(/異地新收據|異地新約定|其他當事人的收款原件/)
+},15000)
+
+test('循款查得異地新給付才重啟舊卷。空有同企業或同名角色不轉送，兩地另核管轄和責任',()=>{
+  const {g,c,request,paid,agreed,old,other,innocent,targetDeal,acquired}=auditScene(323)
+  expect(acquired).toEqual([true,true])
+  targetDeal.broker=me(g).id
+  expect(auditTransfers(g,c,me(g).id)).toEqual({count:0,cross:0})
+  expect(old.stage).toBe('結案')
+  delete targetDeal.broker
   const before=JSON.stringify(g.book.facts[paid])
   step(g,parseAction(request))
   expect(old.reopening).toBe(true)
+  expect(old.origins.at(-1)).toMatchObject({fact:paid,extra:[agreed],mandatory:true,via:c.id})
   expect(old.archived![0].findings).toEqual([])
   expect(old.primary).not.toBe(c.primary)
   expect(old.entries.at(-1)?.kind).toBe('跨區移送')

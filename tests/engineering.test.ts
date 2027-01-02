@@ -113,6 +113,8 @@ test('同一份警報、同進度，四種組合獨立核對承包、給付與�
     expect(v.progress).toBe(100)
     expect(!!c.damage).toBe(!repaired)
     expect(c.cents).toBe(c.units*c.unitCost)
+    // 四種組合共用能查得付款、約定及簽辦的調查分支。事故仍只憑損害鏈另核。
+    g.w.seed=52
     const items=discover(g).filter(o=>o.work===v.id&&o.mandatory)
     expect(items.some(i=>i.cause==='事故')).toBe(!repaired)
     if(repaired){expect(c.opening).toBeUndefined();continue}

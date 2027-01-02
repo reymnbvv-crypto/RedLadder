@@ -29,6 +29,8 @@ export type Posting={from:Actor;to:Actor;cents:number;benefit?:Actor}
 export type Fact={
   id:string;at:number;day?:number;kind:string;text:string;actors:Actor[]
   place?:string;office?:Tenure;links?:string[];payment?:Posting
+  /** 隨函實交的原件。一般前後關聯、案號及巡視筆錄都不代表持有正本。 */
+  attachments?:string[]
   subject?:number;deal?:string;work?:number
   issue?:import('./cases.ts').Issue;conduct?:import('./evidence.ts').Conduct
 }
@@ -76,6 +78,7 @@ export function record(s:Realm,fact:Fact,witnesses:readonly Actor[]=[],commit?:(
   }
   if(payment&&(!Number.isSafeInteger(payment.cents)||payment.cents<=0||payment.from===payment.to||
     !actors.includes(payment.from)||!actors.includes(payment.to)||payment.benefit&&!actors.includes(payment.benefit)))throw invalid()
+  if(fact.attachments?.some(ref=>!fact.links?.includes(ref)))throw invalid()
   if(fact.links?.some(ref=>{
     const prev=book.facts[ref]
     return !prev||(prev.day??firstDay(prev.at))>(fact.day??firstDay(at))

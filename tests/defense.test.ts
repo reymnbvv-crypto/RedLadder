@@ -20,6 +20,8 @@ function inquiry(g:Game,fact:string,extras:Partial<Origin>={}){
   return c
 }
 function funds(g:Game,witness?:number){
+  // 固定親歷者能在補查時作證的分支。查帳後仍須另行談話才能核實知情。
+  g.w.seed=11
   const who=officer(me(g).id)
   transfer(g,{id:'payment',from:contractor(g).id,to:who,benefit:who,cents:1800,kind:'利益款項',
     text:'本人收取工程行款項。',witnesses:witness!==undefined?[officer(witness)]:[]})
@@ -106,7 +108,8 @@ test('事先同意代付不證明付款當時已知履約，另有核實的親�
       text:'當面核對該筆代付款項。',links:['bill']},[who,payer])
     g.w.t++
     inform(g,'bill',who,'告知','企業表示款項已付。',payer)
-    const c=inquiry(g,'bill',{extra:confirmed?['confirmation']:[]})
+    // 兩卷均隨收據交付原約。只有第二卷另有當面確認的紀錄。
+    const c=inquiry(g,'bill',{extra:confirmed?['agreement','confirmation']:['agreement']})
     investigate(g,c,'查帳')
     c.stage='核對'
     discloseTo(g,c,id)
