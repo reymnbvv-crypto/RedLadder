@@ -3,7 +3,6 @@
 [1E 兩年代實測](docs/validation/CAREER_1E_SAMPLES.md) · [1E 目前狀態](#1e-升遷與接班) · [1E 設計共識](DECISIONS.md#1e-完整仕途與接班) · [1D 執行進度](#1d-執行進度) · [目前待辦](#進行中與待辦事項) · [活躍文件](#活躍文件導航) · [文件總索引](docs/README.md)
 
 ## 目前檔案架構
-
 - [AGENTS.md](AGENTS.md) — 儲存庫協作、驗證、提交與文件維護規範。
 - [docs/](docs/README.md) — 規範、提案、審查、驗收、來源與歷次交付紀錄。
 - [事件規範](docs/specs/README.md) — 設計與驗收依據。現版由 `packages/career/{eventTypes,eventBook,eventText}.ts` 註冊行動、校驗及選文，`tools/career/eventImport.ts` 處理批量來稿。
@@ -61,6 +60,8 @@
 - 文件已按用途分類。查[各版本進度與數據](docs/archive/PROGRESS_1C.md)或[1C 逐批交付、外審與驗證](docs/archive/HANDOFF_1C.md)可回看原紀錄。
 
 ## 進行中與待辦事項
+
+**1F 第一批**　已定案，開發 1F.1～1F.5，批末集中部署，長局留第三批。
 
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 
@@ -136,11 +137,11 @@
 - 保留[雙局推演](https://reymnbvv-crypto.github.io/RedLadder/#replay)、[班子職權](https://reymnbvv-crypto.github.io/RedLadder/#team)和[鳳陽水渠案](https://reymnbvv-crypto.github.io/RedLadder/#play)作對照。首個完整可玩版本完成後再討論大規模史料與持續採集。
 
 ## 活躍文件導航
+- [1F 計畫](docs/plans/PLAN_CAREER_1F.md) · [正式共識](DECISIONS.md#1f-家庭經濟與貪腐查處) · [第一批交接](HANDOFF.md#1f-第一批)
 
 - 1E.8 · [接洽規則](DECISIONS.md#手動接洽與自動輪替) · [1E.7 半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽) · [排程與施政結算交接](HANDOFF.md#半月日程與施政結算)
 - 1E 交付 · [兩年代長局](docs/validation/CAREER_1E_SAMPLES.md) · [第二段交接](HANDOFF.md#1e-第二段交接) · [第一段交接](HANDOFF.md#1e-第一段交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [外審後決定](DECISIONS.md#1e-外審後決定) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
-
 - 1D 實作 · [分批驗收](docs/validation/CAREER_1D_VALIDATION.md) · [分批審查](docs/reviews/REVIEW_1D.md) · [1D.8 外部試玩報告核對](docs/reviews/REVIEW_1D_8_PLAYTEST.md)
 - 1D 執行 · [正式開發計畫](DECISIONS.md#1d-正式開發計畫) · [持續模式接手](HANDOFF.md#1d-持續模式接手) · [跨批驗收](DECISIONS.md#1d-跨批驗收) · [效能與停止條件](DECISIONS.md#1d-效能與停止條件) · [GitHub 交付](DECISIONS.md#1d-開發與-github-交付)
 - 1D 設計 · [官場規模與開放範圍](DECISIONS.md#1d-第一輪-官場規模與開放範圍) · [完整仕途與升遷](DECISIONS.md#1d-第二輪-完整仕途與升遷) · [省級與中央施政](DECISIONS.md#1d-第三輪-省級與中央施政) · [派系、政治鬥爭、自治與人事](DECISIONS.md#1d-第四輪-派系政治鬥爭自治官員與人事權力) · [中央高層仕途與歷史分歧](DECISIONS.md#1d-第五輪-中央高層仕途與歷史分歧) · [開局與整體平衡](DECISIONS.md#1d-第六輪-開局與整體平衡)

@@ -6,6 +6,10 @@
 
 依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 驗收與限制](docs/validation/CAREER_1E_VALIDATION.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
 
+## 1F 第一批
+
+[共識](DECISIONS.md#1f-家庭經濟與貪腐查處) · [計畫與範圍](docs/plans/PLAN_CAREER_1F.md)。從 1E.8 接手，第一批只開發 1F.1～1F.5，每項核對 main 及 Actions，結束集中部署。1F.6～1F.8 待命，第三批才做正式長局。
+
 ## 半月日程與施政結算
 
 **1E.8**　[接洽決定](DECISIONS.md#手動接洽與自動輪替) · [操作說明](README.md#從日常工作到換屆) · [驗收](docs/validation/CAREER_1E_VALIDATION.md#1e8-手動接洽與自動輪替)。[手動接洽](packages/career/game.ts)依本期時段與人物判斷能否再約，[自動接洽](packages/career/network.ts)保留兩個月輪替。人物檔案、家計聚餐與承諾清單共用當期接洽限制。本機通過型別檢查、建置、52 項定向單元測試和 4 項瀏覽器測試。

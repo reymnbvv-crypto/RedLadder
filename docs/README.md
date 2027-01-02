@@ -7,6 +7,7 @@
 | 要做的事 | 先讀 | 需要時再查 |
 | --- | --- | --- |
 | 接手開發 | [協作規則](../AGENTS.md) → [進度與待辦](../PROGRESS.md) → [交接](../HANDOFF.md) | [決策原文](../DECISIONS.md) |
+| 1F 家計與查處 | [八項計畫](plans/PLAN_CAREER_1F.md) · [共識](../DECISIONS.md#1f-家庭經濟與貪腐查處) | [第一批交接](../HANDOFF.md#1f-第一批) |
 | 手動拜訪與自動輪替 | [1E.8 接洽規則](../DECISIONS.md#手動接洽與自動輪替) · [操作說明](../README.md#從日常工作到換屆) | [接洽驗收](validation/CAREER_1E_VALIDATION.md#1e8-手動接洽與自動輪替) · [交付狀態](../HANDOFF.md#半月日程與施政結算) |
 | 安排工作與經營人脈 | [1E.7 半月日程](../DECISIONS.md#半月日程與日常接洽) · [操作說明](../README.md#從日常工作到換屆) | [獨立審查](reviews/REVIEW_1E.md#1e7-半月日程與日常接洽) · [驗收](validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽) |
 | 試玩 1E 完整仕途 | [三組共識與完成標準](../DECISIONS.md#1e-完整仕途與接班) · [外審後決定](../DECISIONS.md#1e-外審後決定) · [第一段交接](../HANDOFF.md#1e-第一段交接) | [第二段交接](../HANDOFF.md#1e-第二段交接) · [從基層報到](../README.md#全國篇試玩) · [兩年代實例](validation/CAREER_1E_SAMPLES.md#兩年代的完整仕途) |
