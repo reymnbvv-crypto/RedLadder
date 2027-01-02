@@ -32,7 +32,7 @@ test('一般紀檢報到並列編制和業務主管，能從辦公桌核對本�
   expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
 })
 
-test('紀檢報到、巡視代付案分工、主管退審與即時收權',async({page:p})=>{
+test('紀檢報到、巡視代付案分工、主管退審與即時收權',{tag:'@pages'},async({page:p})=>{
   test.setTimeout(180_000)
   await p.setViewportSize({width:320,height:750})
   await p.goto('./#career/new/1979')

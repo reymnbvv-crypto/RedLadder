@@ -282,7 +282,7 @@ function bargain(g:Game,p:Plan,state:Goal):Action|undefined{
 }
 // 補員通知只在當期有效，不能等到下次例行查卷。先按本人看得到的匿名選項申請，
 // 同一半月至多申請一件，優先承辦，再申請協查。同類以匿名識別碼決定，不能預讀案卷。
-function recruitment(g:Game){
+export function recruitment(g:Game){
   const p=me(g),t=g.w.t
   const choices=deskView(g).offers.map(o=>o.action).sort((a,b)=>{
     const x=String(a.file),y=String(b.file)
@@ -304,7 +304,7 @@ function commission(g:Game,mode:'申請承辦'|'申請協查'):Commission{
   }
   throw Error('補員申請缺少同批有效委派 · '+mode+' · '+t)
 }
-function inspector(g:Game,state:Goal):Action|undefined{
+export function inspector(g:Game,state:Pick<Goal,"desk">):Action|undefined{
   const t=g.w.t,career=inspectionCareerView(g,me(g).id)
   const actions=career.options.map(o=>o.action)
   const transfer=actions.find(a=>a.mode==='轉入'||a.mode==='回歸')

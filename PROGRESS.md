@@ -61,7 +61,7 @@
 
 ## 進行中與待辦事項
 
-**1F 第一批已發布**　[1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) 通過 1,404 項 Vitest、101 項 Chromium 及 [Pages 6 項線上操作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)。[家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [審查](docs/reviews/REVIEW_1F.md) · [交接](HANDOFF.md#1f-第一批)。**第二批**　[1F.6 一般監督](docs/validation/CAREER_1F_VALIDATION.md#1f6-一般監督)與 [1F.7 查證](docs/validation/CAREER_1F_VALIDATION.md#1f7-查證)已完成。[1F.6 c5852ae](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53292386171) 和 [1F.7 d277221](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53292591192) 分別通過 1,415 和 1,428 項 Vitest，各通過 101 項 Chromium。保留接洽頻率。下一步待啟動 1F.8，屆時才做正式長局和集中部署。
+**1F 第一批已發布**　[1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) 通過 1,404 項 Vitest、101 項 Chromium 及 [Pages 6 項線上操作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)。[家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [審查](docs/reviews/REVIEW_1F.md) · [交接](HANDOFF.md#1f-第一批)。**第二批**　[1F.6 一般監督](docs/validation/CAREER_1F_VALIDATION.md#1f6-一般監督)與 [1F.7 查證](docs/validation/CAREER_1F_VALIDATION.md#1f7-查證)已完成。[1F.6 c5852ae](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53292386171) 和 [1F.7 d277221](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53292591192) 分別通過 1,415 和 1,428 項 Vitest，各通過 101 項 Chromium。保留接洽頻率。**第三批 1F.8 驗收中。** [固定 16 局名冊](tools/career/sample/strategy1f.ts) · [主控與指令封存](tools/career/acceptance1f.ts) · [受控對照](docs/validation/CAREER_1F_CONTROLS.md)。兩年代各八局，記錄中斷，不換種子，修正與發布各集中一次。
 
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 
