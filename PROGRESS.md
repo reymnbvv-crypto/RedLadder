@@ -70,6 +70,8 @@
 
 ### 1E 升遷與接班
 
+**1E.8 [手動接洽與自動輪替](DECISIONS.md#手動接洽與自動輪替)**　手動優先，同一人每半月一次，經營人脈仍隔兩個月自動輪替。保留原收益及升遷規則。[驗收](docs/validation/CAREER_1E_VALIDATION.md#1e8-手動接洽與自動輪替) · [發布與交接](HANDOFF.md#半月日程與施政結算)。
+
 **1E.7 [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽)**　已完成置頂三格、方針說明、預覽與實辦、施政半年結算、自動接洽、三項持續委託及本任備忘。維持四檔任用規則。[獨立審查](docs/reviews/REVIEW_1E.md#1e7-半月日程與日常接洽) · [驗收紀錄](docs/validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽) · [Actions 交接](HANDOFF.md#半月日程與施政結算)。
 
 [1E.7 發布 042bb54](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325) 已通過 1,343 項 Vitest、100 項 Chromium、Pages 部署與 [5 項公開站測試](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325/job/164898927827)。舊版可匯出保留，請在 1E.7 另開新局。先前 16 局屬 1E.6，本次未增加長局。
@@ -133,7 +135,7 @@
 
 ## 活躍文件導航
 
-- 1E.7 · [半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽) · [排程與施政結算交接](HANDOFF.md#半月日程與施政結算)
+- 1E.8 · [接洽規則](DECISIONS.md#手動接洽與自動輪替) · [1E.7 半月日程與日常接洽](DECISIONS.md#半月日程與日常接洽) · [排程與施政結算交接](HANDOFF.md#半月日程與施政結算)
 - 1E 交付 · [兩年代長局](docs/validation/CAREER_1E_SAMPLES.md) · [第二段交接](HANDOFF.md#1e-第二段交接) · [第一段交接](HANDOFF.md#1e-第一段交接) · [三組共識及正式完成標準](DECISIONS.md#1e-完整仕途與接班) · [外審後決定](DECISIONS.md#1e-外審後決定) · [1D.8 升遷分布](docs/validation/CAREER_1D_SAMPLES.md#年代難度與玩法)
 - [事件設計規範](docs/specs/README.md) · [觸發與排程](docs/specs/EVENT_TRIGGERS.md) · [人物與自治](docs/specs/README.md#人物性格與自治官員) · [編稿、數值與驗收](docs/specs/EVENT_AUTHORING.md)
 

@@ -105,9 +105,8 @@ export function dossier(g:Game,id:number):Dossier{
     (g.contacts.includes(other)&&g.contacts.includes(p.id)&&kind==='共事'&&at>=g.joined))).toReversed().map(([at,kind,other])=>({label:ym(at)+' · '+kind,value:w.people[other].name}))
   const memories=g.network?.ties[id]?.events??[]
   for(const event of memories.slice(-12))links.unshift({label:ym(event.at)+' · '+event.kind,value:event.detail})
-  const hint=visiting(g,id),promise=g.network?.promiseTo
-  const fulfillment=promise?.id===id&&!visiting(g,id,promise.action)?promise.action:undefined
-  return {...card(g,p,lead),bio,links,terms:postHistory(w,p),canVisit:!hint,fulfillment,canRecommend:canRecommend(w,id,t),
+  const hint=visiting(g,id)
+  return {...card(g,p,lead),bio,links,terms:postHistory(w,p),canVisit:!hint,canRecommend:canRecommend(w,id,t),
     actions:self||g.ended||me(g).seat===null||!mayServe(me(g),t)?[]:contactActions(g,id),hint:hint||(p.seat===null?'卸任後仍可透過舊識探詢消息，無正式任免權。':'請益可增進業務能力，合作會留下共事紀錄。')}
 }
 import {vitalityView} from './vitality.ts'
@@ -145,7 +144,7 @@ export function workAdvice(g:Game,v:Pick<View,'decision'|'policy'|'boss'|'active
   const advice:NonNullable<View['advice']>={}
   const {boss:head,policy}=v
   const early=t-term.from<12,plan=g.schedule.length?g.schedule:[g.focus]
-  if(early&&head&&!plan.includes('經營人脈')&&!visiting(g,head.id,'請益')&&!recused(g,g.w.people[head.id])){
+  if(early&&head&&!plan.includes('經營人脈')&&!visiting(g,head.id)&&!recused(g,g.w.people[head.id])){
     const contact=g.circle.find(c=>c.id===head.id)
     if(!contact?.times||contact.last<term.from)advice.visit={id:head.id,name:head.name}
   }
@@ -178,7 +177,8 @@ export function display(g:Game,b:Bundle):View{
   if(!livingParent(g))family.options=family.options.filter(o=>o.id!=='parents')
   const letter=voiced(pending(g),t,regions[town(g)].key)
   const decision=letter?delivery(g,letter).decision:null,dinner=family.options.find(o=>o.id==='gather')
-  if(dinner)dinner.disabled??=gathering(g).disabled
+  const invitations=dinner?gathering(g):undefined
+  if(dinner)dinner.disabled??=invitations?.disabled
   const moving=decision&&family.options.find(o=>o.id==='retire-home')
   if(moving)moving.disabled??='請先答覆辦公桌上的決定。'
   const guidance=careerGuidance(w,p,t),{hints,need}=guidance,exit=exitView(g)
@@ -189,7 +189,7 @@ export function display(g:Game,b:Bundle):View{
   const ap=relations.appointment
   if(ap&&!ap.kept){
     const target=dossier(g,ap.person),intent=target.actions.find(o=>o.id===ap.action)
-    ap.blocked=ap.paused?'暫停履職，原約期限仍在計算。':!target.fulfillment?target.hint:intent?.disabled
+    ap.blocked=ap.paused?'暫停履職，原約期限仍在計算。':!target.canVisit?target.hint:intent?.disabled
   }
   const course=g.course?'在職進修 · 每半月優先排兩個時段，還需 '+Math.max(0,(g.course.target-p.training)*6-(g.study??0))+' 時段，'+ym(g.course.due)+' 截止。':''
   const objective=!g.ended&&course?course:!g.ended&&g.promise>=t?'照護承諾 · '+ym(g.promise)+' 前需安排 '+(f.arrangement?.careNeed??carePolicy.elder)+' 個時段，已完成 '+g.care+' 個。':
@@ -246,7 +246,7 @@ export function display(g:Game,b:Bundle):View{
     orders:{...g.orders},kin,holdings:holdingsView(g),enterprise:enterpriseView(g),finance:financeView(g),
     deals:dealsView(g),blocs:blocsView(g),
     cases:casesView(g),justice:justiceView(g),duty:deskView(g),
-    family:{...family,assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
+    family:{...family,guests:invitations?.guests??[],assets:(f.assets+sharesOverview(g)+enterpriseValue(g,true))/100},
     log:g.log.toReversed().map(({source,...entry},i)=>
       ({...entry,text:g.wording?.receipts?.[g.log.length-1-i]??entry.text})),news:pressAt(b,t,regions[town(g)].province),briefing,objective}
   result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request})

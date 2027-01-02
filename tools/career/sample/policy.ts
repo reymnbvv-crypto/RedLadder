@@ -86,7 +86,7 @@ function relationships(g:Game,p:Plan,state:Goal):Action|undefined{
   // 主持交卷期限短於一次例行拜訪間隔。交辦成立後先看往來簿是否有可邀的協辦人。
   if(g.network?.pledges.length)for(const order of workOrders(g)){
     for(const {id} of order.assistants){
-      if(visiting(g,id,'邀請協辦')||!contactActions(g,id).some(o=>o.id==='邀請協辦'&&!o.disabled))continue
+      if(visiting(g,id)||!contactActions(g,id).some(o=>o.id==='邀請協辦'&&!o.disabled))continue
       state.lastContact=t
       return {type:'visit',id,intent:'邀請協辦'}
     }
@@ -105,7 +105,7 @@ function relationships(g:Game,p:Plan,state:Goal):Action|undefined{
   for(const selected of [goal,'請益','合作'] as const){
     const ids=selected==='培養後進'||selected==='邀請協辦'||selected==='合作'?peers:[...new Set([...senior,...g.contacts])]
     for(const id of ids){
-      if(id===player.id||visiting(g,id,selected))continue
+      if(id===player.id||visiting(g,id))continue
       if(!contactActions(g,id).some(o=>o.id===selected&&!o.disabled))continue
       state.lastContact=t
       return {type:'visit',id,intent:selected}

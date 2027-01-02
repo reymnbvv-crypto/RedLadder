@@ -86,7 +86,7 @@ function contact(g:Game,count:number):Action|undefined{
   const cycle:Intent[]=['承接要務','請益','爭取推薦','合作','請益','爭取推薦']
   const intent=cycle[count%cycle.length]
   for(const id of ids){
-    if(id===g.w.spouse||visiting(g,id,intent))continue
+    if(id===g.w.spouse||visiting(g,id))continue
     const list=contactActions(g,id)
     if(list.some(o=>o.id===intent&&!o.disabled))return {type:'visit',id,intent}
     if(id===head?.id&&list.some(o=>o.id==='請益'&&!o.disabled))return {type:'visit',id,intent:'請益'}

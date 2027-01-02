@@ -42,6 +42,20 @@ test('最後一個時段可送出提案，讀卷、答覆送議及維持家用�
   expect(g.energy).toBe(energy-6)
 })
 
+test('同一人當期不能先接洽又邀聚餐，先聚餐亦同，拒絕時不再扣費或占時段',()=>{
+  const {g,dinner}=setup(),inviteFirst=structuredClone(g)
+  const visit={type:'visit',id:dinner.guest,intent:'合作'} as const
+  step(g,visit)
+  const before=snapshot(g)
+  expect(gathering(g).guests).not.toContain(dinner.guest)
+  expect(()=>step(g,dinner)).toThrow()
+  expect(snapshot(g)).toBe(before)
+  step(inviteFirst,dinner)
+  const paid=snapshot(inviteFirst)
+  expect(()=>step(inviteFirst,visit)).toThrow('已接洽')
+  expect(snapshot(inviteFirst)).toBe(paid)
+})
+
 test('自費聚餐成行占一個時段，額滿後舊提案不生效，換期恢復',()=>{
   const {g,proposal,dinner}=setup(),f=home(g)
   g.visits.push(-1,-1)

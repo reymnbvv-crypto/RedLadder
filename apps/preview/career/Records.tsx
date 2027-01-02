@@ -38,9 +38,8 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
       {view.relations.orders.some(o=>o.done<6)&&p.actions.some(o=>!o.disabled&&['承接要務','培養後進'].includes(o.id))&&
         <p className="st-muted">目前另有 {view.relations.orders.filter(o=>o.done<6).length} 件差事，還需 {view.relations.orders.reduce((n,o)=>n+6-o.done,0)} 個時段。接下新差事要另排 6 個主持工作時段。</p>}
       {view.careWarning&&<p className="st-alert">{view.careWarning}</p>}
-      {p.fulfillment&&!p.canVisit&&<p className="st-note">已約定的「{p.fulfillment}」可直接履行，其餘接洽仍須等候。</p>}
       <div className="st-actions st-visits">{p.actions.map(o=>
-        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.id==='推薦'?'推薦後備培訓':o.title} disabled={busy||(!p.canVisit&&p.fulfillment!==o.id)||!!o.disabled}
+        <button key={o.id} className="st-quiet" title={o.disabled??o.detail} aria-label={o.id==='推薦'?'推薦後備培訓':o.title} disabled={busy||!p.canVisit||!!o.disabled}
           onClick={()=>o.confirm?confirm(o.id):void visit(o.id as Intent)}>{o.id==='推薦'?'推薦後備培訓':o.title}</button>)}
       </div>
       {current&&<Modal title="確認變更立場" close={()=>confirm(undefined)}>
@@ -49,7 +48,7 @@ export function Person(props:Play & {person:Dossier;close:()=>void}){
           <button type="button" className="st-primary" disabled={busy} onClick={()=>void visit(current.id as Intent)}>確認{current.title}</button></div>
       </Modal>}
       {visited&&<p className="st-note" role="status"><strong>接洽回覆</strong>　{view.briefing}</p>}
-      <p className="st-muted">每次接洽占 1 個時段和 5 點精力，還有 {3-view.visits} 個時段。</p>
+      <p className="st-muted">每半月可主動接洽同一人一次。每次占 1 個時段和 5 點精力，還有 {3-view.visits} 個時段。</p>
       {p.actions.find(o=>o.id==='推薦')?.disabled&&<p className="st-muted">推薦受限 · {p.actions.find(o=>o.id==='推薦')?.disabled}</p>}
       <details className="st-notes"><summary>接洽條件與承諾</summary>
         <Facts facts={p.actions.map(o=>({label:o.title,value:o.disabled??o.detail}))}/>
@@ -225,7 +224,7 @@ export function Family(props:Play){
   const [part,show]=useState<typeof sections[number]>(location.hash.startsWith('#career/family/kin/')?'親屬':'日常家計')
   const domain:Domain=part==='企業'?'企業':part==='資產'||part==='收付'?'財產':'家事'
   const f=view.family
-  const guests=view.team.filter(p=>p.id!==f.spouseId&&p.id!==view.me.id&&p.relation!=='已卸任')
+  const guests=view.team.filter(p=>f.guests.includes(p.id))
   const [chosen,invite]=useState<number>()
   const guest=guests.find(o=>o.id===chosen)??guests[0]
   const net=f.income-f.expenses

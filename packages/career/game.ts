@@ -43,7 +43,7 @@ import {occupiedLabel,previewSchedule,taskLabel} from './timetable.ts'
 import {home,me,meet,newSociety,societyStep,town,updateCircle,personPost,hooks} from './society.ts'
 import {estimate,expenseText,household,money,spend} from './family.ts'
 import {initHousehold,familyTick,familyResolve,familySpend,familyDecision,offerFacts,livingParent,careSlots,syncHousehold,owesCare} from './household.ts'
-import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,fulfillsVisit,routineContact,discussionSucceeds} from './network.ts'
+import {retiredGuide,offerRecommendation,contactActions,recordTie,outreach,workFor,closePledges,prioritize,routineContact,discussionSucceeds} from './network.ts'
 import {deferTerms,offerTerms,needsRotation,recommendation} from './officials/appointments.ts'
 import {disputeStep,disputeAction,resolveDispute,disputeDecision} from './disputes.ts'
 import {congressDecision,answerCongress} from './officials/congress.ts'
@@ -392,25 +392,23 @@ export function pending(g:Game):Decision|null{
 // 宴請另受每月額外收支限制。離職者只能邀請原有工作圈中仍在任的同事。
 export function gathering(g:Game){
   const w=g.w
-  const guests=g.contacts.filter(id=>id!==w.player&&id!==w.spouse&&w.people[id].seat!==null)
+  const guests=g.contacts.filter(id=>id!==w.player&&id!==w.spouse&&w.people[id].seat!==null&&!g.visits.includes(id))
   const disabled=g.visits.length>=3?'本半月時段已滿。':
     !guests.length?'工作圈內暫無可邀請的在任同事。':undefined
   return {guests,disabled}
 }
-export function visiting(g:Game,id:number,intent?:typeof intents[number]){
+// 手動接洽先占本半月的時段。兩個月的往來間隔只用於日程自動選人。
+export function visiting(g:Game,id:number){
   const p=g.w.people[id],t=g.w.t
   if(!p||id===g.w.player||g.ended||me(g).seat===null||!mayServe(me(g),t)||p.death||detained(p,t)||p.seat===null&&!retiredGuide(g,p))return '目前無法公務往來'
-  if(g.visits.includes(id)||g.visits.length>=3)return '本半月已接洽或時段已滿'
+  if(g.visits.includes(id))return '本半月已接洽過此人，下一期可再約。'
+  if(g.visits.length>=3)return '本半月時段已滿。'
   if(g.energy<5)return '先安排休養'
   if(g.agenda.some(d=>d.original)&&g.energy-5<submissionCost(g))return '需為重大卷宗送議保留 '+submissionCost(g)+' 點精力'
-  const past=g.circle.find(c=>c.id===id)
-  const missing=access(g,id)
-  if(missing)return missing
-  if(past?.times&&t-past.last<4&&!fulfillsVisit(g,id,intent))return '上次已談過，兩個月後再約'
-  return ''
+  return access(g,id)
 }
 function visit(g:Game,a:Extract<Action,{type:'visit'}>){
-  const reason=visiting(g,a.id,a.intent)
+  const reason=visiting(g,a.id)
   if(reason)throw Error(reason)
   const w=g.w,p=me(g),other=w.people[a.id],t=w.t
   const intent=contactActions(g,a.id).find(item=>item.id===a.intent)
@@ -804,7 +802,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
     checkAim(g,a.key)
   }
   if(a.type==='visit'){
-    const reason=visiting(g,a.id,a.intent)
+    const reason=visiting(g,a.id)
     if(reason)throw Error(reason)
   }
   if(['exit','vitality','estate','ventures','legacy','finance','relative','business','asset','deal','bloc','patrol','inspectionCareer'].includes(a.type)){

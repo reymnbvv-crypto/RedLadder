@@ -104,7 +104,7 @@ test('委託進修只借用一個實辦人脈格，優先選派課程，手排�
   expect(forecast(g).tasks).toEqual(plan)
 },60000)
 
-test('來訪後僅依約支持原對象可免再約，不能重複、透支或替另一人順便出面',()=>{
+test('來訪後可選一般接洽或依約辦理，每人同一半月只能一次，保留履約與失約判定',()=>{
   const g=fresh()
   // 保留本局人選，指定抽到兩名同級者來訪的一輪。
   g.contacts=index(g.w).byPlace[town(g)].flatMap(s=>s.person!==g.w.player&&s.grade===0&&holder(g.w,s,false)?[s.person!]:[])
@@ -122,15 +122,18 @@ test('來訪後僅依約支持原對象可免再約，不能重複、透支或�
   const pact=visibleNetwork(g).appointment!
   expect(pact).toMatchObject({person:id,rival,action:'公開支持',kept:false,paused:false})
   expect(visibleNetwork(g).promises[0].value).toContain(date(pact.due-1))
-  expect(dossier(g,id)).toMatchObject({canVisit:false,fulfillment:'公開支持'})
-  expect(()=>step(g,{type:'visit',id,intent:'合作'})).toThrow('兩個月')
+  expect(dossier(g,id).canVisit).toBe(true)
+  expect(contactActions(g,id).find(o=>o.id==='公開支持')?.detail).toContain('依約辦理')
+  const alternate=structuredClone(g)
+  step(alternate,{type:'visit',id,intent:'合作'})
+  expect(visibleNetwork(alternate).appointment?.kept).toBe(false)
+  expect(()=>step(alternate,{type:'visit',id,intent:'公開支持'})).toThrow('已接洽')
   const limited=fresh()
   // 以同局已知同事測推薦，讓本人職級高一級；不換戶籍或家庭主體。
   me(limited).grade++
   network(limited).promiseTo={id,action:'推薦',due:g.w.t+12}
   meet(limited,id,'共事',2)
-  expect(visiting(limited,id,'公開支持')).toContain('兩個月')
-  expect(visiting(limited,id,'推薦')).toBe('')
+  expect(visiting(limited,id)).toBe('')
   step(limited,{type:'visit',id,intent:'推薦'})
   expect(limited.briefing).toContain('依約推薦')
   const energy=g.energy
@@ -141,7 +144,7 @@ test('來訪後僅依約支持原對象可免再約，不能重複、透支或�
   expect(g.energy).toBe(energy-5)
   expect(g.briefing).toContain('依約公開支持')
   expect(visibleNetwork(g).appointment?.kept).toBe(true)
-  expect(visiting(g,id,'公開支持')).toContain('已接洽')
+  expect(visiting(g,id)).toContain('已接洽')
   expect(contactActions(g,rival).find(o=>o.id==='公開支持')?.confirm).toContain(pact.name)
   step(g,{type:'visit',id:rival,intent:'公開支持'})
   expect(g.briefing).toContain('約定落空')

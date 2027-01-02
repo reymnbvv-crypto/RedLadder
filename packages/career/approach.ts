@@ -103,7 +103,7 @@ export function resolveApproach(g:Game,id:string){
   const action=kind==='refer'?'推薦':'公開支持',due=w.t+12,rival=other===undefined?undefined:+other
   if(network(g).promiseTo)throw Error('已有未完成的約定。')
   network(g).promiseTo={id:o.id,due,action,...w.national&&{from:w.t},...(rival===undefined?{}:{rival})}
-  const text='答應最遲 '+date(due-1)+' 到'+o.name+'的人物檔案「'+action+'」。本次履約不必等兩個月再約。'+
+  const text='答應最遲 '+date(due-1)+' 到'+o.name+'的人物檔案「'+action+'」。同一人每半月只能接洽一次。'+
     (rival===undefined?'':'已婉拒'+w.people[rival].name+'，若改替他出面將失信。')
   meet(g,o.id,text);recordTie(g,o.id,'約定',text,rival)
   if(rival!==undefined){

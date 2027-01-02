@@ -1,7 +1,7 @@
 import {beforeAll,expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {planning} from '../packages/career/assignments.ts'
-import {start,step,visiting} from '../packages/career/game.ts'
+import {pending,preflight,start,step,visiting} from '../packages/career/game.ts'
 import type {Game} from '../packages/career/life.ts'
 import {network,routineContact,visibleNetwork} from '../packages/career/network.ts'
 import {boss,index,leave} from '../packages/career/officials.ts'
@@ -59,7 +59,7 @@ test('三個人脈時段分別接洽，上級請益與同僚合作各入一次�
     expect(g.lastSchedule).toContain(other.name)
     expect(view.people.find(x=>x.id===id)?.events.filter(e=>e.value.includes('日常接洽'))).toHaveLength(1)
     expect(g.circle.find(c=>c.id===id)?.times).toBe(1)
-    expect(visiting(g,id)).toContain('兩個月')
+    expect(visiting(g,id)).toBe('')
   }
   const peer=g.w.people[receipts[1].person!]
   expect(network(g).ties[peer.id]).toMatchObject({work:1,public:0})
@@ -67,6 +67,44 @@ test('三個人脈時段分別接洽，上級請益與同僚合作各入一次�
   expect(peer.links).toContainEqual([initial.w.t,'共事',p.id])
   expect(p.recommend).toBeUndefined()
   expect(network(g).pledges).toEqual([])
+})
+
+test('日程聯絡上級後下半月可手動拜訪，換動作不能重訪，再過半月仍可主動接洽',()=>{
+  const g=fresh(),id=lead(g).id
+  arrange(g)
+  step(g,{type:'advance',ticks:1})
+  expect(g.log.find(x=>x.kind==='人際委託')?.person).toBe(id)
+  const visit={type:'visit',id,intent:'合作'} as const
+  const again={...visit,intent:'請益'} as const
+  const before=g.energy
+  preflight(g,visit)
+  step(g,visit)
+  expect(()=>preflight(g,again)).toThrow('已接洽')
+  expect(()=>step(g,again)).toThrow('已接洽')
+  expect(g.visits).toEqual([id])
+  expect(g.energy).toBe(before-5)
+  while(pending(g))step(g,{type:'choose',id:pending(g)!.options.find(o=>!o.disabled)!.id})
+  const log=g.log.length
+  step(g,{type:'advance',ticks:1})
+  const contacts=g.log.slice(log).filter(x=>x.kind==='人際委託')
+  expect(contacts).toHaveLength(2)
+  expect(contacts.some(x=>x.person===id)).toBe(false)
+  step(g,again)
+  expect(g.visits).toEqual([id])
+})
+
+test('親自拜訪後自動接洽仍間隔兩個月，手動接洽隔期即可',()=>{
+  const g=fresh(),id=lead(g).id
+  step(g,{type:'visit',id,intent:'請益'})
+  g.contacts=[id]
+  g.visits=[]
+  for(let i=1;i<4;i++){
+    g.w.t++
+    expect(visiting(g,id)).toBe('')
+    expect(routineContact(g)).toBeUndefined()
+  }
+  g.w.t++
+  expect(routineContact(g)?.id).toBe(id)
 })
 
 test('手動接洽優先占一格，當期不重訪，精力不足的時段不發生接洽',()=>{

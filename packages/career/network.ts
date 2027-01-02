@@ -387,12 +387,6 @@ export function backing(s:Society,id:number,seat:number,excluded?:readonly numbe
   return Math.max(-3,Math.min(3,value))
 }
 
-// 例外只解除有效約定本人、同一動作的「兩個月再約」限制。時段、精力、迴避與任職條件另核。
-export function fulfillsVisit(g:Game,id:number,intent?:Intent){
-  const q=g.network?.promiseTo
-  return !!q&&q.id===id&&q.action===intent&&g.w.t<q.due
-}
-
 // 親自接洽、按日程往來採同一套業務判定。具名推薦、個人能力與評價另由原操作結算。
 export function discussionSucceeds(g:Game,other:Person,intent:'請益'|'合作'|'推薦'){
   const {w}=g,p=me(g)
@@ -527,7 +521,7 @@ export function contactActions(g:Game,id:number):Option[]{
       const warning='在 '+date(arrangement.due)+' 前替'+o.name+'出面，會違背對'+w.people[arrangement.id].name+'的約定。'
       option.confirm='確定改為'+arrangement.action+o.name+'？'+w.people[arrangement.id].name+'會認為你失信，組織評價也會下降。'
       option.detail+=warning
-    }else if(fulfillsVisit(g,id,arrangement.action))option.detail='依約辦理。'+option.detail
+    }else if(g.network?.promiseTo?.id===id)option.detail='依約辦理。'+option.detail
   }
   return choices
 }

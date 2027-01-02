@@ -121,7 +121,7 @@ test('親自邀請同僚協辦，交卷分功與失約各留三方紀錄，不�
   const peer=index(g.w).byPlace[0].find(s=>s.grade===0&&s.field===p.field&&s.person!==null&&s.person!==p.id)!
   const id=peer.person!
   step(g,{type:'visit',id,intent:'請益'})
-  advance(g,6) // 首份調研報告也會接觸上級，等雙方均可再約
+  advance(g,6) // 沿用首份調研報告後的交辦時間，核對同一批履約結果。
   step(g,{type:'visit',id:lead.id,intent:'承接要務'})
   const alone=copy(g)
   step(g,{type:'visit',id,intent:'邀請協辦'})

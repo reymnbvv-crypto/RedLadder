@@ -10,7 +10,7 @@ async function fit(p:Page,width:number){
 }
 const ready=(p:Page)=>expect(p.locator('.st-content')).toHaveAttribute('aria-busy','false')
 
-test('半月日程可從到任備忘進入工作，快轉、存讀與同版重播保留人際委託',{tag:'@pages'},async({page:p})=>{
+test('半月日程可從到任備忘進入工作，自動請益後可手動接洽，存讀與重播保留當期限制',{tag:'@pages'},async({page:p})=>{
   test.setTimeout(180_000)
   await p.setViewportSize({width:320,height:800})
   await p.goto('./#career/new/1979')
@@ -59,6 +59,23 @@ test('半月日程可從到任備忘進入工作，快轉、存讀與同版重�
   const actual=p.locator('.st-summary').getByText(/本期實辦/)
   await expect(actual).toContainText('經營人脈（請益 · '+name+'）')
   const receipt=await actual.innerText()
+  const openChief=async()=>{
+    await link(p,'人事').click()
+    const head=p.locator('.st-roll button').first()
+    await expect(head).toContainText(name)
+    await head.click()
+  }
+  await expect(p.locator('.st-clockhead')).toContainText('1979 年 1 月下半月')
+  await openChief()
+  await expect(btn(p,'請益')).toBeEnabled()
+  await btn(p,'合作').click()
+  await ready(p)
+  const person=p.getByRole('dialog',{name:'人物檔案'})
+  await expect(person).toContainText('接洽回覆')
+  await expect(person).toContainText('本半月已接洽過此人')
+  await expect(btn(p,'請益')).toBeDisabled()
+  await expect(person).toContainText('還有 2 個時段')
+  await btn(p,'關閉').click()
   await p.locator('.st-nav a[href="#career/files"]').click()
   const [download]=await Promise.all([p.waitForEvent('download'),btn(p,'匯出本局').click()])
   await p.getByLabel('選擇生涯檔案').setInputFiles(await download.path())
@@ -68,6 +85,11 @@ test('半月日程可從到任備忘進入工作，快轉、存讀與同版重�
   await expect(checks.first()).toBeChecked()
   await expect(checks.last()).not.toBeChecked()
   await expect(plan.locator('.st-plan-last')).toHaveText(receipt,{useInnerText:true})
+  await btn(p,'關閉').click()
+  await openChief()
+  await expect(person).toContainText('本半月已接洽過此人')
+  await expect(btn(p,'合作')).toBeDisabled()
+  await expect(person).toContainText('還有 2 個時段')
   await expect(p.locator('.st-toast[role=alert]')).toHaveCount(0)
 })
 

@@ -160,7 +160,7 @@ function twoJobs(){
   const intent='承接要務'
   const contacts=index(g.w).byPlace[town(g)].flatMap(seat=>{
     const p=holder(g.w,seat,false)
-    return p&&p.grade>me(g).grade&&p.retire>g.w.t+6&&!visiting(g,p.id,intent)&&
+    return p&&p.grade>me(g).grade&&p.retire>g.w.t+6&&!visiting(g,p.id)&&
       contactActions(g,p.id).some(a=>a.id===intent&&!a.disabled)?[p.id]:[]
   }).slice(0,2)
   expect(new Set(contacts).size).toBe(2)
