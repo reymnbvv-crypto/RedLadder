@@ -4,7 +4,7 @@ import {planning} from '../packages/career/assignments.ts'
 import {start,step,visiting} from '../packages/career/game.ts'
 import type {Game} from '../packages/career/life.ts'
 import {network,routineContact,visibleNetwork} from '../packages/career/network.ts'
-import {boss} from '../packages/career/officials.ts'
+import {boss,index,leave} from '../packages/career/officials.ts'
 import {me,updateCircle} from '../packages/career/society.ts'
 import {previewSchedule} from '../packages/career/timetable.ts'
 
@@ -13,6 +13,33 @@ beforeAll(()=>{initial=start(defaults)},60000)
 const fresh=()=>structuredClone(initial)
 const lead=(g:Game)=>boss(g.w,me(g).id)!
 const arrange=(g:Game)=>step(g,{type:'plan',focus:'經營人脈',schedule:['經營人脈','經營人脈','經營人脈']})
+
+test('人脈時段有可申報的實缺才代登，一次辦一件，被占用或取消委託就不申報',()=>{
+  const g=fresh(),p=me(g),w=g.w
+  const s=index(w).byPlaceGrade[0][1].find(s=>!s.party&&s.person!==null&&s.field===p.field)!
+  leave(w,w.people[s.person!])
+  // 固定一位年資已足、暫緩期已過的申請人，並保留正常的職缺、提名及競爭流程。
+  Object.assign(p,{entered:-120,inGrade:-120,training:12,holdUntil:0,party:true,partyFrom:-96,merit:90,skill:90,trust:90})
+  p.terms.at(-1)!.from=-120
+  w.nextOffer=0
+  const plan={type:'plan' as const,focus:g.focus,schedule:['經營人脈','實地調研','實地調研'] as Game['schedule']}
+  step(g,{...plan,pursuits:['爭取升遷']})
+  const occupied=structuredClone(g),cancelled=structuredClone(g)
+  occupied.visits=[-1]
+  step(cancelled,{...plan,pursuits:[]})
+  const advance={type:'advance' as const,ticks:1}
+  step(g,advance)
+  expect(w.aim).toMatchObject({seat:s.id,from:0,until:12})
+  expect(g.lastSchedule).toContain('爭取升遷')
+  expect(g.log.filter(r=>r.kind.endsWith('委託')).map(r=>r.kind)).toEqual(['人事委託'])
+  expect(p.grade).toBe(0)
+  step(occupied,advance)
+  expect(occupied.w.aim).toBeUndefined()
+  expect(occupied.log.some(r=>r.kind.endsWith('委託'))).toBe(false)
+  step(cancelled,advance)
+  expect(cancelled.w.aim).toBeUndefined()
+  expect(cancelled.log.some(r=>r.kind==='人際委託')).toBe(true)
+})
 
 test('三個人脈時段分別接洽，上級請益與同僚合作各入一次往來簿，精力只按日程扣',()=>{
   const g=fresh(),chief=lead(g),p=me(g)

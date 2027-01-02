@@ -82,6 +82,23 @@ export function Scores({view}:{view:View}){
   </div>
 }
 
+function WorkAdvice({play,arrange}:{play:Play;arrange:()=>void}){
+  const {view:{advice},busy,inspect,act}=play
+  if(!advice)return null
+  const {visit,proposal,host}=advice
+  return <div role="complementary" className="st-work-advice" aria-label="本任備忘">
+    <div className="st-between"><strong><NotebookPen/>本任備忘</strong>
+      <button type="button" className="st-text" disabled={busy}
+        onClick={()=>void act({type:'dismissAdvice'},'本任不再顯示工作備忘。')}>本任略過</button>
+    </div>
+    {visit&&<div>剛到任，可以向上級請益，了解分工。
+      <button type="button" className="st-text" disabled={busy} onClick={()=>inspect(visit.id)}>拜訪{visit.name}<ChevronRight/></button>
+    </div>}
+    {proposal&&<div>{proposal}<a className="st-text" href="#career/desk/policy">擬定任期目標<ChevronRight/></a></div>}
+    {host&&<div>{host}<button type="button" className="st-text" disabled={busy} onClick={arrange}>安排主持時段<ChevronRight/></button></div>}
+  </div>
+}
+
 export function Desk(props:Play){
   const {view,inspect,busy}=props
   const {me,family,decision:d,ended}=view
@@ -93,7 +110,7 @@ export function Desk(props:Play){
     target.focus({preventScroll:true})
     target.scrollIntoView({block:'center'})
   }
-  const [edit,show]=useState(false)
+  const [edit,show]=useState<boolean|'主持工作'>(false)
   const [orders,arrange]=useState(false)
   const net=family.income-family.expenses
   const {level}=useDisplay()
@@ -141,6 +158,7 @@ export function Desk(props:Play){
               <Clock key={view.t} {...props}/>}
             {!view.active&&!ended&&<Lifetime {...props}/>}
             {!ended&&<PromiseDigest play={props}/>}
+            <WorkAdvice play={props} arrange={()=>show('主持工作')}/>
             {!view.active&&!ended&&<div className="st-quick">
               <a className="st-text" href="#career/life/vitality">健康與醫療</a>
               {!view.confined&&<><a className="st-text" href="#career/life/ventures">下海經商</a>
@@ -200,6 +218,6 @@ export function Desk(props:Play){
       </div>
     </div>
     {orders&&<Orders {...props} close={()=>arrange(false)}/>}
-    {edit&&<Plan {...props} close={()=>show(false)}/>}
+    {edit&&<Plan {...props} suggest={edit==='主持工作'?edit:undefined} close={()=>show(false)}/>}
   </>
 }

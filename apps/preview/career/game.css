@@ -32,6 +32,12 @@
 .st-note{font-size:15px;line-height:1.75;margin:17px 0 20px;background:#f3ead2;color:#5c4824;
   padding:11px 15px;border-left:3px solid #ba8e4f}
 .st-summary{padding:0;background:#fbf6e8;overflow:hidden}
+.st-work-advice{margin:14px 0;padding:8px 0;border-block:1px solid var(--guide);font-size:14px;line-height:1.7}
+.st-work-advice strong{display:flex;align-items:center;gap:7px;color:var(--leaf);letter-spacing:.04em}
+.st-work-advice strong svg{width:16px;height:16px}
+.st-work-advice .st-text{font-size:14px;vertical-align:middle}
+.st-work-advice .st-between .st-text{font-size:13px;color:var(--sub)}
+.st-work-advice div+div .st-text{margin-inline-start:4px}
 .st-summary>section{padding:19px clamp(18px,1.75vw,28px)}
 .st-summary section+section{border-top:1px solid var(--guide)}
 .st-summary h2{font-size:18px}

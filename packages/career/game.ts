@@ -75,6 +75,7 @@ const actionSchema=z.discriminatedUnion('type',[
   z.strictObject({type:z.literal('order'),area:z.enum(domains),mode:z.enum(meetingModes)}),
   z.strictObject({type:z.literal('advance'),ticks:z.int().min(1).max(1200),watch:z.literal(true).optional()}),
   z.strictObject({type:z.literal('choose'),id}),
+  z.strictObject({type:z.literal('dismissAdvice')}),
   z.strictObject({type:z.literal('budget'),budget:z.enum(budgets)}),
   z.strictObject({type:z.literal('priority'),key:z.string().max(64)}),
   z.strictObject({type:z.literal('plan'),focus:z.enum(focuses),schedule:z.array(z.enum(focuses)).refine(a=>!a.length||a.length===3),
@@ -786,7 +787,7 @@ function checkAction(g:Game,a:Action,reply:Decision|null){
   const w=g.w,t=w.t,p=me(g)
   if(p.death)throw Error('本人已故，不能再作決定。')
   if(detained(p,t)&&!['advance','choose','right','case','estate','vitality'].includes(a.type))throw Error('人身受限期間只能處理准許的家事、醫療與案件。')
-  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','directive','dispute','province','preference','aim','visit','plan','priority'].includes(a.type)||
+  if((p.seat===null||!mayServe(p,t))&&(['meeting','works','policy','directive','dispute','province','preference','aim','visit','plan','priority','dismissAdvice'].includes(a.type)||
     a.type==='bloc'&&!personalBloc(a.mode)||
     a.type==='deal'&&!['退還','反映線索'].includes(a.mode)))
     throw Error('目前未在職或已暫停履職。')
@@ -996,6 +997,11 @@ function execute(g:Game,a:Exclude<Action,{type:'after'}>,reply:Decision|null,obs
       return
     }
     case 'priority':prioritize(g,a.key);return
+    case 'dismissAdvice':{
+      const {seat,from}=p.terms.at(-1)!
+      g.mutedAdvice={seat,from}
+      return
+    }
     case 'plan':{
       g.schedule=a.schedule.length?a.schedule.slice():[a.focus,a.focus,a.focus]
       g.focus=g.schedule[0]

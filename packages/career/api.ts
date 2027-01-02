@@ -82,6 +82,7 @@ export type Action=
   |{type:'advance';ticks:number;watch?:true} // 1 / 2 / 24 / 240（至下一件事）
   |{type:'choose';id:string}
   |{type:'priority';key:string}
+  |{type:'dismissAdvice'}
   |{type:'plan';focus:typeof focuses[number];schedule:typeof focuses[number][];pursuits?:Pursuit[]} // 空陣列為腳本指定三格同一事務的簡寫
   |{type:'budget';budget:typeof budgets[number]}
   |{type:'visit';id:number;intent:Intent} // 消耗本半月一個時段
@@ -136,6 +137,7 @@ export type View={
   merit:number;skill:number;trust:number;energy:number;goal:string
   focus:typeof focuses[number];schedule:typeof focuses[number][];visits:number
   pursuits:Pursuit[];planning:import('./timetable.ts').Planning
+  advice?:{visit?:{id:number;name:string};proposal?:string;host?:string}
   decision:Decision|null;family:FamilyView;log:RecordLine[];news:RecordLine[]
   briefing:string;lastSchedule?:string;objective:string;preference:typeof preferences[number]
   careWarning:string

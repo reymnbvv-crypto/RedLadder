@@ -8,7 +8,9 @@
 
 ## 半月日程與施政結算
 
-**1E.7 首批**　[四項改善與介面決定](DECISIONS.md#半月日程與日常接洽)分兩批交付。首批完成[安排工作](apps/preview/career/Schedule.tsx)與[共用試算](packages/career/timetable.ts)、[實際投入結算](packages/career/policy.ts)、[自動往來](packages/career/network.ts)和[已知職缺委託](packages/career/directory.ts)。各檔升遷難度維持原設定。下一批補到任與主持提醒，確認存讀和重播後集中發布。
+**1E.7**　[四項改善與介面決定](DECISIONS.md#半月日程與日常接洽)分兩批交付。[首批 ca39cb4](https://github.com/reymnbvv-crypto/RedLadder/commit/ca39cb4348ae98bd6b76224ae4924f001e06abac)完成[安排工作](apps/preview/career/Schedule.tsx)、[共用試算](packages/career/timetable.ts)、[實際投入結算](packages/career/policy.ts)、[自動往來](packages/career/network.ts)和[已知職缺委託](packages/career/directory.ts)。[資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53245426006)通過。[首批驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53245425894)不發布。
+
+第二批完成[本任備忘](packages/career/view.ts)與[辦公桌入口](apps/preview/career/Desk.tsx)。可略過本任提醒，換任再判斷。維持四檔升遷規則。本機通過型別檢查、建置、102 項定向單元測試及 4 項 Chromium 測試，涵蓋手動存讀、推進至下一件事和同版匯出重播。見[兩批審查](docs/reviews/REVIEW_1E.md#1e7-半月日程與日常接洽)及[逐項驗收](docs/validation/CAREER_1E_VALIDATION.md#1e7-半月日程與日常接洽)。本批交由 Actions 完整驗證後集中部署，線上另驗新日程。
 
 玩家只操作三格日程，腳本仍可用空陣列表示三格同一事務。非班子案不再按 `g.focus` 取得進度。預覽、承諾試算及實辦共用時段分配規則，恢復值屬估算。獨立審查重現連續撤回兩個職缺會重報第一個，已按職缺與原效期分開記憶並加入回歸。
 

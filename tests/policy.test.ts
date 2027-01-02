@@ -6,6 +6,8 @@ import {me,newSociety,type Society} from '../packages/career/society.ts'
 import {policyView,policyDecision,policyEvidence,policyStep,proposePolicy,workOnPolicy} from '../packages/career/policy.ts'
 import {boss,holder,index,regionId,type Seat} from '../packages/career/officials.ts'
 import {initialize} from '../packages/career/officials/generation.ts'
+import {workAdvice} from '../packages/career/view.ts'
+import {recordResult} from '../packages/career/officials/review.ts'
 import dossiers from '../data/scenarios/portfolios.json' with {type:'json'}
 
 let world:Society
@@ -39,6 +41,39 @@ function national(){
   g.w.player=index(g.w).byPlace[0].find(s=>s.field==='財政'&&s.grade===2)!.person
   return g
 }
+test('本級主持提醒按實際考察期間、提案資格及已安排的主持工作收起',()=>{
+  const g=national(),p=me(g),t=g.w.t
+  p.terms.at(-1)!.from=p.inGrade=t-18
+  g.focus='實地調研'
+  const advice=()=>workAdvice(g,{decision:null,active:true,policy:policyView(g)})
+  expect(advice()?.proposal).toContain('本級主持')
+  g.energy=1
+  expect(advice()).toBeUndefined()
+  g.energy=80
+  proposePolicy(g,{type:'policy',topic:'audit',lead:policyView(g).leads[0].id,fund:1})
+  expect(advice()).toBeUndefined()
+  decide(g,'mandate-vote-0')
+  expect(advice()?.host).toContain('本級還缺主持成果')
+  const mandate=g.mandates![0]
+  mandate.progress=100
+  expect(advice()).toBeUndefined()
+  g.projects.push({id:0,owner:p.id,seat:p.seat!,place:mandate.place,from:t,serial:1,due:t+1,
+    supervisor:null,method:0,capacity:1,lead:true,followed:0})
+  expect(advice()).toBeUndefined()
+  g.projects[0].due=t+3
+  expect(advice()?.host).toContain('再跟辦 3 期')
+  g.projects.length=0
+  mandate.progress=0
+  g.schedule=['實地調研','主持工作','經營人脈']
+  expect(advice()).toBeUndefined()
+  g.schedule=[]
+  recordResult(p,t-2,p.field,true,true,undefined,p.inGrade-1)
+  recordResult(p,t-1,p.field,true,false)
+  expect(advice()?.host).toBeTruthy()
+  recordResult(p,t,p.field,true,true)
+  expect(advice()).toBeUndefined()
+})
+
 test('送核後主管缺簽，不能代簽或扣款，同地別部門也不能替代，退回後可另案重提',()=>{
   const g=national(),w=g.w,p=me(g),q=g.locals[0]
   const action={type:'policy' as const,topic:'audit',lead:policyView(g).leads[0].id,fund:1}

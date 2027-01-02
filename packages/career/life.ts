@@ -22,6 +22,7 @@ type Project={
 }
 export type Game=Society & Pick<View,'start'|'focus'|'schedule'|'energy'|'briefing'|'lastSchedule'|'log'|'ended'> & {
   pursuits?:View['pursuits']
+  mutedAdvice?:{seat:number;from:number}
   withdrawnPosts?:{key:string;until:number}[]
   centre?:import('./centralElection.ts').CentralAgenda
   nationalPolicy?:import("./centralPolicy.ts").NationalPolicy

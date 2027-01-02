@@ -34,7 +34,7 @@ import {centralReport} from './centralElection.ts'
 import {centralDuties,centralRoles,hasCentralPost,servingOffice} from './officials/centralService.ts'
 import {publicRoster,centralTitle} from './officials/congress.ts'
 import {intentView} from './directory.ts'
-import {planning} from './assignments.ts'
+import {planning,recused} from './assignments.ts'
 import {offerTerms,careerGuidance,requestedOffice,sponsor} from './officials/appointments.ts'
 import {carePolicy,familyView} from './family.ts'
 
@@ -137,6 +137,35 @@ export function reviewReceipt(g:Game,region:View['region']):View['reviewReceipt'
   return {heading:date(review.at)+' · '+placeName(s.place,review.at)+' '+title(s,review.at),
     summary:'本次重視「'+review.priority+'」。'+review.proof+'。'+review.experience+review.gaps,files}
 }
+// 辦公桌備忘只讀取本人已有的資料。它不進來文佇列，不攔截快轉，略過只及本任。
+export function workAdvice(g:Game,v:Pick<View,'decision'|'policy'|'boss'|'active'>):View['advice']{
+  const p=me(g),t=g.w.t,term=p.terms.at(-1),muted=g.mutedAdvice
+  if(g.ended||!v.active||v.decision||!term||p.seat===null||p.assignment||p.handover!==undefined||
+     term.seat!==p.seat||muted?.seat===term.seat&&muted.from===term.from)return
+  const advice:NonNullable<View['advice']>={}
+  const {boss:head,policy}=v
+  const early=t-term.from<12,plan=g.schedule.length?g.schedule:[g.focus]
+  if(early&&head&&!plan.includes('經營人脈')&&!visiting(g,head.id,'請益')&&!recused(g,g.w.people[head.id])){
+    const contact=g.circle.find(c=>c.id===head.id)
+    if(!contact?.times||contact.last<term.from)advice.visit={id:head.id,name:head.name}
+  }
+  const led=p.results?.some(([at,,pass,lead,,handled=at])=>pass&&lead&&at>t-72&&at<=t&&handled>=p.inGrade)
+  const eligible=!policy.inspection&&!policy.blocked&&policy.leads.length&&policy.topics.length
+  const funded=policy.funds.some(f=>f.cost>0&&f.cost<=policy.budget)
+  if(eligible&&early)advice.proposal='本任還能提出一項工作目標，先選議題與承辦人。'
+  if(!led&&g.w.national&&!policy.inspection){
+    const tracked=followingProject(g)
+    const ongoing=policy.history.find(m=>m.current&&m.status==='執行中'&&!m.paper)
+    if(tracked&&tracked.due-t>=3-tracked.followed!&&!plan.includes('主持工作'))
+      advice.host='本級還缺主持成果。手上的公文要再跟辦 '+(3-tracked.followed!)+' 期，達標後才能計入。'
+    else if(ongoing&&ongoing.progress<100&&ongoing.slots<12&&!plan.includes('主持工作'))
+      advice.host='本級還缺主持成果。排入主持工作可推進「'+ongoing.name+'」，驗收達標後才計入。'
+    else if(!early&&eligible&&funded)
+      advice.proposal='近三年還沒有本級主持達標紀錄。可提出動支經費的任期計畫，驗收達標後才計入。'
+  }
+  return advice.visit||advice.proposal||advice.host?advice:undefined
+}
+
 export function display(g:Game,b:Bundle):View{
   const w=g.w,p=me(g),t=w.t,q=g.locals[town(g)],f=home(g),head=boss(w,p.id)
   const last=g.log.at(-1)
@@ -221,5 +250,6 @@ export function display(g:Game,b:Bundle):View{
     log:g.log.toReversed().map(({source,...entry},i)=>
       ({...entry,text:g.wording?.receipts?.[g.log.length-1-i]??entry.text})),news:pressAt(b,t,regions[town(g)].province),briefing,objective}
   result.commitments=commitments(g,result,{endorser:sponsor(w,p,t),following:request})
+  result.advice=workAdvice(g,result)
   return result
 }

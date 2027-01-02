@@ -17,6 +17,36 @@ import {isoEnd} from '../packages/career/time.ts'
 const book=release(rebuild(approved()))
 const digest=(g:unknown)=>createHash('sha256').update(JSON.stringify(g)).digest('hex')
 const copy=<T,>(g:T):T=>JSON.parse(JSON.stringify(g))
+test('到任備忘可按任期略過，已接洽或已排人脈的上級不再重複提醒',()=>{
+  const g=start(defaults),p=me(g),head=boss(g.w,p.id)!
+  const advice=()=>display(g,book).advice
+  expect(advice()?.visit?.id).toBe(head.id)
+  expect(advice()?.proposal).toBeTruthy()
+  const copy=structuredClone(g)
+  step(copy,{type:'visit',id:head.id,intent:'請益'})
+  expect(display(copy,book).advice?.visit).toBeUndefined()
+  step(g,{type:'plan',focus:'主持工作',schedule:['實地調研','實地調研','經營人脈']})
+  expect(advice()?.visit).toBeUndefined()
+  expect(advice()?.proposal).toBeTruthy()
+  const before=[g.w.t,g.energy,g.visits.length,p.merit,p.trust]
+  step(g,parseAction({type:'dismissAdvice'}))
+  expect(advice()).toBeUndefined()
+  expect([g.w.t,g.energy,g.visits.length,p.merit,p.trust]).toEqual(before)
+  p.terms.at(-1)!.from--
+  expect(advice()?.proposal).toBeTruthy()
+  advance(g)
+  expect(pending(g)).toBeTruthy()
+  expect(advice()).toBeUndefined()
+})
+
+test('委託限三種不重複的日常事務，拒絕越權或不完整日程',()=>{
+  const plan={type:'plan',focus:'實地調研',schedule:['主持工作','經營人脈','實地調研']}
+  expect(parseAction({...plan,pursuits:['爭取交流','爭取培訓','爭取升遷']})).toMatchObject(plan)
+  for(const pursuits of [['推薦'],['承接要務'],['爭取交流','爭取交流']])
+    expect(()=>parseAction({...plan,pursuits})).toThrow()
+  expect(()=>parseAction({...plan,schedule:['主持工作']})).toThrow()
+})
+
 test('生涯的重播資料含水系連通表，配置變動時不能以舊資料接續',()=>{
   const {world}=rules(book)
   expect(world.waterLinks).toEqual(waterLinks)
