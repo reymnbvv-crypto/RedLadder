@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest'
 import {defaults} from '../packages/career/api.ts'
 import {cashOutlook,estimate,familyView,household,rates,settle} from '../packages/career/family.ts'
+import {start,step} from '../packages/career/game.ts'
+import {home,me} from '../packages/career/society.ts'
 import {regionId} from '../packages/career/officials.ts'
 
 const here=regionId('ah-fengyang')
@@ -40,4 +42,19 @@ test('升級造成的持續赤字在借款前預警，調回正常生活後解�
   expect(f.deficitMonths).toBeUndefined()
   expect(cashOutlook(f,estimate(p,f,5,here)).urgent).toBe(false)
   expect(f.cash).toBeGreaterThan(rates(5)[0])
+})
+
+test('月底復職時即使同事明細名單尚未更新，本人仍保留當月唯一一列收支',()=>{
+  const g=start({...defaults,married:true,party:true},undefined,'皖閩對照')
+  const id=me(g).id,regular=structuredClone(g)
+  expect(g.detail).toContain(id)
+  // 待職時本人會被移出在任名單。模擬復職後、重建工作圈以前的窄窗口。
+  g.detail=g.detail.filter(person=>person!==id)
+  for(const world of [g,regular])step(world,{type:'advance',ticks:1})
+  const f=home(g),reference=home(regular)
+  expect(f.living).toHaveLength(1)
+  expect(f.monthly).toHaveLength(1)
+  expect(f.monthly[0][0]).toBe(g.w.t)
+  expect(f).toEqual(reference)
+  expect(f.monthly[0].slice(1,5)).toEqual([f.income,f.out,f.cash,f.debt])
 })

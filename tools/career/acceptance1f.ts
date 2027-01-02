@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,readFileSync,renameSync,unlinkSync,writeFileSync} f
 import {edition,type Action} from '../../packages/career/api.ts'
 import {parseAction,parseSetup,step,summary} from '../../packages/career/game.ts'
 import {rules} from '../../packages/career/service.ts'
-import {me} from '../../packages/career/society.ts'
+import {home,me} from '../../packages/career/society.ts'
 import {maxActions} from '../../packages/career/storage/codec.ts'
 import {age,date} from '../../packages/career/time.ts'
 import {published} from './heavy-fixture.ts'
@@ -81,6 +81,11 @@ function run(sample:Sample){
       proposed=undefined
       family.observe()
       cases.observe()
+      if(resume&&i===moves.length){
+        const f=home(g),last=f.monthly.at(-1)
+        trace({confirmed:i,at:g.w.t,latestTerm:p.terms.at(-1)?.from,months:f.monthly.length,living:f.living?.length,
+          last:last?.slice(0,5),yearToDate:[f.income,f.out],balance:[f.cash,f.debt,f.unpaid??0]})
+      }
       if(!resume&&i%64===0)write(log,save())
       if(Math.floor(g.w.t/120)>Math.floor(at/120))console.error(id,i,date(g.w.t),summary(g).post)
     }
@@ -98,7 +103,29 @@ function run(sample:Sample){
     throw e
   }finally{unlinkSync(lock)}
 }
-type Outcome={state:string}
+type Budget=ReturnType<ReturnType<typeof familyRecorder>['finish']>
+type Outcome={state:string;family:Budget;cases:ReturnType<ReturnType<typeof caseRecorder>['finish']>}
+type Audit={state:string;commands:string;seal:string;family:Budget}
+// 析產等非經常收付須對原局重新分帳。只吃已完成的指令，逐期與終局都須相符，保留首次統計。
+function audit(sample:Sample){
+  const {id}=sample,row=read<Journal&{outcome:Outcome}>(path(id,'result'))
+  assert(row.id===id&&row.commands===digest(row.moves)&&row.outcome.family.issues.length)
+  const {config,roster}=build()
+  assert.deepEqual(seals().corrected,roster)
+  const g=config.start(parseSetup(sample.setup)),recorder=familyRecorder(g)
+  for(const [t,action] of row.moves){
+    assert.equal(g.w.t,t)
+    const a=parseAction(action)
+    config.preflight(g,a)
+    step(g,a)
+    recorder.observe()
+  }
+  const state=digest(g),family=recorder.finish()
+  assert.equal(state,row.outcome.state)
+  assert.deepEqual(family.issues,[])
+  write(path(id,'audit'),{state,commands:row.commands,seal:digest(roster),family})
+  return {id,state,excluded:row.outcome.family.regular.expenses-family.regular.expenses}
+}
 type Packed={id:string;seal:string;commands:string;tape:[number,number][];outcome:Outcome;events:unknown[]}
 type Book={roster:Roster;corrected?:Roster;actions:Action[];rows:Packed[];checksum:string}
 function archive(){
@@ -114,7 +141,15 @@ function archive(){
       if(!indexes.has(key)){indexes.set(key,actions.length);actions.push(a)}
       return [t,indexes.get(key)!]
     })
-    return {id,seal:row.seal,commands:row.commands,tape,outcome:row.outcome,events:existsSync(events)?read(events):[]}
+    const history=existsSync(events)?read<unknown[]>(events):[]
+    if(row.outcome.family.issues.length){
+      const audited=read<Audit>(path(id,'audit'))
+      assert(corrected&&audited.seal===digest(corrected)&&audited.state===row.outcome.state&&audited.commands===row.commands)
+      assert.deepEqual(audited.family.issues,[])
+      history.push({audit:audited.seal,state:audited.state,initial:row.outcome.family})
+      row.outcome.family=audited.family
+    }
+    return {id,seal:row.seal,commands:row.commands,tape,outcome:row.outcome,events:history}
   })
   const content={roster,corrected,actions,rows}
   const file=dir+'CAREER_1F.json'
@@ -134,10 +169,18 @@ function check(file:string,replay?:string){
   for(const row of content.rows){
     const moves=row.tape.map(([t,i]):Move=>[t,parseAction(content.actions[i])])
     assert.equal(digest(moves),row.commands)
+    const {family,cases}=row.outcome
+    assert.deepEqual(family.issues,[])
+    for(const key of Object.keys(family.regular) as (keyof Budget['regular'])[]){
+      assert.equal(family.regular[key],Object.values(family.annual).reduce((n,a)=>n+a[key],0),row.id+' '+key)
+    }
+    assert.equal(family.regular.income-family.regular.expenses,family.regular.savings)
+    assert.equal(cases.cents,cases.deals.reduce((n,d)=>n+(d.receipt?.paid??0),0))
     assert(row.seal===digest(content.roster)||row.seal===digest(release))
     for(const item of row.events){
-      const event=item as {resumed?:number;commands?:string}
+      const event=item as {resumed?:number;commands?:string;audit?:string;state?:string}
       if(event.resumed!==undefined)assert.equal(digest(moves.slice(0,event.resumed)),event.commands)
+      if(event.audit)assert(event.audit===digest(release)&&event.state===row.outcome.state)
     }
     count+=moves.length
     if(row.id!==replay)continue
@@ -180,7 +223,8 @@ function main(){
   const sample=plans.find(s=>s.id===id)
   assert(sample,'請指定原編號，例如 run 1979-1')
   if(cmd==='run')return run(sample)
+  if(cmd==='audit')return audit(sample)
   if(cmd==='replay')return check(file??'docs/validation/CAREER_1F.json',id)
-  throw Error('僅接受 seal、amend、run、archive、check 及 replay')
+  throw Error('僅接受 seal、amend、run、audit、archive、check 及 replay')
 }
 console.log(JSON.stringify(main()))

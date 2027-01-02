@@ -210,6 +210,8 @@ export function societyStep(s:Society,t:number,event:Hooks['event']=()=>{},playe
   if(t%2===1){
     if(w.player!==null&&me(s).seat===null&&!me(s).death)settle(me(s),home(s),t,town(s),w.seed,true,true)
     const full=new Set(s.detail)
+    // 月底復職時工作圈尚未重建，本人月結仍須保留明細。
+    if(w.player!==null)full.add(w.player)
     for(const seat of w.seats){
       if(seat.person===null)continue
       const p=w.people[seat.person]

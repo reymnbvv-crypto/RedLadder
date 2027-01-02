@@ -61,7 +61,9 @@ export function familyRecorder(g:Game){
       // 家計收據由 major 統一列示，不再從收付款原件扣第二次。月結新增未付仍屬應付。
       let income=row[1]-beforeIncome,expenses=row[2]-beforeOut+m.unpaid
       for(const item of f.major.slice(major))expenses-=item.paid??item.amount
-      for(const id of Object.keys(g.book.heard[wallet]??{})){
+      // 配偶身故的共同帳析產另有遺產清冊索引，現金帳照列，經常支出排除一次。
+      const receipts=new Set([...Object.keys(g.book.heard[wallet]??{}),...g.estate.index[wallet]??[]])
+      for(const id of receipts){
         const r=g.book.facts[id],x=r.payment
         if(r.at!==t||!x||r.kind==='家計')continue
         if(x.to===wallet&&r.kind!=='銀行借款')income-=x.cents

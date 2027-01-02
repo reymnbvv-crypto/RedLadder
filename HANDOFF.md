@@ -4,11 +4,11 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[設計決定](DECISIONS.md#1f-家庭經濟與貪腐查處)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1F 分批計畫](docs/plans/PLAN_CAREER_1F.md)。依使用者最新決定與[目前待辦](PROGRESS.md#進行中與待辦事項)接續。
+依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[設計決定](DECISIONS.md#1f-家庭經濟與貪腐查處)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1F 整合驗收](docs/validation/CAREER_1F_SAMPLES.md)。依使用者最新決定與[目前待辦](PROGRESS.md#進行中與待辦事項)接續。
 
 ## 1F 第一批
 
-[共識](DECISIONS.md#1f-家庭經濟與貪腐查處) · [計畫](docs/plans/PLAN_CAREER_1F.md) · [定向驗收](docs/validation/CAREER_1F_VALIDATION.md) · [交叉審查](docs/reviews/REVIEW_1F.md) · [操作](README.md#家庭帳怎麼看)
+[共識](DECISIONS.md#1f-家庭經濟與貪腐查處) · [家計參考](DECISIONS.md#家計參考) · [定向驗收](docs/validation/CAREER_1F_VALIDATION.md) · [交叉審查](docs/reviews/REVIEW_1F.md) · [操作](README.md#家庭帳怎麼看)
 
 第一批 1F.1～1F.5 已在 1E.8 上完成。自動月結按年代、地區及家庭狀態計算。住房及房貸、子女教育和成年支援、父母醫療與照護、家庭用度及調任比較均接入既有資產、收付和日程。舊檔可辨識及匯出，1F.5 另開新局。
 
@@ -20,11 +20,11 @@
 | [首次嘗試發布 cfc41b7](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53275744926) | 1,404 項 Vitest 通過。三個瀏覽器情境與修正批相同，核對原有貸款本金、未成年子女與失能待辦後更新。未部署。 |
 | [1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) | 1,404 項 Vitest、101 項 Chromium、建置與部署通過。[公開站核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)通過，含 6 項實際操作。 |
 
-只在最後集中發布。純驗證推送依提交分組，手動與正式發布仍共用原分支鎖。固定接任題的舊醫療帳只用在接手前。兩年代固定回歸依新家庭負擔更新，沒有調整升遷、接洽或紀檢機率。早期及部分中階家庭的月結餘高於參考區間，保留至第三批觀察。兩年代 16 局正式長局留待 1F.8。
+只在最後集中發布。純驗證推送依提交分組，手動與正式發布仍共用原分支鎖。固定接任題的舊醫療帳只用在接手前。兩年代固定回歸依新家庭負擔更新，沒有調整升遷、接洽或紀檢機率。早期及部分中階家庭的月結餘高於參考區間，保留至第三批觀察。兩年代 16 局正式長局見[第三批](#1f-第三批)。
 
 ## 1F 第二批
 
-[監督參數](DECISIONS.md#1f-監督參數) · [兩項驗收](docs/validation/CAREER_1F_VALIDATION.md#1f6-一般監督) · [獨立審查與修正](docs/reviews/REVIEW_1F.md#1f6-一般監督) · [操作說明](README.md#主庫-1f7-的線索與查證)
+[監督參數](DECISIONS.md#1f-監督參數) · [兩項驗收](docs/validation/CAREER_1F_VALIDATION.md#1f6-一般監督) · [獨立審查與修正](docs/reviews/REVIEW_1F.md#1f6-一般監督) · [操作說明](README.md#線索與查證)
 
 維持原有邀約、談判、主動接洽與履約規則。1F.6 將普通發現改為同一人十二個月共用一次風險，當期、一年、三年按同一抽樣值分段核對，跟進只看送達的線索。巡視及有管轄的定向核查另計。失約可能引起具名反映，已正式送達的反映、移送、自報或事故仍須辦理。
 
@@ -36,7 +36,15 @@
 | [1F.6 c5852ae](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53292386171) | 已核對同種子履歷及兩次審計送件。1,415 項 Vitest、101 項 Chromium、型別與建置通過，略過部署和線上核對。 |
 | [1F.7 d277221](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53292591192) | 1,428 項 Vitest、101 項 Chromium、型別與建置通過，略過部署和線上核對。 |
 
-第二批未部署，未執行正式長局。待使用者啟動[第三批 1F.8](docs/plans/PLAN_CAREER_1F.md)再做兩年代各八局、集中審查、發布及線上核對。既有名冊重播與定向測例不能用來估算玩家落馬率。
+第二批未部署，未執行正式長局。正式長局與公開站操作由[第三批](#1f-第三批)集中核對。既有名冊重播與定向測例不能用來估算玩家落馬率。
+
+## 1F 第三批
+
+[正式 16 局](docs/validation/CAREER_1F_SAMPLES.md) · [原始指令及結果](docs/validation/CAREER_1F.json) · [受控對照](docs/validation/CAREER_1F_CONTROLS.md) · [獨立審查](docs/reviews/REVIEW_1F.md#1f8-整合審查) · [本機驗收](docs/validation/CAREER_1F_VALIDATION.md#1f8-整合驗收)
+
+1F.8 以 5682fed 為基礎，1979、1991 年各八局，共 24,744 筆指令。兩個清廉普通戶都能退休前還完房貸，但仍發生連續赤字。偶發索求出現已付款未查實、失約未得款，長期及大額策略有部分查實、處分、追繳及未查獲的款項。自然結果不作一般玩家落馬率。
+
+集中修正月底復職漏列本人月結，以及統計時誤把配偶析產當作經常支出。三局循原指令續接，兩局以原指令核帳並核對終局，未加開樣本。保留升遷、邀約與查處參數。1F 八項已驗收，臨時計畫的長期內容見[設計決策](DECISIONS.md#1f-家庭經濟與貪腐查處)。不追加長局、非阻斷調校或舊版相容。下一步由使用者決定。
 
 ## 半月日程與施政結算
 
@@ -124,7 +132,7 @@
 
 ## 可以恢復的狀態
 
-- **主庫生涯 1F.7。** [第二批](#1f-第二批)只推送 main。開發版請另開新局。保留舊檔辨識、匯出與同版重播。
+- **主庫生涯 1F.8。** [第三批](#1f-第三批)驗收完成，新版請另開新局。保留舊檔辨識、匯出與同版重播。
 - **GitHub Pages 現行生涯 1F.5。** [1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) · [試玩步驟](README.md#全國篇試玩) · [完整仕途](docs/validation/CAREER_1E_SAMPLES.md)。舊局可在存檔簿匯出保留，1F.5 另開新局。
 - **1F.5 公開版本。** [線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)讀回提交 `f990adf290a6d5e37339269424aa094ac24e8d13`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。已比對首頁、版本、離線快取、生涯程式及史料分包，完成手機家計、重播及原有公開站操作。
 - **前版 1E.8。** [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53265358372) 從公開站讀回提交 `c02b6d440c17410a040815dae12f344350cd6c89`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。首頁、離線快取和分包均已核對。後續僅更新交接與進度，無須再次部署。
