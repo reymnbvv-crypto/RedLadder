@@ -61,7 +61,7 @@
 
 ## 進行中與待辦事項
 
-**1F 第一批**　[1F.1～1F.5](docs/validation/CAREER_1F_VALIDATION.md) 完成本機驗證，已更新[三項舊試玩情境核對](docs/reviews/REVIEW_1F.md#第一批瀏覽器回歸)。接續核對集中發布及線上操作，1F.6～1F.8 待啟動。
+**1F 第一批已發布**　[1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) 通過 1,404 項 Vitest、101 項 Chromium 及 [Pages 6 項線上操作](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)。[家庭經濟](docs/validation/CAREER_1F_VALIDATION.md) · [審查](docs/reviews/REVIEW_1F.md) · [交接](HANDOFF.md#1f-第一批)。1F.6～1F.7 待啟動，正式長局留 1F.8。
 
 **1D 前的文件工作已完成。** [事件設計共識](DECISIONS.md#事件設計與資料擴充)已定案。現版匯入只處理文字，未更動遊戲、正式題庫、數值或線上版本。通用排程與共用效果依後續實作驗收。大規模編稿及編輯器完善留待首個完整可玩版本之後。
 

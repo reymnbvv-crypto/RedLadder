@@ -4,11 +4,23 @@
 
 [文件索引](docs/README.md) · [歷次進度](docs/archive/PROGRESS_1C.md) · [1C 分批交付與審查](docs/archive/HANDOFF_1C.md)
 
-依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[1E 定案原文](DECISIONS.md#1e-完整仕途與接班)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1E 驗收與限制](docs/validation/CAREER_1E_VALIDATION.md)。以使用者最新決定及[目前進度](PROGRESS.md#1e-升遷與接班)定位下一步。
+依序讀 [AGENTS.md](AGENTS.md)、[PROGRESS.md](PROGRESS.md)、本頁、[設計決定](DECISIONS.md#1f-家庭經濟與貪腐查處)、[文件索引](docs/README.md)、[事件規範](docs/specs/README.md)及[1F 分批計畫](docs/plans/PLAN_CAREER_1F.md)。依使用者最新決定與[目前待辦](PROGRESS.md#進行中與待辦事項)接續。
 
 ## 1F 第一批
 
-[共識](DECISIONS.md#1f-家庭經濟與貪腐查處) · [計畫與範圍](docs/plans/PLAN_CAREER_1F.md)。從 1E.8 接手，第一批只開發 1F.1～1F.5，每項核對 main 及 Actions，結束集中部署。1F.6～1F.8 待命，第三批才做正式長局。
+[共識](DECISIONS.md#1f-家庭經濟與貪腐查處) · [計畫](docs/plans/PLAN_CAREER_1F.md) · [定向驗收](docs/validation/CAREER_1F_VALIDATION.md) · [交叉審查](docs/reviews/REVIEW_1F.md) · [操作](README.md#家庭帳怎麼看)
+
+第一批 1F.1～1F.5 已在 1E.8 上完成。自動月結按年代、地區及家庭狀態計算。住房及房貸、子女教育和成年支援、父母醫療與照護、家庭用度及調任比較均接入既有資產、收付和日程。舊檔可辨識及匯出，1F.5 另開新局。
+
+| main | 核對結果 |
+| --- | --- |
+| [計畫 754f064](https://github.com/reymnbvv-crypto/RedLadder/commit/754f064ceb0e678a2c235a536e6085c21e93aa8) | [資料查核](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53272672044)及[主線驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53272672336)通過。 |
+| [1F.1 7ee2282](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53273121621) · [1F.2 b33a1da](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53274159820) · [1F.3 47bc2d2](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53274331240) · [1F.4 7526345](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53274495872) | 本機分層通過。四次完整回歸均有失敗，未部署。原因及處理見[固定前史與重播](docs/validation/CAREER_1F_VALIDATION.md#第一批主線回歸修正)。 |
+| [集中修正 f153b75](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53275355550) | 1,395 項 Vitest 通過，98 項 Chromium 通過，3 項因舊試玩前提失效而失敗，未部署。 |
+| [首次嘗試發布 cfc41b7](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53275744926) | 1,404 項 Vitest 通過。三個瀏覽器情境與修正批相同，核對原有貸款本金、未成年子女與失能待辦後更新。未部署。 |
+| [1F.5 f990adf](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621) | 1,404 項 Vitest、101 項 Chromium、建置與部署通過。[公開站核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)通過，含 6 項實際操作。 |
+
+只在最後集中發布。純驗證推送依提交分組，手動與正式發布仍共用原分支鎖。固定接任題的舊醫療帳只用在接手前。兩年代固定回歸依新家庭負擔更新，沒有調整升遷、接洽或紀檢機率。早期及部分中階家庭的月結餘高於參考區間，保留至第三批觀察。1F.6～1F.7 待使用者啟動。1F.8 才進行兩年代 16 局正式長局，本批未執行。
 
 ## 半月日程與施政結算
 
@@ -96,8 +108,9 @@
 
 ## 可以恢復的狀態
 
-- **GitHub Pages 現行生涯 1E.8。** [1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) · [試玩步驟](README.md#全國篇試玩) · [完整仕途](docs/validation/CAREER_1E_SAMPLES.md)。舊局可在存檔簿匯出保留，1E.8 另開新局。
-- **1E.8 公開版本。** [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53265358372) 從公開站讀回提交 `c02b6d440c17410a040815dae12f344350cd6c89`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。首頁、離線快取和分包均已核對。後續僅更新交接與進度，無須再次部署。
+- **GitHub Pages 現行生涯 1F.5。** [1979 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1979) · [1991 年報到](https://reymnbvv-crypto.github.io/RedLadder/#career/new/1991) · [公開版本檔](https://reymnbvv-crypto.github.io/RedLadder/version.json) · [試玩步驟](README.md#全國篇試玩) · [完整仕途](docs/validation/CAREER_1E_SAMPLES.md)。舊局可在存檔簿匯出保留，1F.5 另開新局。
+- **1F.5 公開版本。** [線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53277809621/job/164997507252)讀回提交 `f990adf290a6d5e37339269424aa094ac24e8d13`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。已比對首頁、版本、離線快取、生涯程式及史料分包，完成手機家計、重播及原有公開站操作。
+- **前版 1E.8。** [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53265358372) 從公開站讀回提交 `c02b6d440c17410a040815dae12f344350cd6c89`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。首頁、離線快取和分包均已核對。後續僅更新交接與進度，無須再次部署。
 - **前版 1E.7。** [Actions](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53246384325) 讀回提交 `042bb5454795b002fd74d61c064cd309a5897265`、世界 `d9c361537685a23d`、資料 `85b41e61c979`，首頁、離線快取和分包均已核對。[驗證與交接](#半月日程與施政結算)。後續文件提交不重複部署。
 - **前版 1E.6。** 兩年代完成後對已驗證的 [3ee08b5](https://github.com/reymnbvv-crypto/RedLadder/commit/3ee08b5f0e0f1331eb2e2c894d592a34372242c5) 手動執行 [53172831053](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053)。[驗證](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164658656376)、[部署](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164663853908)、[線上核對](https://github.com/reymnbvv-crypto/RedLadder/actions/runs/53172831053/job/164663942001)均通過。公開站回報生涯 `1E.6`、世界 `d9c361537685a23d`、資料 `85b41e61c979`。四項公開站 Chromium 實測通過。後續封存提交只更新文件和驗收紀錄，無須再次部署。
 - **前版 1D.8。** [分批驗收及六輪對照](docs/validation/CAREER_1D_VALIDATION.md#六輪核對表) · [長局](docs/validation/CAREER_1D_SAMPLES.md) · [效能](docs/validation/CAREER_1D_PERFORMANCE.md)。
