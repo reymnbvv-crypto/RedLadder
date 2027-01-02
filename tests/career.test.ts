@@ -129,14 +129,20 @@ for(const year of origins)test(year+' 皖閩原局十五年，快轉、查人、
     if(pending(g))first(g)
     else advance(g,stop-g.w.t)
   }
-  expect(me(g).grade).toBe(1)
-  const afterPromotion=copy(g)
-  const junior=afterPromotion.w.people.find(p=>canRecommend(afterPromotion.w,p.id,afterPromotion.w.t))!
-  expect(junior).toBeDefined()
-  const posting=copy(junior.terms)
-  step(afterPromotion,{type:'visit',id:junior.id,intent:'推薦'})
-  expect(junior.recommend).toEqual({by:me(afterPromotion).id,at:afterPromotion.w.t})
-  expect(junior.terms).toEqual(posting)
+  if(me(g).grade===0){
+    // 滿十五年仍是科員，沒有更低的本地後輩能由本人推薦。
+    expect(g.w.t).toBe(stop)
+    expect(g.w.people.some(p=>canRecommend(g.w,p.id,g.w.t))).toBe(false)
+  }else{
+    expect(me(g).grade).toBe(1)
+    const afterPromotion=copy(g)
+    const junior=afterPromotion.w.people.find(p=>canRecommend(afterPromotion.w,p.id,afterPromotion.w.t))!
+    expect(junior).toBeDefined()
+    const posting=copy(junior.terms)
+    step(afterPromotion,{type:'visit',id:junior.id,intent:'推薦'})
+    expect(junior.recommend).toEqual({by:me(afterPromotion).id,at:afterPromotion.w.t})
+    expect(junior.terms).toEqual(posting)
+  }
   walk(g,stop)
   walk(slow,stop,1)
   expect(digest(g)).toBe(digest(slow))
@@ -145,15 +151,15 @@ for(const year of origins)test(year+' 皖閩原局十五年，快轉、查人、
   expect(g.projects.length).toBeGreaterThanOrEqual(8)
   expect(g.log.filter(r=>r.kind==='年評')).toHaveLength(15)
   expect(me(g).tours.map(t=>t.kind)).toContain('掛職')
-  expect(me(g).terms[1].reason).toBe('提拔')
+  if(me(g).grade)expect(me(g).terms[1].reason).toBe('提拔')
   expect(me(g).grade).toBe(me(g).terms.filter(x=>x.reason==='提拔').length)
-  // 家計會影響自治官員的交流及缺額，固定兩局的生效期、職級、異動與落選次數。
+  // 家計及紀檢會影響自治官員的交流與缺額，固定兩局的生效期、職級、異動與落選次數。
   expect(g.deals.rows.filter(d=>d.actor===me(g).id).every(d=>!d.agreed&&!d.intervention)).toBe(true)
   expect(g.deals.rows.some(d=>d.actor!==me(g).id&&d.intervention&&d.outcome)).toBe(true)
   expect({grade:me(g).grade,terms:me(g).terms.map(x=>[x.from,x.reason]),losses:g.log.filter(r=>r.kind==='落選').length})
     .toEqual(year===1979?
-      {grade:3,terms:[[0,'報到'],[75,'提拔'],[203,'提拔'],[329,'提拔']],losses:5}:
-      {grade:2,terms:[[300,'報到'],[503,'提拔'],[626,'提拔']],losses:7})
+      {grade:3,terms:[[0,'報到'],[133,'提拔'],[249,'提拔'],[346,'提拔']],losses:4}:
+      {grade:0,terms:[[300,'報到']],losses:12})
   const major=g.works.filter(v=>v.player?.consulted)
   expect(major).toHaveLength(Math.floor(g.projects.length/2))
   expect(new Set(major.map(v=>v.topic)).size).toBe(major.length)

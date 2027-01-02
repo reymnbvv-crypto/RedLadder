@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
 import {firstDay} from '../packages/career/time.ts'
+import {record,unit} from '../packages/career/events.ts'
 import type {Society} from '../packages/career/society.ts'
 import {start} from '../packages/career/game.ts'
 import {key,play,routes,config,type Move,type Plan} from '../tools/career/sample/policy.ts'
@@ -228,12 +229,31 @@ test('剔除重複場次及來源分歧，委託差只用共同完整年份，�
 })
 
 
-test('寫實紀檢種子 54 未證明關說的職務聯繫。原款不起訴後驗收補到，送原司法程序核對，不二次追繳',()=>{
+// 兩組沿用皖閩種子 54 的實際收款、關說、簽辦與工程結果。固定兩次審計送件，以免司法回歸依賴普通抽查。
+function reopenedWork(workedTogether:boolean){
   const [plan]=plans({year:'1979',seed:'54',route:'紀檢',difficulty:'寫實',orders:'重點親議',years:'5'})
-  // 1511 與 968 是原皖閩名冊的個案當事人。全國名冊另驗自然長局。
   const s=start(config(plan),undefined,'皖閩對照')
-  play(s,plan,[])
+  const until=(at:number)=>play(s,{...plan,years:(at-s.w.t)/24},[])
+  until(48)
+  if(workedTogether)s.w.people[1511].links.push([s.w.t,'共事',968])
+  until(56)
+  const d=s.deals.rows.find(d=>d.at===55&&d.actor===1511)!
+  expect(d.signedBy).toBe(968)
+  expect(d.outcome).toBeUndefined()
+  const transfer=(id:string,links:string[])=>record(s,{id,at:s.w.t,actors:[unit('審計機關')],kind:'審計移送',
+    subject:d.actor,deal:d.id,work:d.target.work,issue:'利益交換',links,text:id})
+  transfer('移送工程往來',[d.paid!,d.agreed!,d.intervention!,d.disposition!])
+  until(80)
+  expect(s.book.facts[d.outcome!].kind).toBe('工程驗收結果')
+  expect(s.cases.files[s.cases.byFact['移送工程往來'][0]].stage).toBe('結案')
+  transfer('補交工程驗收結果',[d.outcome!])
+  until(120)
   expect(s.w.t).toBe(120)
+  expect(s.cases.byFact['補交工程驗收結果']).toEqual(s.cases.byFact['移送工程往來'])
+  return s
+}
+test('寫實紀檢種子 54 未證明關說的職務聯繫。原款不起訴後驗收補到，送原司法程序核對，不二次追繳',()=>{
+  const s=reopenedWork(false)
   const second=Object.values(s.cases.hearings).find(h=>h.prior&&h.person===1511)!
   const old=s.cases.hearings[second.prior!],r=old.rows[0]
   expect(r.outcome).toBeUndefined()
@@ -248,14 +268,7 @@ test('寫實紀檢種子 54 未證明關說的職務聯繫。原款不起訴後�
   expect(s.cases.treasury.charges[old.keys[0]].charged).toBe(r.proceeds)
 },45000)
 test('種子 54 職務聯繫對照。斡旋依據待核，工程驗收補入後重審紀律，追繳仍只有一筆',()=>{
-  const [plan]=plans({year:'1979',seed:'54',route:'紀檢',difficulty:'寫實',orders:'重點親議',years:'5'})
-  // 1511 與 968 是原皖閩名冊的個案當事人。全國名冊另驗自然長局。
-  const s=start(config(plan),undefined,'皖閩對照')
-  play(s,{...plan,years:2},[])
-  // 受控分支僅在第 55 期關說前加入雙方共事經歷，沿用實際收付、驗收、交卷及處理。
-  s.w.people[1511].links.push([s.w.t,'共事',968])
-  play(s,{...plan,years:3},[])
-  expect(s.w.t).toBe(120)
+  const s=reopenedWork(true)
   const second=Object.values(s.cases.hearings).find(h=>h.prior&&h.rows.some(r=>r.outcome))!
   const old=s.cases.hearings[second.prior!],original=old.rows[0],now=second.rows[0]
   expect(old.person).toBe(1511)
